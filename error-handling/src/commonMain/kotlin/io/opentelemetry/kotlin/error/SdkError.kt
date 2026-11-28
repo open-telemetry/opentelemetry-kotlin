@@ -30,7 +30,7 @@ public sealed class SdkError(
     /**
      * User-supplied code, such as an exporter or processor, threw.
      */
-     public class UserCodeError(
+    public class UserCodeError(
         public val cause: Throwable,
         message: String,
         severity: SdkErrorSeverity,
@@ -46,7 +46,10 @@ public sealed class SdkError(
         message: String,
         severity: SdkErrorSeverity,
     ) : SdkError(message, severity) {
-        override fun toString(): String = "[$severity] transient error: $message" + if (cause != null) " ($cause)" else ""
+        override fun toString(): String {
+            val causeSuffix = if (cause != null) " ($cause)" else ""
+            return "[$severity] transient error: $message$causeSuffix"
+        }
     }
 
     /**
