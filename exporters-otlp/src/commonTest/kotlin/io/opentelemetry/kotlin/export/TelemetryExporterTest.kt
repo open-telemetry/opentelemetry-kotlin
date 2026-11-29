@@ -31,6 +31,7 @@ internal class TelemetryExporterTest {
         maxAttempts: Int = 3,
         sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
         random: Random = Random.Default,
+        sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
         exportAction: suspend (List<String>) -> OtlpResponse = { OtlpResponse.Success },
     ) = TelemetryExporter(
         initialDelayMs = initialDelayMs,
@@ -121,6 +122,51 @@ internal class TelemetryExporterTest {
             exporter.export(listOf("data"))
             advanceTimeBy(5_000)
             assertEquals(3, attempts)
+        }
+    }
+
+    @Test
+    fun testWorkersSurviveUnexpectedFailures() = runTest {
+        // The jitter applied after a backoff runs outside the guarded export call. Failing it once
+        // per worker used to stop all five workers, so nothing was exported again.
+        val random = object : Random() {
+            var failuresLeft = 5
+
+            override fun nextBits(bitCount: Int): Int {
+                if (failuresLeft > 0) {
+                    failuresLeft--
+                    error("unexpected failure")
+                }
+                return 0
+            }
+        }
+        val errorHandler = FakeSdkErrorHandler()
+        val gate = CompletableDeferred<Unit>()
+        var calls = 0
+        var inFlight = 0
+        val exporter = initTelemetryExporter(random = random, sdkErrorHandler = errorHandler) {
+            calls++
+            if (calls == 1) {
+                OtlpResponse.Unknown
+            } else {
+                inFlight++
+                gate.await()
+                OtlpResponse.Success
+            }
+        }
+        exporter.withShutdown {
+            exporter.export(listOf("data"))
+            advanceTimeBy(5_000)
+            assertEquals(5, errorHandler.sdkCodeErrors.size)
+            assertTrue(errorHandler.sdkCodeErrors.all { it.message == "OTLP export worker failed" })
+
+            // Every worker must still be able to take an entry.
+            repeat(4) { exporter.export(listOf("more$it")) }
+            advanceTimeBy(5_000)
+            assertEquals(5, inFlight)
+
+            gate.complete(Unit)
+            assertEquals(OperationResultCode.Success, exporter.forceFlush())
         }
     }
 

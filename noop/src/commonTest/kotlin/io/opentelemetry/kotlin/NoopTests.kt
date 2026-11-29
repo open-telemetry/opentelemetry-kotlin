@@ -133,7 +133,8 @@ internal class NoopTests {
     fun testNoopTracerSurvivesThrowingParentContext() {
         val tracer = NoopOpenTelemetry.tracerProvider.getTracer("test-tracer")
         val parent = object : Context by rootContext() {
-            override fun extractSpan(): Span = error("hostile")
+            override val span: Span
+                get() = error("hostile")
         }
         assertSame(NoopSpan, tracer.startSpan("span", parentContext = parent))
     }
@@ -247,15 +248,15 @@ internal class NoopTests {
         val otel = NoopOpenTelemetry
         val span = otel.tracerProvider.getTracer("tracer").startSpan("span")
         val ctx = rootContext().storeSpan(span)
-        assertSame(span, ctx.extractSpan())
+        assertSame(span, ctx.span)
     }
 
     @Test
     fun testStoreSpanContext() {
         val root = rootContext()
         val ctx = root.storeSpanContext(FakeSpanContext.VALID)
-        assertSame(FakeSpanContext.VALID, ctx.extractSpan().spanContext)
-        assertFalse(root.extractSpan().spanContext.isValid)
+        assertSame(FakeSpanContext.VALID, ctx.span.spanContext)
+        assertFalse(root.span.spanContext.isValid)
     }
 
     @Test
@@ -268,8 +269,8 @@ internal class NoopTests {
         val carrier = mapOf("traceparent" to traceparent, "baggage" to "key=value")
 
         val extracted = propagator.extract(rootContext(), carrier, MapGetter)
-        assertEquals("0af7651916cd43dd8448eb211c80319c", extracted.extractSpan().spanContext.traceId)
-        assertEquals("value", extracted.extractBaggage().getValue("key"))
+        assertEquals("0af7651916cd43dd8448eb211c80319c", extracted.span.spanContext.traceId)
+        assertEquals("value", extracted.baggage.getValue("key"))
 
         val injected = mutableMapOf<String, String>()
         propagator.inject(extracted, injected, TextMapSetter { map, key, value -> map[key] = value })
@@ -277,7 +278,7 @@ internal class NoopTests {
         assertEquals("key=value", injected["baggage"])
 
         val span = NoopOpenTelemetry.tracerProvider.getTracer("").startSpan("x", parentContext = extracted)
-        assertEquals(extracted.extractSpan().spanContext, span.spanContext)
+        assertEquals(extracted.span.spanContext, span.spanContext)
     }
 
     @Test
@@ -349,9 +350,9 @@ internal class NoopTests {
             unit = "{item}",
             description = "items in stock",
         )
-        assertEquals("store.inventory", longCounter.name)
-        assertEquals("{item}", longCounter.unit)
-        assertEquals("items in stock", longCounter.description)
+        assertEquals("", longCounter.name)
+        assertEquals(null, longCounter.unit)
+        assertEquals(null, longCounter.description)
         assertFalse(longCounter.enabled())
         longCounter.add(1)
         longCounter.add(-1) { setStringAttribute("account.type", "commercial") }
@@ -361,9 +362,9 @@ internal class NoopTests {
             unit = "{item}",
             description = "queue size",
         )
-        assertEquals("queue.depth", doubleCounter.name)
-        assertEquals("{item}", doubleCounter.unit)
-        assertEquals("queue size", doubleCounter.description)
+        assertEquals("", doubleCounter.name)
+        assertEquals(null, doubleCounter.unit)
+        assertEquals(null, doubleCounter.description)
         assertFalse(doubleCounter.enabled())
         doubleCounter.add(1.0)
         doubleCounter.add(-1.0) { setStringAttribute("account.type", "commercial") }

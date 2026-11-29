@@ -28,7 +28,7 @@ Import the BOM then add the SDK and OTLP exporter:
 
 ```kotlin getting-started-install
 dependencies {
-    implementation(platform("io.opentelemetry.kotlin:bom:0.10.0"))
+    implementation(platform("io.opentelemetry.kotlin:bom:0.11.0"))
     implementation("io.opentelemetry.kotlin:implementation")
     implementation("io.opentelemetry.kotlin:exporters-otlp")
 }
@@ -97,8 +97,9 @@ fun checkout(otel: OpenTelemetry) {
 }
 ```
 
-Run your app and the span and log should print to stdout. On Android this will be Logcat; on iOS it 
-will be the XCode console.
+Run your app and the span and log should appear in the platform log. On the JVM this uses
+`java.util.logging` under `io.opentelemetry.kotlin`; on Android it uses Logcat, and on iOS the
+Xcode console.
 
 ## 6. Send telemetry over OTLP
 

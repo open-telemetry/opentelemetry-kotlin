@@ -1,16 +1,19 @@
 package io.opentelemetry.kotlin.export
 
+import io.opentelemetry.kotlin.error.sdkGuardOrDefaultSuspend
 import io.opentelemetry.kotlin.ioDispatcher
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
-import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration
 
 /**
  * Batches telemetry into a bounded queue (dropping when full) that a single worker coroutine drains,
@@ -59,7 +62,7 @@ internal class BatchTelemetryProcessor<T>(
             try {
                 queue.close()
                 worker.join()
-                OperationResultCode.Success
+                guardUserCode("Exporter forceFlush failed", config.forceFlushTimeoutMs, flushAction)
             } finally {
                 scope.cancel()
             }
@@ -69,13 +72,16 @@ internal class BatchTelemetryProcessor<T>(
         var exitedNormally = false
         try {
             while (true) {
-                val closed = select {
-                    flushRequests.onReceive { request ->
-                        request.complete(flush(emptyList()))
-                        false
-                    }
-                    queue.onReceiveCatching { first ->
-                        first.isClosed || fillAndExportBatch(first.getOrThrow())
+                // Guard each iteration so that an unexpected failure is reported without stopping the worker.
+                val closed = config.sdkErrorHandler.sdkGuardOrDefaultSuspend(false, "Batch processor worker failed") {
+                    select {
+                        flushRequests.onReceive { request ->
+                            request.complete(guardedFlush(emptyList()))
+                            false
+                        }
+                        queue.onReceiveCatching { first ->
+                            first.isClosed || fillAndExportBatch(first.getOrThrow())
+                        }
                     }
                 }
                 if (closed) {
@@ -94,13 +100,13 @@ internal class BatchTelemetryProcessor<T>(
     }
 
     /**
-     * Collects a batch starting with [first] until it is full or scheduleDelayMs elapses, then exports it.
+     * Collects a batch starting with [first] until it is full or the configured delay elapses, then exports it.
      * A flush request exports the partial batch early. Returns true if the queue was closed.
      */
     private suspend fun fillAndExportBatch(first: T): Boolean {
         val batch = ArrayList<T>(config.maxExportBatchSize)
         batch += first
-        val deadline = scope.launch { delay(config.scheduleDelayMs.milliseconds) }
+        val deadline = scope.launch { delay(config.scheduleDelay) }
         try {
             while (true) {
                 receiveAvailable(batch)
@@ -110,7 +116,7 @@ internal class BatchTelemetryProcessor<T>(
                 }
                 val closed: Boolean? = select {
                     flushRequests.onReceive { request ->
-                        request.complete(flush(batch))
+                        request.complete(guardedFlush(batch))
                         false
                     }
                     queue.onReceiveCatching { next ->
@@ -135,6 +141,15 @@ internal class BatchTelemetryProcessor<T>(
             deadline.cancel()
         }
     }
+
+    /**
+     * As [flush], but reports an unexpected failure and returns [OperationResultCode.Failure] so that the
+     * waiting forceFlush caller is always completed.
+     */
+    private suspend fun guardedFlush(pending: List<T>): OperationResultCode =
+        config.sdkErrorHandler.sdkGuardOrDefaultSuspend(OperationResultCode.Failure, "Batch processor flush failed") {
+            flush(pending)
+        }
 
     /**
      * Exports [pending] and everything currently queued, then flushes the exporter.
@@ -173,7 +188,19 @@ internal class BatchTelemetryProcessor<T>(
     }
 
     private suspend fun exportBatch(batch: List<T>): OperationResultCode =
-        guardUserCode("Batch export failed", config.exportTimeoutMs) { exportAction(batch) }
+        guardUserCode("Batch export failed", config.exportTimeout) { exportAction(batch) }
+
+    private suspend fun guardUserCode(
+        details: String,
+        timeout: Duration,
+        action: suspend () -> OperationResultCode,
+    ): OperationResultCode = config.sdkErrorHandler.guardExporterCode(details) {
+        try {
+            withTimeout(timeout) { action() }
+        } catch (e: TimeoutCancellationException) {
+            OperationResultCode.Timeout
+        }
+    }
 
     private suspend fun guardUserCode(
         details: String,
@@ -184,5 +211,6 @@ internal class BatchTelemetryProcessor<T>(
 
 internal infix fun OperationResultCode.and(other: OperationResultCode): OperationResultCode = when {
     this == OperationResultCode.Success && other == OperationResultCode.Success -> OperationResultCode.Success
+    this is OperationResultCode.Timeout || other is OperationResultCode.Timeout -> OperationResultCode.Timeout
     else -> OperationResultCode.Failure
 }

@@ -4,6 +4,7 @@ public abstract interface class io/opentelemetry/kotlin/Clock {
 
 public abstract interface class io/opentelemetry/kotlin/InstrumentationScopeInfo {
 	public abstract fun getAttributes ()Ljava/util/Map;
+	public abstract fun getDroppedAttributesCount ()I
 	public abstract fun getName ()Ljava/lang/String;
 	public abstract fun getSchemaUrl ()Ljava/lang/String;
 	public abstract fun getVersion ()Ljava/lang/String;
@@ -20,12 +21,22 @@ public abstract interface class io/opentelemetry/kotlin/attributes/AttributeCont
 public abstract class io/opentelemetry/kotlin/export/OperationResultCode {
 }
 
-public final class io/opentelemetry/kotlin/export/OperationResultCode$Failure : io/opentelemetry/kotlin/export/OperationResultCode {
+public class io/opentelemetry/kotlin/export/OperationResultCode$Failure : io/opentelemetry/kotlin/export/OperationResultCode {
+	public static final field Companion Lio/opentelemetry/kotlin/export/OperationResultCode$Failure$Companion;
 	public static final field INSTANCE Lio/opentelemetry/kotlin/export/OperationResultCode$Failure;
+	public fun <init> ()V
+}
+
+public final class io/opentelemetry/kotlin/export/OperationResultCode$Failure$Companion : io/opentelemetry/kotlin/export/OperationResultCode$Failure {
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class io/opentelemetry/kotlin/export/OperationResultCode$Success : io/opentelemetry/kotlin/export/OperationResultCode {
 	public static final field INSTANCE Lio/opentelemetry/kotlin/export/OperationResultCode$Success;
+}
+
+public final class io/opentelemetry/kotlin/export/OperationResultCode$Timeout : io/opentelemetry/kotlin/export/OperationResultCode$Failure {
+	public static final field INSTANCE Lio/opentelemetry/kotlin/export/OperationResultCode$Timeout;
 }
 
 public abstract interface class io/opentelemetry/kotlin/export/TelemetryCloseable {
@@ -94,12 +105,12 @@ public abstract interface class io/opentelemetry/kotlin/init/ExportConfigDsl {
 	public abstract fun getSdkErrorHandler ()Lio/opentelemetry/kotlin/error/SdkErrorHandler;
 }
 
-public abstract interface class io/opentelemetry/kotlin/init/LogLimitsConfigDsl : io/opentelemetry/kotlin/init/AttributeLimitsConfigDsl {
+public abstract interface class io/opentelemetry/kotlin/init/LogRecordLimitsConfigDsl : io/opentelemetry/kotlin/init/AttributeLimitsConfigDsl {
 }
 
 public abstract interface class io/opentelemetry/kotlin/init/LoggerProviderConfigDsl : io/opentelemetry/kotlin/init/ResourceConfigDsl {
 	public abstract fun export (Lkotlin/jvm/functions/Function1;)V
-	public abstract fun logLimits (Lkotlin/jvm/functions/Function1;)V
+	public abstract fun logRecordLimits (Lkotlin/jvm/functions/Function1;)V
 	public abstract fun loggerConfigurator (Lio/opentelemetry/kotlin/logging/LoggerConfigurator;)V
 }
 
@@ -224,6 +235,7 @@ public abstract interface class io/opentelemetry/kotlin/logging/model/ReadWriteL
 	public abstract fun getSeverityText ()Ljava/lang/String;
 	public abstract fun getSpanContext ()Lio/opentelemetry/kotlin/tracing/SpanContext;
 	public abstract fun getTimestamp ()Ljava/lang/Long;
+	public abstract fun removeAttribute (Ljava/lang/String;)V
 	public abstract fun setBody (Ljava/lang/Object;)V
 	public abstract fun setEventName (Ljava/lang/String;)V
 	public abstract fun setObservedTimestamp (Ljava/lang/Long;)V
