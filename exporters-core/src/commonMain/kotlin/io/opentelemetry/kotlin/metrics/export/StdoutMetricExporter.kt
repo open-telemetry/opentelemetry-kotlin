@@ -155,15 +155,7 @@ internal class StdoutMetricExporter(
                     appendLine()
                 }
             }
-            else -> {
-                append("    Type: ")
-                appendLine(data::class.simpleName ?: "Unknown")
-                data.points.forEach { point ->
-                    append("    Point: ")
-                    appendPoint(point)
-                    appendLine()
-                }
-            }
+            // All Data subtypes handled above (sealed interface)
         }
     }.trimEnd()
 
