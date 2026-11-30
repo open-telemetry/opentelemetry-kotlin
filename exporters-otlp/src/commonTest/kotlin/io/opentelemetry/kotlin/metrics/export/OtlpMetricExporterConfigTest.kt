@@ -175,7 +175,7 @@ internal class OtlpMetricExporterConfigTest {
 
     @Test
     fun testThrowingErrorHandlerFallsBackToDefaults() {
-        val throwingHandler = SdkErrorHandler { throw RuntimeException("error handler failed") }
+        val throwingHandler = SdkErrorHandler { throw IllegalStateException("error handler failed") }
         val resolved = resolveOtlpMetricConfig(
             sdkErrorHandler = throwingHandler,
             baseConfig = OtlpHttpExporterConfig(),
