@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.metrics.export
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.export.OtlpHttpExporterConfig
 import io.opentelemetry.kotlin.metrics.data.AggregationTemporality
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
@@ -169,6 +170,28 @@ internal class OtlpMetricExporterConfigTest {
         assertEquals(
             AggregationTemporality.DELTA,
             OtlpMetricTemporalityPreference.LOW_MEMORY.aggregationTemporality(InstrumentKind.HISTOGRAM),
+        )
+    }
+
+    @Test
+    fun testThrowingErrorHandlerFallsBackToDefaults() {
+        val throwingHandler = SdkErrorHandler { throw RuntimeException("error handler failed") }
+        val resolved = resolveOtlpMetricConfig(
+            sdkErrorHandler = throwingHandler,
+            baseConfig = OtlpHttpExporterConfig(),
+            getEnvVar = { name ->
+                when (name) {
+                    OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE -> "invalid"
+                    OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION -> "invalid"
+                    else -> null
+                }
+            },
+            block = null,
+        )
+        assertEquals(OtlpMetricTemporalityPreference.CUMULATIVE, resolved.temporalityPreference)
+        assertEquals(
+            OtlpDefaultHistogramAggregation.EXPLICIT_BUCKET_HISTOGRAM,
+            resolved.defaultHistogramAggregation,
         )
     }
 }

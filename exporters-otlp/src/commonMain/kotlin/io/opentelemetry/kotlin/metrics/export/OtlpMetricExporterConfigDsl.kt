@@ -5,6 +5,7 @@ import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.guard
+import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.export.OtlpHttpExporterConfigDsl
 import io.opentelemetry.kotlin.getEnvVarValue
 import io.opentelemetry.kotlin.init.ConfigDsl
@@ -162,7 +163,7 @@ private fun readTemporalityPreference(
             OtlpMetricTemporalityPreference.LOW_MEMORY
         }
         else -> {
-            sdkErrorHandler.onError(
+            sdkErrorHandler.reportError(
                 SdkError.ApiMisuse(
                     api = "OtlpHttpMetricExporterConfig",
                     message = "Invalid $OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE " +
@@ -190,7 +191,7 @@ private fun readDefaultHistogramAggregation(
             OtlpDefaultHistogramAggregation.BASE2_EXPONENTIAL_BUCKET_HISTOGRAM
         }
         else -> {
-            sdkErrorHandler.onError(
+            sdkErrorHandler.reportError(
                 SdkError.ApiMisuse(
                     api = "OtlpHttpMetricExporterConfig",
                     message = "Invalid $OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION " +
