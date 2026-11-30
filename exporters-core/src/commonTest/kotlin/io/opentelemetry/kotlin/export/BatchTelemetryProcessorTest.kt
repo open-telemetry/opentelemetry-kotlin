@@ -298,7 +298,7 @@ internal class BatchTelemetryProcessorTest {
         ) {
             OperationResultCode.Success
         }
-        assertEquals(OperationResultCode.Failure, processor.shutdown())
+        assertEquals(OperationResultCode.Timeout, processor.shutdown())
     }
 
     @Test
