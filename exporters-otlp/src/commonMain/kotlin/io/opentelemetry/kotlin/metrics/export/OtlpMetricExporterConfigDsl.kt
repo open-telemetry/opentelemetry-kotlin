@@ -89,7 +89,7 @@ public interface OtlpHttpMetricExporterConfigDsl : OtlpHttpExporterConfigDsl {
 
 @OptIn(ExperimentalApi::class)
 internal class OtlpHttpMetricExporterConfig(
-    private val base: OtlpHttpExporterConfigDsl,
+    internal val base: OtlpHttpExporterConfigDsl,
 ) : OtlpHttpMetricExporterConfigDsl, OtlpHttpExporterConfigDsl by base {
 
     override var temporalityPreference: OtlpMetricTemporalityPreference =
@@ -152,9 +152,15 @@ private fun readTemporalityPreference(
     val raw = readEnvVar(OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE, getEnvVar)
         ?: return OtlpMetricTemporalityPreference.CUMULATIVE
     return when (raw.lowercase()) {
-        "cumulative" -> OtlpMetricTemporalityPreference.CUMULATIVE
-        "delta" -> OtlpMetricTemporalityPreference.DELTA
-        "lowmemory" -> OtlpMetricTemporalityPreference.LOW_MEMORY
+        "cumulative" -> {
+            OtlpMetricTemporalityPreference.CUMULATIVE
+        }
+        "delta" -> {
+            OtlpMetricTemporalityPreference.DELTA
+        }
+        "lowmemory" -> {
+            OtlpMetricTemporalityPreference.LOW_MEMORY
+        }
         else -> {
             sdkErrorHandler.onError(
                 SdkError.ApiMisuse(
@@ -177,9 +183,12 @@ private fun readDefaultHistogramAggregation(
     val raw = readEnvVar(OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION, getEnvVar)
         ?: return OtlpDefaultHistogramAggregation.EXPLICIT_BUCKET_HISTOGRAM
     return when (raw.lowercase()) {
-        "explicit_bucket_histogram" -> OtlpDefaultHistogramAggregation.EXPLICIT_BUCKET_HISTOGRAM
-        "base2_exponential_bucket_histogram" ->
+        "explicit_bucket_histogram" -> {
+            OtlpDefaultHistogramAggregation.EXPLICIT_BUCKET_HISTOGRAM
+        }
+        "base2_exponential_bucket_histogram" -> {
             OtlpDefaultHistogramAggregation.BASE2_EXPONENTIAL_BUCKET_HISTOGRAM
+        }
         else -> {
             sdkErrorHandler.onError(
                 SdkError.ApiMisuse(

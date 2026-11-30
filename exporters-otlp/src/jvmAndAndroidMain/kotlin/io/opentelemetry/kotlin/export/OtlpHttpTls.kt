@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.export
 
 import io.ktor.client.engine.okhttp.OkHttp
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.metrics.export.OtlpHttpMetricExporterConfig
 import java.io.File
 import java.io.FileInputStream
 import java.security.GeneralSecurityException
@@ -71,7 +72,12 @@ public fun OtlpHttpExporterConfigDsl.configureTls(
         config { sslSocketFactory(sslContext.socketFactory, trustManager) }
     }
     httpClientEngine = engine
-    (this as? OtlpHttpExporterConfig)?.let { config ->
+    val targetConfig = when (this) {
+        is OtlpHttpExporterConfig -> this
+        is OtlpHttpMetricExporterConfig -> base as? OtlpHttpExporterConfig
+        else -> null
+    }
+    targetConfig?.let { config ->
         val previous = config.sdkOwnedEngine
         config.sdkOwnedEngine = engine
         previous?.close()

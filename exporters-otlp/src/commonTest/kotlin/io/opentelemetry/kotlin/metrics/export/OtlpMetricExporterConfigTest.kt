@@ -46,7 +46,11 @@ internal class OtlpMetricExporterConfigTest {
                 sdkErrorHandler = errorHandler,
                 baseConfig = OtlpHttpExporterConfig(),
                 getEnvVar = { name ->
-                    if (name == OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE) envValue else null
+                    if (name == OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE) {
+                        envValue
+                    } else {
+                        null
+                    }
                 },
                 block = null,
             )
@@ -62,7 +66,11 @@ internal class OtlpMetricExporterConfigTest {
             sdkErrorHandler = errorHandler,
             baseConfig = OtlpHttpExporterConfig(),
             getEnvVar = { name ->
-                if (name == OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE) "invalid" else null
+                if (name == OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE) {
+                    "invalid"
+                } else {
+                    null
+                }
             },
             block = null,
         )
