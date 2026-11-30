@@ -395,12 +395,14 @@ internal class OtlpClientTest {
             "OTEL_EXPORTER_OTLP_ENDPOINT" to "$baseUrl/base",
             "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT" to "$baseUrl/traces",
             "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT" to "$baseUrl/logs",
+            "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT" to "$baseUrl/metrics",
         )
         fun create(signal: OtlpEndpoint, block: OtlpHttpExporterConfigDsl.() -> Unit = {}) =
             createOtlpHttpClient(errorHandler, signal, values::get, block)
 
         assertEquals("$baseUrl/traces", create(OtlpEndpoint.Traces).signalEndpoint)
         assertEquals("$baseUrl/logs", create(OtlpEndpoint.Logs).signalEndpoint)
+        assertEquals("$baseUrl/metrics", create(OtlpEndpoint.Metrics).signalEndpoint)
         assertEquals(null, create(OtlpEndpoint.Traces) { endpoint = "$baseUrl/user" }.signalEndpoint)
         assertEquals("$baseUrl/user", create(OtlpEndpoint.Traces) { endpoint = "$baseUrl/user" }.baseUrl)
         val genericValues = values - "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"
