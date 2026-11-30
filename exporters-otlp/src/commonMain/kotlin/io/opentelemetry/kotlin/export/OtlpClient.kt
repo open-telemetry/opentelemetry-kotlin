@@ -25,6 +25,9 @@ import io.opentelemetry.kotlin.export.OtlpResponse.Unknown
 import io.opentelemetry.kotlin.logging.data.LogRecordData
 import io.opentelemetry.kotlin.logging.export.deserializeLogRecordPartialSuccess
 import io.opentelemetry.kotlin.logging.export.toProtobufByteArray
+import io.opentelemetry.kotlin.metrics.data.MetricData
+import io.opentelemetry.kotlin.metrics.export.deserializeMetricPartialSuccess
+import io.opentelemetry.kotlin.metrics.export.toProtobufByteArray
 import io.opentelemetry.kotlin.tracing.data.SpanData
 import io.opentelemetry.kotlin.tracing.export.deserializeTraceRecordPartialSuccess
 import io.opentelemetry.kotlin.tracing.export.toProtobufByteArray
@@ -56,6 +59,12 @@ internal class OtlpClient(
         OtlpEndpoint.Logs,
         telemetry::toProtobufByteArray,
         ByteArray::deserializeLogRecordPartialSuccess
+    )
+
+    suspend fun exportMetrics(telemetry: List<MetricData>): OtlpResponse = exportTelemetry(
+        OtlpEndpoint.Metrics,
+        telemetry::toProtobufByteArray,
+        ByteArray::deserializeMetricPartialSuccess
     )
 
     suspend fun exportTraces(telemetry: List<SpanData>): OtlpResponse = exportTelemetry(
@@ -92,12 +101,16 @@ internal class OtlpClient(
             "$baseUrl/${endpoint.path}"
         }
         // A hung provider would otherwise hold an export worker indefinitely.
-        val requestHeaders = withTimeoutOrNull(headersTimeoutMs) { headers() } ?: run {
-            sdkErrorHandler.reportUserCodeError(
-                IllegalStateException("headers() did not complete within $headersTimeoutMs ms"),
-                "OTLP headers provider timed out",
-            )
-            emptyMap()
+        val requestHeaders = if (headersTimeoutMs == 0L) {
+            headers()
+        } else {
+            withTimeoutOrNull(headersTimeoutMs) { headers() } ?: run {
+                sdkErrorHandler.reportUserCodeError(
+                    IllegalStateException("headers() did not complete within $headersTimeoutMs ms"),
+                    "OTLP headers provider timed out",
+                )
+                emptyMap()
+            }
         }
         val response = httpClient.post(url) {
             attributes.put(suppressInstrumentationAttribute, true)
