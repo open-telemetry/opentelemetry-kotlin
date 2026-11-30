@@ -13,17 +13,23 @@ import io.ktor.http.toHttpDate
 import io.ktor.util.date.GMTDate
 import io.ktor.util.toMap
 import io.ktor.utils.io.ByteReadChannel
+import io.opentelemetry.kotlin.InstrumentationScopeInfo
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.logging.data.FakeLogRecordData
 import io.opentelemetry.kotlin.logging.data.LogRecordData
 import io.opentelemetry.kotlin.logging.export.toProtobufByteArray
+import io.opentelemetry.kotlin.metrics.data.Data
+import io.opentelemetry.kotlin.metrics.data.GaugeData
+import io.opentelemetry.kotlin.metrics.data.LongPoint
 import io.opentelemetry.kotlin.metrics.data.MetricData
 import io.opentelemetry.kotlin.metrics.export.toProtobufByteArray
 import io.opentelemetry.kotlin.proto.collector.logs.v1.ExportLogsPartialSuccess
 import io.opentelemetry.kotlin.proto.collector.logs.v1.ExportLogsServiceResponse
 import io.opentelemetry.kotlin.proto.collector.metrics.v1.ExportMetricsPartialSuccess
+import io.opentelemetry.kotlin.proto.collector.metrics.v1.ExportMetricsServiceRequest
 import io.opentelemetry.kotlin.proto.collector.metrics.v1.ExportMetricsServiceResponse
+import io.opentelemetry.kotlin.resource.FakeResource
 import io.opentelemetry.kotlin.proto.collector.trace.v1.ExportTracePartialSuccess
 import io.opentelemetry.kotlin.proto.collector.trace.v1.ExportTraceServiceResponse
 import io.opentelemetry.kotlin.tracing.data.FakeSpanData
@@ -695,7 +701,32 @@ internal class OtlpClientTest {
 
     @Test
     fun testExportMetricsSuccess() = runTest {
-        val metrics = emptyList<MetricData>()
+        val resource = FakeResource(mapOf("service.name" to "test-service"))
+        val scope = object : InstrumentationScopeInfo {
+            override val name: String = "test-scope"
+            override val version: String? = "1.0.0"
+            override val schemaUrl: String? = null
+            override val attributes: Map<String, Any> = emptyMap()
+            override val droppedAttributesCount: Int = 0
+        }
+        val point = object : LongPoint {
+            override val startEpochNanos: Long = 100L
+            override val epochNanos: Long = 200L
+            override val attributes: Map<String, Any> = emptyMap()
+            override val value: Long = 42L
+        }
+        val gaugeData = object : GaugeData.LongGaugeData {
+            override val points: List<LongPoint> = listOf(point)
+        }
+        val metric = object : MetricData {
+            override val resource = resource
+            override val instrumentationScopeInfo = scope
+            override val name: String = "cpu.count"
+            override val description: String = "CPU count"
+            override val unit: String = "{cpu}"
+            override val data: Data<*> = gaugeData
+        }
+        val metrics = listOf(metric)
         val bytes = sendAndAssertTelemetry(
             HttpStatusCode.OK,
             OtlpResponse.Success,
@@ -705,6 +736,15 @@ internal class OtlpClientTest {
         }
         assertNotNull(bytes)
         assertContentEquals(metrics.toProtobufByteArray(), bytes)
+
+        val decoded = ExportMetricsServiceRequest.ADAPTER.decode(bytes)
+        val resourceMetrics = decoded.resource_metrics.single()
+        assertEquals("test-service", resourceMetrics.resource?.attributes?.single()?.value_?.string_value)
+        val scopeMetrics = resourceMetrics.scope_metrics.single()
+        assertEquals("test-scope", scopeMetrics.scope?.name)
+        val protoMetric = scopeMetrics.metrics.single()
+        assertEquals("cpu.count", protoMetric.name)
+        assertEquals(42L, protoMetric.gauge?.data_points?.single()?.as_int)
     }
 
     @Test
