@@ -18,8 +18,12 @@ import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.logging.data.FakeLogRecordData
 import io.opentelemetry.kotlin.logging.data.LogRecordData
 import io.opentelemetry.kotlin.logging.export.toProtobufByteArray
+import io.opentelemetry.kotlin.metrics.data.MetricData
+import io.opentelemetry.kotlin.metrics.export.toProtobufByteArray
 import io.opentelemetry.kotlin.proto.collector.logs.v1.ExportLogsPartialSuccess
 import io.opentelemetry.kotlin.proto.collector.logs.v1.ExportLogsServiceResponse
+import io.opentelemetry.kotlin.proto.collector.metrics.v1.ExportMetricsPartialSuccess
+import io.opentelemetry.kotlin.proto.collector.metrics.v1.ExportMetricsServiceResponse
 import io.opentelemetry.kotlin.proto.collector.trace.v1.ExportTracePartialSuccess
 import io.opentelemetry.kotlin.proto.collector.trace.v1.ExportTraceServiceResponse
 import io.opentelemetry.kotlin.tracing.data.FakeSpanData
@@ -395,12 +399,14 @@ internal class OtlpClientTest {
             "OTEL_EXPORTER_OTLP_ENDPOINT" to "$baseUrl/base",
             "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT" to "$baseUrl/traces",
             "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT" to "$baseUrl/logs",
+            "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT" to "$baseUrl/metrics",
         )
         fun create(signal: OtlpEndpoint, block: OtlpHttpExporterConfigDsl.() -> Unit = {}) =
             createOtlpHttpClient(errorHandler, signal, values::get, block)
 
         assertEquals("$baseUrl/traces", create(OtlpEndpoint.Traces).signalEndpoint)
         assertEquals("$baseUrl/logs", create(OtlpEndpoint.Logs).signalEndpoint)
+        assertEquals("$baseUrl/metrics", create(OtlpEndpoint.Metrics).signalEndpoint)
         assertEquals(null, create(OtlpEndpoint.Traces) { endpoint = "$baseUrl/user" }.signalEndpoint)
         assertEquals("$baseUrl/user", create(OtlpEndpoint.Traces) { endpoint = "$baseUrl/user" }.baseUrl)
         val genericValues = values - "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"
@@ -685,6 +691,38 @@ internal class OtlpClientTest {
             client.exportTraces(telemetry)
         } ?: return
         assertContentEquals(telemetry.toProtobufByteArray(), bytes)
+    }
+
+    @Test
+    fun testExportMetricsSuccess() = runTest {
+        val metrics = emptyList<MetricData>()
+        val bytes = sendAndAssertTelemetry(
+            HttpStatusCode.OK,
+            OtlpResponse.Success,
+            OtlpEndpoint.Metrics
+        ) {
+            client.exportMetrics(metrics)
+        }
+        assertNotNull(bytes)
+        assertContentEquals(metrics.toProtobufByteArray(), bytes)
+    }
+
+    @Test
+    fun testExportMetricsPartialSuccess() = runTest {
+        mockResponseBody = ExportMetricsServiceResponse.ADAPTER.encode(
+            ExportMetricsServiceResponse(
+                partial_success = ExportMetricsPartialSuccess(
+                    rejected_data_points = 3,
+                    error_message = "some metrics rejected"
+                )
+            )
+        )
+        mockResponseStatus = HttpStatusCode.OK
+        val response = client.exportMetrics(emptyList())
+        val partialSuccess = assertIs<OtlpResponse.PartialSuccess>(response)
+        assertEquals(200, partialSuccess.statusCode)
+        assertEquals(3L, partialSuccess.rejectedCount)
+        assertEquals("some metrics rejected", partialSuccess.errorMessage)
     }
 
     private suspend fun sendAndAssertTelemetry(
