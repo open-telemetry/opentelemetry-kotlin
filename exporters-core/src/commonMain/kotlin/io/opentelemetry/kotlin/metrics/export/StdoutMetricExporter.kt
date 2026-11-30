@@ -7,8 +7,11 @@ import io.opentelemetry.kotlin.export.MutableShutdownState
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.metrics.data.AggregationTemporality
 import io.opentelemetry.kotlin.metrics.data.DoublePoint
+import io.opentelemetry.kotlin.metrics.data.ExponentialHistogramData
+import io.opentelemetry.kotlin.metrics.data.ExponentialHistogramPoint
 import io.opentelemetry.kotlin.metrics.data.GaugeData
 import io.opentelemetry.kotlin.metrics.data.HistogramData
+import io.opentelemetry.kotlin.metrics.data.HistogramPoint
 import io.opentelemetry.kotlin.metrics.data.LongPoint
 import io.opentelemetry.kotlin.metrics.data.MetricData
 import io.opentelemetry.kotlin.metrics.data.PointData
@@ -25,7 +28,7 @@ import io.opentelemetry.kotlin.platformLog
 internal class StdoutMetricExporter(
     private val sdkErrorHandler: SdkErrorHandler,
     private val logger: (String) -> Unit = ::platformLog,
-    public val temporality: (InstrumentKind) -> AggregationTemporality = { AggregationTemporality.CUMULATIVE },
+    override val temporality: (InstrumentKind) -> AggregationTemporality = { AggregationTemporality.CUMULATIVE },
 ) : MetricExporter {
 
     private val shutdownState = MutableShutdownState()
@@ -71,7 +74,7 @@ internal class StdoutMetricExporter(
         }
 
         append("  Resource: ")
-        appendLine(metric.resource)
+        appendLine(metric.resource.attributes)
 
         append("  InstrumentationScope: ")
         appendLine(metric.instrumentationScopeInfo.name)
@@ -106,12 +109,49 @@ internal class StdoutMetricExporter(
                     append("    Point: ")
                     append("count=")
                     append(point.count)
-                    append(", sum=")
-                    append(point.sum)
+                    point.sum?.let { append(", sum=").append(it) }
+                    point.min?.let { append(", min=").append(it) }
+                    point.max?.let { append(", max=").append(it) }
+                    if (point.boundaries.isNotEmpty()) {
+                        append(", boundaries=")
+                        append(point.boundaries)
+                        append(", counts=")
+                        append(point.counts)
+                    }
                     if (point.attributes.isNotEmpty()) {
                         append(", attributes=")
                         append(point.attributes)
                     }
+                    append(", startEpochNanos=")
+                    append(point.startEpochNanos)
+                    append(", epochNanos=")
+                    append(point.epochNanos)
+                    appendLine()
+                }
+            }
+            is ExponentialHistogramData -> {
+                append("    Type: ExponentialHistogram (temporality=")
+                append(data.aggregationTemporality)
+                appendLine(")")
+                data.points.forEach { point ->
+                    append("    Point: ")
+                    append("count=")
+                    append(point.count)
+                    point.sum?.let { append(", sum=").append(it) }
+                    point.min?.let { append(", min=").append(it) }
+                    point.max?.let { append(", max=").append(it) }
+                    append(", scale=")
+                    append(point.scale)
+                    append(", zeroCount=")
+                    append(point.zeroCount)
+                    if (point.attributes.isNotEmpty()) {
+                        append(", attributes=")
+                        append(point.attributes)
+                    }
+                    append(", startEpochNanos=")
+                    append(point.startEpochNanos)
+                    append(", epochNanos=")
+                    append(point.epochNanos)
                     appendLine()
                 }
             }
@@ -136,9 +176,7 @@ internal class StdoutMetricExporter(
         if (point.attributes.isNotEmpty()) {
             append(", attributes=").append(point.attributes)
         }
-        if (point.startEpochNanos > 0) {
-            append(", startEpochNanos=").append(point.startEpochNanos)
-        }
+        append(", startEpochNanos=").append(point.startEpochNanos)
         append(", epochNanos=").append(point.epochNanos)
     }
 }
