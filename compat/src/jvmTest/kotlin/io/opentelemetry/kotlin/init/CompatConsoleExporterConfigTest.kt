@@ -104,11 +104,13 @@ internal class CompatConsoleExporterConfigTest {
         val provider = CompatTracerProviderConfig(clock, NoopSdkErrorHandler).apply {
             export { dslProcessor }
             applyResolvedProcessors(
-                listOf(SpanProcessorBehavior(
-                    simple = SimpleSpanProcessorBehavior(
-                        exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()),
+                listOf(
+                    SpanProcessorBehavior(
+                        simple = SimpleSpanProcessorBehavior(
+                            exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()),
+                        )
                     )
-                ))
+                )
             )
         }.build(clock, idGenerator, spanLimits = noSpanLimits)
         provider.getTracer("test").startSpan("dsl-span").end()
