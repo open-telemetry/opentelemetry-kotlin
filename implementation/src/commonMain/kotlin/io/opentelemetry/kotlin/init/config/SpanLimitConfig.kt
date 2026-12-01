@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.init.config
 
 import io.opentelemetry.kotlin.ThreadSafe
 import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_LIMIT
+import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT
 import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_VALUE_LENGTH_LIMIT
 import io.opentelemetry.kotlin.behavior.limitOrUnset
 import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
@@ -14,6 +15,7 @@ import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
 internal class SpanLimitConfig(
     attributeCountLimit: Int? = null,
     attributeValueLengthLimit: Int? = null,
+    attributeValueDepthLimit: Int? = null,
     linkCountLimit: Int? = null,
     eventCountLimit: Int? = null,
     attributeCountPerEventLimit: Int? = null,
@@ -26,6 +28,7 @@ internal class SpanLimitConfig(
     constructor(behavior: SpanLimitsBehavior) : this(
         attributeCountLimit = behavior.attributeCountLimit,
         attributeValueLengthLimit = behavior.attributeValueLengthLimit,
+        attributeValueDepthLimit = behavior.attributeValueDepthLimit,
         linkCountLimit = behavior.linkCountLimit,
         eventCountLimit = behavior.eventCountLimit,
         attributeCountPerEventLimit = behavior.attributeCountPerEventLimit,
@@ -41,6 +44,11 @@ internal class SpanLimitConfig(
      * Max attribute value length.
      */
     val attributeValueLengthLimit: Int = limitOrUnset(attributeValueLengthLimit) ?: DEFAULT_ATTRIBUTE_VALUE_LENGTH_LIMIT
+
+    /**
+     * Max attribute value nesting depth.
+     */
+    val attributeValueDepthLimit: Int = limitOrUnset(attributeValueDepthLimit) ?: DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT
 
     /**
      * Max link count.

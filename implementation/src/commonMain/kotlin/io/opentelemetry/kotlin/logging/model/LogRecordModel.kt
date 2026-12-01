@@ -5,6 +5,7 @@ import io.opentelemetry.kotlin.ReentrantReadWriteLock
 import io.opentelemetry.kotlin.attributes.AnyValue
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_LIMIT
+import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT
 import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_VALUE_LENGTH_LIMIT
 import io.opentelemetry.kotlin.behavior.AttributeLimitsBehavior
 import io.opentelemetry.kotlin.error.SdkErrorHandler
@@ -112,6 +113,8 @@ internal class LogRecordModel(
             attributeLimit = logRecordLimits.attributeCountLimit ?: DEFAULT_ATTRIBUTE_LIMIT,
             attributeValueLengthLimit = logRecordLimits.attributeValueLengthLimit
                 ?: DEFAULT_ATTRIBUTE_VALUE_LENGTH_LIMIT,
+            attributeValueDepthLimit = logRecordLimits.attributeValueDepthLimit
+                ?: DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT,
             attrs = mutableMapOf()
         )
     }

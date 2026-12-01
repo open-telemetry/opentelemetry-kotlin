@@ -16,9 +16,11 @@ class AttributeLimitsConfigDslImpl :
 
     override var attributeCountLimit: Int? = null
     override var attributeValueLengthLimit: Int? = null
+    override var attributeValueDepthLimit: Int? = null
 
     override fun toBehavior(): AttributeLimitsBehavior = AttributeLimitsBehavior(
         attributeCountLimit = limitOrUnset(attributeCountLimit),
         attributeValueLengthLimit = limitOrUnset(attributeValueLengthLimit),
+        attributeValueDepthLimit = limitOrUnset(attributeValueDepthLimit),
     )
 }

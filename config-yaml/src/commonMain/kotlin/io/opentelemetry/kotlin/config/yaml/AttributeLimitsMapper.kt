@@ -13,4 +13,5 @@ import io.opentelemetry.kotlin.config.schema.model.AttributeLimits
 fun AttributeLimits.toBehavior(): AttributeLimitsBehavior = AttributeLimitsBehavior(
     attributeCountLimit = limitOrUnset(attributeCountLimit),
     attributeValueLengthLimit = limitOrUnset(attributeValueLengthLimit),
+    attributeValueDepthLimit = limitOrUnset(attributeValueDepthLimit),
 )

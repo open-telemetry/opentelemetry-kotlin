@@ -9,9 +9,17 @@ internal class LogRecordLimitsMapperTest {
 
     @Test
     fun mapsEveryLimit() {
-        val limits = LogRecordLimits(attributeCountLimit = 64, attributeValueLengthLimit = 256)
+        val limits = LogRecordLimits(
+            attributeCountLimit = 64,
+            attributeValueLengthLimit = 256,
+            attributeValueDepthLimit = 12,
+        )
         assertEquals(
-            LogRecordLimitsBehavior(attributeCountLimit = 64, attributeValueLengthLimit = 256),
+            LogRecordLimitsBehavior(
+                attributeCountLimit = 64,
+                attributeValueLengthLimit = 256,
+                attributeValueDepthLimit = 12,
+            ),
             limits.toBehavior(),
         )
     }
@@ -23,8 +31,9 @@ internal class LogRecordLimitsMapperTest {
 
     @Test
     fun preservesALimitOfZero() {
-        val behavior = LogRecordLimits(attributeCountLimit = 0).toBehavior()
+        val behavior = LogRecordLimits(attributeCountLimit = 0, attributeValueDepthLimit = 0).toBehavior()
         assertEquals(0, behavior.attributeCountLimit)
+        assertEquals(0, behavior.attributeValueDepthLimit)
     }
 
     @Test
@@ -35,6 +44,7 @@ internal class LogRecordLimitsMapperTest {
             val behavior = LogRecordLimits(
                 attributeCountLimit = value,
                 attributeValueLengthLimit = value,
+                attributeValueDepthLimit = value,
             ).toBehavior()
             assertEquals(LogRecordLimitsBehavior(), behavior, "<$value> should not configure a limit")
         }

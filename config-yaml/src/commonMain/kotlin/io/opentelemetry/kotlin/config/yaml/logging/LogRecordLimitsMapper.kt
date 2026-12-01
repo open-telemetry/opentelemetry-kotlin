@@ -13,4 +13,5 @@ import io.opentelemetry.kotlin.config.schema.model.LogRecordLimits
 fun LogRecordLimits.toBehavior(): LogRecordLimitsBehavior = LogRecordLimitsBehavior(
     attributeCountLimit = limitOrUnset(attributeCountLimit),
     attributeValueLengthLimit = limitOrUnset(attributeValueLengthLimit),
+    attributeValueDepthLimit = limitOrUnset(attributeValueDepthLimit),
 )
