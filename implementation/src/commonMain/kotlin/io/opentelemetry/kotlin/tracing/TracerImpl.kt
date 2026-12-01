@@ -141,8 +141,8 @@ internal class TracerImpl(
             )
             collector?.let { spanModel.copyAttributes(it.attributes) }
             spanModel.copyAttributes(userCode { result.attributes.typedAttributesOrConvert() })
-            sdkErrorHandler.guard {
-                processors.forEach { processor ->
+            processors.forEach { processor ->
+                sdkErrorHandler.guard {
                     processor.takeIf(SpanProcessor::isStartRequired)
                         ?.onStart(ReadWriteSpanImpl(spanModel), ctx)
                 }
