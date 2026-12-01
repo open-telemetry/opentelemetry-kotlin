@@ -122,7 +122,7 @@ internal class SpanModelTest {
 
     private fun createSpan(
         vararg processors: SpanProcessor,
-    ) : SpanModel {
+    ): SpanModel {
         return SpanModel(
             FakeClock(),
             processors.toList(),
@@ -157,7 +157,7 @@ internal class SpanModelTest {
 
         override fun isEndRequired(): Boolean = onEndRequired()
 
-        override fun onStart(span: ReadWriteSpan, parentContext: Context) = run {  }
+        override fun onStart(span: ReadWriteSpan, parentContext: Context) = run { }
 
         override fun onEnding(span: ReadWriteSpan) = endingCallback(span)
 
