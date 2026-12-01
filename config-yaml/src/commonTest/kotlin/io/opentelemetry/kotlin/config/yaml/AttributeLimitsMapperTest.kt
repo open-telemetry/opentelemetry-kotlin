@@ -9,9 +9,17 @@ internal class AttributeLimitsMapperTest {
 
     @Test
     fun mapsEveryLimit() {
-        val limits = AttributeLimits(attributeCountLimit = 64, attributeValueLengthLimit = 256)
+        val limits = AttributeLimits(
+            attributeCountLimit = 64,
+            attributeValueLengthLimit = 256,
+            attributeValueDepthLimit = 12,
+        )
         assertEquals(
-            AttributeLimitsBehavior(attributeCountLimit = 64, attributeValueLengthLimit = 256),
+            AttributeLimitsBehavior(
+                attributeCountLimit = 64,
+                attributeValueLengthLimit = 256,
+                attributeValueDepthLimit = 12,
+            ),
             limits.toBehavior(),
         )
     }
@@ -23,8 +31,9 @@ internal class AttributeLimitsMapperTest {
 
     @Test
     fun preservesALimitOfZero() {
-        val behavior = AttributeLimits(attributeCountLimit = 0).toBehavior()
+        val behavior = AttributeLimits(attributeCountLimit = 0, attributeValueDepthLimit = 0).toBehavior()
         assertEquals(0, behavior.attributeCountLimit)
+        assertEquals(0, behavior.attributeValueDepthLimit)
     }
 
     @Test
@@ -34,6 +43,7 @@ internal class AttributeLimitsMapperTest {
             val behavior = AttributeLimits(
                 attributeCountLimit = value,
                 attributeValueLengthLimit = value,
+                attributeValueDepthLimit = value,
             ).toBehavior()
             assertEquals(AttributeLimitsBehavior(), behavior, "<$value> should not configure a limit")
         }

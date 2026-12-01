@@ -13,6 +13,7 @@ import io.opentelemetry.kotlin.config.schema.model.SpanLimits
 fun SpanLimits.toBehavior(): SpanLimitsBehavior = SpanLimitsBehavior(
     attributeCountLimit = limitOrUnset(attributeCountLimit),
     attributeValueLengthLimit = limitOrUnset(attributeValueLengthLimit),
+    attributeValueDepthLimit = limitOrUnset(attributeValueDepthLimit),
     linkCountLimit = limitOrUnset(linkCountLimit),
     eventCountLimit = limitOrUnset(eventCountLimit),
     attributeCountPerEventLimit = limitOrUnset(eventAttributeCountLimit),

@@ -260,6 +260,7 @@ internal class SpanModel(
                 timestamp = eventTimestamp,
                 attributeLimit = spanLimitConfig.attributeCountPerEventLimit,
                 attributeValueLengthLimit = spanLimitConfig.attributeValueLengthLimit,
+                attributeValueDepthLimit = spanLimitConfig.attributeValueDepthLimit,
             )
             if (attributes != null) {
                 sdkErrorHandler.guard("Span event attributes failed") { attributes(event) }
@@ -327,6 +328,7 @@ internal class SpanModel(
         AttributesModel(
             attributeLimit = spanLimitConfig.attributeCountLimit,
             attributeValueLengthLimit = spanLimitConfig.attributeValueLengthLimit,
+            attributeValueDepthLimit = spanLimitConfig.attributeValueDepthLimit,
             attrs = mutableMapOf()
         )
     }
