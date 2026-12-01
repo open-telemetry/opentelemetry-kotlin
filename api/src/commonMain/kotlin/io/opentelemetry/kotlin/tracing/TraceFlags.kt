@@ -15,12 +15,10 @@ public interface TraceFlags {
     /**
      * True if the trace is sampled.
      */
-    @ThreadSafe
     public val isSampled: Boolean
 
     /**
      * True if the trace is random.
      */
-    @ThreadSafe
     public val isRandom: Boolean
 }

@@ -22,7 +22,6 @@ public interface Meter {
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#gauge-creation
      */
-    @ThreadSafe
     public fun createLongGauge(
         name: String,
         unit: String? = null,
@@ -34,7 +33,6 @@ public interface Meter {
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#gauge-creation
      */
-    @ThreadSafe
     public fun createDoubleGauge(
         name: String,
         unit: String? = null,
@@ -50,7 +48,6 @@ public interface Meter {
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#updowncounter-creation
      */
-    @ThreadSafe
     public fun createDoubleUpDownCounter(
         name: String,
         unit: String? = null,
@@ -66,7 +63,6 @@ public interface Meter {
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#updowncounter-creation
      */
-    @ThreadSafe
     public fun createLongUpDownCounter(
         name: String,
         unit: String? = null,
@@ -84,7 +80,6 @@ public interface Meter {
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#asynchronous-counter-creation
      */
-    @ThreadSafe
     public fun createObservableDoubleCounter(
         name: String,
         unit: String? = null,
@@ -103,7 +98,6 @@ public interface Meter {
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#asynchronous-counter-creation
      */
-    @ThreadSafe
     public fun createObservableLongCounter(
         name: String,
         unit: String? = null,
@@ -122,7 +116,6 @@ public interface Meter {
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#asynchronous-updowncounter-creation
      */
-    @ThreadSafe
     public fun createObservableLongUpDownCounter(
         name: String,
         unit: String? = null,
@@ -141,7 +134,6 @@ public interface Meter {
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#asynchronous-updowncounter-creation
      */
-    @ThreadSafe
     public fun createObservableDoubleUpDownCounter(
         name: String,
         unit: String? = null,
@@ -159,7 +151,6 @@ public interface Meter {
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#asynchronous-gauge-creation
      */
-    @ThreadSafe
     public fun createObservableLongGauge(
         name: String,
         unit: String? = null,
@@ -177,7 +168,6 @@ public interface Meter {
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#asynchronous-gauge-creation
      */
-    @ThreadSafe
     public fun createObservableDoubleGauge(
         name: String,
         unit: String? = null,
@@ -195,7 +185,6 @@ public interface Meter {
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#multiple-instrument-callbacks
      */
-    @ThreadSafe
     public fun batchCallback(
         measurement: ObservableMeasurement,
         vararg additionalMeasurements: ObservableMeasurement,
