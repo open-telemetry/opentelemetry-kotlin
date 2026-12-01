@@ -102,7 +102,7 @@ internal class CompatTracerProviderConfig(
         val simple = behavior?.simple
         val batch = behavior?.batch
         val console = batch?.exporter?.console ?: simple?.exporter?.console
-        if (console == null) {
+        if (processors.isNotEmpty() || console == null) {
             return
         }
         val exporter = LoggingSpanExporter.create()
