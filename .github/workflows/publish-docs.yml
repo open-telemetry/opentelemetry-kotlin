@@ -1,9 +1,14 @@
 name: Publish API docs
 
+# Started by release.yml once a release is created, or by hand for a given tag. It runs on
+# main, so the github-pages environment's branch rule allows the deployment.
 on:
-  push:
-    branches: [ main ]
   workflow_dispatch:
+    inputs:
+      ref:
+        description: Release tag to build the docs from, for example v0.5.0
+        required: true
+        type: string
 
 permissions: {}
 
@@ -19,9 +24,10 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Checkout Branch
+      - name: Checkout Release Tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
 
       - name: Setup Java

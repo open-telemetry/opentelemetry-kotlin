@@ -18,6 +18,7 @@ jobs:
       ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.ORG_GRADLE_PROJECT_SIGNINGINMEMORYKEYPASSWORD }}
     permissions:
       contents: write # for creating the release
+      actions: write # for starting publish-docs.yml
     name: "release"
     runs-on: ubuntu-latest
     steps:
@@ -96,3 +97,8 @@ jobs:
                             --title "Version $VERSION" \
                             --notes-file /tmp/release-notes.txt \
                             v$VERSION
+
+      - name: Publish the API docs for this release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run publish-docs.yml --repo "$GITHUB_REPOSITORY" --ref main -f ref="v$VERSION"
