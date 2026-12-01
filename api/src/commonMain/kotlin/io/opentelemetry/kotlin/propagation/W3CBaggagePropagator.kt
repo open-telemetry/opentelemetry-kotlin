@@ -53,31 +53,44 @@ internal object W3CBaggagePropagator : TextMapPropagator {
         var usedBytes = 0
         var memberCount = 0
         for ((name, entry) in entries) {
-            if (memberCount >= MAX_MEMBERS) {
-                break
-            }
-            val piece = encodeIfValid(name, entry) ?: continue
-            val separatorBytes = if (builder.isEmpty()) 0 else 1
-            val pieceByteLength = piece.utf8ByteLength()
-            if (usedBytes + separatorBytes + pieceByteLength > MAX_HEADER_BYTES) {
-                continue
+            val piece = encodeCandidate(name, entry, memberCount, usedBytes) ?: continue
+            val separatorBytes = if (builder.isEmpty()) {
+                0
+            } else {
+                1
             }
             if (separatorBytes == 1) {
                 builder.append(ENTRY_DELIMITER)
             }
             builder.append(piece)
-            usedBytes += separatorBytes + pieceByteLength
+            usedBytes += separatorBytes + piece.utf8ByteLength()
             memberCount++
         }
         return builder.takeIf(StringBuilder::isNotEmpty)?.toString()
     }
 
-    private fun encodeIfValid(name: String, entry: BaggageEntry): String? =
-        if (isValidBaggageKey(name)) {
-            encodeEntry(name, entry.value, entry.metadata.value)
-        } else {
-            null
+    /**
+     * Returns the encoded entry, or `null` when the member limit is reached, the key is
+     * invalid, or the entry would exceed [MAX_HEADER_BYTES]. Checking [usedBytes] here keeps
+     * oversized entries from consuming a member slot, matching the previous loop's skips.
+     */
+    private fun encodeCandidate(
+        name: String,
+        entry: BaggageEntry,
+        memberCount: Int,
+        usedBytes: Int,
+    ): String? {
+        if (memberCount >= MAX_MEMBERS || !isValidBaggageKey(name)) {
+            return null
         }
+        val piece = encodeEntry(name, entry.value, entry.metadata.value)
+        val separatorBytes = if (usedBytes == 0) {
+            0
+        } else {
+            1
+        }
+        return piece.takeIf { usedBytes + separatorBytes + it.utf8ByteLength() <= MAX_HEADER_BYTES }
+    }
 
     private fun encodeEntry(key: String, value: String, metadata: String): String {
         val sb = StringBuilder()
@@ -93,10 +106,7 @@ internal object W3CBaggagePropagator : TextMapPropagator {
         val baggage = createBaggage {
             var memberCount = 0
             for (rawElement in header.split(ENTRY_DELIMITER)) {
-                if (memberCount >= MAX_MEMBERS) {
-                    break
-                }
-                val parsed = parseElementIfFits(rawElement, budget) ?: continue
+                val parsed = parseElementIfFits(rawElement, budget, memberCount) ?: continue
                 put(parsed.key, parsed.value, parsed.metadata)
                 memberCount++
             }
@@ -110,7 +120,14 @@ internal object W3CBaggagePropagator : TextMapPropagator {
      * An oversized element permanently exhausts [budget] so later, smaller elements are skipped too
      * -- matching how a real client would stop appending once the header is full.
      */
-    private fun parseElementIfFits(rawElement: String, budget: HeaderBudget): ParsedEntry? {
+    private fun parseElementIfFits(
+        rawElement: String,
+        budget: HeaderBudget,
+        memberCount: Int,
+    ): ParsedEntry? {
+        if (memberCount >= MAX_MEMBERS) {
+            return null
+        }
         val element = rawElement.trim(SPACE, HTAB)
         if (element.isEmpty()) {
             return null
