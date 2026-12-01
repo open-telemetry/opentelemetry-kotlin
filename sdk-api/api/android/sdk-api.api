@@ -344,6 +344,7 @@ public abstract interface class io/opentelemetry/kotlin/metrics/data/SumData$Lon
 
 public abstract interface class io/opentelemetry/kotlin/metrics/export/MetricExporter : io/opentelemetry/kotlin/export/TelemetryCloseable {
 	public abstract fun export (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getTemporality ()Lkotlin/jvm/functions/Function1;
 }
 
 public final class io/opentelemetry/kotlin/metrics/instrument/InstrumentKind : java/lang/Enum {

@@ -123,6 +123,19 @@ internal class StdoutMetricExporterTest {
         assertEquals(1, errorHandler.userCodeErrors.size)
     }
 
+    @Test
+    fun testTemporalitySelectorErrorFallsBackToCumulative() {
+        val errorHandler = FakeSdkErrorHandler()
+        val exporter = FakeExportConfig(sdkErrorHandler = errorHandler).stdoutMetricExporter(
+            logger = {},
+            temporality = { error("boom") },
+        )
+
+        val result = exporter.temporality(InstrumentKind.HISTOGRAM)
+        assertEquals(AggregationTemporality.CUMULATIVE, result)
+        assertEquals(1, errorHandler.userCodeErrors.size)
+    }
+
     private data class FakeMetric(
         override val name: String,
         override val description: String? = null,

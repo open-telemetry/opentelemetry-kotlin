@@ -28,10 +28,19 @@ import io.opentelemetry.kotlin.platformLog
 internal class StdoutMetricExporter(
     private val sdkErrorHandler: SdkErrorHandler,
     private val logger: (String) -> Unit = ::platformLog,
-    override val temporality: (InstrumentKind) -> AggregationTemporality = { AggregationTemporality.CUMULATIVE },
+    private val temporalitySelector: (InstrumentKind) -> AggregationTemporality = { AggregationTemporality.CUMULATIVE },
 ) : MetricExporter {
 
     private val shutdownState = MutableShutdownState()
+
+    override val temporality: (InstrumentKind) -> AggregationTemporality = { kind ->
+        sdkErrorHandler.guardOrDefault(
+            AggregationTemporality.CUMULATIVE,
+            "Failed to determine aggregation temporality",
+        ) {
+            temporalitySelector(kind)
+        }
+    }
 
     override suspend fun export(telemetry: List<MetricData>): OperationResultCode =
         shutdownState.ifActive {
@@ -144,6 +153,22 @@ internal class StdoutMetricExporter(
                     append(point.scale)
                     append(", zeroCount=")
                     append(point.zeroCount)
+                    append(", zeroThreshold=")
+                    append(point.zeroThreshold)
+                    if (point.positiveBuckets.bucketCounts.isNotEmpty()) {
+                        append(", positiveBuckets=(offset=")
+                        append(point.positiveBuckets.offset)
+                        append(", counts=")
+                        append(point.positiveBuckets.bucketCounts)
+                        append(")")
+                    }
+                    if (point.negativeBuckets.bucketCounts.isNotEmpty()) {
+                        append(", negativeBuckets=(offset=")
+                        append(point.negativeBuckets.offset)
+                        append(", counts=")
+                        append(point.negativeBuckets.bucketCounts)
+                        append(")")
+                    }
                     if (point.attributes.isNotEmpty()) {
                         append(", attributes=")
                         append(point.attributes)

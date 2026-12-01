@@ -342,6 +342,8 @@ abstract interface io.opentelemetry.kotlin.metrics.data/MetricData { // io.opent
 }
 
 abstract interface io.opentelemetry.kotlin.metrics.export/MetricExporter : io.opentelemetry.kotlin.export/TelemetryCloseable { // io.opentelemetry.kotlin.metrics.export/MetricExporter|null[0]
+    abstract val temporality // io.opentelemetry.kotlin.metrics.export/MetricExporter.temporality|{}temporality[0]
+        abstract fun <get-temporality>(): kotlin/Function1<io.opentelemetry.kotlin.metrics.instrument/InstrumentKind, io.opentelemetry.kotlin.metrics.data/AggregationTemporality> // io.opentelemetry.kotlin.metrics.export/MetricExporter.temporality.<get-temporality>|<get-temporality>(){}[0]
     abstract suspend fun export(kotlin.collections/List<io.opentelemetry.kotlin.metrics.data/MetricData>): io.opentelemetry.kotlin.export/OperationResultCode // io.opentelemetry.kotlin.metrics.export/MetricExporter.export|export(kotlin.collections.List<io.opentelemetry.kotlin.metrics.data.MetricData>){}[0]
 }
 
