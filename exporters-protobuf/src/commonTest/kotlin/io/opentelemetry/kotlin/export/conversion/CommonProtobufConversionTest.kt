@@ -23,6 +23,18 @@ class CommonProtobufConversionTest {
         assertEquals(0, protobuf.attributes.size)
         assertEquals("name", protobuf.name)
         assertEquals("", protobuf.version)
+        assertEquals(0, protobuf.dropped_attributes_count)
+    }
+
+    @Test
+    fun testInstrumentationScopeDroppedAttributesCountConversion() {
+        val obj = FakeInstrumentationScopeInfo(
+            attributes = mapOf("foo" to "bar"),
+            droppedAttributesCount = 2,
+        )
+        val protobuf = obj.toProtobuf()
+        assertEquals(1, protobuf.attributes.size)
+        assertEquals(2, protobuf.dropped_attributes_count)
     }
 
     @Test
@@ -75,6 +87,17 @@ class CommonProtobufConversionTest {
         assertEquals("1.0.0", scope.version)
         assertEquals("https://schema.url", scope.schemaUrl)
         assertEquals(0, scope.attributes.size)
+        assertEquals(0, scope.droppedAttributesCount)
+    }
+
+    @Test
+    fun testInstrumentationScopeDeserialization_droppedAttributesCount() {
+        val proto = InstrumentationScope(
+            name = "test-scope",
+            dropped_attributes_count = 3,
+        )
+        val scope = proto.toInstrumentationScopeInfo(null)
+        assertEquals(3, scope.droppedAttributesCount)
     }
 
     @Test
@@ -170,7 +193,7 @@ class CommonProtobufConversionTest {
 
     @Test
     fun testDeserializedSpanContext_valid() {
-        val context = DeserializedSpanContext(
+        val context = deserializedSpanContext(
             traceIdBytes = "12345678901234567890123456789012".hexToByteArray(),
             spanIdBytes = "1234567890123456".hexToByteArray(),
             flags = 1
@@ -184,7 +207,7 @@ class CommonProtobufConversionTest {
 
     @Test
     fun testDeserializedSpanContext_invalid() {
-        val context = DeserializedSpanContext(
+        val context = deserializedSpanContext(
             traceIdBytes = "00000000000000000000000000000000".hexToByteArray(),
             spanIdBytes = "0000000000000000".hexToByteArray()
         )
@@ -193,7 +216,7 @@ class CommonProtobufConversionTest {
 
     @Test
     fun testDeserializedSpanContext_remote() {
-        val context = DeserializedSpanContext(
+        val context = deserializedSpanContext(
             traceIdBytes = "12345678901234567890123456789012".hexToByteArray(),
             spanIdBytes = "1234567890123456".hexToByteArray(),
             flags = 1,
@@ -205,7 +228,7 @@ class CommonProtobufConversionTest {
 
     @Test
     fun testDeserializedSpanContext_withTraceState() {
-        val context = DeserializedSpanContext(
+        val context = deserializedSpanContext(
             traceIdBytes = "12345678901234567890123456789012".hexToByteArray(),
             spanIdBytes = "1234567890123456".hexToByteArray(),
             traceStateString = "key1=value1,key2=value2"
@@ -217,7 +240,7 @@ class CommonProtobufConversionTest {
 
     @Test
     fun testDeserializedSpanContext_emptyTraceState() {
-        val context = DeserializedSpanContext(
+        val context = deserializedSpanContext(
             traceIdBytes = "12345678901234567890123456789012".hexToByteArray(),
             spanIdBytes = "1234567890123456".hexToByteArray(),
             traceStateString = ""
@@ -227,7 +250,7 @@ class CommonProtobufConversionTest {
 
     @Test
     fun testDeserializedSpanContext_malformedTraceState() {
-        val context = DeserializedSpanContext(
+        val context = deserializedSpanContext(
             traceIdBytes = "12345678901234567890123456789012".hexToByteArray(),
             spanIdBytes = "1234567890123456".hexToByteArray(),
             traceStateString = "foo=bar,nokey,baz=qux"
@@ -237,7 +260,7 @@ class CommonProtobufConversionTest {
 
     @Test
     fun testDeserializedSpanContext_traceStateWithTrailingSeparator() {
-        val context = DeserializedSpanContext(
+        val context = deserializedSpanContext(
             traceIdBytes = "12345678901234567890123456789012".hexToByteArray(),
             spanIdBytes = "1234567890123456".hexToByteArray(),
             traceStateString = "foo=bar,"
@@ -247,7 +270,7 @@ class CommonProtobufConversionTest {
 
     @Test
     fun testDeserializedSpanContext_traceStateOfOnlySeparators() {
-        val context = DeserializedSpanContext(
+        val context = deserializedSpanContext(
             traceIdBytes = "12345678901234567890123456789012".hexToByteArray(),
             spanIdBytes = "1234567890123456".hexToByteArray(),
             traceStateString = ",,,"
@@ -257,7 +280,7 @@ class CommonProtobufConversionTest {
 
     @Test
     fun testDeserializedTraceFlags_sampled() {
-        val context = DeserializedSpanContext(
+        val context = deserializedSpanContext(
             traceIdBytes = "12345678901234567890123456789012".hexToByteArray(),
             spanIdBytes = "1234567890123456".hexToByteArray(),
             flags = 0x01
@@ -268,7 +291,7 @@ class CommonProtobufConversionTest {
 
     @Test
     fun testDeserializedTraceFlags_random() {
-        val context = DeserializedSpanContext(
+        val context = deserializedSpanContext(
             traceIdBytes = "12345678901234567890123456789012".hexToByteArray(),
             spanIdBytes = "1234567890123456".hexToByteArray(),
             flags = 0x02
@@ -279,7 +302,7 @@ class CommonProtobufConversionTest {
 
     @Test
     fun testDeserializedTraceFlags_sampledAndRandom() {
-        val context = DeserializedSpanContext(
+        val context = deserializedSpanContext(
             traceIdBytes = "12345678901234567890123456789012".hexToByteArray(),
             spanIdBytes = "1234567890123456".hexToByteArray(),
             flags = 0x03
@@ -364,7 +387,7 @@ class CommonProtobufConversionTest {
 
     @Test
     fun testTraceStateToW3CString() {
-        val context = DeserializedSpanContext(
+        val context = deserializedSpanContext(
             traceIdBytes = "12345678901234567890123456789012".hexToByteArray(),
             spanIdBytes = "1234567890123456".hexToByteArray(),
             traceStateString = "foo=bar,baz=qux"
@@ -381,7 +404,7 @@ class CommonProtobufConversionTest {
         return proto.toResource()
     }
 
-    private fun deserializedTraceState(header: String): TraceState = DeserializedSpanContext(
+    private fun deserializedTraceState(header: String): TraceState = deserializedSpanContext(
         traceIdBytes = "12345678901234567890123456789012".hexToByteArray(),
         spanIdBytes = "1234567890123456".hexToByteArray(),
         traceStateString = header,

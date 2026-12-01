@@ -52,14 +52,15 @@ internal class SamplerConfigImpl(
     )
 
     override fun composite(block: SamplerConfigDsl.() -> ComposableSampler): Sampler =
-        CompositeSampler(block())
+        CompositeSampler(block(), sdkErrorHandler)
 
     override fun composableAlwaysOn(): ComposableSampler = ComposableAlwaysOnSampler
 
     override fun composableAlwaysOff(): ComposableSampler = ComposableAlwaysOffSampler
 
+    // As with probability(), a ratio below 2^-56 rounds to "never sample" instead of failing validation.
     override fun composableProbability(ratio: Double): ComposableSampler =
-        if (ratio == 0.0) {
+        if (ratio >= 0.0 && ratio < MIN_SAMPLING_RATIO) {
             ComposableAlwaysOffSampler
         } else {
             ComposableProbabilitySampler(ratio)
@@ -74,5 +75,5 @@ internal class SamplerConfigImpl(
     ): ComposableSampler = ComposableAnnotatingSampler(delegate, attributes)
 
     override fun composableRuleBased(block: ComposableRuleBasedConfigDsl.() -> Unit): ComposableSampler =
-        ComposableRuleBasedConfigImpl(this).apply(block).buildSampler()
+        ComposableRuleBasedConfigImpl(this, sdkErrorHandler).apply(block).buildSampler()
 }

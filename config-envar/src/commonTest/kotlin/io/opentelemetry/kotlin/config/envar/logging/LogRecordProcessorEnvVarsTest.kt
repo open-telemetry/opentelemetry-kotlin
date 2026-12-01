@@ -1,7 +1,8 @@
 package io.opentelemetry.kotlin.config.envar.logging
 
-import io.opentelemetry.kotlin.behavior.BatchLogRecordProcessorBehavior
-import io.opentelemetry.kotlin.behavior.LogRecordProcessorBehavior
+import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
+import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
+import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
 import io.opentelemetry.kotlin.config.envar.reader.reportingEnvVarReader
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -21,7 +22,8 @@ internal class LogRecordProcessorEnvVarsTest {
                     scheduleDelay = 1,
                     exportTimeout = 2,
                     maxQueueSize = 3,
-                    maxExportBatchSize = 4,
+                    requestedQueueSize = 4,
+                    exporter = LogRecordExporterBehavior()
                 )
             ),
             toBehavior(configs::get),

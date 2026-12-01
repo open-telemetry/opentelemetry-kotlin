@@ -1,30 +1,27 @@
 package io.opentelemetry.kotlin.context
 
-import io.opentelemetry.kotlin.factory.ContextFactoryImpl
 import io.opentelemetry.kotlin.tracing.FakeSpan
 import kotlin.test.Test
 import kotlin.test.assertSame
 
 internal class SpanStorageTest {
 
-    private val contextFactory = ContextFactoryImpl()
-
     @Test
     fun testSpanStorage() {
         val span = FakeSpan()
-        val root = contextFactory.root()
+        val root = rootContext()
         val newCtx = root.storeSpan(span)
-        assertSame(span, newCtx.extractSpan())
+        assertSame(span, newCtx.span)
     }
 
     @Test
     fun testStoringMultipleSpans() {
         val span = FakeSpan("a")
         val otherSpan = FakeSpan("b")
-        val root = contextFactory.root()
+        val root = rootContext()
         val newCtx = root.storeSpan(span)
 
         val finalCtx = newCtx.storeSpan(otherSpan)
-        assertSame(otherSpan, finalCtx.extractSpan())
+        assertSame(otherSpan, finalCtx.span)
     }
 }

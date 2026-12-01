@@ -3,6 +3,8 @@ package io.opentelemetry.kotlin.tracing.sampling
 import io.opentelemetry.kotlin.attributes.AttributeContainer
 import io.opentelemetry.kotlin.attributes.EmptyAttributeContainer
 import io.opentelemetry.kotlin.context.Context
+import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.tracing.SpanKind
 import io.opentelemetry.kotlin.tracing.model.SpanLink
 import kotlin.random.Random
@@ -15,6 +17,7 @@ import kotlin.random.Random
  */
 internal class CompositeSampler(
     private val delegate: ComposableSampler,
+    private val sdkErrorHandler: SdkErrorHandler,
     private val random: Random = Random.Default,
 ) : Sampler {
 
@@ -26,7 +29,7 @@ internal class CompositeSampler(
         attributes: AttributeContainer,
         links: List<SpanLink>
     ): SamplingResult {
-        val traceState = context.extractSpan().spanContext.traceState
+        val traceState = context.span.spanContext.traceState
         val otelTraceState = OtelTraceState.parse(traceState.get(KnownTraceState.OT))
 
         val intent = delegate.getSamplingIntent(context, name, spanKind, attributes, links)
@@ -50,24 +53,31 @@ internal class CompositeSampler(
             SamplingResult.Decision.DROP
         }
 
-        val derivedOtelTraceState = intent.traceStateProvider
-            ?.invoke(traceState, decision)
-            ?.get(KnownTraceState.OT)
-            ?.let(OtelTraceState::parse)
-            ?: otelTraceState
+        // Start from the TraceState the provider returns. ComposableSamplers must not modify `ot`,
+        // so `ot` is always derived from the incoming value and written on top.
+        val providedTraceState = intent.traceStateProvider?.let { provider ->
+            sdkErrorHandler.guardOrDefault(traceState, "Sampling intent traceStateProvider failed") {
+                provider(traceState, decision)
+            }
+        } ?: traceState
         if (sampled && adjustableThreshold) {
-            intentThreshold?.let(derivedOtelTraceState::setThreshold)
+            intentThreshold?.let(otelTraceState::setThreshold)
         } else {
-            derivedOtelTraceState.eraseThreshold()
+            otelTraceState.eraseThreshold()
         }
 
-        val derivedTraceState = if (derivedOtelTraceState.encode().isEmpty()) {
-            traceState.remove(KnownTraceState.OT)
+        val encodedOt = otelTraceState.encode()
+        val derivedTraceState = if (encodedOt.isEmpty()) {
+            providedTraceState.remove(KnownTraceState.OT)
         } else {
-            traceState.put(KnownTraceState.OT, derivedOtelTraceState.encode())
+            providedTraceState.put(KnownTraceState.OT, encodedOt)
         }
         val attr = if (sampled) {
-            intent.attributesProvider?.invoke() ?: EmptyAttributeContainer
+            intent.attributesProvider?.let { provider ->
+                sdkErrorHandler.guardOrDefault(EmptyAttributeContainer, "Sampling intent attributesProvider failed") {
+                    provider()
+                }
+            } ?: EmptyAttributeContainer
         } else {
             EmptyAttributeContainer
         }

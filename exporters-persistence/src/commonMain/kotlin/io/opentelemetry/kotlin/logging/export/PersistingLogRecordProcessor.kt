@@ -17,7 +17,7 @@ import io.opentelemetry.kotlin.export.TelemetryRepositoryImpl
 import io.opentelemetry.kotlin.export.TimeoutTelemetryCloseable
 import io.opentelemetry.kotlin.export.runWithTimeout
 import io.opentelemetry.kotlin.export.telemetryExceptionHandler
-import io.opentelemetry.kotlin.init.LogExportConfigDsl
+import io.opentelemetry.kotlin.init.ExportConfigDsl
 import io.opentelemetry.kotlin.ioDispatcher
 import io.opentelemetry.kotlin.logging.SeverityNumber
 import io.opentelemetry.kotlin.logging.data.LogRecordData
@@ -30,6 +30,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Creates a processor that persists telemetry before exporting it. This effectively glues
@@ -46,7 +47,7 @@ internal class PersistingLogRecordProcessor(
     processor: LogRecordProcessor,
     private val exporter: LogRecordExporter,
     fileSystem: TelemetryFileSystem,
-    dsl: LogExportConfigDsl,
+    dsl: ExportConfigDsl,
     config: PersistedTelemetryConfig,
     serializer: (List<LogRecordData>) -> ByteArray,
     deserializer: (ByteArray) -> List<LogRecordData>,
@@ -70,11 +71,11 @@ internal class PersistingLogRecordProcessor(
 
     private val storingExporter = PersistingLogRecordExporter(exporter, repository)
 
-    private val batchingProcessor = dsl.batchLogRecordProcessor(
+    private val batchingProcessor = dsl.batchLogRecordProcessorWithDispatcher(
         storingExporter,
         maxQueueSize,
-        scheduleDelayMs,
-        exportTimeoutMs,
+        scheduleDelayMs.milliseconds,
+        exportTimeoutMs.milliseconds,
         maxExportBatchSize,
         dispatcher,
     )

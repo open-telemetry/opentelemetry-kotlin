@@ -1,14 +1,13 @@
 package io.opentelemetry.kotlin.config.envar.logging
 
-import io.opentelemetry.kotlin.behavior.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
-import io.opentelemetry.kotlin.behavior.LogRecordExporterBehavior
+import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
+import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
 import io.opentelemetry.kotlin.config.envar.Exporter
 import io.opentelemetry.kotlin.config.envar.reader.EnvVarReadWarning
 import io.opentelemetry.kotlin.config.envar.reader.reportingEnvVarReader
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 internal class BatchLogRecordProcessorEnvVarsTest {
     @Test
@@ -25,7 +24,7 @@ internal class BatchLogRecordProcessorEnvVarsTest {
                 scheduleDelay = 100,
                 exportTimeout = 0,
                 maxQueueSize = 40,
-                maxExportBatchSize = 20,
+                requestedQueueSize = 20,
                 exporter = LogRecordExporterBehavior(
                     console = ConsoleExporterBehavior(),
                 ),
@@ -43,8 +42,8 @@ internal class BatchLogRecordProcessorEnvVarsTest {
                 scheduleDelay = 0,
                 exportTimeout = 0,
                 maxQueueSize = null,
-                maxExportBatchSize = null,
-                exporter = null,
+                requestedQueueSize = null,
+                exporter = LogRecordExporterBehavior(),
             ),
             BatchLogRecordProcessorEnvVars(reader).toBehavior(),
         )
@@ -53,7 +52,12 @@ internal class BatchLogRecordProcessorEnvVarsTest {
 
     @Test
     fun leavesUnsetBatchSettingsUnset() {
-        assertNull(BatchLogRecordProcessorEnvVars(reportingEnvVarReader({ null })).toBehavior())
+        assertEquals(
+            BatchLogRecordProcessorBehavior(
+                exporter = LogRecordExporterBehavior(),
+            ),
+            BatchLogRecordProcessorEnvVars(reportingEnvVarReader({ null })).toBehavior()
+        )
     }
 
     @Test
@@ -64,6 +68,11 @@ internal class BatchLogRecordProcessorEnvVarsTest {
             "OTEL_BSP_MAX_QUEUE_SIZE" to "40",
             "OTEL_BSP_MAX_EXPORT_BATCH_SIZE" to "20",
         )
-        assertNull(BatchLogRecordProcessorEnvVars(reportingEnvVarReader(env::get)).toBehavior())
+        assertEquals(
+            BatchLogRecordProcessorBehavior(
+                exporter = LogRecordExporterBehavior()
+            ),
+            BatchLogRecordProcessorEnvVars(reportingEnvVarReader(env::get)).toBehavior()
+        )
     }
 }

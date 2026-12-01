@@ -2,14 +2,13 @@ package io.opentelemetry.kotlin.tracing
 
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.behavior.AttributeLimitsBehavior
-import io.opentelemetry.kotlin.behavior.SpanLimitsBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
 import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.export.OperationResultCode
-import io.opentelemetry.kotlin.factory.FakeContextFactory
 import io.opentelemetry.kotlin.factory.FakeIdGenerator
 import io.opentelemetry.kotlin.init.SamplerConfigImpl
 import io.opentelemetry.kotlin.init.config.DefaultSampler
@@ -46,7 +45,6 @@ internal class TracerProviderImplTest {
         impl = TracerProviderImpl(
             clock = FakeClock(),
             tracingConfig = tracingConfig,
-            contextFactory = FakeContextFactory(),
             idGenerator = FakeIdGenerator(),
             attributeLimits = AttributeLimitsBehavior(),
             spanLimits = SpanLimitsBehavior(),
@@ -69,7 +67,6 @@ internal class TracerProviderImplTest {
         val provider = TracerProviderImpl(
             clock = FakeClock(),
             tracingConfig = config,
-            contextFactory = FakeContextFactory(),
             idGenerator = FakeIdGenerator(),
             attributeLimits = AttributeLimitsBehavior(),
             spanLimits = SpanLimitsBehavior(),
@@ -182,7 +179,6 @@ internal class TracerProviderImplTest {
         val provider = TracerProviderImpl(
             clock = FakeClock(),
             tracingConfig = config,
-            contextFactory = FakeContextFactory(),
             idGenerator = FakeIdGenerator(),
             attributeLimits = AttributeLimitsBehavior(),
             spanLimits = SpanLimitsBehavior(),
@@ -211,7 +207,6 @@ internal class TracerProviderImplTest {
         val provider = TracerProviderImpl(
             clock = FakeClock(),
             tracingConfig = config,
-            contextFactory = FakeContextFactory(),
             idGenerator = FakeIdGenerator(),
             attributeLimits = AttributeLimitsBehavior(),
             spanLimits = SpanLimitsBehavior(),
@@ -270,6 +265,28 @@ internal class TracerProviderImplTest {
         assertTrue(provider.getTracer(name = "test").startSpan("test-span").isRecording())
         val recorded = errorHandler.userCodeErrors.single()
         assertEquals("Failed to create sampler, using default", recorded.message)
+        assertEquals("boom", recorded.cause.message)
+    }
+
+    @Test
+    fun testThrowingTracerConfiguratorFallsBackToDefaultConfig() {
+        val errorHandler = FakeSdkErrorHandler()
+        var calls = 0
+        val provider = createProvider(
+            errorHandler = errorHandler,
+            tracerConfigurator = {
+                calls++
+                error("boom")
+            },
+        )
+
+        val tracer = provider.getTracer(name = "test")
+
+        assertTrue(tracer.startSpan("test-span").isRecording())
+        assertSame(tracer, provider.getTracer(name = "test"))
+        assertEquals(1, calls)
+        val recorded = errorHandler.userCodeErrors.single()
+        assertEquals("Failed to compute tracer config, using default", recorded.message)
         assertEquals("boom", recorded.cause.message)
     }
 
@@ -387,6 +404,7 @@ internal class TracerProviderImplTest {
         processor: SpanProcessor? = FakeSpanProcessor(),
         errorHandler: SdkErrorHandler = NoopSdkErrorHandler,
         samplerFactory: () -> Sampler = { DefaultSampler },
+        tracerConfigurator: TracerConfigurator = TracerConfigurator { TracerConfigImpl(true) },
     ) = TracerProviderImpl(
         clock = FakeClock(),
         tracingConfig = TracingConfig(
@@ -394,8 +412,8 @@ internal class TracerProviderImplTest {
             FakeResource(),
             errorHandler,
             samplerFactory = samplerFactory,
+            tracerConfigurator = tracerConfigurator,
         ),
-        contextFactory = FakeContextFactory(),
         idGenerator = FakeIdGenerator(),
         attributeLimits = AttributeLimitsBehavior(),
         spanLimits = SpanLimitsBehavior(),

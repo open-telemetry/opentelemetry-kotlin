@@ -1,11 +1,11 @@
 package io.opentelemetry.kotlin.config.yaml.logging
 
-import io.opentelemetry.kotlin.behavior.LogLimitsBehavior
-import io.opentelemetry.kotlin.behavior.LogRecordExporterBehavior
-import io.opentelemetry.kotlin.behavior.LogRecordProcessorBehavior
-import io.opentelemetry.kotlin.behavior.LoggerProviderBehavior
-import io.opentelemetry.kotlin.behavior.OtlpHttpLogsExporterBehavior
-import io.opentelemetry.kotlin.behavior.SimpleLogRecordProcessorBehavior
+import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
+import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
+import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
+import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
+import io.opentelemetry.kotlin.behavior.logging.OtlpHttpLogsExporterBehavior
+import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.config.schema.model.LogRecordExporter
 import io.opentelemetry.kotlin.config.schema.model.LogRecordLimits
 import io.opentelemetry.kotlin.config.schema.model.LogRecordProcessor
@@ -15,12 +15,14 @@ import io.opentelemetry.kotlin.config.schema.model.SimpleLogRecordProcessor
 import kotlin.collections.emptyList
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 internal class LoggerProviderMapperTest {
     @Test
     fun unsetIfNoMappedFields() {
-        assertNull(LoggerProvider(emptyList()).toBehavior())
+        assertEquals(
+            LoggerProviderBehavior(processor = LogRecordProcessorBehavior()),
+            LoggerProvider(emptyList()).toBehavior()
+        )
     }
 
     @Test
@@ -43,7 +45,7 @@ internal class LoggerProviderMapperTest {
             )
         )
         val behavior = LoggerProviderBehavior(
-            logLimits = LogLimitsBehavior(
+            logRecordLimits = LogRecordLimitsBehavior(
                 attributeValueLengthLimit = 1,
                 attributeCountLimit = 2
             ),

@@ -5,13 +5,12 @@ import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.context.FakeContext
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.export.MutableShutdownState
-import io.opentelemetry.kotlin.factory.FakeContextFactory
 import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
 import io.opentelemetry.kotlin.resource.FakeResource
 import io.opentelemetry.kotlin.tracing.FakeSpan
 import io.opentelemetry.kotlin.tracing.FakeSpanContext
 import io.opentelemetry.kotlin.tracing.FakeTraceFlags
-import io.opentelemetry.kotlin.tracing.fakeLogLimitsConfig
+import io.opentelemetry.kotlin.tracing.fakeLogRecordLimitsConfig
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -114,10 +113,9 @@ internal class LoggerEnabledTest {
         val logger = LoggerImpl(
             clock = clock,
             processor = processor,
-            contextFactory = FakeContextFactory(),
             key = key,
             resource = FakeResource(),
-            logLimits = fakeLogLimitsConfig,
+            logRecordLimits = fakeLogRecordLimitsConfig,
             shutdownState = MutableShutdownState(),
             loggerConfig = config,
             sdkErrorHandler = NoopSdkErrorHandler,

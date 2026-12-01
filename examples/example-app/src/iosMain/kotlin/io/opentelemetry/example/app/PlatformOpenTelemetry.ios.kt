@@ -6,7 +6,7 @@ import io.opentelemetry.kotlin.OpenTelemetrySdk
 import io.opentelemetry.kotlin.createOpenTelemetry
 import io.opentelemetry.kotlin.init.OpenTelemetryConfigDsl
 
-@ExperimentalApi
+@OptIn(ExperimentalApi::class)
 internal actual fun createPlatformOpenTelemetry(
     sdkMode: AppConfig.SdkMode,
     config: OpenTelemetryConfigDsl.() -> Unit
@@ -15,7 +15,7 @@ internal actual fun createPlatformOpenTelemetry(
         AppConfig.SdkMode.IMPLEMENTATION -> createOpenTelemetry(config = config)
         AppConfig.SdkMode.COMPAT -> {
             throw UnsupportedOperationException(
-                "COMPAT mode is unsupported on JS. Use IMPLEMENTATION or NOOP instead."
+                "COMPAT mode is unsupported on iOS. Use IMPLEMENTATION or NOOP instead."
             )
         }
 
