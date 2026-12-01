@@ -107,7 +107,7 @@ internal class CompatTracerProviderConfig(
             val batch = behavior.batch
             val console = batch?.exporter?.console ?: simple?.exporter?.console
             if (console == null) {
-                return
+                continue
             }
             val exporter = LoggingSpanExporter.create()
             // An explicit simple processor wins when batch settings were merged from a lower layer.
