@@ -16,6 +16,9 @@ private const val DETACH_THREW_MSG = "Scope.detach threw. Later failures are not
 /**
  * Wraps the [Scope] returned by a storage and reports misuse of it. The latches are shared by every
  * scope of one storage, so each kind of misuse is reported once per storage.
+ *
+ * An out-of-order detach still calls the delegate, so the storage handles it as before, but
+ * [detach] returns false.
  */
 @OptIn(ExperimentalApi::class)
 internal class MisuseReportingScope(
@@ -35,10 +38,11 @@ internal class MisuseReportingScope(
             reportMisuse(doubleDetachMisuse, ALREADY_DETACHED_MSG)
             return false
         }
-        if (current() !== attached) {
+        val inOrder = current() === attached
+        if (!inOrder) {
             reportMisuse(outOfOrderMisuse, OUT_OF_ORDER_MSG)
         }
-        return try {
+        val detachedByDelegate = try {
             delegate.detach()
         } catch (e: Throwable) {
             if (detachFailure.tryAcquire()) {
@@ -46,6 +50,7 @@ internal class MisuseReportingScope(
             }
             false
         }
+        return inOrder && detachedByDelegate
     }
 
     private fun reportMisuse(latch: ReportOnce, message: String) {

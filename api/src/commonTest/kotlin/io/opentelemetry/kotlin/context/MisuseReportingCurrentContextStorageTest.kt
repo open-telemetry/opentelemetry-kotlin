@@ -68,19 +68,21 @@ internal class MisuseReportingCurrentContextStorageTest {
     }
 
     @Test
-    fun testOutOfOrderDetachReportsButStillDetaches() {
+    fun testOutOfOrderDetachReportsStillDetachesAndReturnsFalse() {
         val scope1 = storage.attach(ContextValue(NoStorage))
         val ctx2 = ContextValue(NoStorage)
         val scope2 = storage.attach(ctx2)
 
-        assertTrue(scope1.detach())
+        assertFalse(scope1.detach())
         assertEquals(1, delegate.detachCount)
+        assertSame(root, storage.current())
         val error = assertIs<SdkError.ApiMisuse>(errors.single())
         assertEquals("Scope.detach", error.api)
         assertEquals(OUT_OF_ORDER_MSG, error.message)
 
-        assertTrue(scope2.detach())
+        assertFalse(scope2.detach())
         assertEquals(2, delegate.detachCount)
+        assertEquals(listOf(OUT_OF_ORDER_MSG), errors.map { it.message })
     }
 
     @Test
@@ -99,8 +101,8 @@ internal class MisuseReportingCurrentContextStorageTest {
         repeat(1000) {
             val scope1 = storage.attach(ContextValue(NoStorage))
             val scope2 = storage.attach(ContextValue(NoStorage))
-            assertTrue(scope1.detach())
-            assertTrue(scope2.detach())
+            assertFalse(scope1.detach())
+            assertFalse(scope2.detach())
         }
         assertEquals(2000, delegate.detachCount)
         assertEquals(listOf(OUT_OF_ORDER_MSG), errors.map { it.message })
@@ -110,7 +112,7 @@ internal class MisuseReportingCurrentContextStorageTest {
     fun testMisuseLatchesAreIndependent() {
         val scope1 = storage.attach(ContextValue(NoStorage))
         storage.attach(ContextValue(NoStorage))
-        assertTrue(scope1.detach())
+        assertFalse(scope1.detach())
         assertFalse(scope1.detach())
         assertEquals(listOf(OUT_OF_ORDER_MSG, ALREADY_DETACHED_MSG), errors.map { it.message })
     }
@@ -232,7 +234,7 @@ internal class MisuseReportingCurrentContextStorageTest {
         val high = ContextValue(NoStorage)
         val highScope = storage.attach(high)
 
-        assertTrue(lowScope.detach())
+        assertFalse(lowScope.detach())
         assertTrue(highScope.detach())
         assertSame(root, storage.current())
         val error = assertIs<SdkError.ApiMisuse>(errors.single())

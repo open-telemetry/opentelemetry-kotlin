@@ -239,6 +239,69 @@ internal class BatchTelemetryProcessorTest {
     }
 
     @Test
+    fun testShutdownExportsThenFlushes() = runTest {
+        val events = mutableListOf<String>()
+        val processor = createProcessor(
+            flushAction = {
+                events += "flush"
+                OperationResultCode.Success
+            },
+        ) {
+            events += "export $it"
+            OperationResultCode.Success
+        }
+        listOf(1, 2).forEach(processor::processTelemetry)
+        assertEquals(OperationResultCode.Success, processor.shutdown())
+        assertEquals(listOf("export [1, 2]", "flush"), events)
+    }
+
+    @Test
+    fun testRepeatedShutdownDoesNotFlushAgain() = runTest {
+        var flushes = 0
+        val processor = createProcessor(
+            flushAction = {
+                flushes++
+                OperationResultCode.Success
+            },
+        ) {
+            OperationResultCode.Success
+        }
+        processor.shutdown()
+        assertEquals(1, flushes)
+
+        assertEquals(OperationResultCode.Success, processor.shutdown())
+        assertEquals(1, flushes)
+    }
+
+    @Test
+    fun testShutdownFlushFailure() = runTest {
+        val errorHandler = FakeSdkErrorHandler()
+        val processor = createProcessor(
+            sdkErrorHandler = errorHandler,
+            flushAction = { throw IllegalStateException("flush failed") },
+        ) {
+            OperationResultCode.Success
+        }
+        processor.processTelemetry(1)
+        assertEquals(OperationResultCode.Failure, processor.shutdown())
+        assertEquals(1, errorHandler.userCodeErrors.size)
+    }
+
+    @Test
+    fun testShutdownFlushTimeout() = runTest {
+        val processor = createProcessor(
+            forceFlushTimeoutMs = 10,
+            flushAction = {
+                delay(100)
+                OperationResultCode.Success
+            },
+        ) {
+            OperationResultCode.Success
+        }
+        assertEquals(OperationResultCode.Timeout, processor.shutdown())
+    }
+
+    @Test
     fun testExportIsNeverConcurrent() = runTest {
         var inFlight = 0
         var maxInFlight = 0
@@ -271,7 +334,7 @@ internal class BatchTelemetryProcessorTest {
             OperationResultCode.Success
         }
         processor.processTelemetry(1)
-        assertEquals(OperationResultCode.Failure, processor.forceFlush())
+        assertEquals(OperationResultCode.Timeout, processor.forceFlush())
 
         // the worker recovers once the stuck export hits its timeout
         advanceTimeBy(100)
@@ -280,6 +343,41 @@ internal class BatchTelemetryProcessorTest {
         assertEquals(listOf(listOf(2)), exports)
 
         processor.shutdown()
+    }
+
+    @Test
+    fun testForceFlushReportsExportTimeout() = runTest {
+        val processor = createProcessor(exportTimeout = 10.milliseconds) {
+            delay(100)
+            OperationResultCode.Success
+        }
+        processor.processTelemetry(1)
+        assertEquals(OperationResultCode.Timeout, processor.forceFlush())
+
+        processor.shutdown()
+    }
+
+    @Test
+    fun testForceFlushReportsExporterFlushTimeoutOverExportFailure() = runTest {
+        val processor = createProcessor(flushAction = { OperationResultCode.Timeout }) {
+            OperationResultCode.Failure
+        }
+        processor.processTelemetry(1)
+        assertEquals(OperationResultCode.Timeout, processor.forceFlush())
+
+        processor.shutdown()
+    }
+
+    @Test
+    fun testAndPreservesTimeout() {
+        val timeout = OperationResultCode.Timeout
+        listOf(OperationResultCode.Success, OperationResultCode.Failure, timeout).forEach { other ->
+            assertEquals(timeout, timeout and other)
+            assertEquals(timeout, other and timeout)
+        }
+        assertEquals(OperationResultCode.Success, OperationResultCode.Success and OperationResultCode.Success)
+        assertEquals(OperationResultCode.Failure, OperationResultCode.Success and OperationResultCode.Failure)
+        assertEquals(OperationResultCode.Failure, OperationResultCode.Failure and OperationResultCode.Success)
     }
 
     @Test
