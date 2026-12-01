@@ -145,8 +145,8 @@ internal class SpanModel(
             if (!shouldEnd) {
                 return
             }
-            sdkErrorHandler.guard {
-                for (processor in processors) {
+            for (processor in processors) {
+                sdkErrorHandler.guard {
                     processor.takeIf(SpanProcessor::isOnEndingRequired)?.let { endingProcessor ->
                         val callbackSpan = endingSpan.value
                         val previousEndingSpan = callbackSpan.get()
