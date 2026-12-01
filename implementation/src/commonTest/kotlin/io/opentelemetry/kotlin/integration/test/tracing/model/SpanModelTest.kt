@@ -49,6 +49,26 @@ internal class SpanModelTest {
     }
 
     @Test
+    fun `failure in isEndingRequired does not prevent subsequent processors`() {
+        val calls = mutableListOf<String>()
+        val failingProcessor = TestSpanProcessor(
+            onEndRequired = { error("failure") }
+        )
+        val secondProcessor = TestSpanProcessor(
+            onEndRequired = { true },
+            endCallback = { calls += "second" }
+        )
+        val thirdProcessor = TestSpanProcessor(
+            onEndRequired = { true },
+            endCallback = { calls += "third" }
+        )
+
+        val span = createSpan(failingProcessor, secondProcessor, thirdProcessor)
+        span.end()
+        assertEquals(listOf("second", "third"), calls)
+    }
+
+    @Test
     fun `failure in onEnding does not prevent subsequent processors`() {
         val calls = mutableListOf<String>()
         val failingProcessor = TestSpanProcessor(

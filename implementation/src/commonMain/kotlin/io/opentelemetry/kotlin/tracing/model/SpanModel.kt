@@ -164,7 +164,11 @@ internal class SpanModel(
                 // take a snapshot so that processors retain plain data rather than this
                 // model, releasing its properties once the span
                 // has ended. Only built if a processor needs it.
-                val endingProcessors = processors.filter { userCode { it.isEndRequired() } }
+                val endingProcessors = processors.filter { processor ->
+                    sdkErrorHandler.guardOrDefault(false, "SpanProcessor.isEndRequired failed") {
+                        processor.isEndRequired()
+                    }
+                }
                 if (endingProcessors.isEmpty()) {
                     return@write emptyList()
                 }
