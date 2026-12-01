@@ -107,11 +107,13 @@ internal class StdoutMetricExporterTest {
             override val name: String get() = error("boom")
         }
 
-        val result = exporter.export(listOf(
-            FakeMetric(name = "first"),
-            throwingMetric,
-            FakeMetric(name = "third")
-        ))
+        val result = exporter.export(
+            listOf(
+                FakeMetric(name = "first"),
+                throwingMetric,
+                FakeMetric(name = "third")
+            )
+        )
 
         assertEquals(OperationResultCode.Failure, result)
         assertEquals(2, output.size)
