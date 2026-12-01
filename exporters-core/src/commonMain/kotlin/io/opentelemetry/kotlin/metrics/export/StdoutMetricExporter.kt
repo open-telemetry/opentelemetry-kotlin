@@ -1,14 +1,11 @@
 package io.opentelemetry.kotlin.metrics.export
 
-import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.export.MutableShutdownState
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.metrics.data.AggregationTemporality
 import io.opentelemetry.kotlin.metrics.data.DoublePoint
-import io.opentelemetry.kotlin.metrics.data.ExponentialHistogramData
-import io.opentelemetry.kotlin.metrics.data.ExponentialHistogramPoint
 import io.opentelemetry.kotlin.metrics.data.GaugeData
 import io.opentelemetry.kotlin.metrics.data.HistogramData
 import io.opentelemetry.kotlin.metrics.data.HistogramPoint
