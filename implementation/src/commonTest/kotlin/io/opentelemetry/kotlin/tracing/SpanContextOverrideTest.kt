@@ -34,7 +34,7 @@ internal class SpanContextOverrideTest {
             shutdownState = MutableShutdownState(),
             sdkErrorHandler = NoopSdkErrorHandler,
         )
-        ctx = createSpanContext("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331") {
+        ctx = SpanContext.create("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331") {
             isSampled = true
         }
     }

@@ -307,12 +307,12 @@ fun sendWithBaggage(otel: OpenTelemetry, request: OutgoingRequest) {
 
 ### Remote parents
 
-You can build a `SpanContext` yourself with `createSpanContext()` and store it with `storeSpanContext()`:
+You can build a `SpanContext` yourself with `SpanContext.create()` and store it with `storeSpanContext()`:
 
 ```kotlin propagation-remote-parent
 // traceId and spanId are hex strings, e.g. read from a message in a custom format.
 fun processMessage(tracer: Tracer, traceId: String, spanId: String) {
-    val remoteParent = createSpanContext(traceId, spanId) {
+    val remoteParent = SpanContext.create(traceId, spanId) {
         isRemote = true
         isSampled = true
     }
@@ -325,8 +325,11 @@ fun processMessage(tracer: Tracer, traceId: String, spanId: String) {
 }
 ```
 
-`createSpanContext()` never throws. If an ID isn't valid hex of the right length, or is all zeros,
-you get an invalid span context, and spans that use it as a parent start a new trace.
+A trace ID is 32 lowercase hex characters and a span ID is 16, as defined by
+[W3C Trace Context](https://www.w3.org/TR/trace-context/#traceparent-header-field-values).
+`SpanContext.create()` never throws. If an ID isn't valid hex of the right length, or is all zeros,
+you get an invalid span context (the same as `SpanContext.invalid`), and spans that use it as a
+parent start a new trace.
 
 ## Part 4: Advanced
 

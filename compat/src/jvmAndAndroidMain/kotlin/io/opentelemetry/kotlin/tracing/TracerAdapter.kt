@@ -20,7 +20,7 @@ internal class TracerAdapter(
 ) : Tracer {
 
     private val invalidSpan: Span by lazy {
-        createNonRecordingSpan(createInvalidSpanContext())
+        createNonRecordingSpan(SpanContext.invalid)
     }
 
     override fun enabled(): Boolean =

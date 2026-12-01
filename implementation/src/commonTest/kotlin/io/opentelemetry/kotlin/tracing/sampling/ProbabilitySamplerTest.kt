@@ -7,8 +7,8 @@ import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.factory.IdGeneratorImpl
 import io.opentelemetry.kotlin.factory.hexToByteArray
+import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.SpanKind
-import io.opentelemetry.kotlin.tracing.createSpanContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -62,7 +62,7 @@ internal class ProbabilitySamplerTest {
     }
 
     private fun createParentContext(traceId: String, otTraceStateValue: String): Context {
-        val parentSpanContext = createSpanContext(traceId.hexToByteArray(), idGenerator.generateSpanIdBytes()) {
+        val parentSpanContext = SpanContext.create(traceId.hexToByteArray(), idGenerator.generateSpanIdBytes()) {
             isSampled = true
             isRemote = true
             traceState { put("ot", otTraceStateValue) }

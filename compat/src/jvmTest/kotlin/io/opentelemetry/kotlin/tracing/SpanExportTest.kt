@@ -199,7 +199,7 @@ internal class SpanExportTest {
 
     @Test
     fun `test invalid span context`() {
-        val invalidContext = createInvalidSpanContext()
+        val invalidContext = SpanContext.invalid
 
         // Test invalid context properties
         assertFalse(invalidContext.isValid)
