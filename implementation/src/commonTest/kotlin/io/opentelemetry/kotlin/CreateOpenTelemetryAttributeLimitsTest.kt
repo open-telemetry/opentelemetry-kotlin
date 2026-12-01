@@ -211,7 +211,7 @@ internal class CreateOpenTelemetryAttributeLimitsTest {
     }
 
     @Test
-    fun `attributeValueDepthLimit configures span, event, link, log, and scope attributes without affecting log body`() {
+    fun attributeValueDepthLimitConfiguresAllAttributeSurfacesWithoutAffectingLogBody() {
         val spanProcessor = FakeSpanProcessor()
         val logProcessor = FakeLogRecordProcessor()
         val depth2 = AnyValue.ListValue(listOf(AnyValue.ListValue(listOf(AnyValue.StringValue("leaf")))))
@@ -269,7 +269,7 @@ internal class CreateOpenTelemetryAttributeLimitsTest {
     }
 
     @Test
-    fun `per-signal span attributeValueDepthLimit overrides global depth limit`() {
+    fun perSignalSpanAttributeValueDepthLimitOverridesGlobalDepthLimit() {
         val spanProcessor = FakeSpanProcessor()
         val depth2 = AnyValue.ListValue(listOf(AnyValue.ListValue(listOf(AnyValue.StringValue("leaf")))))
 
