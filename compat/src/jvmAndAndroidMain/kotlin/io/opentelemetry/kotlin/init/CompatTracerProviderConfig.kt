@@ -57,7 +57,6 @@ internal class CompatTracerProviderConfig(
     private val spanLimitsDsl = SpanLimitsConfigDslImpl()
     private var sampler: Sampler? = null
     private val processors = mutableListOf<SpanProcessor>()
-    private var exportConfigured = false
 
     override var serviceName: String? = null
         set(value) {
@@ -79,7 +78,6 @@ internal class CompatTracerProviderConfig(
     }
 
     override fun export(action: ExportConfigDsl.() -> SpanProcessor) {
-        exportConfigured = true
         val processor = ExportConfigDslImpl(clock, sdkErrorHandler).action()
         processors.add(processor)
     }
@@ -104,10 +102,9 @@ internal class CompatTracerProviderConfig(
         val simple = behavior?.simple
         val batch = behavior?.batch
         val console = batch?.exporter?.console ?: simple?.exporter?.console
-        if (exportConfigured || console == null) {
+        if (console == null) {
             return
         }
-        exportConfigured = true
         val exporter = LoggingSpanExporter.create()
         // An explicit simple processor wins when batch settings were merged from a lower layer.
         if (batch != null && simple == null) {
