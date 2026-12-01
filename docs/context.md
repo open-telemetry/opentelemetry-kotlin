@@ -48,7 +48,7 @@ it using **keys**:
 
 ```kotlin context-first-look
 // A key names a value and fixes its type. Create it once and reuse it.
-private val REQUEST_ID: ContextKey<String> = createContextKey("request.id")
+private val REQUEST_ID: ContextKey<String> = ContextKey.create("request.id")
 
 fun contextFirstLook() {
     val root = rootContext() // the empty context
@@ -59,8 +59,9 @@ fun contextFirstLook() {
 }
 ```
 
-The functions used here (`rootContext()`, `createContextKey()`) are top-level functions in
-`io.opentelemetry.kotlin.context`. They don't need an `OpenTelemetry` instance and can be called by
+The functions used here (`rootContext()` and `ContextKey.create()`) live in
+`io.opentelemetry.kotlin.context`: `rootContext()` is a top-level function and `ContextKey.create()` is
+on the `ContextKey` companion object. They don't need an `OpenTelemetry` instance and can be called by
 instrumentation at any time.
 
 ### Contexts are immutable
@@ -69,8 +70,8 @@ A context never changes after it's created. `set()` returns a **new** context th
 everything from the old one plus the new value:
 
 ```kotlin context-immutability
-private val TENANT: ContextKey<String> = createContextKey("tenant")
-private val ATTEMPT: ContextKey<Int> = createContextKey("attempt")
+private val TENANT: ContextKey<String> = ContextKey.create("tenant")
+private val ATTEMPT: ContextKey<Int> = ContextKey.create("attempt")
 
 fun contextImmutability() {
     val base = rootContext().set(TENANT, "acme")
@@ -93,19 +94,19 @@ fun contextImmutability() {
 
 A `ContextKey<T>` identifies a value and fixes its type, so `get()` returns a `T?` without casts.
 
-Keys are compared **by identity**, not by name. Every call to `createContextKey()` creates a
+Keys are compared **by identity**, not by name. Every call to `ContextKey.create()` creates a
 different key, even if you pass the same name:
 
 ```kotlin context-key-identity
 // Do: declare each key once, as a shared constant.
-private val FEATURE_ENABLED: ContextKey<Boolean> = createContextKey("feature.enabled")
+private val FEATURE_ENABLED: ContextKey<Boolean> = ContextKey.create("feature.enabled")
 
 fun contextKeyIdentity() {
     val ctx = rootContext().set(FEATURE_ENABLED, true)
     println(ctx.get(FEATURE_ENABLED)) // true
 
     // Don't: a second key with the same name is a different key.
-    val lookalike: ContextKey<Boolean> = createContextKey("feature.enabled")
+    val lookalike: ContextKey<Boolean> = ContextKey.create("feature.enabled")
     println(ctx.get(lookalike)) // null
 }
 ```
@@ -202,7 +203,7 @@ If no current context exists the root context is returned instead.
 `runWithContext` makes a context current while a block runs, then restores the previous context:
 
 ```kotlin context-current
-private val ORDER_ID: ContextKey<String> = createContextKey("order.id")
+private val ORDER_ID: ContextKey<String> = ContextKey.create("order.id")
 
 fun handleOrder(orderId: String) {
     val ctx = currentContext().set(ORDER_ID, orderId)

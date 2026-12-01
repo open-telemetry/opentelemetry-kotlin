@@ -3,7 +3,6 @@ package io.opentelemetry.kotlin.propagation
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.ContextKey
-import io.opentelemetry.kotlin.context.createContextKey
 import io.opentelemetry.kotlin.context.rootContext
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -14,7 +13,7 @@ internal class CompatPropagatorApiTest {
 
     @Test
     fun `composite of zero propagators returns a working noop`() {
-        val key: ContextKey<String> = createContextKey("k")
+        val key: ContextKey<String> = ContextKey.create("k")
         val composite = createCompositePropagator()
         assertTrue(composite.fields().isEmpty())
 
@@ -57,8 +56,8 @@ internal class CompatPropagatorApiTest {
 
     @Test
     fun `composite threads context through extract delegates left-to-right`() {
-        val keyA: ContextKey<String> = createContextKey("a")
-        val keyB: ContextKey<String> = createContextKey("b")
+        val keyA: ContextKey<String> = ContextKey.create("a")
+        val keyB: ContextKey<String> = ContextKey.create("b")
         val composite = createCompositePropagator(
             ContextWritingPropagator(keyA, "alpha"),
             ContextWritingPropagator(keyB, "beta"),

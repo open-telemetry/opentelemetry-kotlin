@@ -6,9 +6,9 @@ import io.opentelemetry.kotlin.aliases.OtelJavaOpenTelemetrySdk
 import io.opentelemetry.kotlin.aliases.OtelJavaSdkTracerProvider
 import io.opentelemetry.kotlin.behavior.OpenTelemetryBehavior
 import io.opentelemetry.kotlin.config.DeclarativeBehaviorReader
+import io.opentelemetry.kotlin.context.ContextKey
 import io.opentelemetry.kotlin.context.CurrentContextStorage
 import io.opentelemetry.kotlin.context.OtelJavaCurrentContextStorage
-import io.opentelemetry.kotlin.context.createContextKey
 import io.opentelemetry.kotlin.context.currentContext
 import io.opentelemetry.kotlin.context.installContextStorage
 import io.opentelemetry.kotlin.context.rootContext
@@ -73,7 +73,7 @@ internal class CompatProcessWideStateTest {
             .setTracerProvider(OtelJavaSdkTracerProvider.builder().build())
             .build()
         javaSdk.toOtelKotlinApi().also(sdks::track)
-        val key = createContextKey<String>("key")
+        val key = ContextKey.create<String>("key")
         val ctx = rootContext().set(key, "value")
         val scope = ctx.attach()
         try {

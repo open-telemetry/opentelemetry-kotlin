@@ -34,7 +34,7 @@ internal class ContextRetrievalTest {
     @Test
     fun `store and retrieve explicit key from context`() {
         // assert that values are stored via one layer
-        val kotlinKey = createContextKey<String>("kotlin")
+        val kotlinKey = ContextKey.create<String>("kotlin")
         val kotlinValue = "kotlin_value"
         val kotlinCtx = kotlinDecorator.set(kotlinKey, kotlinValue)
         assertEquals(kotlinValue, kotlinCtx.get(kotlinKey))
