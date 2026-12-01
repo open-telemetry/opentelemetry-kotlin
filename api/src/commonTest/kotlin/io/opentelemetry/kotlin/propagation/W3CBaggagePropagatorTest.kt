@@ -132,7 +132,7 @@ internal class W3CBaggagePropagatorTest {
         val header = carrier["baggage"]
         assertNotNull(header)
         assertTrue(header.length > 4096)
-        assertEquals(largeValue, baggage.getValue("big"))
+        assertEquals("big=$largeValue", header)
     }
 
     @Test
