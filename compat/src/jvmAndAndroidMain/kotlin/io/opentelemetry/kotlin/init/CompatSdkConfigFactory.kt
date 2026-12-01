@@ -55,9 +55,7 @@ internal class CompatSdkConfigFactory(
 
     fun buildTracerProvider(): TracerProvider {
         cfg.tracerProviderConfig.applyResolvedSampler(sampler)
-        spanProcessors.forEach {
-                spanProcessor -> cfg.tracerProviderConfig.applyResolvedProcessor(spanProcessor)
-        }
+        cfg.tracerProviderConfig.applyResolvedProcessors(spanProcessors)
         return cfg.tracerProviderConfig.build(clock, idGenerator, baseResource, spanLimits, cfg.shutdownTimeoutMs)
     }
 
