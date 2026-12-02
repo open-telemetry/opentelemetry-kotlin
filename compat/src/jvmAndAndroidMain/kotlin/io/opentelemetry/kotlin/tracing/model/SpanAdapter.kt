@@ -7,6 +7,7 @@ import io.opentelemetry.kotlin.aliases.OtelJavaScope
 import io.opentelemetry.kotlin.aliases.OtelJavaSpan
 import io.opentelemetry.kotlin.attributes.AttributeContainer
 import io.opentelemetry.kotlin.attributes.AttributesMutator
+import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT
 import io.opentelemetry.kotlin.attributes.OtelJavaAttributesMutator
 import io.opentelemetry.kotlin.attributes.attributeSink
 import io.opentelemetry.kotlin.attributes.compatOtelJavaAttributes
@@ -30,11 +31,17 @@ internal class SpanAdapter(
     parentCtx: OtelJavaContext?,
     val spanKind: SpanKind,
     private val sdkErrorHandler: SdkErrorHandler,
+    private val attributeValueDepthLimit: Int = DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT,
 ) : Span,
     AttributeContainer,
     SpanCreationAction,
     OtelJavaImplicitContextKeyed,
-    AttributesMutator by OtelJavaAttributesMutator(impl.attributeSink(), sdkErrorHandler, "Span") {
+    AttributesMutator by OtelJavaAttributesMutator(
+        impl.attributeSink(),
+        sdkErrorHandler,
+        "Span",
+        depthLimit = attributeValueDepthLimit,
+    ) {
 
     override val parent: SpanContext =
         parentCtx?.let { OtelJavaSpan.fromContext(it) }?.spanContext?.toOtelKotlinSpanContext()
@@ -83,7 +90,10 @@ internal class SpanAdapter(
         spanContext: SpanContext,
         attributes: (AttributesMutator.() -> Unit)?
     ) = sdkErrorHandler.sdkGuard("Span.addLink failed") {
-        impl.addLink(spanContext.toOtelJavaSpanContext(), compatOtelJavaAttributes(attributes))
+        impl.addLink(
+            spanContext.toOtelJavaSpanContext(),
+            compatOtelJavaAttributes(attributes, depthLimit = attributeValueDepthLimit),
+        )
     }
 
     override fun addEvent(
@@ -91,7 +101,7 @@ internal class SpanAdapter(
         timestamp: Long,
         attributes: (AttributesMutator.() -> Unit)?
     ) = sdkErrorHandler.sdkGuard("Span.addEvent failed") {
-        val otelJavaAttributes = compatOtelJavaAttributes(attributes)
+        val otelJavaAttributes = compatOtelJavaAttributes(attributes, depthLimit = attributeValueDepthLimit)
         // As with the span start: left unset, the SDK stamps the event with the clock it times the span by.
         if (timestamp > 0) {
             impl.addEvent(name, otelJavaAttributes, timestamp, TimeUnit.NANOSECONDS)

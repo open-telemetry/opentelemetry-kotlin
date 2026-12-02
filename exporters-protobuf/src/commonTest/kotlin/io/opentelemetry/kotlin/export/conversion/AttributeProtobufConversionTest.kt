@@ -402,6 +402,16 @@ class AttributeProtobufConversionTest {
         assertEquals(3L, deserialized["key"])
     }
 
+    @Test
+    fun testRoundTripAnyValueBeyondDefaultDepthLimit() {
+        var deep: KotlinAnyValue = KotlinAnyValue.StringValue("leaf")
+        repeat(80) { deep = KotlinAnyValue.ListValue(listOf(deep)) }
+
+        val keyValues = mapOf<String, Any>("deep" to deep).createKeyValues()
+        val roundTripped = keyValues.toAttributeMap()["deep"]
+        assertEquals(deep, roundTripped)
+    }
+
     private fun createForValue(value: Any): KeyValue {
         return mapOf("key" to value).createKeyValues().first()
     }

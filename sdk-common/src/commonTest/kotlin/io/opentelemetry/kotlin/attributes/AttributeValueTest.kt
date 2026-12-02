@@ -212,30 +212,31 @@ internal class AttributeValueTest {
     }
 
     @Test
-    fun testFromPublicNestedMapsDepthBoundary() {
+    fun testFromPublicNestedMapsPreserveDepthBeyond16And64WhileDetectingCycles() {
         var current: Any = "leaf"
-        repeat(15) {
+        repeat(80) {
             current = mapOf("next" to current)
         }
-        val attr15 = AttributeValue.fromPublic(current) as AttributeValue.Value
-        var node: AnyValue = attr15.value
-        repeat(15) {
+        val attr80 = AttributeValue.fromPublic(current) as AttributeValue.Value
+        var node: AnyValue = attr80.value
+        repeat(80) {
             val mapValue = node as AnyValue.MapValue
             node = checkNotNull(mapValue.value["next"])
         }
         assertEquals(AnyValue.StringValue("leaf"), node)
 
-        var deeper: Any = "leaf"
-        repeat(16) {
-            deeper = mapOf("next" to deeper)
+        var any80: AnyValue = AnyValue.StringValue("leaf")
+        repeat(80) {
+            any80 = AnyValue.ListValue(listOf(any80))
         }
-        val attr16 = AttributeValue.fromPublic(deeper) as AttributeValue.Value
-        var deepNode: AnyValue = attr16.value
-        repeat(16) {
-            val mapValue = deepNode as AnyValue.MapValue
-            deepNode = checkNotNull(mapValue.value["next"])
-        }
-        assertEquals(AnyValue.NullValue, deepNode)
+        assertEquals(any80, (AttributeValue.fromPublic(any80) as AttributeValue.Value).value)
+
+        val cyclic = HashMap<String, Any>()
+        cyclic["self"] = cyclic
+        assertEquals(
+            AttributeValue.Value(AnyValue.MapValue(mapOf("self" to AnyValue.NullValue))),
+            AttributeValue.fromPublic(cyclic),
+        )
     }
 
     @Test

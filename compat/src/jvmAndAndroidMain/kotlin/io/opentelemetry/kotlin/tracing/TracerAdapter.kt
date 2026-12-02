@@ -3,6 +3,7 @@ package io.opentelemetry.kotlin.tracing
 import io.opentelemetry.kotlin.aliases.OtelJavaContext
 import io.opentelemetry.kotlin.aliases.OtelJavaSpan
 import io.opentelemetry.kotlin.aliases.OtelJavaTracer
+import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.currentContext
 import io.opentelemetry.kotlin.context.toOtelJavaContext
@@ -17,6 +18,7 @@ import java.util.concurrent.TimeUnit
 internal class TracerAdapter(
     private val tracer: OtelJavaTracer,
     private val sdkErrorHandler: SdkErrorHandler,
+    private val attributeValueDepthLimit: Int = DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT,
 ) : Tracer {
 
     private val invalidSpan: Span by lazy {
@@ -60,7 +62,9 @@ internal class TracerAdapter(
             builder.setStartTimestamp(startTimestamp, TimeUnit.NANOSECONDS)
         }
 
-        val creationState = action?.let { userCode { CompatSpanCreationState().apply(it) } }
+        val creationState = action?.let {
+            userCode { CompatSpanCreationState(attributeValueDepthLimit).apply(it) }
+        }
         creationState?.applyTo(builder)
 
         return SpanAdapter(
@@ -68,6 +72,7 @@ internal class TracerAdapter(
             parentCtx = parentCtx,
             spanKind = spanKind,
             sdkErrorHandler = sdkErrorHandler,
+            attributeValueDepthLimit = attributeValueDepthLimit,
         )
     }
 

@@ -10,7 +10,8 @@ package io.opentelemetry.kotlin.attributes
  * - Immutable values are returned as-is.
  * - Any [AnyValue.ListValue] or [AnyValue.MapValue] nested deeper than [maxDepth] container levels,
  *   or any container that is already on the current path (compared by reference), is replaced with
- *   [AnyValue.NullValue].
+ *   [AnyValue.NullValue]. A negative [maxDepth] disables depth truncation while keeping cycle
+ *   detection.
  */
 public fun AnyValue.transform(
     maxDepth: Int = DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT,
@@ -25,13 +26,13 @@ private fun AnyValue.transform(
     path: MutableList<AnyValue>,
 ): AnyValue = when (this) {
     is AnyValue.ListValue -> when {
-        path.any { it === this } || path.size >= maxDepth -> AnyValue.NullValue
+        path.any { it === this } || (maxDepth >= 0 && path.size >= maxDepth) -> AnyValue.NullValue
         else -> path.visit(this) {
             AnyValue.ListValue(value.map { it.transform(maxDepth, sanitize, path) })
         }
     }
     is AnyValue.MapValue -> when {
-        path.any { it === this } || path.size >= maxDepth -> AnyValue.NullValue
+        path.any { it === this } || (maxDepth >= 0 && path.size >= maxDepth) -> AnyValue.NullValue
         else -> path.visit(this) {
             AnyValue.MapValue(value.mapValues { it.value.transform(maxDepth, sanitize, path) })
         }

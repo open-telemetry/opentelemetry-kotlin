@@ -30,19 +30,19 @@ internal class AttributesModel(
     }
 
     override fun setBooleanListAttribute(key: String, value: List<Boolean>) {
-        set(key) { AttributeValue.BoolList(value) }
+        setList(key) { AttributeValue.BoolList(value) }
     }
 
     override fun setStringListAttribute(key: String, value: List<String>) {
-        set(key) { AttributeValue.StrList(value, lengthLimit) }
+        setList(key) { AttributeValue.StrList(value, lengthLimit) }
     }
 
     override fun setLongListAttribute(key: String, value: List<Long>) {
-        set(key) { AttributeValue.LongList(value) }
+        setList(key) { AttributeValue.LongList(value) }
     }
 
     override fun setDoubleListAttribute(key: String, value: List<Double>) {
-        set(key) { AttributeValue.DoubleList(value) }
+        setList(key) { AttributeValue.DoubleList(value) }
     }
 
     override fun setByteArrayAttribute(key: String, value: ByteArray) {
@@ -80,6 +80,15 @@ internal class AttributesModel(
      * also being skipped. [value] is only evaluated when the write happens, so dropped values are
      * never copied.
      */
+    private inline fun setList(key: String, value: () -> AttributeValue) {
+        set(key) {
+            when (depthLimit) {
+                0 -> AttributeValue.Value(AnyValue.NullValue)
+                else -> value()
+            }
+        }
+    }
+
     private inline fun set(key: String, value: () -> AttributeValue) {
         if (key.isEmpty()) {
             return

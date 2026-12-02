@@ -3,6 +3,7 @@ package io.opentelemetry.kotlin.logging
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.aliases.OtelJavaLogger
 import io.opentelemetry.kotlin.attributes.AttributesMutator
+import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT
 import io.opentelemetry.kotlin.attributes.compatAttributes
 import io.opentelemetry.kotlin.attributes.setExceptionAttributes
 import io.opentelemetry.kotlin.attributes.toOtelJavaValue
@@ -18,6 +19,7 @@ import java.util.concurrent.TimeUnit
 internal class LoggerAdapter(
     private val impl: OtelJavaLogger,
     private val sdkErrorHandler: SdkErrorHandler,
+    private val attributeValueDepthLimit: Int = DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT,
 ) : Logger {
 
     override fun enabled(
@@ -99,10 +101,13 @@ internal class LoggerAdapter(
 
         // Process user attributes first so they take precedence for attribute count limit
         // and are not overwritten by exception-derived attributes.
-        val container = compatAttributes {
-            attributes?.invoke(this)
-            exception?.let { setExceptionAttributes(it) }
-        }
+        val container = compatAttributes(
+            block = {
+                attributes?.invoke(this)
+                exception?.let { setExceptionAttributes(it) }
+            },
+            depthLimit = attributeValueDepthLimit,
+        )
         if (exception != null || attributes != null) {
             builder.setAllAttributes(container.otelJavaAttributes())
         }
