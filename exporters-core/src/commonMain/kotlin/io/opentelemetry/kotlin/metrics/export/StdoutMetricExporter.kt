@@ -135,49 +135,61 @@ internal class StdoutMetricExporter(
                     appendLine()
                 }
             }
-            is ExponentialHistogramData -> {
-                append("    Type: ExponentialHistogram (temporality=")
-                append(data.aggregationTemporality)
-                appendLine(")")
-                data.points.forEach { point ->
-                    append("    Point: ")
-                    append("count=")
-                    append(point.count)
-                    point.sum?.let { append(", sum=").append(it) }
-                    point.min?.let { append(", min=").append(it) }
-                    point.max?.let { append(", max=").append(it) }
-                    append(", scale=")
-                    append(point.scale)
-                    append(", zeroCount=")
-                    append(point.zeroCount)
-                    append(", zeroThreshold=")
-                    append(point.zeroThreshold)
-                    if (point.positiveBuckets.bucketCounts.isNotEmpty()) {
-                        append(", positiveBuckets=(offset=")
-                        append(point.positiveBuckets.offset)
-                        append(", counts=")
-                        append(point.positiveBuckets.bucketCounts)
-                        append(")")
+            else -> {
+                when (data) {
+                    is ExponentialHistogramData -> {
+                        append("    Type: ExponentialHistogram (temporality=")
+                        append(data.aggregationTemporality)
+                        appendLine(")")
+                        data.points.forEach { point ->
+                            append("    Point: ")
+                            append("count=")
+                            append(point.count)
+                            point.sum?.let { append(", sum=").append(it) }
+                            point.min?.let { append(", min=").append(it) }
+                            point.max?.let { append(", max=").append(it) }
+                            append(", scale=")
+                            append(point.scale)
+                            append(", zeroCount=")
+                            append(point.zeroCount)
+                            append(", zeroThreshold=")
+                            append(point.zeroThreshold)
+                            if (point.positiveBuckets.bucketCounts.isNotEmpty()) {
+                                append(", positiveBuckets=(offset=")
+                                append(point.positiveBuckets.offset)
+                                append(", counts=")
+                                append(point.positiveBuckets.bucketCounts)
+                                append(")")
+                            }
+                            if (point.negativeBuckets.bucketCounts.isNotEmpty()) {
+                                append(", negativeBuckets=(offset=")
+                                append(point.negativeBuckets.offset)
+                                append(", counts=")
+                                append(point.negativeBuckets.bucketCounts)
+                                append(")")
+                            }
+                            if (point.attributes.isNotEmpty()) {
+                                append(", attributes=")
+                                append(point.attributes)
+                            }
+                            append(", startEpochNanos=")
+                            append(point.startEpochNanos)
+                            append(", epochNanos=")
+                            append(point.epochNanos)
+                            appendLine()
+                        }
                     }
-                    if (point.negativeBuckets.bucketCounts.isNotEmpty()) {
-                        append(", negativeBuckets=(offset=")
-                        append(point.negativeBuckets.offset)
-                        append(", counts=")
-                        append(point.negativeBuckets.bucketCounts)
-                        append(")")
+                    else -> {
+                        append("    Type: ")
+                        appendLine(data::class.simpleName ?: "Unknown")
+                        data.points.forEach { point ->
+                            append("    Point: ")
+                            appendPoint(point)
+                            appendLine()
+                        }
                     }
-                    if (point.attributes.isNotEmpty()) {
-                        append(", attributes=")
-                        append(point.attributes)
-                    }
-                    append(", startEpochNanos=")
-                    append(point.startEpochNanos)
-                    append(", epochNanos=")
-                    append(point.epochNanos)
-                    appendLine()
                 }
             }
-            // All Data subtypes handled above (sealed interface)
         }
     }.trimEnd()
 
