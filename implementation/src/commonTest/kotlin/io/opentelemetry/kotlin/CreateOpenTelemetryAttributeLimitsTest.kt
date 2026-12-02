@@ -1,6 +1,7 @@
 package io.opentelemetry.kotlin
 
 import io.opentelemetry.kotlin.attributes.AnyValue
+import io.opentelemetry.kotlin.attributes.setAttributes
 import io.opentelemetry.kotlin.framework.SdkTracker
 import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
 import io.opentelemetry.kotlin.metrics.MeterImpl
@@ -290,5 +291,49 @@ internal class CreateOpenTelemetryAttributeLimitsTest {
         }.end()
 
         assertEquals(depth2, spanProcessor.endCalls.single().attributes["nested"])
+    }
+
+    @Test
+    fun rawMapAttributesRespectConfiguredDepthLimitInsteadOfFixed16() {
+        val defaultProcessor = FakeSpanProcessor()
+        val defaultApi = createOpenTelemetry {
+            tracerProvider {
+                export { defaultProcessor }
+            }
+        }.also(sdks::track)
+
+        var rawMap20: Any = "leaf"
+        repeat(20) { rawMap20 = mapOf("next" to rawMap20) }
+        defaultApi.tracerProvider.getTracer("test").startSpan("span") {
+            setAttributes(mapOf("deep20" to rawMap20))
+        }.end()
+
+        var observed20 = defaultProcessor.endCalls.single().attributes["deep20"] as AnyValue
+        repeat(20) {
+            observed20 = checkNotNull((observed20 as AnyValue.MapValue).value["next"])
+        }
+        assertEquals(AnyValue.StringValue("leaf"), observed20)
+
+        val highProcessor = FakeSpanProcessor()
+        val highApi = createOpenTelemetry {
+            tracerProvider {
+                spanLimits {
+                    attributeValueDepthLimit = 128
+                }
+                export { highProcessor }
+            }
+        }.also(sdks::track)
+
+        var rawMap80: Any = "leaf"
+        repeat(80) { rawMap80 = mapOf("next" to rawMap80) }
+        highApi.tracerProvider.getTracer("test").startSpan("span") {
+            setAttributes(mapOf("deep80" to rawMap80))
+        }.end()
+
+        var observed80 = highProcessor.endCalls.single().attributes["deep80"] as AnyValue
+        repeat(80) {
+            observed80 = checkNotNull((observed80 as AnyValue.MapValue).value["next"])
+        }
+        assertEquals(AnyValue.StringValue("leaf"), observed80)
     }
 }

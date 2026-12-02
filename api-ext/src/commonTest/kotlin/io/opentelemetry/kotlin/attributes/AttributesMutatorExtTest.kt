@@ -296,32 +296,28 @@ internal class AttributesMutatorExtTest {
     }
 
     @Test
-    fun `nested maps depth boundary preserves leaf up to maximum depth`() {
+    fun `nested maps beyond 16 levels preserve leaf while cycles terminate with NullValue`() {
         val mutator = FakeAttributesMutator()
         var current: Any = "leaf"
-        repeat(15) {
+        repeat(20) {
             current = mapOf("next" to current)
         }
-        mutator.setAttributes(mapOf("chain15" to current))
+        mutator.setAttributes(mapOf("chain20" to current))
 
-        var node = mutator.attributes["chain15"] as AnyValue
-        repeat(15) {
+        var node = mutator.attributes["chain20"] as AnyValue
+        repeat(20) {
             val mapValue = node as AnyValue.MapValue
             node = checkNotNull(mapValue.value["next"])
         }
         assertEquals(AnyValue.StringValue("leaf"), node)
 
-        var deeper: Any = "leaf"
-        repeat(16) {
-            deeper = mapOf("next" to deeper)
-        }
-        mutator.setAttributes(mapOf("chain16" to deeper))
-        var deepNode = mutator.attributes["chain16"] as AnyValue
-        repeat(16) {
-            val mapValue = deepNode as AnyValue.MapValue
-            deepNode = checkNotNull(mapValue.value["next"])
-        }
-        assertEquals(AnyValue.NullValue, deepNode)
+        val cyclic = HashMap<String, Any>()
+        cyclic["self"] = cyclic
+        mutator.setAttributes(mapOf("cyclic" to cyclic))
+        assertEquals(
+            AnyValue.MapValue(mapOf("self" to AnyValue.NullValue)),
+            mutator.attributes["cyclic"]
+        )
     }
 
     @Test

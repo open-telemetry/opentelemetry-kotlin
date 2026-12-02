@@ -536,6 +536,35 @@ internal class AttributesMutatorImplTest {
         assertEquals(AnyValue.StringValue("keep"), zeroLimited["scalar"])
     }
 
+    @Test
+    fun testZeroDepthLimitTruncatesTypedListSetters() {
+        val zeroLimited = AttributesModel(attributeLimit = attributeLimit, attributeValueDepthLimit = 0).apply {
+            setBooleanListAttribute("bools", listOf(true, false))
+            setStringListAttribute("strings", listOf("a", "b"))
+            setLongListAttribute("longs", listOf(1L, 2L))
+            setDoubleListAttribute("doubles", listOf(1.5, 2.5))
+            setStringListAttribute("emptyStrings", emptyList())
+            setStringAttribute("scalar", "keep")
+        }.attributes
+        assertEquals(AnyValue.NullValue, zeroLimited["bools"])
+        assertEquals(AnyValue.NullValue, zeroLimited["strings"])
+        assertEquals(AnyValue.NullValue, zeroLimited["longs"])
+        assertEquals(AnyValue.NullValue, zeroLimited["doubles"])
+        assertEquals(AnyValue.NullValue, zeroLimited["emptyStrings"])
+        assertEquals("keep", zeroLimited["scalar"])
+
+        val depthOne = AttributesModel(attributeLimit = attributeLimit, attributeValueDepthLimit = 1).apply {
+            setBooleanListAttribute("bools", listOf(true))
+            setStringListAttribute("strings", listOf("a"))
+            setLongListAttribute("longs", listOf(1L))
+            setDoubleListAttribute("doubles", listOf(1.5))
+        }.attributes
+        assertEquals(listOf(true), depthOne["bools"])
+        assertEquals(listOf("a"), depthOne["strings"])
+        assertEquals(listOf(1L), depthOne["longs"])
+        assertEquals(listOf(1.5), depthOne["doubles"])
+    }
+
     private fun nestedList(depth: Int): AnyValue {
         var value: AnyValue = AnyValue.StringValue("leaf")
         repeat(depth) { value = AnyValue.ListValue(listOf(value)) }

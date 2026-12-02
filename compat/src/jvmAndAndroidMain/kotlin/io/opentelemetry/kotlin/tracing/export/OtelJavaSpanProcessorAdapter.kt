@@ -7,6 +7,7 @@ import io.opentelemetry.kotlin.aliases.OtelJavaExtendedSpanProcessor
 import io.opentelemetry.kotlin.aliases.OtelJavaReadWriteSpan
 import io.opentelemetry.kotlin.aliases.OtelJavaReadableSpan
 import io.opentelemetry.kotlin.aliases.OtelJavaSpanProcessor
+import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT
 import io.opentelemetry.kotlin.context.toOtelKotlinContext
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.guard
@@ -25,6 +26,7 @@ internal class OtelJavaSpanProcessorAdapter(
     private val impl: SpanProcessor,
     private val sdkErrorHandler: SdkErrorHandler,
     private val timeoutMs: Long = COMPAT_DEFAULT_TIMEOUT_MS,
+    private val attributeValueDepthLimit: Int = DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT,
 ) : OtelJavaSpanProcessor, OtelJavaExtendedSpanProcessor {
 
     private val scope by lazy {
@@ -33,7 +35,10 @@ internal class OtelJavaSpanProcessorAdapter(
 
     override fun onStart(parentContext: OtelJavaContext, span: OtelJavaReadWriteSpan) {
         sdkErrorHandler.guard("SpanProcessor.onStart failed") {
-            impl.onStart(ReadWriteSpanAdapter(span, sdkErrorHandler), parentContext.toOtelKotlinContext())
+            impl.onStart(
+                ReadWriteSpanAdapter(span, sdkErrorHandler, attributeValueDepthLimit = attributeValueDepthLimit),
+                parentContext.toOtelKotlinContext(),
+            )
         }
     }
 
@@ -45,7 +50,9 @@ internal class OtelJavaSpanProcessorAdapter(
 
     override fun onEnding(span: ReadWriteSpan) {
         sdkErrorHandler.guard("SpanProcessor.onEnding failed") {
-            impl.onEnding(ReadWriteSpanAdapter(span, sdkErrorHandler))
+            impl.onEnding(
+                ReadWriteSpanAdapter(span, sdkErrorHandler, attributeValueDepthLimit = attributeValueDepthLimit)
+            )
         }
     }
 

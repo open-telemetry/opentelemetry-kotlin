@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.tracing.model
 
 import io.opentelemetry.kotlin.aliases.OtelJavaReadWriteSpan
 import io.opentelemetry.kotlin.attributes.AttributesMutator
+import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT
 import io.opentelemetry.kotlin.attributes.OtelJavaAttributesMutator
 import io.opentelemetry.kotlin.attributes.attributeSink
 import io.opentelemetry.kotlin.attributes.compatOtelJavaAttributes
@@ -17,10 +18,14 @@ import java.util.concurrent.TimeUnit
 internal class ReadWriteSpanAdapter(
     val impl: OtelJavaReadWriteSpan,
     private val sdkErrorHandler: SdkErrorHandler,
-    private val readableSpan: ReadableSpanAdapter = ReadableSpanAdapter(impl)
+    private val readableSpan: ReadableSpanAdapter = ReadableSpanAdapter(impl),
+    private val attributeValueDepthLimit: Int = DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT,
 ) : ReadWriteSpan,
     ReadableSpan by readableSpan,
-    AttributesMutator by OtelJavaAttributesMutator(impl.attributeSink()) {
+    AttributesMutator by OtelJavaAttributesMutator(
+        impl.attributeSink(),
+        depthLimit = attributeValueDepthLimit,
+    ) {
 
     override var spanContext: SpanContext = readableSpan.spanContext
 
@@ -63,7 +68,10 @@ internal class ReadWriteSpanAdapter(
         spanContext: SpanContext,
         attributes: (AttributesMutator.() -> Unit)?
     ) = sdkErrorHandler.sdkGuard("Span.addLink failed") {
-        impl.addLink(spanContext.toOtelJavaSpanContext(), compatOtelJavaAttributes(attributes))
+        impl.addLink(
+            spanContext.toOtelJavaSpanContext(),
+            compatOtelJavaAttributes(attributes, depthLimit = attributeValueDepthLimit),
+        )
     }
 
     override fun addEvent(
@@ -71,7 +79,7 @@ internal class ReadWriteSpanAdapter(
         timestamp: Long,
         attributes: (AttributesMutator.() -> Unit)?
     ) = sdkErrorHandler.sdkGuard("Span.addEvent failed") {
-        val otelJavaAttributes = compatOtelJavaAttributes(attributes)
+        val otelJavaAttributes = compatOtelJavaAttributes(attributes, depthLimit = attributeValueDepthLimit)
         if (timestamp > 0) {
             impl.addEvent(name, otelJavaAttributes, timestamp, TimeUnit.NANOSECONDS)
         } else {

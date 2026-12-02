@@ -89,10 +89,8 @@ private fun Number.isWholeNumber(): Boolean {
     return doubleValue.isFinite() && doubleValue == toLong().toDouble()
 }
 
-private const val MAX_DEPTH = 16
-
 private fun Any?.toAnyValue(ancestors: List<Any> = emptyList()): AnyValue {
-    if (this == null || ancestors.size >= MAX_DEPTH || ancestors.any { it === this }) {
+    if (this == null || ancestors.any { it === this }) {
         return AnyValue.NullValue
     }
     val path = ancestors + this

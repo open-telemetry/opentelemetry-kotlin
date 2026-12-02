@@ -143,6 +143,21 @@ internal class AnyValueTransformTest {
     }
 
     @Test
+    fun testNegativeMaxDepthDisablesDepthLimitWhileKeepingCycleDetection() {
+        var deep: AnyValue = AnyValue.StringValue("leaf")
+        repeat(80) { deep = AnyValue.ListValue(listOf(deep)) }
+        assertEquals(deep, deep.transform(maxDepth = -1))
+
+        val listValues = mutableListOf<AnyValue>(AnyValue.StringValue("a"))
+        val cyclic = AnyValue.ListValue(listValues)
+        listValues.add(cyclic)
+        assertEquals(
+            AnyValue.ListValue(listOf(AnyValue.StringValue("a"), AnyValue.NullValue)),
+            cyclic.transform(maxDepth = -1),
+        )
+    }
+
+    @Test
     fun testLeafAppliesToNestedStringsAndBytes() {
         val value = AnyValue.MapValue(
             mapOf(

@@ -186,6 +186,7 @@ internal class CompatTracerProviderConfig(
         spanLimitsConfig.attributeCountPerEventLimit = spanLimits.attributeCountPerEventLimit
         spanLimitsConfig.attributeCountPerLinkLimit = spanLimits.attributeCountPerLinkLimit
         builder.setSpanLimits(spanLimitsConfig.build())
+        val depthLimit = spanLimitsConfig.resolvedAttributeValueDepthLimit()
         tracerConfigurator?.let(::applyTracerConfigurator)
         val resource = ResourceAdapter(
             OtelJavaResource.create(resourceAttrs.otelJavaAttributes(), resourceSchemaUrl)
@@ -200,9 +201,9 @@ internal class CompatTracerProviderConfig(
         exportAction?.let { action ->
             sdkErrorHandler.guardOrDefault(null, EXPORT_FAILED) { ExportConfigDslImpl(clock, sdkErrorHandler).action() }
         }?.let { processor ->
-            builder.addSpanProcessor(OtelJavaSpanProcessorAdapter(processor, sdkErrorHandler, timeoutMs))
+            builder.addSpanProcessor(OtelJavaSpanProcessorAdapter(processor, sdkErrorHandler, timeoutMs, depthLimit))
         }
-        return TracerProviderAdapter(builder.build(), sdkErrorHandler, timeoutMs)
+        return TracerProviderAdapter(builder.build(), sdkErrorHandler, timeoutMs, depthLimit)
     }
 
     fun toBehavior(): TracerProviderBehavior =
