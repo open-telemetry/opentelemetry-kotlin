@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.init
 
 import io.opentelemetry.kotlin.Clock
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.factory.IdGenerator
 import io.opentelemetry.kotlin.logging.SeverityNumber
@@ -10,6 +11,7 @@ import io.opentelemetry.kotlin.propagation.TextMapPropagator
 /**
  * Defines configuration for [io.opentelemetry.kotlin.OpenTelemetry].
  */
+@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 @ConfigDsl
 public interface OpenTelemetryConfigDsl : ResourceConfigDsl, ConfigFileDsl {

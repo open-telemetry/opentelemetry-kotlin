@@ -1,6 +1,7 @@
 package io.opentelemetry.kotlin.config
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.ThreadSafe
 
 /**
@@ -8,6 +9,7 @@ import io.opentelemetry.kotlin.ThreadSafe
  *
  * https://opentelemetry.io/docs/specs/otel/configuration/#declarative-configuration
  */
+@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 @ThreadSafe
 public interface ConfigProvider {

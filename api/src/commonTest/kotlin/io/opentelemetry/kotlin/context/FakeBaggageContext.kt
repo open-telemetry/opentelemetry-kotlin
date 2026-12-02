@@ -1,6 +1,7 @@
 package io.opentelemetry.kotlin.context
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.baggage.createBaggage
 import io.opentelemetry.kotlin.tracing.Span
@@ -9,7 +10,7 @@ import io.opentelemetry.kotlin.tracing.SpanContext
 /**
  * Minimal immutable [Context] that only supports storing values and baggage.
  */
-@OptIn(ExperimentalApi::class)
+@OptIn(ExperimentalApi::class, ImplementationRestricted::class)
 internal class FakeBaggageContext(
     private val values: Map<ContextKey<*>, Any?> = emptyMap(),
     override val baggage: Baggage = createBaggage(),

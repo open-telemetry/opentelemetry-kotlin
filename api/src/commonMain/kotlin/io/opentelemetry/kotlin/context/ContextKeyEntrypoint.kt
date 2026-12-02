@@ -1,6 +1,7 @@
 package io.opentelemetry.kotlin.context
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.ImplementationRestricted
 
 /**
  * Creates a new [ContextKey] with the given name. The name is used for debugging and does NOT
@@ -15,7 +16,7 @@ import io.opentelemetry.kotlin.ExperimentalApi
 @ExperimentalApi
 public fun <T> createContextKey(name: String): ContextKey<T> = NamedContextKey(name)
 
-@OptIn(ExperimentalApi::class)
+@OptIn(ExperimentalApi::class, ImplementationRestricted::class)
 private class NamedContextKey<T>(private val name: String) : ContextKey<T> {
     override fun toString() = name
 }

@@ -1,6 +1,7 @@
 package io.opentelemetry.kotlin.metrics.data
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.ThreadSafe
 
 /**
@@ -9,6 +10,7 @@ import io.opentelemetry.kotlin.ThreadSafe
  *
  * https://opentelemetry.io/docs/specs/otel/metrics/data-model/#histogram
  */
+@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 @ThreadSafe
 public interface HistogramData : Data<HistogramPoint> {

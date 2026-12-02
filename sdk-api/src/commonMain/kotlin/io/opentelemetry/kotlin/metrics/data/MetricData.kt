@@ -1,6 +1,7 @@
 package io.opentelemetry.kotlin.metrics.data
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.InstrumentationScopeInfo
 import io.opentelemetry.kotlin.ThreadSafe
 import io.opentelemetry.kotlin.resource.Resource
@@ -14,6 +15,7 @@ import io.opentelemetry.kotlin.resource.Resource
  *
  * https://opentelemetry.io/docs/specs/otel/metrics/data-model/#opentelemetry-protocol-data-model
  */
+@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 @ThreadSafe
 public interface MetricData {

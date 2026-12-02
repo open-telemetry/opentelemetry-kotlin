@@ -1,6 +1,7 @@
 package io.opentelemetry.kotlin.tracing
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.error.reportApiUserCodeError
 import io.opentelemetry.kotlin.propagation.utils.SPAN_ID_BYTES
 import io.opentelemetry.kotlin.propagation.utils.TRACE_ID_BYTES
@@ -107,7 +108,7 @@ public fun createSpanContext(
     )
 }
 
-@OptIn(ExperimentalApi::class)
+@OptIn(ExperimentalApi::class, ImplementationRestricted::class)
 private class SpanContextCreationActionImpl : SpanContextCreationAction {
 
     override var isSampled: Boolean = false
@@ -132,7 +133,7 @@ private class SpanContextCreationActionImpl : SpanContextCreationAction {
     }
 }
 
-@OptIn(ExperimentalApi::class)
+@OptIn(ExperimentalApi::class, ImplementationRestricted::class)
 private class TraceStateCreationActionImpl : TraceStateCreationAction {
 
     private val entries = linkedMapOf<String, String>()
