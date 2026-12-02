@@ -18,7 +18,38 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check-latest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      publish: ${{ steps.latest.outputs.publish }}
+    steps:
+      - name: Checkout Branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # needed for the release tags
+          persist-credentials: false
+
+      # Only publish the newest release, so a patch for an older line (for example v0.10.1)
+      # doesn't replace the docs for a newer release (for example v0.11.0).
+      - name: Check that the tag is the newest release
+        id: latest
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          latest=$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)
+          if [[ "$REF" == "$latest" ]]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Not publishing $REF: the newest release is $latest"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: check-latest
+    if: needs.check-latest.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
