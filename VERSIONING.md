@@ -85,8 +85,22 @@ The minimum supported versions are:
 
 The `gradle-integration-test` module checks these minimums on every PR.
 
-Minimum versions may be raised in a `MINOR` release. Any change is noted in
-[CHANGELOG.md](CHANGELOG.md).
+Minimum versions may be raised in a `MINOR` release. This includes raising the minimum Kotlin
+version to a newer `MINOR` Kotlin release (for example, from 2.0 to 2.3), along with Gradle, the JVM
+or the Android API level when required. Any change is noted in [CHANGELOG.md](CHANGELOG.md).
+
+## Telemetry stability
+
+Instrumentation modules (for example, `instrumentation-ktor-client`) emit telemetry that follows the
+[OpenTelemetry semantic conventions](https://opentelemetry.io/docs/specs/semconv/). Changes to
+emitted telemetry follow the
+[telemetry stability spec](https://opentelemetry.io/docs/specs/otel/telemetry-stability/):
+
+- Adding new spans, metrics, events, log records or attributes is not a breaking change.
+- All instrumentation modules are currently unstable. The telemetry they emit may change in any
+  release.
+- Once an instrumentation module is marked stable, breaking changes to its telemetry (such as
+  renaming or removing a span, metric or attribute) require a `MAJOR` release.
 
 ## The `compat` module
 
