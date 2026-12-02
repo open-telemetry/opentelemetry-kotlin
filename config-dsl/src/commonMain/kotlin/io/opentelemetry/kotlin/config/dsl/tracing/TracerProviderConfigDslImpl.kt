@@ -42,6 +42,11 @@ class TracerProviderConfigDslImpl : BehaviorSupplier<TracerProviderBehavior> {
     }
 
     override fun toBehavior(): TracerProviderBehavior {
-        return TracerProviderBehavior(processors = processors, sampler = sampler, spanLimits = limits, idGenerator = idGenerator)
+        return TracerProviderBehavior(
+            processors = processors.toList(),
+            sampler = sampler,
+            spanLimits = limits,
+            idGenerator = idGenerator
+        )
     }
 }
