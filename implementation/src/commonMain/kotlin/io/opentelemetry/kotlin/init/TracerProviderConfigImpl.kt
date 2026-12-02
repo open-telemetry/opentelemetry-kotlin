@@ -40,6 +40,16 @@ internal class TracerProviderConfigImpl(
     }
 
     override fun export(action: ExportConfigDsl.() -> SpanProcessor) {
+        if (processors.isNotEmpty()) {
+            sdkErrorHandler.reportError(
+                SdkError.ApiMisuse(
+                    api = "TracerProviderConfigDsl.export",
+                    message = "export() should only be called once.",
+                    severity = SdkErrorSeverity.WARNING,
+                )
+            )
+            return
+        }
         processors += ExportConfigDslImpl(clock, sdkErrorHandler).action()
     }
 
