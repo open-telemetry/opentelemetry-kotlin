@@ -221,7 +221,7 @@ internal class TracerProviderConfigImplTest {
     }
 
     @Test
-    fun testMultipleExporters() {
+    fun testEachExportSavesAProcessor() {
         val first = FakeSpanProcessor()
         val second = FakeSpanProcessor()
         val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).apply {
@@ -232,14 +232,66 @@ internal class TracerProviderConfigImplTest {
     }
 
     @Test
-    fun testEachExportSavesAProcessor() {
-        val first = FakeSpanProcessor()
-        val second = FakeSpanProcessor()
-        val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).apply {
-            export { first }
-            export { second }
-        }.generateTracingConfig(base)
-        assertEquals(listOf(first, second), cfg.processors)
+    fun testMultipleProcessorBehaviorsInstallAllProcessors() {
+        val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).generateTracingConfig(
+            base,
+            listOf(
+                SpanProcessorBehavior(
+                    simple = SimpleSpanProcessorBehavior(
+                        exporter = SpanExporterBehavior(
+                            console = ConsoleExporterBehavior()
+                        )
+                    )
+                ),
+                SpanProcessorBehavior(
+                    batch = BatchSpanProcessorBehavior(
+                        scheduleDelay = 100,
+                        exporter = SpanExporterBehavior(
+                            console = ConsoleExporterBehavior()
+                        )
+                    )
+                ),
+                SpanProcessorBehavior(
+                    simple = SimpleSpanProcessorBehavior(
+                        exporter = SpanExporterBehavior(
+                            console = ConsoleExporterBehavior()
+                        )
+                    )
+                )
+            )
+        )
+
+        assertEquals(3, cfg.processors.size)
+        assertEquals(
+            listOf("SimpleSpanProcessor", "BatchSpanProcessorImpl", "SimpleSpanProcessor"),
+            cfg.processors.map { it::class.simpleName }
+        )
+    }
+
+    @Test
+    fun testSupportedProcessorAfterUnsupportedProcessorIsInstalled() {
+        val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).generateTracingConfig(
+            base,
+            listOf(
+                SpanProcessorBehavior(
+                    simple = SimpleSpanProcessorBehavior()
+                ),
+                SpanProcessorBehavior(
+                    batch = BatchSpanProcessorBehavior(
+                        scheduleDelay = 100,
+                        exporter = SpanExporterBehavior(
+                            console = ConsoleExporterBehavior()
+                        )
+                    )
+                )
+            )
+        )
+
+        assertEquals(1, cfg.processors.size)
+        assertEquals(
+            "BatchSpanProcessorImpl",
+            cfg.processors.single()::class.simpleName
+        )
     }
 
     @Test
