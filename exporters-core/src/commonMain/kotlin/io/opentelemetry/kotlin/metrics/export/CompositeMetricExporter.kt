@@ -4,6 +4,7 @@ import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.batchExportOperationSuspend
 import io.opentelemetry.kotlin.metrics.data.MetricData
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Delegates to several [MetricExporter]s, calling them one after another in the order given. Each
@@ -16,6 +17,10 @@ import io.opentelemetry.kotlin.metrics.data.MetricData
  * are not called. If the caller's own timeout expires instead, the exporters after that point are
  * still called, because the timeout helper shared with the span and log paths treats it as a
  * timeout result. An exporter that appears more than once is only used once.
+ *
+ * Once [shutdown] has been called, even if it was cancelled part way through, [export] returns
+ * [OperationResultCode.Failure] and [forceFlush] returns [OperationResultCode.Success], without
+ * reaching any exporter. Calling [shutdown] again shuts down the exporters not yet reached.
  */
 internal class CompositeMetricExporter(
     exporters: List<MetricExporter>,
@@ -33,20 +38,36 @@ internal class CompositeMetricExporter(
         }
         .let { all -> all.filterIndexed { i, e -> all.indexOfFirst { identity(it) === identity(e) } == i } }
 
-    override suspend fun export(telemetry: List<MetricData>): OperationResultCode =
-        batchExportOperationSuspend(guardedExporters, sdkErrorHandler) {
+    // Set before shutdown fans out, so a shutdown cancelled part way through still stops exports
+    // reaching the exporters it did not get to.
+    private val closed = MutableStateFlow(false)
+
+    override suspend fun export(telemetry: List<MetricData>): OperationResultCode {
+        if (closed.value) {
+            return OperationResultCode.Failure
+        }
+        return batchExportOperationSuspend(guardedExporters, sdkErrorHandler) {
             it.export(telemetry)
         }
+    }
 
-    override suspend fun forceFlush(): OperationResultCode =
-        batchExportOperationSuspend(guardedExporters, sdkErrorHandler) {
+    override suspend fun forceFlush(): OperationResultCode {
+        if (closed.value) {
+            return OperationResultCode.Success
+        }
+        return batchExportOperationSuspend(guardedExporters, sdkErrorHandler) {
             it.forceFlush()
         }
+    }
 
-    override suspend fun shutdown(): OperationResultCode =
-        batchExportOperationSuspend(guardedExporters, sdkErrorHandler) {
+    // Always fans out, so a shutdown that was cancelled can be called again to finish the job. Each
+    // guard shuts its exporter down only once.
+    override suspend fun shutdown(): OperationResultCode {
+        closed.value = true
+        return batchExportOperationSuspend(guardedExporters, sdkErrorHandler) {
             it.shutdown()
         }
+    }
 
     private fun identity(exporter: MetricExporter): MetricExporter =
         when (exporter) {

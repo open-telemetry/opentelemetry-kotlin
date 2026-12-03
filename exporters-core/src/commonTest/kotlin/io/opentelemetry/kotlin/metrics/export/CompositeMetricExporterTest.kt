@@ -6,6 +6,8 @@ import io.opentelemetry.kotlin.metrics.data.FakeMetricData
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -215,5 +217,28 @@ internal class CompositeMetricExporterTest {
         assertEquals(OperationResultCode.Success, outer.export(batch))
         assertEquals(OperationResultCode.Success, outer.shutdown())
         assertEquals(listOf("a:export", "b:export", "a:shutdown", "b:shutdown"), events)
+    }
+
+    @Test
+    fun aNestedCompositeGivenBeforeTheSameExporterIsUsedOnce() = runTest {
+        val a = fake("a")
+        val outer = composite(composite(a), a)
+        assertEquals(OperationResultCode.Success, outer.export(batch))
+        assertEquals(OperationResultCode.Success, outer.shutdown())
+        assertEquals(listOf("a:export", "a:shutdown"), events)
+    }
+
+    @Test
+    fun aCancelledShutdownStillStopsExportsToTheExportersItDidNotReach() = runTest {
+        val exporter = composite(fake("a", shutdown = { awaitCancellation() }), fake("b"))
+        val job = launch { exporter.shutdown() }
+        runCurrent()
+        job.cancel()
+        runCurrent()
+        assertEquals(OperationResultCode.Failure, exporter.export(batch))
+        assertEquals(OperationResultCode.Success, exporter.forceFlush())
+        assertEquals(listOf("a:shutdown"), events)
+        assertEquals(OperationResultCode.Success, exporter.shutdown())
+        assertEquals(listOf("a:shutdown", "b:shutdown"), events)
     }
 }
