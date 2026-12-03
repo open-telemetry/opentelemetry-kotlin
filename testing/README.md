@@ -34,6 +34,19 @@ the telemetry the test expects, or late exports can show up in the next test. Ca
 The current context is shared across the process, so tests that rely on it should not use more than
 one harness at the same time.
 
-## JUnit 5
+## JUnit
 
-`OpenTelemetryExtension` is a JVM and Android JUnit 5 extension that uses opentelemetry-java under the hood.
+On JVM and Android, `OpenTelemetryRule` for JUnit 4 and `OpenTelemetryExtension` for JUnit 5 create a
+harness for you and shut it down when they finish. They work with JUnit 4.13 and JUnit Jupiter 5.1
+or later, which your project must declare as a test dependency.
+
+- `OpenTelemetryRule` used as a `@Rule` gives each test a new harness. Used as a `@ClassRule`, it
+  keeps one harness for the whole class.
+- `OpenTelemetryExtension` registered on an instance field gives each test a new harness. Registered
+  on a static field, or on an instance field with `@TestInstance(PER_CLASS)`, it keeps one harness
+  for the whole class and calls `reset()` before each test.
+
+Use `harness` to await telemetry from the running test. The harness only exists while JUnit runs the
+test or class, so get tracers in `@Before`, `@BeforeEach` or the test itself, not in a field
+initializer. A `@ClassRule` doesn't reset between tests, so call `harness.reset()` yourself if a test
+needs an empty harness. Run tests that share a harness one at a time.
