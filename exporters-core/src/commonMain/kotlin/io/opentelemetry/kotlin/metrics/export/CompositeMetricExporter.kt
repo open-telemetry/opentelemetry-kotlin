@@ -87,8 +87,5 @@ internal class CompositeMetricExporter(
         }
 
     private fun guard(exporter: MetricExporter): MetricExporter =
-        when (exporter) {
-            is GuardedMetricExporter -> exporter
-            else -> GuardedMetricExporter(exporter, sdkErrorHandler)
-        }
+        GuardedMetricExporter(exporter, sdkErrorHandler)
 }

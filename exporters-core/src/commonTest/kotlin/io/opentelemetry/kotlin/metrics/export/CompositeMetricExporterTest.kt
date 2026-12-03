@@ -252,4 +252,14 @@ internal class CompositeMetricExporterTest {
         assertEquals(OperationResultCode.Success, outer.shutdown())
         assertEquals(listOf("a:shutdown"), events)
     }
+
+    @Test
+    fun anAlreadyGuardedExporterIsNotWrappedAgain() = runTest {
+        val a = fake("a")
+        val guarded = GuardedMetricExporter(a, handler)
+        val outer = composite(a, guarded, fake("b"))
+        assertEquals(OperationResultCode.Success, outer.shutdown())
+        assertEquals(OperationResultCode.Success, guarded.shutdown())
+        assertEquals(listOf("a:shutdown", "b:shutdown"), events)
+    }
 }
