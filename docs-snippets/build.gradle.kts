@@ -14,13 +14,14 @@ kotlin {
                 implementation(project(":config-declarative"))
                 implementation(project(":context-threadlocal"))
                 implementation(project(":context-single-slot"))
+                implementation(project(":testing"))
+                implementation(libs.kotlinx.coroutines)
             }
         }
         getByName("jvmAndAndroidMain") {
             dependencies {
                 implementation(project(":context-coroutines"))
                 implementation(project(":compat"))
-                implementation(libs.kotlinx.coroutines)
             }
         }
     }

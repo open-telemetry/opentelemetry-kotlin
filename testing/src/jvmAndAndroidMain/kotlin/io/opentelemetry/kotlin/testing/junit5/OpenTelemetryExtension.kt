@@ -38,7 +38,7 @@ import org.junit.jupiter.api.extension.ExtensionContext
  * }
  * ```
  */
-class OpenTelemetryExtension : BeforeEachCallback {
+public class OpenTelemetryExtension : BeforeEachCallback {
 
     private val spanExporter = InMemorySpanExporter()
 
@@ -50,12 +50,12 @@ class OpenTelemetryExtension : BeforeEachCallback {
         .setTracerProvider(tracerProvider)
         .build()
 
-    val openTelemetry: OpenTelemetry = sdk.toOtelKotlinApi()
+    public val openTelemetry: OpenTelemetry = sdk.toOtelKotlinApi()
 
-    val spans: List<OtelJavaSpanData>
+    public val spans: List<OtelJavaSpanData>
         get() = spanExporter.exportedSpans
 
-    fun getTracer(name: String): Tracer {
+    public fun getTracer(name: String): Tracer {
         return openTelemetry.tracerProvider.getTracer(name)
     }
 
