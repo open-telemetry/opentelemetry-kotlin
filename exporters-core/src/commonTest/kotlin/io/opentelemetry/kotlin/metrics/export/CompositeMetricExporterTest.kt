@@ -207,4 +207,13 @@ internal class CompositeMetricExporterTest {
         assertEquals(listOf("a:export", "b:export", "c:export"), events)
         assertEquals(40_000, testScheduler.currentTime)
     }
+
+    @Test
+    fun anExporterGivenDirectlyAndThroughANestedCompositeIsUsedOnce() = runTest {
+        val a = fake("a")
+        val outer = composite(a, composite(a, fake("b")))
+        assertEquals(OperationResultCode.Success, outer.export(batch))
+        assertEquals(OperationResultCode.Success, outer.shutdown())
+        assertEquals(listOf("a:export", "b:export", "a:shutdown", "b:shutdown"), events)
+    }
 }

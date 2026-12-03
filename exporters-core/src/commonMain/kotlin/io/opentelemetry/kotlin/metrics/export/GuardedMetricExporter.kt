@@ -29,7 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * https://opentelemetry.io/docs/specs/otel/metrics/sdk/#metricexporter
  */
 internal class GuardedMetricExporter(
-    private val delegate: MetricExporter,
+    internal val delegate: MetricExporter,
     private val sdkErrorHandler: SdkErrorHandler,
     private val exportTimeoutMs: Long = BatchTelemetryDefaults.EXPORT_TIMEOUT_MS,
 ) : MetricExporter {

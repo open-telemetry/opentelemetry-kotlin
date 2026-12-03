@@ -7,7 +7,7 @@ import io.opentelemetry.kotlin.metrics.data.MetricData
 
 /**
  * Delegates to several [MetricExporter]s, calling them one after another in the order given. Each
- * one is guarded by a [GuardedMetricExporter] (a nested composite already is), and every one is
+ * one is guarded by a [GuardedMetricExporter] (a nested composite is flattened into its exporters), and every one is
  * called even if an earlier one fails or times out. An operation succeeds only if every exporter
  * succeeds, and returns [OperationResultCode.Timeout] if any of them timed out.
  *
@@ -22,9 +22,16 @@ internal class CompositeMetricExporter(
     private val sdkErrorHandler: SdkErrorHandler,
 ) : MetricExporter {
 
-    private val guardedExporters = exporters
-        .filterIndexed { index, exporter -> exporters.indexOfFirst { it === exporter } == index }
-        .map { guard(it) }
+    // A nested composite is flattened into its guarded exporters, so an exporter that is given both
+    // directly and through a nested composite is still only used once.
+    internal val guardedExporters: List<MetricExporter> = exporters
+        .flatMap {
+            when (it) {
+                is CompositeMetricExporter -> it.guardedExporters
+                else -> listOf(guard(it))
+            }
+        }
+        .let { all -> all.filterIndexed { i, e -> all.indexOfFirst { identity(it) === identity(e) } == i } }
 
     override suspend fun export(telemetry: List<MetricData>): OperationResultCode =
         batchExportOperationSuspend(guardedExporters, sdkErrorHandler) {
@@ -41,9 +48,15 @@ internal class CompositeMetricExporter(
             it.shutdown()
         }
 
+    private fun identity(exporter: MetricExporter): MetricExporter =
+        when (exporter) {
+            is GuardedMetricExporter -> exporter.delegate
+            else -> exporter
+        }
+
     private fun guard(exporter: MetricExporter): MetricExporter =
         when (exporter) {
-            is GuardedMetricExporter, is CompositeMetricExporter -> exporter
+            is GuardedMetricExporter -> exporter
             else -> GuardedMetricExporter(exporter, sdkErrorHandler)
         }
 }
