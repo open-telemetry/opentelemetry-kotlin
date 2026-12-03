@@ -4,12 +4,11 @@
 
 ### Migration notes
 
-- The `testing` module's JUnit 5 `OpenTelemetryExtension` now uses `OpenTelemetryTestHarness` instead
-  of opentelemetry-java, and a JUnit 4 `OpenTelemetryRule` has been added. `spans` now returns Kotlin
-  `SpanData`, both classes need the `@ExperimentalApi` opt-in, and the harness is only available while
-  JUnit runs the test or class. Spans are now exported asynchronously, so call
-  `harness.awaitSpans(count)` before asserting on them. The module no longer depends on `compat` or
-  opentelemetry-java, and targets JVM 11.
+- The `testing` module's JUnit 5 `OpenTelemetryExtension` now uses `OpenTelemetryTestHarness`, and a
+  JUnit 4 `OpenTelemetryRule` has been added. `spans` now returns Kotlin `SpanData`, both classes need
+  the `@ExperimentalApi` opt-in, and the harness only exists while JUnit runs the test or class. Spans
+  are exported asynchronously, so call `harness.awaitSpans(count)` before asserting on them. The module
+  no longer depends on `compat`, `java-typealiases` or opentelemetry-java, and targets JVM 11.
   ([#1764](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1764))
 
 ### Fixes

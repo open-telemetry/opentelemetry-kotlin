@@ -37,8 +37,8 @@ one harness at the same time.
 ## JUnit
 
 On JVM and Android, `OpenTelemetryRule` for JUnit 4 and `OpenTelemetryExtension` for JUnit 5 create a
-harness for you and shut it down when they finish. They work with JUnit 4.13 and JUnit Jupiter 5.1
-or later, which your project must declare as a test dependency.
+harness for you and shut it down when they finish. They are built against JUnit 4.13.2 and JUnit
+Jupiter 5.14.5. Your project must declare JUnit as a test dependency.
 
 - `OpenTelemetryRule` used as a `@Rule` gives each test a new harness. Used as a `@ClassRule`, it
   keeps one harness for the whole class.

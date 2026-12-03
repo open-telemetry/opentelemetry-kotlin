@@ -24,6 +24,7 @@ kotlin {
         jvmTest {
             dependencies {
                 implementation(libs.kotlin.test)
+                implementation(libs.junit4)
                 implementation(project.dependencies.platform(libs.junit5.bom))
                 implementation(libs.junit5.jupiter.api)
                 implementation(libs.junit5.platform.launcher)
