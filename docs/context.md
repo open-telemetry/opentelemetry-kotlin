@@ -361,7 +361,8 @@ fun installStorage() {
 The first install wins. `installContextStorage` wraps the storage so that misuse, such as
 detaching scopes out of order, and anything the storage throws are reported to the
 `SdkErrorHandler`. Each kind of problem is reported the first time it happens only, so a
-repeated mistake on a hot path cannot flood the logs.
+repeated mistake on a hot path cannot flood the logs. A `detach()` that is out of order returns
+false.
 
 ### Threads and executors
 

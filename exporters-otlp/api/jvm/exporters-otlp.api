@@ -26,6 +26,31 @@ public final class io/opentelemetry/kotlin/logging/export/OtlpLogRecordExporterA
 	public static synthetic fun otlpHttpLogRecordExporter$default (Lio/opentelemetry/kotlin/init/ExportConfigDsl;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/opentelemetry/kotlin/logging/export/LogRecordExporter;
 }
 
+public final class io/opentelemetry/kotlin/metrics/export/OtlpDefaultHistogramAggregation : java/lang/Enum {
+	public static final field BASE2_EXPONENTIAL_BUCKET_HISTOGRAM Lio/opentelemetry/kotlin/metrics/export/OtlpDefaultHistogramAggregation;
+	public static final field EXPLICIT_BUCKET_HISTOGRAM Lio/opentelemetry/kotlin/metrics/export/OtlpDefaultHistogramAggregation;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/opentelemetry/kotlin/metrics/export/OtlpDefaultHistogramAggregation;
+	public static fun values ()[Lio/opentelemetry/kotlin/metrics/export/OtlpDefaultHistogramAggregation;
+}
+
+public abstract interface class io/opentelemetry/kotlin/metrics/export/OtlpHttpMetricExporterConfigDsl : io/opentelemetry/kotlin/export/OtlpHttpExporterConfigDsl {
+	public abstract fun getDefaultHistogramAggregation ()Lio/opentelemetry/kotlin/metrics/export/OtlpDefaultHistogramAggregation;
+	public abstract fun getTemporalityPreference ()Lio/opentelemetry/kotlin/metrics/export/OtlpMetricTemporalityPreference;
+	public abstract fun setDefaultHistogramAggregation (Lio/opentelemetry/kotlin/metrics/export/OtlpDefaultHistogramAggregation;)V
+	public abstract fun setTemporalityPreference (Lio/opentelemetry/kotlin/metrics/export/OtlpMetricTemporalityPreference;)V
+}
+
+public final class io/opentelemetry/kotlin/metrics/export/OtlpMetricTemporalityPreference : java/lang/Enum {
+	public static final field CUMULATIVE Lio/opentelemetry/kotlin/metrics/export/OtlpMetricTemporalityPreference;
+	public static final field DELTA Lio/opentelemetry/kotlin/metrics/export/OtlpMetricTemporalityPreference;
+	public static final field LOW_MEMORY Lio/opentelemetry/kotlin/metrics/export/OtlpMetricTemporalityPreference;
+	public final fun aggregationTemporality (Lio/opentelemetry/kotlin/metrics/instrument/InstrumentKind;)Lio/opentelemetry/kotlin/metrics/data/AggregationTemporality;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/opentelemetry/kotlin/metrics/export/OtlpMetricTemporalityPreference;
+	public static fun values ()[Lio/opentelemetry/kotlin/metrics/export/OtlpMetricTemporalityPreference;
+}
+
 public final class io/opentelemetry/kotlin/tracing/export/OtlpSpanExporterApiKt {
 	public static final fun otlpHttpSpanExporter (Lio/opentelemetry/kotlin/init/ExportConfigDsl;Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/kotlin/tracing/export/SpanExporter;
 	public static synthetic fun otlpHttpSpanExporter$default (Lio/opentelemetry/kotlin/init/ExportConfigDsl;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/opentelemetry/kotlin/tracing/export/SpanExporter;

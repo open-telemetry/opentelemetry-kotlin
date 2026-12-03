@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixes
+
+- `ProbabilitySampler` now writes its own threshold to `th` when it samples instead of keeping a
+  higher incoming one, and erases `th` when it drops the span.
+  ([#1667](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1667))
+
 ## Version 0.11.0 (2026-11-27)
 
 This release targets version [v1.62.0](https://github.com/open-telemetry/opentelemetry-specification/releases/tag/v1.62.0)
