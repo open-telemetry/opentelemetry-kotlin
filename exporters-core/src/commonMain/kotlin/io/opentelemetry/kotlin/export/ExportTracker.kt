@@ -60,7 +60,10 @@ internal class ExportTracker(
                 (child as Deferred<*>).await() as? OperationResultCode
                     ?: OperationResultCode.Success
             } catch (e: CancellationException) {
-                throw e
+                if (kotlin.coroutines.coroutineContext[Job]?.isActive == false) {
+                    throw e
+                }
+                OperationResultCode.Failure
             } catch (e: Throwable) {
                 sdkErrorHandler.reportError(
                     SdkError.UserCodeError(e, "Export failed", SdkErrorSeverity.WARNING)
