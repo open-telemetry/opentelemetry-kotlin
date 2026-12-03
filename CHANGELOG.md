@@ -10,7 +10,7 @@
   JUnit runs the test or class. Spans are now exported asynchronously, so call
   `harness.awaitSpans(count)` before asserting on them. The module no longer depends on `compat` or
   opentelemetry-java, and targets JVM 11.
-  ([#1527](https://github.com/open-telemetry/opentelemetry-kotlin/issues/1527))
+  ([#1764](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1764))
 
 ### Fixes
 
