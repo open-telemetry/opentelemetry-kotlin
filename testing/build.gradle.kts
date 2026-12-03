@@ -7,7 +7,6 @@ plugins {
 }
 
 kotlin {
-    jvmToolchain(17)
     sourceSets {
         commonMain {
             dependencies {
@@ -25,17 +24,17 @@ kotlin {
         jvmTest {
             dependencies {
                 implementation(libs.kotlin.test)
+                implementation(libs.junit4)
+                implementation(project.dependencies.platform(libs.junit5.bom))
+                implementation(libs.junit5.jupiter.api)
+                implementation(libs.junit5.platform.launcher)
+                runtimeOnly(libs.junit5.jupiter.engine)
             }
         }
         getByName("jvmAndAndroidMain") {
             dependencies {
-                api(project(":compat"))
-                api(project(":java-typealiases"))
-
-                api(project.dependencies.platform(libs.opentelemetry.bom))
-                api(libs.opentelemetry.api)
-                implementation(libs.opentelemetry.sdk)
-                compileOnly(libs.bundles.junit)
+                compileOnly(libs.junit4)
+                compileOnly(libs.junit5.jupiter.api)
             }
         }
     }
