@@ -241,4 +241,15 @@ internal class CompositeMetricExporterTest {
         assertEquals(OperationResultCode.Success, exporter.shutdown())
         assertEquals(listOf("a:shutdown", "b:shutdown"), events)
     }
+
+    @Test
+    fun aRawExporterBeforeANestedCompositeKeepsTheNestedGuardState() = runTest {
+        val a = fake("a")
+        val inner = composite(a)
+        assertEquals(OperationResultCode.Success, inner.shutdown())
+        val outer = composite(a, inner)
+        assertEquals(OperationResultCode.Failure, outer.export(batch))
+        assertEquals(OperationResultCode.Success, outer.shutdown())
+        assertEquals(listOf("a:shutdown"), events)
+    }
 }

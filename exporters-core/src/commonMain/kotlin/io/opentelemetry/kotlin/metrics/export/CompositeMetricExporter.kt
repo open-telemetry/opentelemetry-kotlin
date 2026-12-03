@@ -28,15 +28,26 @@ internal class CompositeMetricExporter(
 ) : MetricExporter {
 
     // A nested composite is flattened into its guarded exporters, so an exporter that is given both
-    // directly and through a nested composite is still only used once.
-    internal val guardedExporters: List<MetricExporter> = exporters
-        .flatMap {
+    // directly and through a nested composite is still only used once. A raw exporter reuses the
+    // guard a nested composite already made for it, whichever comes first, so that guard's state
+    // (such as having been shut down) is kept.
+    internal val guardedExporters: List<MetricExporter> = run {
+        val existing = exporters.flatMap {
             when (it) {
                 is CompositeMetricExporter -> it.guardedExporters
-                else -> listOf(guard(it))
+                is GuardedMetricExporter -> listOf(it)
+                else -> emptyList()
             }
         }
-        .let { all -> all.filterIndexed { i, e -> all.indexOfFirst { identity(it) === identity(e) } == i } }
+        val all = exporters.flatMap {
+            when (it) {
+                is CompositeMetricExporter -> it.guardedExporters
+                is GuardedMetricExporter -> listOf(it)
+                else -> listOf(existing.firstOrNull { guard -> identity(guard) === it } ?: guard(it))
+            }
+        }
+        all.filterIndexed { i, e -> all.indexOfFirst { identity(it) === identity(e) } == i }
+    }
 
     // Set before shutdown fans out, so a shutdown cancelled part way through still stops exports
     // reaching the exporters it did not get to.
