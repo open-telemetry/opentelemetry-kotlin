@@ -6,8 +6,8 @@ import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.factory.hexToByteArray
 import io.opentelemetry.kotlin.init.SamplerConfigImpl
+import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanKind
-import io.opentelemetry.kotlin.tracing.createNonRecordingSpan
 import io.opentelemetry.kotlin.tracing.createSpanContext
 import io.opentelemetry.kotlin.tracing.sampling.SamplingResult.Decision
 import kotlin.test.Test
@@ -22,7 +22,7 @@ internal class SamplerBehaviorMappingTest {
             isSampled = sampled
             this.isRemote = isRemote
         }
-        val parentSpan = createNonRecordingSpan(parentSpanContext)
+        val parentSpan = Span.nonRecording(parentSpanContext)
         return rootContext().storeSpan(parentSpan)
     }
 

@@ -15,7 +15,6 @@ import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.createInvalidSpanContext
-import io.opentelemetry.kotlin.tracing.createNonRecordingSpan
 import io.opentelemetry.kotlin.tracing.ext.asOtelJavaSpan
 import io.opentelemetry.kotlin.tracing.model.OtelJavaSpanAdapter
 import io.opentelemetry.kotlin.tracing.toOtelKotlinSpanContext
@@ -171,8 +170,8 @@ internal object OtelJavaContextBridge {
 
     private fun OtelJavaSpan?.toKotlinSpan(): Span = when (this) {
         is OtelJavaSpanAdapter -> span
-        null -> createNonRecordingSpan(createInvalidSpanContext())
-        else -> createNonRecordingSpan(spanContext.toOtelKotlinSpanContext())
+        null -> Span.nonRecording(createInvalidSpanContext())
+        else -> Span.nonRecording(spanContext.toOtelKotlinSpanContext())
     }
 
     private fun report(e: Throwable, message: String) {
