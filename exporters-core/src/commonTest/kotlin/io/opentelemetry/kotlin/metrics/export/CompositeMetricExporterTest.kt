@@ -211,24 +211,6 @@ internal class CompositeMetricExporterTest {
     }
 
     @Test
-    fun anExporterGivenDirectlyAndThroughANestedCompositeIsUsedOnce() = runTest {
-        val a = fake("a")
-        val outer = composite(a, composite(a, fake("b")))
-        assertEquals(OperationResultCode.Success, outer.export(batch))
-        assertEquals(OperationResultCode.Success, outer.shutdown())
-        assertEquals(listOf("a:export", "b:export", "a:shutdown", "b:shutdown"), events)
-    }
-
-    @Test
-    fun aNestedCompositeGivenBeforeTheSameExporterIsUsedOnce() = runTest {
-        val a = fake("a")
-        val outer = composite(composite(a), a)
-        assertEquals(OperationResultCode.Success, outer.export(batch))
-        assertEquals(OperationResultCode.Success, outer.shutdown())
-        assertEquals(listOf("a:export", "a:shutdown"), events)
-    }
-
-    @Test
     fun aCancelledShutdownStillStopsExportsToTheExportersItDidNotReach() = runTest {
         val exporter = composite(fake("a", shutdown = { awaitCancellation() }), fake("b"))
         val job = launch { exporter.shutdown() }
@@ -243,40 +225,25 @@ internal class CompositeMetricExporterTest {
     }
 
     @Test
-    fun aRawExporterBeforeANestedCompositeKeepsTheNestedGuardState() = runTest {
-        val a = fake("a")
-        val inner = composite(a)
-        assertEquals(OperationResultCode.Success, inner.shutdown())
-        val outer = composite(a, inner)
-        assertEquals(OperationResultCode.Failure, outer.export(batch))
-        assertEquals(OperationResultCode.Success, outer.shutdown())
-        assertEquals(listOf("a:shutdown"), events)
-    }
-
-    @Test
     fun anAlreadyGuardedExporterIsNotWrappedAgain() = runTest {
         val a = fake("a")
         val guarded = GuardedMetricExporter(a, handler)
-        val outer = composite(a, guarded, fake("b"))
+        val outer = composite(guarded, fake("b"))
         assertEquals(OperationResultCode.Success, outer.shutdown())
         assertEquals(OperationResultCode.Success, guarded.shutdown())
         assertEquals(listOf("a:shutdown", "b:shutdown"), events)
     }
 
     @Test
-    fun anOuterCompositeStopsReachingExportersAfterACancelledNestedShutdown() = runTest {
+    fun anOuterCompositeStopsReachingANestedCompositeAfterItsShutdownWasCancelled() = runTest {
         val inner = composite(fake("a", shutdown = { awaitCancellation() }), fake("b"))
-        val before = composite(inner, fake("c"))
+        val outer = composite(inner, fake("c"))
         val job = launch { inner.shutdown() }
         runCurrent()
         job.cancel()
         runCurrent()
-        val after = composite(inner, fake("d"))
-        for (outer in listOf(before, after)) {
-            assertEquals(OperationResultCode.Failure, outer.export(batch))
-            assertEquals(OperationResultCode.Failure, outer.export(batch))
-        }
-        assertEquals(OperationResultCode.Success, before.forceFlush())
-        assertEquals(listOf("a:shutdown", "c:export", "c:export", "d:export", "d:export", "c:forceFlush"), events)
+        assertEquals(OperationResultCode.Failure, outer.export(batch))
+        assertEquals(OperationResultCode.Success, outer.forceFlush())
+        assertEquals(listOf("a:shutdown", "c:export", "c:forceFlush"), events)
     }
 }

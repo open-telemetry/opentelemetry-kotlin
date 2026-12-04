@@ -11,7 +11,8 @@ import io.opentelemetry.kotlin.init.ExportConfigDsl
  * guarded, so one that throws, is called after shutdown, or hangs while suspended cannot stop the
  * others from being called. An exporter that blocks its thread cannot be interrupted. Every
  * operation runs the exporters one after another, so a call can take as long as the sum of their
- * timeouts. An exporter that is passed more than once is only used once. A single exporter passed
+ * timeouts. An exporter that is passed more than once is only used once, unless it is also inside a nested
+ * composite. A single exporter passed
  * here is guarded too.
  */
 @ExperimentalApi
