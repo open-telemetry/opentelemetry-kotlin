@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalApi::class)
 internal class W3CBaggagePropagatorTest {
 
-    private val propagator = createW3CBaggagePropagator()
+    private val propagator = TextMapPropagator.w3cBaggage
 
     @Test
     fun `fields returns only the baggage header`() {

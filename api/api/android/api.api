@@ -385,13 +385,6 @@ public final class io/opentelemetry/kotlin/propagation/MapTextMapCarriersKt {
 	public static final fun createMutableMapTextMapSetter ()Lio/opentelemetry/kotlin/propagation/TextMapSetter;
 }
 
-public final class io/opentelemetry/kotlin/propagation/PropagatorEntrypointsKt {
-	public static final fun createCompositePropagator ([Lio/opentelemetry/kotlin/propagation/TextMapPropagator;)Lio/opentelemetry/kotlin/propagation/TextMapPropagator;
-	public static final fun createNoopPropagator ()Lio/opentelemetry/kotlin/propagation/TextMapPropagator;
-	public static final fun createW3CBaggagePropagator ()Lio/opentelemetry/kotlin/propagation/TextMapPropagator;
-	public static final fun createW3CTraceContextPropagator ()Lio/opentelemetry/kotlin/propagation/TextMapPropagator;
-}
-
 public abstract interface class io/opentelemetry/kotlin/propagation/TextMapGetter {
 	public abstract fun get (Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/String;
 	public abstract fun getAll (Ljava/lang/Object;Ljava/lang/String;)Ljava/util/List;
@@ -399,9 +392,17 @@ public abstract interface class io/opentelemetry/kotlin/propagation/TextMapGette
 }
 
 public abstract interface class io/opentelemetry/kotlin/propagation/TextMapPropagator {
+	public static final field Companion Lio/opentelemetry/kotlin/propagation/TextMapPropagator$Companion;
 	public abstract fun extract (Lio/opentelemetry/kotlin/context/Context;Ljava/lang/Object;Lio/opentelemetry/kotlin/propagation/TextMapGetter;)Lio/opentelemetry/kotlin/context/Context;
 	public abstract fun fields ()Ljava/util/Collection;
 	public abstract fun inject (Lio/opentelemetry/kotlin/context/Context;Ljava/lang/Object;Lio/opentelemetry/kotlin/propagation/TextMapSetter;)V
+}
+
+public final class io/opentelemetry/kotlin/propagation/TextMapPropagator$Companion {
+	public final fun composite ([Lio/opentelemetry/kotlin/propagation/TextMapPropagator;)Lio/opentelemetry/kotlin/propagation/TextMapPropagator;
+	public final fun getNoop ()Lio/opentelemetry/kotlin/propagation/TextMapPropagator;
+	public final fun getW3cBaggage ()Lio/opentelemetry/kotlin/propagation/TextMapPropagator;
+	public final fun getW3cTraceContext ()Lio/opentelemetry/kotlin/propagation/TextMapPropagator;
 }
 
 public abstract interface class io/opentelemetry/kotlin/propagation/TextMapSetter {

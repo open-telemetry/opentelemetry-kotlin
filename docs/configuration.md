@@ -52,7 +52,7 @@ fun initConfiguredTelemetry(): OpenTelemetrySdk = createOpenTelemetry {
     serviceName = "checkout-service"
     resource { setStringAttribute("deployment.environment.name", "production") }
     attributeLimits { attributeCountLimit = 64 }
-    propagator { createW3CTraceContextPropagator() }
+    propagator { TextMapPropagator.w3cTraceContext }
 
     // Applies to one signal
     tracerProvider {

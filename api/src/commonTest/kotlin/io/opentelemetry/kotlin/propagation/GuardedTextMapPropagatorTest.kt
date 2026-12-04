@@ -30,14 +30,21 @@ internal class GuardedTextMapPropagatorTest {
     }
 
     private val builtIns = listOf(
-        createW3CTraceContextPropagator(),
-        createW3CBaggagePropagator(),
-        createCompositePropagator(createW3CTraceContextPropagator(), createW3CBaggagePropagator()),
+        TextMapPropagator.w3cTraceContext,
+        TextMapPropagator.w3cBaggage,
+        TextMapPropagator.composite(TextMapPropagator.w3cTraceContext, TextMapPropagator.w3cBaggage),
     )
 
     private val populatedContext: Context = rootContext()
         .storeSpanContext(createSpanContext("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331"))
         .storeBaggage(createBaggage().put("user", "alice"))
+
+    @Test
+    fun `built-in propagators are singletons`() {
+        assertSame(TextMapPropagator.w3cTraceContext, TextMapPropagator.w3cTraceContext)
+        assertSame(TextMapPropagator.w3cBaggage, TextMapPropagator.w3cBaggage)
+        assertSame(TextMapPropagator.noop, TextMapPropagator.noop)
+    }
 
     @Test
     fun `throwing setter does not escape built-in propagators`() {
@@ -56,10 +63,10 @@ internal class GuardedTextMapPropagatorTest {
 
     @Test
     fun `composite skips a throwing delegate and runs the rest`() {
-        val composite = createCompositePropagator(
-            createW3CTraceContextPropagator(),
+        val composite = TextMapPropagator.composite(
+            TextMapPropagator.w3cTraceContext,
             ThrowingPropagator,
-            createW3CBaggagePropagator(),
+            TextMapPropagator.w3cBaggage,
         )
         assertEquals(listOf("traceparent", "tracestate", "baggage"), composite.fields().toList())
 
@@ -93,7 +100,7 @@ internal class GuardedTextMapPropagatorTest {
 
     @Test
     fun `composite reports each throwing delegate once per call`() {
-        val composite = createCompositePropagator(ThrowingPropagator, ThrowingPropagator)
+        val composite = TextMapPropagator.composite(ThrowingPropagator, ThrowingPropagator)
         assertReportedTwice()
 
         errorHandler.errors.clear()
