@@ -21,8 +21,8 @@ import io.opentelemetry.kotlin.sdkDefaultAttributes
 import io.opentelemetry.kotlin.sdkDefaultSchemaUrl
 import io.opentelemetry.kotlin.semconv.ServiceAttributes
 import io.opentelemetry.kotlin.semconv.TelemetryAttributes
+import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanKind
-import io.opentelemetry.kotlin.tracing.createNonRecordingSpan
 import io.opentelemetry.kotlin.tracing.createSpanContext
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import io.opentelemetry.kotlin.tracing.export.compositeSpanProcessor
@@ -322,7 +322,7 @@ internal class TracerProviderConfigImplTest {
             isSampled = sampled
             this.isRemote = isRemote
         }
-        val parentSpan = createNonRecordingSpan(parentSpanContext)
+        val parentSpan = Span.nonRecording(parentSpanContext)
         return rootContext().storeSpan(parentSpan)
     }
 

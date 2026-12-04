@@ -2,8 +2,8 @@ package io.opentelemetry.kotlin.context
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.baggage.createBaggage
+import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.createInvalidSpanContext
-import io.opentelemetry.kotlin.tracing.createNonRecordingSpan
 import io.opentelemetry.kotlin.tracing.createSpanContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -120,7 +120,7 @@ internal class ContextValueTest {
 
     @Test
     fun testStoreSpanRoundTrip() {
-        val span = createNonRecordingSpan(spanContext)
+        val span = Span.nonRecording(spanContext)
         val ctx = rootContext().storeSpan(span)
         assertSame(span, ctx.span)
     }
@@ -128,7 +128,7 @@ internal class ContextValueTest {
     @Test
     fun testStoreSpanReturnsNewContext() {
         val root = rootContext()
-        val derived = root.storeSpan(createNonRecordingSpan(spanContext))
+        val derived = root.storeSpan(Span.nonRecording(spanContext))
         assertNotSame(root, derived)
         assertEquals(createInvalidSpanContext(), root.span.spanContext)
     }
@@ -147,7 +147,7 @@ internal class ContextValueTest {
     @Test
     fun testStoreSpanContextInvalidStoresInvalidSpan() {
         val ctx = rootContext()
-            .storeSpan(createNonRecordingSpan(spanContext))
+            .storeSpan(Span.nonRecording(spanContext))
             .storeSpanContext(createInvalidSpanContext())
         assertFalse(ctx.span.spanContext.isValid)
     }

@@ -12,7 +12,7 @@ internal class PropagatingNoopTracer(
 
     private val root = rootContext()
     private val invalidSpanContext = createInvalidSpanContext()
-    private val invalidSpan = createNonRecordingSpan(invalidSpanContext)
+    private val invalidSpan = Span.nonRecording(invalidSpanContext)
 
     override fun enabled(): Boolean = false
 
@@ -30,7 +30,7 @@ internal class PropagatingNoopTracer(
             }
             val parentSpanContext = ctx.span.spanContext
             when {
-                parentSpanContext.isValid -> createNonRecordingSpan(parentSpanContext)
+                parentSpanContext.isValid -> Span.nonRecording(parentSpanContext)
                 else -> invalidSpan
             }
         }

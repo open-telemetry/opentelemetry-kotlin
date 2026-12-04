@@ -41,7 +41,7 @@ internal class TracerImpl(
     private val propagatingNoopTracer = PropagatingNoopTracer(sdkErrorHandler)
     private val root = rootContext()
     private val invalidSpanContext = createInvalidSpanContext()
-    private val invalidSpan = createNonRecordingSpan(invalidSpanContext)
+    private val invalidSpan = Span.nonRecording(invalidSpanContext)
 
     override fun enabled(): Boolean =
         sdkErrorHandler.sdkGuardOrDefault(false, "Tracer.enabled failed") {
@@ -117,7 +117,7 @@ internal class TracerImpl(
             )
 
             if (decision == SamplingResult.Decision.DROP) {
-                return@sdkGuardOrDefault createNonRecordingSpan(spanContext, parent = parentSpanContext)
+                return@sdkGuardOrDefault Span.nonRecording(spanContext, parent = parentSpanContext)
             }
 
             val spanModel = SpanModel(
