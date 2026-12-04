@@ -7,7 +7,7 @@ import io.opentelemetry.kotlin.aliases.OtelJavaSpan
 import io.opentelemetry.kotlin.aliases.OtelJavaSpanContext
 import io.opentelemetry.kotlin.aliases.OtelJavaTraceFlags
 import io.opentelemetry.kotlin.aliases.OtelJavaTraceState
-import io.opentelemetry.kotlin.baggage.createBaggage
+import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.tracing.createNonRecordingSpan
 import io.opentelemetry.kotlin.tracing.createSpanContext
 import io.opentelemetry.kotlin.tracing.model.OtelJavaSpanAdapter
@@ -133,7 +133,7 @@ internal class OtelJavaContextAdapterTest {
 
     @Test
     fun `java reads baggage stored in kotlin context`() {
-        val baggage = createBaggage { put("key", "value") }
+        val baggage = Baggage.create { put("key", "value") }
         val ctx = OtelJavaContextAdapter(rootContext().storeBaggage(baggage))
         assertEquals("value", OtelJavaBaggage.fromContext(ctx).getEntryValue("key"))
         assertTrue(OtelJavaBaggage.fromContext(OtelJavaContextAdapter(rootContext())).isEmpty)

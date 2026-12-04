@@ -126,7 +126,7 @@ OpenTelemetry provides syntactic sugar to store `Span` and `Baggage` values in a
 ```kotlin context-span-and-baggage
 fun spanAndBaggage(otel: OpenTelemetry) {
     val span = otel.tracerProvider.getTracer("checkout").startSpan("checkout")
-    val baggage = createBaggage { put("user.tier", "gold") }
+    val baggage = Baggage.create { put("user.tier", "gold") }
 
     val ctx = rootContext()
         .storeSpan(span)
@@ -157,11 +157,11 @@ span. This is mostly used for spans that originate from another process/machine.
 
 Baggage is a set of name/value string pairs that you want to travel with a request. Typical examples
 are a user tier, an experiment group or a tenant ID. Baggage is immutable and be created with
-`createBaggage {}`:
+`Baggage.create {}`:
 
 ```kotlin context-baggage
 fun baggageBasics() {
-    val baggage = createBaggage {
+    val baggage = Baggage.create {
         put("user.id", "u-123")
         put("region", "eu-west-1", metadata = "owner=payments")
     }

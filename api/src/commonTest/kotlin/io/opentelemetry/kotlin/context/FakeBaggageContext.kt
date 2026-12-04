@@ -2,7 +2,6 @@ package io.opentelemetry.kotlin.context
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.baggage.Baggage
-import io.opentelemetry.kotlin.baggage.createBaggage
 import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanContext
 
@@ -12,7 +11,7 @@ import io.opentelemetry.kotlin.tracing.SpanContext
 @OptIn(ExperimentalApi::class)
 internal class FakeBaggageContext(
     private val values: Map<ContextKey<*>, Any?> = emptyMap(),
-    override val baggage: Baggage = createBaggage(),
+    override val baggage: Baggage = Baggage.empty,
 ) : Context {
 
     override fun <T> set(key: ContextKey<T>, value: T?): Context =

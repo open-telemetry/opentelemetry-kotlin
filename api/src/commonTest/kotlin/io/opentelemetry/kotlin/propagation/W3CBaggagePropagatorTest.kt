@@ -2,7 +2,6 @@ package io.opentelemetry.kotlin.propagation
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.baggage.Baggage
-import io.opentelemetry.kotlin.baggage.createBaggage
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.FakeBaggageContext
 import kotlin.test.Test
@@ -31,48 +30,48 @@ internal class W3CBaggagePropagatorTest {
 
     @Test
     fun `inject writes a single entry`() {
-        val carrier = injectInto(createBaggage().put("k", "v"))
+        val carrier = injectInto(Baggage.empty.put("k", "v"))
         assertEquals("k=v", carrier["baggage"])
     }
 
     @Test
     fun `inject preserves entry insertion order`() {
-        val baggage = createBaggage().put("a", "1").put("b", "2").put("c", "3")
+        val baggage = Baggage.empty.put("a", "1").put("b", "2").put("c", "3")
         val carrier = injectInto(baggage)
         assertEquals("a=1,b=2,c=3", carrier["baggage"])
     }
 
     @Test
     fun `inject percent-encodes reserved characters in value`() {
-        val baggage = createBaggage().put("k", "hello world,with;chars")
+        val baggage = Baggage.empty.put("k", "hello world,with;chars")
         val carrier = injectInto(baggage)
         assertEquals("k=hello%20world%2Cwith%3Bchars", carrier["baggage"])
     }
 
     @Test
     fun `inject percent-encodes the percent character`() {
-        val baggage = createBaggage().put("k", "100%")
+        val baggage = Baggage.empty.put("k", "100%")
         val carrier = injectInto(baggage)
         assertEquals("k=100%25", carrier["baggage"])
     }
 
     @Test
     fun `inject percent-encodes utf-8 multibyte characters`() {
-        val baggage = createBaggage().put("k", "café")
+        val baggage = Baggage.empty.put("k", "café")
         val carrier = injectInto(baggage)
         assertEquals("k=caf%C3%A9", carrier["baggage"])
     }
 
     @Test
     fun `inject appends metadata when non-empty`() {
-        val baggage = createBaggage().put("k", "v", "propagation=public")
+        val baggage = Baggage.empty.put("k", "v", "propagation=public")
         val carrier = injectInto(baggage)
         assertEquals("k=v;propagation=public", carrier["baggage"])
     }
 
     @Test
     fun `inject omits metadata separator when metadata is empty`() {
-        val baggage = createBaggage().put("k", "v", "")
+        val baggage = Baggage.empty.put("k", "v", "")
         val carrier = injectInto(baggage)
         assertEquals("k=v", carrier["baggage"])
     }
@@ -80,14 +79,14 @@ internal class W3CBaggagePropagatorTest {
     @Test
     fun `inject keeps metadata with several properties and optional whitespace`() {
         val metadata = "propagation=public; ttl = 1;flag"
-        val baggage = createBaggage().put("k", "v", metadata)
+        val baggage = Baggage.empty.put("k", "v", metadata)
         val carrier = injectInto(baggage)
         assertEquals("k=v;$metadata", carrier["baggage"])
     }
 
     @Test
     fun `inject drops metadata that would add a list member`() {
-        val baggage = createBaggage().put("k", "v", "p=1,evil=injected")
+        val baggage = Baggage.empty.put("k", "v", "p=1,evil=injected")
         val carrier = injectInto(baggage)
         assertEquals("k=v", carrier["baggage"])
         assertEquals(listOf("k"), extract(carrier.getValue("baggage")).asMap().keys.toList())
@@ -95,7 +94,7 @@ internal class W3CBaggagePropagatorTest {
 
     @Test
     fun `inject drops metadata containing CR or LF`() {
-        val baggage = createBaggage()
+        val baggage = Baggage.empty
             .put("a", "1", "p=1\r\nX-Injected: 1")
             .put("b", "2", "p=1\n")
         val carrier = injectInto(baggage)
@@ -104,7 +103,7 @@ internal class W3CBaggagePropagatorTest {
 
     @Test
     fun `inject drops metadata containing non-ASCII characters`() {
-        val baggage = createBaggage().put("k", "v", "p=café")
+        val baggage = Baggage.empty.put("k", "v", "p=café")
         val carrier = injectInto(baggage)
         assertEquals("k=v", carrier["baggage"])
     }
@@ -112,14 +111,14 @@ internal class W3CBaggagePropagatorTest {
     @Test
     fun `inject drops metadata that is not a property list`() {
         listOf("bad key=1", "=1", "a;;b", "p=1;", "p=\"quoted\"", "p=a\\b").forEach { metadata ->
-            val baggage = createBaggage().put("k", "v", metadata)
+            val baggage = Baggage.empty.put("k", "v", metadata)
             assertEquals("k=v", injectInto(baggage)["baggage"], metadata)
         }
     }
 
     @Test
     fun `inject skips entry whose key is not a valid token`() {
-        val baggage = createBaggage().put("good", "g").put("bad key", "b")
+        val baggage = Baggage.empty.put("good", "g").put("bad key", "b")
         val carrier = injectInto(baggage)
         assertEquals("good=g", carrier["baggage"])
     }
@@ -127,14 +126,14 @@ internal class W3CBaggagePropagatorTest {
     @Test
     fun `inject skips entry whose serialized form exceeds per-entry limit`() {
         val oversize = "x".repeat(5000)
-        val baggage = createBaggage().put("ok", "v").put("big", oversize)
+        val baggage = Baggage.empty.put("ok", "v").put("big", oversize)
         val carrier = injectInto(baggage)
         assertEquals("ok=v", carrier["baggage"])
     }
 
     @Test
     fun `inject truncates when total header would exceed 8192 bytes`() {
-        val builder = (0 until 20).fold(createBaggage()) { acc, idx ->
+        val builder = (0 until 20).fold(Baggage.empty) { acc, idx ->
             acc.put("k$idx", "v".repeat(500))
         }
         val carrier = injectInto(builder)
@@ -146,7 +145,7 @@ internal class W3CBaggagePropagatorTest {
 
     @Test
     fun `inject does not write header when nothing fits`() {
-        val baggage = createBaggage().put("oversized", "x".repeat(5000))
+        val baggage = Baggage.empty.put("oversized", "x".repeat(5000))
         val carrier = injectInto(baggage)
         assertTrue(carrier.isEmpty())
     }
@@ -188,7 +187,7 @@ internal class W3CBaggagePropagatorTest {
 
     @Test
     fun `inject caps at 180 entries even when bytes remain`() {
-        val baggage = (0 until 181).fold(createBaggage()) { acc, idx ->
+        val baggage = (0 until 181).fold(Baggage.empty) { acc, idx ->
             acc.put("k$idx", "v")
         }
         val carrier = injectInto(baggage)
@@ -199,21 +198,21 @@ internal class W3CBaggagePropagatorTest {
 
     @Test
     fun `inject skips entry with empty name`() {
-        val baggage = createBaggage().put("", "v").put("ok", "g")
+        val baggage = Baggage.empty.put("", "v").put("ok", "g")
         val carrier = injectInto(baggage)
         assertEquals("ok=g", carrier["baggage"])
     }
 
     @Test
     fun `inject preserves baggage-octets in the hash-to-plus range`() {
-        val baggage = createBaggage().put("k", "#\$&'()*+")
+        val baggage = Baggage.empty.put("k", "#\$&'()*+")
         val carrier = injectInto(baggage)
         assertEquals("k=#\$&'()*+", carrier["baggage"])
     }
 
     @Test
     fun `inject preserves uppercase token characters in keys`() {
-        val baggage = createBaggage().put("X-Trace-Id", "v")
+        val baggage = Baggage.empty.put("X-Trace-Id", "v")
         val carrier = injectInto(baggage)
         assertEquals("X-Trace-Id=v", carrier["baggage"])
     }
@@ -347,7 +346,7 @@ internal class W3CBaggagePropagatorTest {
 
     @Test
     fun `inject and extract round-trip preserves entries and metadata`() {
-        val original = createBaggage()
+        val original = Baggage.empty
             .put("user.id", "alice", "propagation=public")
             .put("session", "café 1!2@3")
         val carrier = injectInto(original)
