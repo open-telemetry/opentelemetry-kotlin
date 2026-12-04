@@ -8,6 +8,7 @@ fun initWithLimits(): OpenTelemetrySdk = createOpenTelemetry {
     attributeLimits {
         attributeCountLimit = 64 // the default for every signal
         attributeValueLengthLimit = 1024
+        attributeValueDepthLimit = 64 // the default; deeper lists and maps are replaced with null
     }
     tracerProvider {
         spanLimits {
