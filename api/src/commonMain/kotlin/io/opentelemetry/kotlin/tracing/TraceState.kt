@@ -1,6 +1,5 @@
 package io.opentelemetry.kotlin.tracing
 
-import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.ThreadSafe
 
 /**
@@ -10,7 +9,6 @@ import io.opentelemetry.kotlin.ThreadSafe
  * https://opentelemetry.io/docs/specs/otel/trace/api/#tracestate
  */
 @ThreadSafe
-@ExperimentalApi
 public interface TraceState {
 
     /**
