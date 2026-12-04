@@ -1,6 +1,7 @@
 package io.opentelemetry.kotlin.init
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.resource.ResourceDetector
 
 /**
@@ -8,6 +9,7 @@ import io.opentelemetry.kotlin.resource.ResourceDetector
  *
  * https://opentelemetry.io/docs/specs/otel/resource/sdk/#detecting-resource-information-from-the-environment
  */
+@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 @ConfigDsl
 public interface ResourceDetectionConfigDsl {

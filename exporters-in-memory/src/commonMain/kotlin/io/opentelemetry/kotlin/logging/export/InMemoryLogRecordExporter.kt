@@ -1,12 +1,14 @@
 package io.opentelemetry.kotlin.logging.export
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.logging.data.LogRecordData
 
 /**
  * A log record exporter that stores telemetry in memory. This is intended for development/testing
  * rather than production use.
  */
+@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 public interface InMemoryLogRecordExporter : LogRecordExporter {
     /**

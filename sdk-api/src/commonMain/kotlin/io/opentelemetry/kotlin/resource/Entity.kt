@@ -1,12 +1,14 @@
 package io.opentelemetry.kotlin.resource
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.ImplementationRestricted
 
 /**
  * An entity as described in the OTel specification.
  *
  * https://opentelemetry.io/docs/specs/otel/entities/data-model/
  */
+@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 public interface Entity {
 

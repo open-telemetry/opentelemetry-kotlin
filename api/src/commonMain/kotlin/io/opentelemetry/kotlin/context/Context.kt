@@ -1,6 +1,7 @@
 package io.opentelemetry.kotlin.context
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.ThreadSafe
 import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.tracing.Span
@@ -11,6 +12,7 @@ import io.opentelemetry.kotlin.tracing.SpanContext
  *
  * https://opentelemetry.io/docs/specs/otel/context/
  */
+@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 @ThreadSafe
 public interface Context {

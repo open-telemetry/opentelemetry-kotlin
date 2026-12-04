@@ -1,11 +1,13 @@
 package io.opentelemetry.kotlin.init
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.context.CurrentContextStorage
 
 /**
  * Defines configuration for Context. This is ignored in compat mode.
  */
+@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 @ConfigDsl
 public interface ContextConfigDsl {

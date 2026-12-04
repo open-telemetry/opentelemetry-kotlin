@@ -1,8 +1,9 @@
 package io.opentelemetry.kotlin.tracing
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.ImplementationRestricted
 
-@OptIn(ExperimentalApi::class)
+@OptIn(ExperimentalApi::class, ImplementationRestricted::class)
 internal class TraceFlagsImpl(
     override val isSampled: Boolean,
     override val isRandom: Boolean

@@ -1,6 +1,7 @@
 package io.opentelemetry.kotlin.tracing.data
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.InstrumentationScopeInfo
 import io.opentelemetry.kotlin.ThreadSafe
 import io.opentelemetry.kotlin.attributes.AttributeContainer
@@ -12,6 +13,7 @@ import io.opentelemetry.kotlin.tracing.StatusData
 /**
  * A full representation of a span that contains all the data needed for exporting.
  */
+@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 public interface SpanData : AttributeContainer {
 
