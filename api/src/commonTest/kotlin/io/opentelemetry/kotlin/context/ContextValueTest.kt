@@ -1,7 +1,7 @@
 package io.opentelemetry.kotlin.context
 
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.baggage.createBaggage
+import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.tracing.createInvalidSpanContext
 import io.opentelemetry.kotlin.tracing.createNonRecordingSpan
 import io.opentelemetry.kotlin.tracing.createSpanContext
@@ -104,7 +104,7 @@ internal class ContextValueTest {
             }
         }
         val root = ContextValue({ storage })
-        val derived = root.set(ContextKey.create("key"), "value").storeBaggage(createBaggage())
+        val derived = root.set(ContextKey.create("key"), "value").storeBaggage(Baggage.empty)
 
         root.attach()
         derived.attach()
@@ -159,7 +159,7 @@ internal class ContextValueTest {
 
     @Test
     fun testStoreBaggageRoundTrip() {
-        val baggage = createBaggage { put("key", "value") }
+        val baggage = Baggage.create { put("key", "value") }
         val root = rootContext()
         val ctx = root.storeBaggage(baggage)
 
@@ -170,7 +170,7 @@ internal class ContextValueTest {
 
     @Test
     fun testClearBaggage() {
-        val baggage = createBaggage { put("key", "value") }
+        val baggage = Baggage.create { put("key", "value") }
         val ctx = rootContext().storeBaggage(baggage).clearBaggage()
         assertTrue(ctx.baggage.asMap().isEmpty())
     }

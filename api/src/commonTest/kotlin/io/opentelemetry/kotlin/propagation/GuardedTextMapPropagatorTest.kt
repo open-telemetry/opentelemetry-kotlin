@@ -1,7 +1,7 @@
 package io.opentelemetry.kotlin.propagation
 
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.baggage.createBaggage
+import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.error.RecordingSdkErrorHandler
@@ -37,7 +37,7 @@ internal class GuardedTextMapPropagatorTest {
 
     private val populatedContext: Context = rootContext()
         .storeSpanContext(createSpanContext("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331"))
-        .storeBaggage(createBaggage().put("user", "alice"))
+        .storeBaggage(Baggage.empty.put("user", "alice"))
 
     @Test
     fun `throwing setter does not escape built-in propagators`() {
