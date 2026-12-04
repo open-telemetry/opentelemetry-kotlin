@@ -65,11 +65,12 @@ For more information about the maintainer role, see the [community repository](h
 - [Hanson Ho](https://github.com/bidetofevil), Embrace
 - [Masaki Sugimoto](https://github.com/Msksgm), Henry, Inc
 - [Francisco Prieto](https://github.com/priettt), Canary Technologies
+- [Juan Vega](https://github.com/jdvr), New Relic
 
 For more information about the approver role, see the [community repository](https://github.com/open-telemetry/community/blob/main/guides/contributor/membership.md#approver).
 
 ## Triagers
-- [Juan Vega](https://github.com/jdvr), New Relic
+
 - [Andrey Chernov](https://github.com/inetand)
 - [Viorel Alexandrescu](https://github.com/viorel-alexandrescu)
 - [Ilia Liferov](https://github.com/iliferov)
