@@ -15,7 +15,7 @@ kotlin {
     android {
         namespace = "io.opentelemetry.kotlin.example.app"
         compileSdk = 37
-        minSdk = 21
+        minSdk = 24
     }
 
     jvm()

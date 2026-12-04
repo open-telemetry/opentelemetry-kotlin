@@ -6,7 +6,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinCommonCompilerOptions
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
-private val KOTLIN_VERSION = KotlinVersion.KOTLIN_2_0
+private val KOTLIN_VERSION = KotlinVersion.KOTLIN_2_2
 private const val JDK_VERSION = 11
 
 fun Project.configureKotlin(

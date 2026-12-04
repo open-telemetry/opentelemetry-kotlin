@@ -77,11 +77,12 @@ The minimum supported versions are:
 
 | Tool                    | Minimum version |
 |-------------------------|-----------------|
-| Kotlin language/API     | 2.0             |
-| Kotlin Gradle plugin    | 2.0.0 (JVM and Android), 2.4.0 (iOS, tvOS, JS) |
-| Gradle                  | 8.0.2           |
+| Kotlin language/API     | 2.2             |
+| Kotlin Gradle plugin    | 2.2.0 (JVM and Android), 2.4.0 (iOS, tvOS, JS) |
+| Gradle                  | 8.11.1          |
+| Android Gradle plugin   | 8.9.1           |
 | JVM                     | 11              |
-| Android                 | API 21          |
+| Android                 | API 24          |
 
 The `gradle-integration-test` module checks these minimums on every PR.
 
