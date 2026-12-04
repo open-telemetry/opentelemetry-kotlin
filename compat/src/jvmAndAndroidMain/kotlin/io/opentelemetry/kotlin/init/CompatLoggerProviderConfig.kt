@@ -12,9 +12,11 @@ import io.opentelemetry.kotlin.aliases.OtelJavaSdkLoggerProviderBuilder
 import io.opentelemetry.kotlin.aliases.OtelJavaSdkLoggerProviderUtil
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.attributes.CompatAttributesModel
+import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT
 import io.opentelemetry.kotlin.attributes.attrsFromMap
 import io.opentelemetry.kotlin.attributes.setAttributeMap
 import io.opentelemetry.kotlin.behavior.AttributeLimitsBehavior
+import io.opentelemetry.kotlin.behavior.limitOrUnset
 import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
@@ -126,6 +128,7 @@ internal class CompatLoggerProviderConfig(
     ): LoggerProvider {
         this.logRecordLimits = logRecordLimits
         val otelJavaLogLimits = logRecordLimits.toOtelJavaLogLimits()
+        val depthLimit = limitOrUnset(logRecordLimits.attributeValueDepthLimit) ?: DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT
         builder.setLogLimits { otelJavaLogLimits }
         loggerConfigurator?.let(::applyLoggerConfigurator)
         val resource = ResourceAdapter(
@@ -138,9 +141,11 @@ internal class CompatLoggerProviderConfig(
         }
         builder.setClock(clock.toOtelJavaClock())
         processors.forEach {
-            builder.addLogRecordProcessor(OtelJavaLogRecordProcessorAdapter(it, sdkErrorHandler, timeoutMs))
+            builder.addLogRecordProcessor(
+                OtelJavaLogRecordProcessorAdapter(it, sdkErrorHandler, timeoutMs, depthLimit)
+            )
         }
-        return LoggerProviderAdapter(builder.build(), sdkErrorHandler, timeoutMs)
+        return LoggerProviderAdapter(builder.build(), sdkErrorHandler, timeoutMs, depthLimit)
     }
 
     fun toBehavior(): LoggerProviderBehavior =

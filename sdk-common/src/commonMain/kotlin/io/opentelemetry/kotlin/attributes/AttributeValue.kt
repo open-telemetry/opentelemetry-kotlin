@@ -110,12 +110,17 @@ public sealed class AttributeValue {
 
     /**
      * An [AnyValue], including byte arrays as [AnyValue.BytesValue]. Nested strings and bytes are
-     * truncated too. Nesting deeper than [transform]'s default depth, and containers that contain
-     * themselves, are replaced with [AnyValue.NullValue].
+     * truncated too. When [depthLimit] is non-negative, [AnyValue.ListValue] and [AnyValue.MapValue]
+     * containers nested deeper than [depthLimit], and containers that contain themselves, are
+     * replaced with [AnyValue.NullValue]. A negative [depthLimit] means no depth limit.
      */
-    public class Value(value: AnyValue, lengthLimit: Int = NO_LIMIT) : AttributeValue() {
+    public class Value(
+        value: AnyValue,
+        lengthLimit: Int = NO_LIMIT,
+        depthLimit: Int = NO_LIMIT,
+    ) : AttributeValue() {
         @Suppress("MemberNameEqualsClassName") // consistent with every other case's value
-        public val value: AnyValue = value.transform { leaf -> leaf.truncate(lengthLimit) }
+        public val value: AnyValue = value.transform(maxDepth = depthLimit) { leaf -> leaf.truncate(lengthLimit) }
 
         override fun toAny(): Any = value
 
@@ -202,10 +207,8 @@ public sealed class AttributeValue {
             return doubleValue.isFinite() && doubleValue == toLong().toDouble()
         }
 
-        private const val MAX_DEPTH = 16
-
         private fun Any?.toAnyValue(ancestors: List<Any> = emptyList()): AnyValue {
-            if (this == null || ancestors.size >= MAX_DEPTH || ancestors.any { it === this }) {
+            if (this == null || ancestors.any { it === this }) {
                 return AnyValue.NullValue
             }
             val path = ancestors + this
