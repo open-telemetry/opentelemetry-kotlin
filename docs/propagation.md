@@ -65,9 +65,9 @@ in detail.
 ```kotlin propagation-configure-sdk
 fun createSdkWithPropagators(): OpenTelemetry = createOpenTelemetry {
     propagator {
-        createCompositePropagator(
-            createW3CTraceContextPropagator(), // traceparent + tracestate headers
-            createW3CBaggagePropagator(), // baggage header
+        TextMapPropagator.composite(
+            TextMapPropagator.w3cTraceContext, // traceparent + tracestate headers
+            TextMapPropagator.w3cBaggage, // baggage header
         )
     }
 }
@@ -142,18 +142,18 @@ application's lifecycle.
 
 ### Built-in propagators
 
-| Function                            | Module          | Headers                                                |
+| Propagator                          | Module          | Headers                                                |
 |-------------------------------------|-----------------|--------------------------------------------------------|
-| `createW3CTraceContextPropagator()` | `api`           | `traceparent`, `tracestate`                            |
-| `createW3CBaggagePropagator()`      | `api`           | `baggage`                                              |
-| `createB3Propagator(format)`        | `propagator-b3` | `b3`, or `X-B3-TraceId`, `X-B3-SpanId`, `X-B3-Sampled` |
-| `createNoopPropagator()`            | `api`           | none                                                   |
+| `TextMapPropagator.w3cTraceContext` | `api`           | `traceparent`, `tracestate`                            |
+| `TextMapPropagator.w3cBaggage`      | `api`           | `baggage`                                              |
+| `TextMapPropagator.b3(format)`      | `propagator-b3` | `b3`, or `X-B3-TraceId`, `X-B3-SpanId`, `X-B3-Sampled` |
+| `TextMapPropagator.noop`            | `api`           | none                                                   |
 
 ```kotlin propagation-built-ins
 fun builtInPropagators() {
-    val traceContext = createW3CTraceContextPropagator()
-    val baggage = createW3CBaggagePropagator()
-    val noop = createNoopPropagator()
+    val traceContext = TextMapPropagator.w3cTraceContext
+    val baggage = TextMapPropagator.w3cBaggage
+    val noop = TextMapPropagator.noop
 
     // fields() lists the headers each propagator reads and writes.
     println(traceContext.fields()) // [traceparent, tracestate]
@@ -163,7 +163,7 @@ fun builtInPropagators() {
 ```
 
 The SDK has a single propagator, so to use more than one, combine them with
-`createCompositePropagator()`, which calls each propagator in order.
+`TextMapPropagator.composite()`, which calls each propagator in order.
 
 ### Getting the propagator
 
@@ -362,9 +362,9 @@ object TenantPropagator : TextMapPropagator {
 fun createSdkWithTenantPropagator(): OpenTelemetry = createOpenTelemetry {
     propagator {
         // A composite also stops an exception thrown by one propagator from reaching your app.
-        createCompositePropagator(
-            createW3CTraceContextPropagator(),
-            createW3CBaggagePropagator(),
+        TextMapPropagator.composite(
+            TextMapPropagator.w3cTraceContext,
+            TextMapPropagator.w3cBaggage,
             TenantPropagator,
         )
     }

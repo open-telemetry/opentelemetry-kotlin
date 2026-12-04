@@ -7,7 +7,7 @@ public final class io/opentelemetry/kotlin/propagation/B3Format : java/lang/Enum
 }
 
 public final class io/opentelemetry/kotlin/propagation/B3PropagatorEntrypointKt {
-	public static final fun createB3Propagator (Lio/opentelemetry/kotlin/propagation/B3Format;)Lio/opentelemetry/kotlin/propagation/TextMapPropagator;
-	public static synthetic fun createB3Propagator$default (Lio/opentelemetry/kotlin/propagation/B3Format;ILjava/lang/Object;)Lio/opentelemetry/kotlin/propagation/TextMapPropagator;
+	public static final fun b3 (Lio/opentelemetry/kotlin/propagation/TextMapPropagator$Companion;Lio/opentelemetry/kotlin/propagation/B3Format;)Lio/opentelemetry/kotlin/propagation/TextMapPropagator;
+	public static synthetic fun b3$default (Lio/opentelemetry/kotlin/propagation/TextMapPropagator$Companion;Lio/opentelemetry/kotlin/propagation/B3Format;ILjava/lang/Object;)Lio/opentelemetry/kotlin/propagation/TextMapPropagator;
 }
 

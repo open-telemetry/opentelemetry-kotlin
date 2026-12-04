@@ -21,8 +21,7 @@ import io.opentelemetry.kotlin.init.config.SpanLimitConfig
 import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
 import io.opentelemetry.kotlin.propagation.FakeTextMapPropagator
 import io.opentelemetry.kotlin.propagation.SdkGuardedTextMapPropagator
-import io.opentelemetry.kotlin.propagation.createCompositePropagator
-import io.opentelemetry.kotlin.propagation.createW3CBaggagePropagator
+import io.opentelemetry.kotlin.propagation.TextMapPropagator
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -65,15 +64,15 @@ internal class OpenTelemetryConfigImplTest {
     @Test
     fun testPropagatorOverride() {
         val cfg = OpenTelemetryConfigImpl().apply {
-            propagator { createW3CBaggagePropagator() }
+            propagator { TextMapPropagator.w3cBaggage }
         }
-        assertSame(createW3CBaggagePropagator(), assertIs<SdkGuardedTextMapPropagator>(cfg.createPropagator()).delegate)
+        assertSame(TextMapPropagator.w3cBaggage, assertIs<SdkGuardedTextMapPropagator>(cfg.createPropagator()).delegate)
     }
 
     @Test
     fun testCompositePropagatorOverride() {
         val cfg = OpenTelemetryConfigImpl().apply {
-            propagator { createCompositePropagator(createW3CBaggagePropagator()) }
+            propagator { TextMapPropagator.composite(TextMapPropagator.w3cBaggage) }
         }
         val composite = cfg.createPropagator()
         assertEquals(listOf("baggage"), composite.fields().toList())
@@ -94,11 +93,11 @@ internal class OpenTelemetryConfigImplTest {
         val cfg = OpenTelemetryConfigImpl().apply {
             propagator {
                 calls++
-                createW3CBaggagePropagator()
+                TextMapPropagator.w3cBaggage
             }
         }
         assertEquals(0, calls)
-        assertSame(createW3CBaggagePropagator(), assertIs<SdkGuardedTextMapPropagator>(cfg.createPropagator()).delegate)
+        assertSame(TextMapPropagator.w3cBaggage, assertIs<SdkGuardedTextMapPropagator>(cfg.createPropagator()).delegate)
         assertEquals(1, calls)
     }
 
