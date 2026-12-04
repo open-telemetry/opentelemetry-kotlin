@@ -6,7 +6,7 @@ import io.opentelemetry.kotlin.attributes.AnyValue
 import io.opentelemetry.kotlin.attributes.AttributeContainer
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.context.Context
-import io.opentelemetry.kotlin.context.createContextKey
+import io.opentelemetry.kotlin.context.ContextKey
 import io.opentelemetry.kotlin.context.currentContext
 import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
@@ -442,7 +442,7 @@ internal class SpanExportTest {
 
         // Create a context key and add a test value
         val currentContext = currentContext()
-        val contextKey = createContextKey<String>("best_team")
+        val contextKey = ContextKey.create<String>("best_team")
         val testContextValue = "independiente"
         val testContext = currentContext.set(contextKey, testContextValue)
 

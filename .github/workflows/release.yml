@@ -20,6 +20,8 @@ jobs:
       contents: write # for creating the release
     name: "release"
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.set-env.outputs.version }}
     steps:
       - run: |
           if [[ $GITHUB_REF_NAME != release/* ]]; then
@@ -31,6 +33,7 @@ jobs:
           fetch-depth: 0 # needed so get-prior-version.sh can find prior version tags
           persist-credentials: false
       - name: Set environment variables
+        id: set-env
         run: |
           version=$(.github/scripts/get-version.sh)
           version_json=$(.github/scripts/parse-version.sh "$version")
@@ -42,6 +45,7 @@ jobs:
           echo "VERSION=$version" >> $GITHUB_ENV
           echo "VERSION_PATCH=$patch" >> $GITHUB_ENV
           echo "PRIOR_VERSION=$prior_version" >> $GITHUB_ENV
+          echo "version=$version" >> $GITHUB_OUTPUT
 
         # check out main branch to verify there won't be problems with merging the change log
         # at the end of this workflow
@@ -96,3 +100,15 @@ jobs:
                             --title "Version $VERSION" \
                             --notes-file /tmp/release-notes.txt \
                             v$VERSION
+
+  publish-docs:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write # for starting publish-docs.yml
+    steps:
+      - name: Publish the API docs for this release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: gh workflow run publish-docs.yml --repo "$GITHUB_REPOSITORY" --ref main -f ref="v$VERSION"

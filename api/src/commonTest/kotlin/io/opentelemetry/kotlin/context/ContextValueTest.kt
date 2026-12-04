@@ -28,13 +28,13 @@ internal class ContextValueTest {
 
     @Test
     fun testContextCreateContextKey() {
-        assertNotEquals(createContextKey<String>("my_key"), createContextKey("my_key"))
+        assertNotEquals(ContextKey.create<String>("my_key"), ContextKey.create("my_key"))
     }
 
     @Test
     fun testContextSameNamedKeysAreNotInterchangeable() {
-        val key = createContextKey<String>("my_key")
-        val sameName = createContextKey<String>("my_key")
+        val key = ContextKey.create<String>("my_key")
+        val sameName = ContextKey.create<String>("my_key")
         val ctx = rootContext().set(key, "my_value")
         assertEquals("my_value", ctx.get(key))
         assertNull(ctx.get(sameName))
@@ -42,14 +42,14 @@ internal class ContextValueTest {
 
     @Test
     fun testContextGetAbsentValue() {
-        val key = createContextKey<String>("my_key")
+        val key = ContextKey.create<String>("my_key")
         assertNull(rootContext().get(key))
     }
 
     @Test
     fun testContextGetPresentValue() {
         val ctx = rootContext()
-        val key = createContextKey<String>("my_key")
+        val key = ContextKey.create<String>("my_key")
         val value = "my_value"
         val newCtx = ctx.set(key, value)
         assertNull(ctx.get(key))
@@ -58,9 +58,9 @@ internal class ContextValueTest {
 
     @Test
     fun testContextMultipleValues() {
-        val key1 = createContextKey<String>("my_key1")
-        val key2 = createContextKey<String>("my_key2")
-        val key3 = createContextKey<Int>("my_key3")
+        val key1 = ContextKey.create<String>("my_key1")
+        val key2 = ContextKey.create<String>("my_key2")
+        val key3 = ContextKey.create<Int>("my_key3")
         val value1 = "my_value1"
         val value2 = "my_value2"
         val value3 = 42
@@ -73,21 +73,21 @@ internal class ContextValueTest {
 
     @Test
     fun testContextOverrideExistingKey() {
-        val key = createContextKey<String>("my_key")
+        val key = ContextKey.create<String>("my_key")
         val newCtx = rootContext().set(key, "my_value1").set(key, "my_value2")
         assertEquals("my_value2", newCtx.get(key))
     }
 
     @Test
     fun testContextKeyExplicitNull() {
-        val key = createContextKey<String>("key")
+        val key = ContextKey.create<String>("key")
         val newCtx = rootContext().set(key, "value").set(key, null)
         assertNull(newCtx.get(key))
     }
 
     @Test
     fun testAttachDetachIsNoOp() {
-        val ctx = rootContext().set(createContextKey("key"), "value")
+        val ctx = rootContext().set(ContextKey.create("key"), "value")
         assertTrue(ctx.attach().detach())
         assertTrue(rootContext().attach().detach())
     }
@@ -103,7 +103,7 @@ internal class ContextValueTest {
             }
         }
         val root = ContextValue({ storage })
-        val derived = root.set(createContextKey("key"), "value").storeBaggage(createBaggage())
+        val derived = root.set(ContextKey.create("key"), "value").storeBaggage(createBaggage())
 
         root.attach()
         derived.attach()

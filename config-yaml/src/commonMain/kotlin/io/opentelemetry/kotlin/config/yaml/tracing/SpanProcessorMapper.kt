@@ -9,8 +9,6 @@ import io.opentelemetry.kotlin.config.schema.model.SpanProcessor
  */
 @OptIn(ExperimentalApi::class)
 fun List<SpanProcessor>.toBehavior(): SpanProcessorBehavior {
-    // TODO: Add support to multiple exporters being in use simultaneously once we have the SpanProcessor
-    //  fully implemented.
     for ((batch, simple) in this) {
         when {
             batch != null -> return SpanProcessorBehavior(

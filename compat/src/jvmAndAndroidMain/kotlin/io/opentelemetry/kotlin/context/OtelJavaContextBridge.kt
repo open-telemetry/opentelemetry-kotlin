@@ -61,7 +61,7 @@ internal object OtelJavaContextBridge {
     )
 
     private val KOTLIN_CONTEXT: OtelJavaContextKey<Any> = OtelJavaContextKey.named("otel-kotlin-context")
-    private val JAVA_ORIGIN: ContextKey<Any> = createContextKey("otel-java-origin")
+    private val JAVA_ORIGIN: ContextKey<Any> = ContextKey.create("otel-java-origin")
 
     private val cache = WeakIdentityCache<OtelJavaContext, Context>()
 

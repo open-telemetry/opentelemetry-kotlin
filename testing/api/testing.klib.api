@@ -1,0 +1,22 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, js, linuxArm64, linuxX64, tvosArm64, tvosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <opentelemetry-kotlin:testing>
+abstract interface io.opentelemetry.kotlin.testing/OpenTelemetryTestHarness { // io.opentelemetry.kotlin.testing/OpenTelemetryTestHarness|null[0]
+    abstract val logs // io.opentelemetry.kotlin.testing/OpenTelemetryTestHarness.logs|{}logs[0]
+        abstract fun <get-logs>(): kotlin.collections/List<io.opentelemetry.kotlin.logging.data/LogRecordData> // io.opentelemetry.kotlin.testing/OpenTelemetryTestHarness.logs.<get-logs>|<get-logs>(){}[0]
+    abstract val openTelemetry // io.opentelemetry.kotlin.testing/OpenTelemetryTestHarness.openTelemetry|{}openTelemetry[0]
+        abstract fun <get-openTelemetry>(): io.opentelemetry.kotlin/OpenTelemetrySdk // io.opentelemetry.kotlin.testing/OpenTelemetryTestHarness.openTelemetry.<get-openTelemetry>|<get-openTelemetry>(){}[0]
+    abstract val spans // io.opentelemetry.kotlin.testing/OpenTelemetryTestHarness.spans|{}spans[0]
+        abstract fun <get-spans>(): kotlin.collections/List<io.opentelemetry.kotlin.tracing.data/SpanData> // io.opentelemetry.kotlin.testing/OpenTelemetryTestHarness.spans.<get-spans>|<get-spans>(){}[0]
+
+    abstract fun reset() // io.opentelemetry.kotlin.testing/OpenTelemetryTestHarness.reset|reset(){}[0]
+    abstract suspend fun awaitLogs(kotlin/Int, kotlin.time/Duration = ...): kotlin.collections/List<io.opentelemetry.kotlin.logging.data/LogRecordData> // io.opentelemetry.kotlin.testing/OpenTelemetryTestHarness.awaitLogs|awaitLogs(kotlin.Int;kotlin.time.Duration){}[0]
+    abstract suspend fun awaitSpans(kotlin/Int, kotlin.time/Duration = ...): kotlin.collections/List<io.opentelemetry.kotlin.tracing.data/SpanData> // io.opentelemetry.kotlin.testing/OpenTelemetryTestHarness.awaitSpans|awaitSpans(kotlin.Int;kotlin.time.Duration){}[0]
+}
+
+final fun io.opentelemetry.kotlin.testing/createOpenTelemetryTestHarness(): io.opentelemetry.kotlin.testing/OpenTelemetryTestHarness // io.opentelemetry.kotlin.testing/createOpenTelemetryTestHarness|createOpenTelemetryTestHarness(){}[0]

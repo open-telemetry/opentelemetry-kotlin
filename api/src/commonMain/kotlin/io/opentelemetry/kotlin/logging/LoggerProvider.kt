@@ -17,7 +17,6 @@ public interface LoggerProvider {
      *
      * The name must document the instrumentation scope: https://opentelemetry.io/docs/specs/otel/glossary/#instrumentation-scope
      */
-    @ThreadSafe
     public fun getLogger(
         name: String,
         version: String? = null,

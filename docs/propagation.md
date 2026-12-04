@@ -344,7 +344,7 @@ object TenantPropagator : TextMapPropagator {
     private const val HEADER = "x-tenant-id"
     private val FIELDS = listOf(HEADER)
 
-    val TENANT_ID: ContextKey<String> = createContextKey("tenant.id")
+    val TENANT_ID: ContextKey<String> = ContextKey.create("tenant.id")
 
     override fun fields(): Collection<String> = FIELDS
 

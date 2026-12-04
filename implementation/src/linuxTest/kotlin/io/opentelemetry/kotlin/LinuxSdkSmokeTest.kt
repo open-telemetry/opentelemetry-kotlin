@@ -2,8 +2,8 @@
 
 package io.opentelemetry.kotlin
 
+import io.opentelemetry.kotlin.context.ContextKey
 import io.opentelemetry.kotlin.context.createThreadLocalCurrentContextStorage
-import io.opentelemetry.kotlin.context.createContextKey
 import io.opentelemetry.kotlin.context.currentContext
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.export.OperationResultCode
@@ -50,7 +50,7 @@ internal class LinuxSdkSmokeTest {
             }
         }
         val tracer = api.tracerProvider.getTracer("linux-test")
-        val key = createContextKey<String>("thread-isolation")
+        val key = ContextKey.create<String>("thread-isolation")
         try {
             val parent = tracer.startSpan("parent")
             val scope = currentContext().storeSpan(parent).set(key, "attached").attach()

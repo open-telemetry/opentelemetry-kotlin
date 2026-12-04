@@ -33,7 +33,7 @@ internal class OtelJavaCurrentContextStorageTest {
 
     private val root = rootContext()
     private val storage = createOtelJavaCurrentContextStorage()
-    private val key = createContextKey<String>("kotlin-key")
+    private val key = ContextKey.create<String>("kotlin-key")
     private val javaKey = OtelJavaContextKey.named<String>("java-key")
     private val otherJavaKey = OtelJavaContextKey.named<String>("other-java-key")
     private val kotlinSpan = span("b7ad6b7169203331")
@@ -249,8 +249,8 @@ internal class OtelJavaCurrentContextStorageTest {
         override fun clearBaggage(): Context = set(BAGGAGE, null)
 
         private companion object {
-            val SPAN = createContextKey<Span>("span")
-            val BAGGAGE = createContextKey<Baggage>("baggage")
+            val SPAN = ContextKey.create<Span>("span")
+            val BAGGAGE = ContextKey.create<Baggage>("baggage")
             val INVALID_SPAN = createNonRecordingSpan(SpanContext.invalid)
             val EMPTY_BAGGAGE = createBaggage()
         }

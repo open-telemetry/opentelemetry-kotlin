@@ -14,7 +14,7 @@ internal class ContextEqualityTest {
 
     @AfterTest
     fun tearDown() = sdks.shutdownAll()
-    private val key = createContextKey<String>("key")
+    private val key = ContextKey.create<String>("key")
 
     @Test
     fun `root and current are equal across calls`() {

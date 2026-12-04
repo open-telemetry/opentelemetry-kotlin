@@ -1,6 +1,5 @@
 package io.opentelemetry.kotlin.tracing
 
-import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.ThreadSafe
 
 /**
@@ -10,19 +9,16 @@ import io.opentelemetry.kotlin.ThreadSafe
  * https://opentelemetry.io/docs/specs/otel/trace/api/#tracestate
  */
 @ThreadSafe
-@ExperimentalApi
 public interface TraceState {
 
     /**
      * Returns the value associated with the given key, or null if the key is not present.
      */
-    @ThreadSafe
     public fun get(key: String): String?
 
     /**
      * Returns the trace state as a map of key-value pairs.
      */
-    @ThreadSafe
     public fun asMap(): Map<String, String>
 
     /**
@@ -43,13 +39,11 @@ public interface TraceState {
      * - Must be max 256 characters
      * - Must contain only printable ASCII characters (0x20-0x7E) except comma and equals
      */
-    @ThreadSafe
     public fun put(key: String, value: String): TraceState
 
     /**
      * Returns a new TraceState with the given key removed.
      * If the key doesn't exist, returns the same TraceState.
      */
-    @ThreadSafe
     public fun remove(key: String): TraceState
 }

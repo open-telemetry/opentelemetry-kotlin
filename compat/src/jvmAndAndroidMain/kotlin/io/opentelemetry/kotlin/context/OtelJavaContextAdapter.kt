@@ -87,7 +87,7 @@ internal class OtelJavaContextAdapter(
 
         @Suppress("UNCHECKED_CAST")
         fun <V> OtelJavaContextKey<V>.toKotlinKey(): ContextKey<V> = synchronized(keys) {
-            keys.getOrPut(this) { createContextKey<V>(toString()) }
+            keys.getOrPut(this) { ContextKey.create<V>(toString()) }
         } as ContextKey<V>
     }
 }

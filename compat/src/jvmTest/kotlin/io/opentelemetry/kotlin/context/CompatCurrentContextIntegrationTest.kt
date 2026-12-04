@@ -49,7 +49,7 @@ internal class CompatCurrentContextIntegrationTest {
 
     @Test
     fun `kotlin context value is visible to java`() {
-        val key = createContextKey<String>("key")
+        val key = ContextKey.create<String>("key")
         val scope = currentContext().set(key, "value").attach()
         try {
             assertEquals("value", OtelJavaContext.current().toOtelKotlinContext().get(key))
@@ -135,7 +135,7 @@ internal class CompatCurrentContextIntegrationTest {
 
     @Test
     fun `nested scopes restore across apis`() {
-        val kotlinKey = createContextKey<String>("kotlin")
+        val kotlinKey = ContextKey.create<String>("kotlin")
         val javaKey = OtelJavaContextKey.named<String>("java")
 
         val outer = currentContext().set(kotlinKey, "outer").attach()

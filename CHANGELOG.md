@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Migration notes
+
+- The `testing` module's JUnit 5 `OpenTelemetryExtension` now uses `OpenTelemetryTestHarness`, and a
+  JUnit 4 `OpenTelemetryRule` has been added. `spans` now returns Kotlin `SpanData`, both classes need
+  the `@ExperimentalApi` opt-in, and the harness only exists while JUnit runs the test or class. Spans
+  are exported asynchronously, so call `harness.awaitSpans(count)` before asserting on them. The module
+  no longer depends on `compat`, `java-typealiases` or opentelemetry-java, and targets JVM 11.
+  ([#1764](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1764))
+
+### Fixes
+
+- `ProbabilitySampler` now writes its own threshold to `th` when it samples instead of keeping a
+  higher incoming one, and erases `th` when it drops the span.
+  ([#1667](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1667))
+
 ## Version 0.11.0 (2026-11-27)
 
 This release targets version [v1.62.0](https://github.com/open-telemetry/opentelemetry-specification/releases/tag/v1.62.0)

@@ -6,21 +6,21 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 
 @OptIn(ExperimentalApi::class)
-internal class ContextKeyEntrypointTest {
+internal class ContextKeyTest {
 
     @Test
     fun `same named keys are distinct`() {
-        assertNotEquals(createContextKey<String>("key"), createContextKey<String>("key"))
+        assertNotEquals(ContextKey.create<String>("key"), ContextKey.create<String>("key"))
     }
 
     @Test
     fun `key is equal to itself`() {
-        val key = createContextKey<String>("key")
+        val key = ContextKey.create<String>("key")
         assertEquals(key, key)
     }
 
     @Test
     fun `name is used for debugging`() {
-        assertEquals("my_key", createContextKey<String>("my_key").toString())
+        assertEquals("my_key", ContextKey.create<String>("my_key").toString())
     }
 }

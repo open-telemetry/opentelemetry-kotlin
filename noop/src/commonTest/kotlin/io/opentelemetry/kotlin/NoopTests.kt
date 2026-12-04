@@ -3,9 +3,9 @@ package io.opentelemetry.kotlin
 import io.opentelemetry.kotlin.config.NoopConfigProperties
 import io.opentelemetry.kotlin.config.NoopConfigProvider
 import io.opentelemetry.kotlin.context.Context
+import io.opentelemetry.kotlin.context.ContextKey
 import io.opentelemetry.kotlin.context.FakeContext
 import io.opentelemetry.kotlin.context.FakeCurrentContextStorage
-import io.opentelemetry.kotlin.context.createContextKey
 import io.opentelemetry.kotlin.context.currentContext
 import io.opentelemetry.kotlin.context.installContextStorage
 import io.opentelemetry.kotlin.context.rootContext
@@ -224,7 +224,7 @@ internal class NoopTests {
 
     @Test
     fun testNoopExplicitContext() {
-        val key = createContextKey<String>("key")
+        val key = ContextKey.create<String>("key")
 
         val ctx = rootContext()
 

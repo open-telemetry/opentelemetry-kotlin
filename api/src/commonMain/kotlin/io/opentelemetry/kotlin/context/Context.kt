@@ -22,7 +22,6 @@ public interface Context {
      *
      * This function returns a new immutable [Context] that contains the key-value pair.
      */
-    @ThreadSafe
     public fun <T> set(key: ContextKey<T>, value: T?): Context
 
     /**
@@ -30,7 +29,6 @@ public interface Context {
      *
      * [T] represents the type of the value that is stored in the context.
      */
-    @ThreadSafe
     public fun <T> get(key: ContextKey<T>): T?
 
     /**
@@ -46,7 +44,6 @@ public interface Context {
      *
      * https://opentelemetry.io/docs/specs/otel/context/#attach-context
      */
-    @ThreadSafe
     public fun attach(): Scope
 
     /**
@@ -54,7 +51,6 @@ public interface Context {
      *
      * https://opentelemetry.io/docs/specs/otel/trace/api/#context-interaction
      */
-    @ThreadSafe
     public fun storeSpan(span: Span): Context
 
     /**
@@ -63,7 +59,6 @@ public interface Context {
      *
      * https://opentelemetry.io/docs/specs/otel/trace/api/#wrapping-a-spancontext-in-a-span
      */
-    @ThreadSafe
     public fun storeSpanContext(spanContext: SpanContext): Context
 
     /**
@@ -71,7 +66,6 @@ public interface Context {
      *
      * https://opentelemetry.io/docs/specs/otel/trace/api/#context-interaction
      */
-    @ThreadSafe
     public val span: Span
 
     /**
@@ -79,7 +73,6 @@ public interface Context {
      *
      * https://opentelemetry.io/docs/specs/otel/baggage/api/#context-interaction
      */
-    @ThreadSafe
     public fun storeBaggage(baggage: Baggage): Context
 
     /**
@@ -87,7 +80,6 @@ public interface Context {
      *
      * https://opentelemetry.io/docs/specs/otel/baggage/api/#context-interaction
      */
-    @ThreadSafe
     public val baggage: Baggage
 
     /**
@@ -95,6 +87,5 @@ public interface Context {
      *
      * https://opentelemetry.io/docs/specs/otel/baggage/api/#context-interaction
      */
-    @ThreadSafe
     public fun clearBaggage(): Context
 }

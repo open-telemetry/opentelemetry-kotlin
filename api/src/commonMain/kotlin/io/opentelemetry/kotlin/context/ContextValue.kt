@@ -8,10 +8,10 @@ import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.createNonRecordingSpan
 
 @OptIn(ExperimentalApi::class)
-private val BAGGAGE_KEY: ContextKey<Baggage> = createContextKey("otel-kotlin-baggage")
+private val BAGGAGE_KEY: ContextKey<Baggage> = ContextKey.create("otel-kotlin-baggage")
 
 @OptIn(ExperimentalApi::class)
-private val SPAN_KEY: ContextKey<Span> = createContextKey("otel-kotlin-span")
+private val SPAN_KEY: ContextKey<Span> = ContextKey.create("otel-kotlin-span")
 
 @OptIn(ExperimentalApi::class)
 private val EMPTY_BAGGAGE: Baggage = createBaggage()

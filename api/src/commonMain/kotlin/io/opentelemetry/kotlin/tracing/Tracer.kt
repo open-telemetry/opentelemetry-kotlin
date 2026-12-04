@@ -24,7 +24,6 @@ public interface Tracer {
      *
      * https://opentelemetry.io/docs/specs/otel/trace/api/#enabled
      */
-    @ThreadSafe
     public fun enabled(): Boolean
 
     /**
@@ -40,7 +39,6 @@ public interface Tracer {
      *
      * https://opentelemetry.io/docs/specs/otel/trace/api/#span
      */
-    @ThreadSafe
     public fun startSpan(
         name: String,
         parentContext: Context? = null,
