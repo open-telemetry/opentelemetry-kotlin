@@ -1,0 +1,56 @@
+name: Issue management - close PRs with unsigned CLA
+
+on:
+  schedule:
+    # daily at 07 past 6
+    - cron: "07 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  close_unsigned_cla:
+    permissions:
+      issues: read          # for reading the PR timeline (when the label was applied)
+      pull-requests: write  # for closing PRs and removing labels
+      statuses: read        # for reading the EasyCLA commit status
+    runs-on: ubuntu-latest
+    steps:
+      - name: Close PRs labelled 'requires CLA' for over 7 days
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LABEL: requires CLA
+          DAYS_BEFORE_CLOSE: 7
+        run: |
+          set -euo pipefail
+          cutoff=$(date -u -d "-${DAYS_BEFORE_CLOSE} days" +%s)
+
+          gh pr list --state open --label "$LABEL" --limit 200 \
+            --json number,headRefOid --jq '.[] | "\(.number) \(.headRefOid)"' |
+          while read -r number sha; do
+            cla_state=$(gh api "repos/$GH_REPO/commits/$sha/status" \
+              --jq '[.statuses[] | select(.context == "EasyCLA") | .state][0] // "missing"')
+
+            if [ "$cla_state" = "success" ]; then
+              echo "#$number: CLA signed, removing label"
+              gh pr edit "$number" --remove-label "$LABEL" || true
+              continue
+            fi
+
+            labelled_at=$(gh api --paginate "repos/$GH_REPO/issues/$number/timeline" \
+              --jq ".[] | select(.event == \"labeled\" and .label.name == \"$LABEL\") | .created_at" |
+              tail -n 1)
+            if [ -z "$labelled_at" ]; then
+              echo "#$number: could not determine when label was applied, skipping"
+              continue
+            fi
+
+            if [ "$(date -u -d "$labelled_at" +%s)" -le "$cutoff" ]; then
+              echo "#$number: labelled at $labelled_at and CLA is '$cla_state', closing"
+              gh pr close "$number" --comment "This PR has been automatically closed because the CLA has not been signed within ${DAYS_BEFORE_CLOSE} days of the '${LABEL}' label being applied. Please sign the CLA if you wish to reopen this PR."
+            else
+              echo "#$number: labelled at $labelled_at, not yet due for closing"
+            fi
+          done
