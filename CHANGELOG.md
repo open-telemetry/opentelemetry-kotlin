@@ -4,6 +4,10 @@
 
 ### Migration notes
 
+- Raise the minimum supported versions: Kotlin language/API 2.2 and Kotlin Gradle plugin 2.2.0 for
+  JVM and Android consumers (2.0 and 2.1 are deprecated and Kotlin 2.5 drops 2.0), Android API 24,
+  AGP 8.9.1 and Gradle 8.11.1. The klib floor (Kotlin 2.4.0) is unchanged.
+  ([#1761](https://github.com/open-telemetry/opentelemetry-kotlin/issues/1761))
 - The `testing` module's JUnit 5 `OpenTelemetryExtension` now uses `OpenTelemetryTestHarness`, and a
   JUnit 4 `OpenTelemetryRule` has been added. `spans` now returns Kotlin `SpanData`, both classes need
   the `@ExperimentalApi` opt-in, and the harness only exists while JUnit runs the test or class. Spans

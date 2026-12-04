@@ -16,7 +16,7 @@ This repo is a Kotlin Multiplatform (KMP) implementation of the [OpenTelemetry s
 | `semconv` | Semantic conventions |
 | `examples` | Example apps |
 
-Targets: JVM, Android (API 21+), iOS, JS.
+Targets: JVM, Android (API 24+), iOS, JS.
 
 ## Workflow
 

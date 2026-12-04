@@ -11,7 +11,7 @@ Please read [the docs](https://opentelemetry.io/docs/languages/kotlin/getting-st
 | Platform              | Tier | Tests run in CI | Example app | Production use | Notes                                            |
 |-----------------------|------|-----------------|-------------|----------------|--------------------------------------------------|
 | JVM                   | 1    | ✅              | ✅          | ✅             | Heavily tested and supported for production use. |
-| Android (API 21+)     | 1    | ✅              | ✅          | ✅             | Heavily tested and supported for production use. |
+| Android (API 24+)     | 1    | ✅              | ✅          | ✅             | Heavily tested and supported for production use. |
 | iOS                   | 2    | ✅              | ✅          | ❌             | Compiles.                                        |
 | tvOS                  | 2    | ❌              | ❌          | ❌             | Compiles. Shares iOS's Apple implementation.     |
 | JS                    | 2    | ✅              | ✅          | ❌             | Compiles.                                        |
