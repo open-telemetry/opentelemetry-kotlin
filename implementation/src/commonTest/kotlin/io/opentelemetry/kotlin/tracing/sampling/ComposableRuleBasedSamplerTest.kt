@@ -6,7 +6,6 @@ import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_LIMIT
 import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_VALUE_LENGTH_LIMIT
 import io.opentelemetry.kotlin.context.Context
-import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.factory.hexToByteArray
 import io.opentelemetry.kotlin.init.SamplerConfigImpl
@@ -99,7 +98,7 @@ internal class ComposableRuleBasedSamplerTest {
                 rule({ _, name, _, _, _ -> name == "other" }) { composableAlwaysOn() }
             }
         }.shouldSample(
-            context = rootContext(),
+            context = Context.root(),
             traceIdBytes = traceId.hexToByteArray(),
             name = "span",
             spanKind = SpanKind.INTERNAL,
@@ -118,7 +117,7 @@ internal class ComposableRuleBasedSamplerTest {
                 rule({ _, name, _, _, _ -> name == "span" }) { composableAlwaysOn() }
             }
         }.shouldSample(
-            context = rootContext(),
+            context = Context.root(),
             traceIdBytes = traceId.hexToByteArray(),
             name = "span",
             spanKind = SpanKind.INTERNAL,
@@ -261,11 +260,11 @@ internal class ComposableRuleBasedSamplerTest {
             }
         }
         val parentSpan = createNonRecordingSpan(parentSpanContext)
-        return rootContext().storeSpan(parentSpan)
+        return Context.root().storeSpan(parentSpan)
     }
 
     private fun ComposableSampler.intentFor(
-        context: Context = rootContext(),
+        context: Context = Context.root(),
         name: String = "span",
         spanKind: SpanKind = SpanKind.INTERNAL,
         attributes: AttributeContainer = AttributesModel(),

@@ -1,7 +1,7 @@
 package io.opentelemetry.kotlin.docs.snippets.propagation
 
 import io.opentelemetry.kotlin.OpenTelemetry
-import io.opentelemetry.kotlin.context.currentContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.runWithContext
 import io.opentelemetry.kotlin.tracing.SpanKind
 
@@ -11,7 +11,7 @@ fun sendRequest(otel: OpenTelemetry, request: OutgoingRequest) {
 
     // 1. Start a CLIENT span for the outgoing call.
     val span = tracer.startSpan("GET", spanKind = SpanKind.CLIENT)
-    val ctx = currentContext().storeSpan(span)
+    val ctx = Context.current().storeSpan(span)
 
     ctx.runWithContext {
         // 2. Inject the context that holds the CLIENT span, so the server becomes its child.

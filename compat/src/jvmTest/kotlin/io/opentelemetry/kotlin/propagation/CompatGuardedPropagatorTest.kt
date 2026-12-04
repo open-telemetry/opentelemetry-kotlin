@@ -8,7 +8,6 @@ import io.opentelemetry.kotlin.aliases.OtelJavaTextMapGetter
 import io.opentelemetry.kotlin.aliases.OtelJavaTextMapPropagator
 import io.opentelemetry.kotlin.aliases.OtelJavaTextMapSetter
 import io.opentelemetry.kotlin.context.Context
-import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.createCompatOpenTelemetry
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.framework.SdkTracker
@@ -35,7 +34,7 @@ internal class CompatGuardedPropagatorTest {
             errorHandler(handler)
             propagator { HostilePropagator }
         }.also(sdks::track).propagator
-        val ctx = rootContext()
+        val ctx = Context.root()
 
         assertTrue(propagator.fields().isEmpty())
         propagator.inject(ctx, mutableMapOf(), FakeTextMapSetter)
@@ -63,7 +62,7 @@ internal class CompatGuardedPropagatorTest {
         val handler = FakeSdkErrorHandler()
         val java = OtelJavaOpenTelemetry.propagating(OtelJavaContextPropagators.create(HostileJavaPropagator))
         val propagator = java.toOtelKotlinApi(sdkErrorHandler = handler).also(sdks::track).propagator
-        val ctx = rootContext()
+        val ctx = Context.root()
 
         assertTrue(propagator.fields().isEmpty())
         propagator.inject(ctx, mutableMapOf(), FakeTextMapSetter)

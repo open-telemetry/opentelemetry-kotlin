@@ -2,7 +2,7 @@ package io.opentelemetry.kotlin.integration.test
 
 import io.opentelemetry.kotlin.aliases.OtelJavaOpenTelemetry
 import io.opentelemetry.kotlin.aliases.OtelJavaSpan
-import io.opentelemetry.kotlin.context.currentContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.toOtelJavaApi
 import io.opentelemetry.kotlin.tracing.Span
 import kotlinx.coroutines.test.runTest
@@ -105,20 +105,20 @@ internal class OtelJavaApiContextTest {
 
     @Test
     fun testJavaScopeCloseRestoresKotlinContext() = runTest {
-        val before = currentContext()
+        val before = Context.current()
         val javaSpan = startJavaSpan("java_span")
         javaSpan.makeCurrent().use {
-            assertEquals(javaSpan.spanContext.spanId, currentContext().span.spanContext.spanId)
+            assertEquals(javaSpan.spanContext.spanId, Context.current().span.spanContext.spanId)
         }
         javaSpan.end()
-        assertSame(before, currentContext())
+        assertSame(before, Context.current())
     }
 
     private fun startJavaSpan(name: String): OtelJavaSpan =
         javaApi.tracerProvider.get("tracer").spanBuilder(name).startSpan()
 
     private fun withAttached(span: Span, action: () -> Unit) {
-        val scope = currentContext().storeSpan(span).attach()
+        val scope = Context.current().storeSpan(span).attach()
         try {
             action()
         } finally {

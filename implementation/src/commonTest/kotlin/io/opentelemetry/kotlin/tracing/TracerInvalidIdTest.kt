@@ -2,7 +2,7 @@ package io.opentelemetry.kotlin.tracing
 
 import io.opentelemetry.kotlin.InstrumentationScopeInfoImpl
 import io.opentelemetry.kotlin.clock.FakeClock
-import io.opentelemetry.kotlin.context.rootContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.export.MutableShutdownState
 import io.opentelemetry.kotlin.factory.IdGenerator
@@ -116,12 +116,12 @@ internal class TracerInvalidIdTest {
 
         val child = tracer.startSpan(
             "child",
-            parentContext = rootContext()
+            parentContext = Context.root()
                 .storeSpanContext(remoteParent()),
         )
         val grandchild = tracer.startSpan(
             "grandchild",
-            parentContext = rootContext().storeSpan(child),
+            parentContext = Context.root().storeSpan(child),
         )
 
         assertFalse(child.spanContext.isRemote)
@@ -144,7 +144,7 @@ internal class TracerInvalidIdTest {
 
     private fun startChildOf(parent: SpanContext, idGenerator: IdGenerator): Span {
         val parentContext =
-            rootContext().storeSpanContext(parent)
+            Context.root().storeSpanContext(parent)
         return buildTracer(idGenerator).startSpan("test", parentContext = parentContext)
     }
 

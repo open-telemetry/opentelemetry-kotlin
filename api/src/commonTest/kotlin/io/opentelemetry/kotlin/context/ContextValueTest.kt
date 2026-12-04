@@ -24,7 +24,7 @@ internal class ContextValueTest {
 
     @Test
     fun testContextObtainRoot() {
-        assertSame(rootContext(), rootContext())
+        assertSame(Context.root(), Context.root())
     }
 
     @Test
@@ -36,7 +36,7 @@ internal class ContextValueTest {
     fun testContextSameNamedKeysAreNotInterchangeable() {
         val key = ContextKey.create<String>("my_key")
         val sameName = ContextKey.create<String>("my_key")
-        val ctx = rootContext().set(key, "my_value")
+        val ctx = Context.root().set(key, "my_value")
         assertEquals("my_value", ctx.get(key))
         assertNull(ctx.get(sameName))
     }
@@ -44,12 +44,12 @@ internal class ContextValueTest {
     @Test
     fun testContextGetAbsentValue() {
         val key = ContextKey.create<String>("my_key")
-        assertNull(rootContext().get(key))
+        assertNull(Context.root().get(key))
     }
 
     @Test
     fun testContextGetPresentValue() {
-        val ctx = rootContext()
+        val ctx = Context.root()
         val key = ContextKey.create<String>("my_key")
         val value = "my_value"
         val newCtx = ctx.set(key, value)
@@ -65,7 +65,7 @@ internal class ContextValueTest {
         val value1 = "my_value1"
         val value2 = "my_value2"
         val value3 = 42
-        val newCtx = rootContext().set(key1, value1).set(key2, value2).set(key3, value3)
+        val newCtx = Context.root().set(key1, value1).set(key2, value2).set(key3, value3)
 
         assertEquals(value1, newCtx.get(key1))
         assertEquals(value2, newCtx.get(key2))
@@ -75,29 +75,29 @@ internal class ContextValueTest {
     @Test
     fun testContextOverrideExistingKey() {
         val key = ContextKey.create<String>("my_key")
-        val newCtx = rootContext().set(key, "my_value1").set(key, "my_value2")
+        val newCtx = Context.root().set(key, "my_value1").set(key, "my_value2")
         assertEquals("my_value2", newCtx.get(key))
     }
 
     @Test
     fun testContextKeyExplicitNull() {
         val key = ContextKey.create<String>("key")
-        val newCtx = rootContext().set(key, "value").set(key, null)
+        val newCtx = Context.root().set(key, "value").set(key, null)
         assertNull(newCtx.get(key))
     }
 
     @Test
     fun testAttachDetachIsNoOp() {
-        val ctx = rootContext().set(ContextKey.create("key"), "value")
+        val ctx = Context.root().set(ContextKey.create("key"), "value")
         assertTrue(ctx.attach().detach())
-        assertTrue(rootContext().attach().detach())
+        assertTrue(Context.root().attach().detach())
     }
 
     @Test
     fun testAttachDispatchesToInjectedSource() {
         val attached = mutableListOf<Context>()
         val storage = object : CurrentContextStorage {
-            override fun current(): Context = attached.lastOrNull() ?: rootContext()
+            override fun current(): Context = attached.lastOrNull() ?: Context.root()
             override fun attach(context: Context): Scope {
                 attached += context
                 return UnattachedScope
@@ -113,7 +113,7 @@ internal class ContextValueTest {
 
     @Test
     fun testExtractSpanFromRootReturnsInvalid() {
-        val span = rootContext().span
+        val span = Context.root().span
         assertEquals(createInvalidSpanContext(), span.spanContext)
         assertFalse(span.isRecording())
     }
@@ -121,13 +121,13 @@ internal class ContextValueTest {
     @Test
     fun testStoreSpanRoundTrip() {
         val span = createNonRecordingSpan(spanContext)
-        val ctx = rootContext().storeSpan(span)
+        val ctx = Context.root().storeSpan(span)
         assertSame(span, ctx.span)
     }
 
     @Test
     fun testStoreSpanReturnsNewContext() {
-        val root = rootContext()
+        val root = Context.root()
         val derived = root.storeSpan(createNonRecordingSpan(spanContext))
         assertNotSame(root, derived)
         assertEquals(createInvalidSpanContext(), root.span.spanContext)
@@ -135,7 +135,7 @@ internal class ContextValueTest {
 
     @Test
     fun testStoreSpanContextRoundTrip() {
-        val root = rootContext()
+        val root = Context.root()
         val ctx = root.storeSpanContext(spanContext)
 
         assertNotSame(root, ctx)
@@ -146,7 +146,7 @@ internal class ContextValueTest {
 
     @Test
     fun testStoreSpanContextInvalidStoresInvalidSpan() {
-        val ctx = rootContext()
+        val ctx = Context.root()
             .storeSpan(createNonRecordingSpan(spanContext))
             .storeSpanContext(createInvalidSpanContext())
         assertFalse(ctx.span.spanContext.isValid)
@@ -154,13 +154,13 @@ internal class ContextValueTest {
 
     @Test
     fun testExtractBaggageFromRootReturnsEmpty() {
-        assertTrue(rootContext().baggage.asMap().isEmpty())
+        assertTrue(Context.root().baggage.asMap().isEmpty())
     }
 
     @Test
     fun testStoreBaggageRoundTrip() {
         val baggage = createBaggage { put("key", "value") }
-        val root = rootContext()
+        val root = Context.root()
         val ctx = root.storeBaggage(baggage)
 
         assertNotSame(root, ctx)
@@ -171,7 +171,7 @@ internal class ContextValueTest {
     @Test
     fun testClearBaggage() {
         val baggage = createBaggage { put("key", "value") }
-        val ctx = rootContext().storeBaggage(baggage).clearBaggage()
+        val ctx = Context.root().storeBaggage(baggage).clearBaggage()
         assertTrue(ctx.baggage.asMap().isEmpty())
     }
 }

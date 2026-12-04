@@ -3,7 +3,6 @@ package io.opentelemetry.kotlin.propagation
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.ContextKey
-import io.opentelemetry.kotlin.context.rootContext
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -18,7 +17,7 @@ internal class CompatPropagatorApiTest {
         assertTrue(composite.fields().isEmpty())
 
         val carrier = mutableMapOf<String, String>()
-        val seeded = rootContext().set(key, "value")
+        val seeded = Context.root().set(key, "value")
         composite.inject(seeded, carrier, FakeTextMapSetter)
         assertTrue(carrier.isEmpty())
 
@@ -32,11 +31,11 @@ internal class CompatPropagatorApiTest {
         val composite = createCompositePropagator(recording)
 
         val carrier = mutableMapOf<String, String>()
-        composite.inject(rootContext(), carrier, FakeTextMapSetter)
+        composite.inject(Context.root(), carrier, FakeTextMapSetter)
         assertTrue(recording.injectCalled)
         assertEquals(mapOf("foo" to "set-by-foo"), carrier)
 
-        composite.extract(rootContext(), carrier, FakeTextMapGetter)
+        composite.extract(Context.root(), carrier, FakeTextMapGetter)
         assertTrue(recording.extractCalled)
     }
 
@@ -47,7 +46,7 @@ internal class CompatPropagatorApiTest {
         val composite = createCompositePropagator(a, b)
 
         val carrier = linkedMapOf<String, String>()
-        composite.inject(rootContext(), carrier, FakeTextMapSetter)
+        composite.inject(Context.root(), carrier, FakeTextMapSetter)
 
         assertEquals(listOf("a", "b"), carrier.keys.toList())
         assertTrue(a.injectCalled)
@@ -63,7 +62,7 @@ internal class CompatPropagatorApiTest {
             ContextWritingPropagator(keyB, "beta"),
         )
 
-        val result = composite.extract(rootContext(), emptyMap(), FakeTextMapGetter)
+        val result = composite.extract(Context.root(), emptyMap(), FakeTextMapGetter)
 
         assertEquals("alpha", result.get(keyA))
         assertEquals("beta", result.get(keyB))
@@ -88,7 +87,7 @@ internal class CompatPropagatorApiTest {
             "traceparent" to "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
             "tracestate" to "vendor=value",
         )
-        val extracted = propagator.extract(rootContext(), incoming, FakeTextMapGetter)
+        val extracted = propagator.extract(Context.root(), incoming, FakeTextMapGetter)
 
         val outgoing = mutableMapOf<String, String>()
         propagator.inject(extracted, outgoing, FakeTextMapSetter)

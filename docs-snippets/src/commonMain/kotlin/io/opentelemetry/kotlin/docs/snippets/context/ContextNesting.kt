@@ -1,16 +1,16 @@
 package io.opentelemetry.kotlin.docs.snippets.context
 
-import io.opentelemetry.kotlin.context.currentContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.runWithContext
 import io.opentelemetry.kotlin.tracing.Tracer
 
 // region context-nesting
 fun nesting(tracer: Tracer) {
     val parent = tracer.startSpan("parent")
-    currentContext().storeSpan(parent).runWithContext {
-        // startSpan() reads currentContext(), so "child" is a child of "parent".
+    Context.current().storeSpan(parent).runWithContext {
+        // startSpan() reads Context.current(), so "child" is a child of "parent".
         val child = tracer.startSpan("child")
-        currentContext().storeSpan(child).runWithContext {
+        Context.current().storeSpan(child).runWithContext {
             tracer.startSpan("grandchild").end() // a child of "child"
         }
         child.end()

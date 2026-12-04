@@ -20,7 +20,7 @@ import io.opentelemetry.kotlin.ExperimentalApi
 public fun installContextStorage(storage: CurrentContextStorage): Boolean =
     ProcessWideContextStorageSlot.install(
         original = storage,
-        effective = MisuseReportingCurrentContextStorage(storage, ::rootContext),
+        effective = MisuseReportingCurrentContextStorage(storage, Context.Companion::root),
     )
 
 /**

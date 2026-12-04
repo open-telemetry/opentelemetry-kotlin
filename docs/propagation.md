@@ -83,7 +83,7 @@ fun firstRoundTrip(otel: OpenTelemetry) {
     // Sender: write the context into a carrier. Here the carrier is a map of headers.
     val headers = mutableMapOf<String, String>()
     otel.propagator.inject(
-        context = currentContext().storeSpan(span),
+        context = Context.current().storeSpan(span),
         carrier = headers,
         setter = createMutableMapTextMapSetter(),
     )
@@ -91,7 +91,7 @@ fun firstRoundTrip(otel: OpenTelemetry) {
 
     // Receiver: read the context back out of the carrier.
     val received = otel.propagator.extract(
-        context = rootContext(),
+        context = Context.root(),
         carrier = headers,
         getter = createMapTextMapGetter(),
     )
@@ -249,7 +249,7 @@ fun sendRequest(otel: OpenTelemetry, request: OutgoingRequest) {
 
     // 1. Start a CLIENT span for the outgoing call.
     val span = tracer.startSpan("GET", spanKind = SpanKind.CLIENT)
-    val ctx = currentContext().storeSpan(span)
+    val ctx = Context.current().storeSpan(span)
 
     ctx.runWithContext {
         // 2. Inject the context that holds the CLIENT span, so the server becomes its child.
@@ -274,7 +274,7 @@ fun handleRequest(otel: OpenTelemetry, request: IncomingRequest) {
     val tracer = otel.tracerProvider.getTracer("http-server")
 
     // 1. Rebuild the caller's context from the request headers.
-    val remoteCtx = otel.propagator.extract(currentContext(), request, IncomingRequestGetter)
+    val remoteCtx = otel.propagator.extract(Context.current(), request, IncomingRequestGetter)
 
     // 2. Start a SERVER span whose parent is the caller's span.
     val span =
@@ -282,7 +282,7 @@ fun handleRequest(otel: OpenTelemetry, request: IncomingRequest) {
 
     // 3. Make the span, plus any baggage the caller sent, current while handling the request.
     remoteCtx.storeSpan(span).runWithContext {
-        val tier = currentContext().baggage.getValue("user.tier")
+        val tier = Context.current().baggage.getValue("user.tier")
         println("handling request for a $tier user")
     }
     span.end()
@@ -297,8 +297,8 @@ the W3C Baggage propagator:
 ```kotlin propagation-baggage
 fun sendWithBaggage(otel: OpenTelemetry, request: OutgoingRequest) {
     // Add to the baggage that is already current rather than replacing it.
-    val baggage = currentContext().baggage.put("user.tier", "gold")
-    val ctx = currentContext().storeBaggage(baggage)
+    val baggage = Context.current().baggage.put("user.tier", "gold")
+    val ctx = Context.current().storeBaggage(baggage)
 
     otel.propagator.inject(ctx, request, outgoingRequestSetter)
     println(request.headers()["baggage"]) // user.tier=gold
@@ -319,7 +319,7 @@ fun processMessage(tracer: Tracer, traceId: String, spanId: String) {
     // Invalid IDs give an invalid SpanContext, and the span below starts a new trace.
     println(remoteParent.isValid)
 
-    val parentCtx = rootContext().storeSpanContext(remoteParent)
+    val parentCtx = Context.root().storeSpanContext(remoteParent)
     tracer.startSpan("process-message", parentContext = parentCtx, spanKind = SpanKind.CONSUMER)
         .end()
 }
@@ -390,7 +390,7 @@ for example when retrying a request, and need to clear values from the previous 
 fun retryRequest(otel: OpenTelemetry, headers: MutableMap<String, String>) {
     // Remove the previous attempt's propagation headers before reusing the carrier.
     otel.propagator.fields().forEach { headers.remove(it) }
-    otel.propagator.inject(currentContext(), headers, createMutableMapTextMapSetter())
+    otel.propagator.inject(Context.current(), headers, createMutableMapTextMapSetter())
 }
 ```
 
@@ -409,6 +409,6 @@ fun injectWithJavaPropagators(javaSdk: JavaOpenTelemetry) {
 
     // otel.propagator delegates to javaSdk.propagators.textMapPropagator.
     val headers = mutableMapOf<String, String>()
-    otel.propagator.inject(currentContext(), headers, createMutableMapTextMapSetter())
+    otel.propagator.inject(Context.current(), headers, createMutableMapTextMapSetter())
 }
 ```

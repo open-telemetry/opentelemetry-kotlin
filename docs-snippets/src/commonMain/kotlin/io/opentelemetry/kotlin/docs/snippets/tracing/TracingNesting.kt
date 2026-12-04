@@ -1,13 +1,13 @@
 package io.opentelemetry.kotlin.docs.snippets.tracing
 
-import io.opentelemetry.kotlin.context.currentContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.runWithContext
 import io.opentelemetry.kotlin.tracing.Tracer
 
 // region tracing-nesting
 fun placeOrder(tracer: Tracer) {
     val order = tracer.startSpan("place-order")
-    val ctx = currentContext().storeSpan(order)
+    val ctx = Context.current().storeSpan(order)
 
     // Spans started while "place-order" is in the current context are its children.
     ctx.runWithContext {

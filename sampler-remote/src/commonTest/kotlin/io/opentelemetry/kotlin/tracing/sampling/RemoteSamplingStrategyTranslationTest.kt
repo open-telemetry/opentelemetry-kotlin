@@ -2,7 +2,7 @@ package io.opentelemetry.kotlin.tracing.sampling
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.attributes.EmptyAttributeContainer
-import io.opentelemetry.kotlin.context.rootContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.factory.hexToByteArray
 import io.opentelemetry.kotlin.tracing.SpanKind
@@ -18,7 +18,7 @@ internal class RemoteSamplingStrategyTranslationTest {
 
     private fun Sampler.sample(name: String): SamplingResult.Decision =
         shouldSample(
-            context = rootContext(),
+            context = Context.root(),
             traceIdBytes = "000000000000000000ffffffffffffff".hexToByteArray(),
             name = name,
             spanKind = SpanKind.INTERNAL,

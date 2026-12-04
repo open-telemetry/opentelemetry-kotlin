@@ -3,7 +3,6 @@ package io.opentelemetry.kotlin.propagation
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.baggage.createBaggage
 import io.opentelemetry.kotlin.context.Context
-import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.error.RecordingSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.tracing.createSpanContext
@@ -35,7 +34,7 @@ internal class GuardedTextMapPropagatorTest {
         createCompositePropagator(createW3CTraceContextPropagator(), createW3CBaggagePropagator()),
     )
 
-    private val populatedContext: Context = rootContext()
+    private val populatedContext: Context = Context.root()
         .storeSpanContext(createSpanContext("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331"))
         .storeBaggage(createBaggage().put("user", "alice"))
 
@@ -48,7 +47,7 @@ internal class GuardedTextMapPropagatorTest {
 
     @Test
     fun `throwing getter returns the supplied context from built-in propagators`() {
-        val ctx = rootContext()
+        val ctx = Context.root()
         builtIns.forEach { propagator ->
             assertSame(ctx, propagator.extract(ctx, emptyMap(), ThrowingTextMapGetter))
         }
@@ -67,7 +66,7 @@ internal class GuardedTextMapPropagatorTest {
         composite.inject(populatedContext, carrier, FakeTextMapSetter)
         assertEquals(setOf("traceparent", "baggage"), carrier.keys)
 
-        val extracted = composite.extract(rootContext(), carrier, FakeTextMapGetter)
+        val extracted = composite.extract(Context.root(), carrier, FakeTextMapGetter)
         assertEquals("b7ad6b7169203331", extracted.span.spanContext.spanId)
         assertEquals("alice", extracted.baggage.getValue("user"))
     }
@@ -86,7 +85,7 @@ internal class GuardedTextMapPropagatorTest {
 
     @Test
     fun `throwing extract reports one user code error`() {
-        val ctx = rootContext()
+        val ctx = Context.root()
         assertSame(ctx, ThrowingPropagator.guarded().extract(ctx, emptyMap(), FakeTextMapGetter))
         errorHandler.assertSingleUserCodeError(BOOM)
     }
@@ -112,7 +111,7 @@ internal class GuardedTextMapPropagatorTest {
         builtIns.forEach { propagator ->
             propagator.fields()
             propagator.inject(populatedContext, carrier, FakeTextMapSetter)
-            propagator.extract(rootContext(), carrier, FakeTextMapGetter)
+            propagator.extract(Context.root(), carrier, FakeTextMapGetter)
         }
         assertEquals(emptyList(), errorHandler.errors)
     }
