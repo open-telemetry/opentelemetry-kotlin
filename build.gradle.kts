@@ -27,12 +27,12 @@ plugins.withType<YarnPlugin> {
     extensions.configure<YarnRootExtension> {
         resolution("brace-expansion", ">=5.0.12")
         resolution("diff", ">=8.0.3")
-        resolution("glob", ">=14.0.2")
+        resolution("glob", ">=14.0.6")
         resolution("js-yaml", ">=5.4.1")
-        resolution("minimatch", ">=11.0.1")
+        resolution("minimatch", ">=11.0.8")
         resolution("serialize-javascript", ">=7.1.4")
-        resolution("**/ws", "8.21.0")
-        resolution("ws", "8.21.0")
+        resolution("**/ws", "8.23.0")
+        resolution("ws", "8.23.0")
     }
 
     if (providers.gradleProperty("io.opentelemetry.kotlin.useLocalYarn").orNull.toBoolean()) {
