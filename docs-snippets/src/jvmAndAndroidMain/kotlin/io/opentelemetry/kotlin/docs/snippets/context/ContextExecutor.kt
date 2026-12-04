@@ -1,6 +1,6 @@
 package io.opentelemetry.kotlin.docs.snippets.context
 
-import io.opentelemetry.kotlin.context.currentContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.runWithContext
 import io.opentelemetry.kotlin.tracing.Tracer
 import java.util.concurrent.Executor
@@ -8,7 +8,7 @@ import java.util.concurrent.Executor
 // region context-executor
 fun runInBackground(executor: Executor, tracer: Tracer) {
     // Read the context on the calling thread...
-    val ctx = currentContext()
+    val ctx = Context.current()
 
     executor.execute {
         // ...and make it current on the worker thread.

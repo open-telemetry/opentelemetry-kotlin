@@ -1,9 +1,8 @@
 package io.opentelemetry.kotlin.factory
 
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.createSingleSlotCurrentContextStorage
-import io.opentelemetry.kotlin.context.currentContext
 import io.opentelemetry.kotlin.context.installContextStorage
-import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.context.uninstallContextStorage
 import io.opentelemetry.kotlin.tracing.FakeSpan
 import kotlin.test.AfterTest
@@ -28,9 +27,9 @@ internal class MakeCurrentTest {
     @Test
     fun testMakeCurrent() {
         val span = FakeSpan()
-        val scope = currentContext().storeSpan(span).attach()
+        val scope = Context.current().storeSpan(span).attach()
         try {
-            assertSame(span, currentContext().span)
+            assertSame(span, Context.current().span)
         } finally {
             scope.detach()
         }
@@ -38,11 +37,11 @@ internal class MakeCurrentTest {
 
     @Test
     fun testMakeCurrentDetach() {
-        val root = rootContext()
+        val root = Context.root()
         val span = FakeSpan()
-        val scope = currentContext().storeSpan(span).attach()
+        val scope = Context.current().storeSpan(span).attach()
         scope.detach()
-        assertSame(root, currentContext())
+        assertSame(root, Context.current())
     }
 
     @Test
@@ -50,16 +49,16 @@ internal class MakeCurrentTest {
         val span1 = FakeSpan("a")
         val span2 = FakeSpan("b")
 
-        val scope1 = currentContext().storeSpan(span1).attach()
-        assertSame(span1, currentContext().span)
+        val scope1 = Context.current().storeSpan(span1).attach()
+        assertSame(span1, Context.current().span)
 
-        val scope2 = currentContext().storeSpan(span2).attach()
-        assertSame(span2, currentContext().span)
+        val scope2 = Context.current().storeSpan(span2).attach()
+        assertSame(span2, Context.current().span)
 
         scope2.detach()
-        assertSame(span1, currentContext().span)
+        assertSame(span1, Context.current().span)
 
         scope1.detach()
-        assertSame(rootContext(), currentContext())
+        assertSame(Context.root(), Context.current())
     }
 }

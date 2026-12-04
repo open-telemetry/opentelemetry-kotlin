@@ -1,9 +1,9 @@
 package io.opentelemetry.kotlin.tracing
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.createSingleSlotCurrentContextStorage
 import io.opentelemetry.kotlin.context.installContextStorage
-import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.context.uninstallContextStorage
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import kotlin.test.AfterTest
@@ -30,7 +30,7 @@ internal class PropagatingNoopTracerTest {
 
     private val errorHandler = FakeSdkErrorHandler()
     private val tracer = PropagatingNoopTracer(errorHandler)
-    private val contextWithSpan = rootContext().storeSpanContext(FakeSpanContext.VALID)
+    private val contextWithSpan = Context.root().storeSpanContext(FakeSpanContext.VALID)
 
     @Test
     fun `tracer is not enabled`() {
@@ -39,7 +39,7 @@ internal class PropagatingNoopTracerTest {
 
     @Test
     fun `root span has invalid span context`() {
-        val span = tracer.startSpan("span", parentContext = rootContext())
+        val span = tracer.startSpan("span", parentContext = Context.root())
         assertFalse(span.spanContext.isValid)
         assertFalse(span.isRecording())
     }

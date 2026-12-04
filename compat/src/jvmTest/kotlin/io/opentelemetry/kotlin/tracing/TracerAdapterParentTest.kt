@@ -1,8 +1,7 @@
 package io.opentelemetry.kotlin.tracing
 
 import io.opentelemetry.kotlin.aliases.OtelJavaSdkTracerProvider
-import io.opentelemetry.kotlin.context.currentContext
-import io.opentelemetry.kotlin.context.rootContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.createCompatOpenTelemetry
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.fakes.otel.java.FakeOtelJavaSpanProcessor
@@ -48,7 +47,7 @@ internal class TracerAdapterParentTest {
     @Test
     fun `kotlin span inherits attached kotlin span as parent`() {
         val parent = tracer.startSpan("parent")
-        val scope = currentContext().storeSpan(parent).attach()
+        val scope = Context.current().storeSpan(parent).attach()
         val child = try {
             tracer.startSpan("child")
         } finally {
@@ -66,7 +65,7 @@ internal class TracerAdapterParentTest {
         val parent = javaTracerProvider.get("java").spanBuilder("parent").startSpan()
         val scope = parent.makeCurrent()
         val child = try {
-            tracer.startSpan("child", parentContext = rootContext())
+            tracer.startSpan("child", parentContext = Context.root())
         } finally {
             scope.close()
             parent.end()

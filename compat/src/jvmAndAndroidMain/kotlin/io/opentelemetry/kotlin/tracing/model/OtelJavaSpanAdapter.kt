@@ -11,7 +11,7 @@ import io.opentelemetry.kotlin.aliases.OtelJavaStatusCode
 import io.opentelemetry.kotlin.attributes.setExceptionAttributes
 import io.opentelemetry.kotlin.attributes.setOtelJavaAttribute
 import io.opentelemetry.kotlin.attributes.setOtelJavaAttributes
-import io.opentelemetry.kotlin.context.currentContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.ext.toOtelKotlinStatusData
 import io.opentelemetry.kotlin.tracing.toOtelJavaSpanContext
@@ -104,7 +104,7 @@ internal class OtelJavaSpanAdapter(
         return if ((span is OtelJavaImplicitContextKeyed)) {
             span.makeCurrent()
         } else {
-            val scope = currentContext().storeSpan(span).attach()
+            val scope = Context.current().storeSpan(span).attach()
             OtelJavaScope { scope.detach() }
         }
     }

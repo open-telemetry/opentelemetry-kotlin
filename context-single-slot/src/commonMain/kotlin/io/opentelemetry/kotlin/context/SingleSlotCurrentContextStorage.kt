@@ -34,5 +34,5 @@ internal class SingleSlotCurrentContextStorage : CurrentContextStorage {
         }
     }
 
-    override fun current(): Context = current ?: rootContext()
+    override fun current(): Context = current ?: Context.root()
 }

@@ -6,8 +6,6 @@ import io.opentelemetry.kotlin.attributes.EmptyAttributeContainer
 import io.opentelemetry.kotlin.attributes.copyAttributes
 import io.opentelemetry.kotlin.attributes.typedAttributesOrConvert
 import io.opentelemetry.kotlin.context.Context
-import io.opentelemetry.kotlin.context.currentContext
-import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.guard
 import io.opentelemetry.kotlin.error.sdkGuardOrDefault
@@ -39,7 +37,7 @@ internal class TracerImpl(
 ) : Tracer {
 
     private val propagatingNoopTracer = PropagatingNoopTracer(sdkErrorHandler)
-    private val root = rootContext()
+    private val root = Context.root()
     private val invalidSpanContext = createInvalidSpanContext()
     private val invalidSpan = createNonRecordingSpan(invalidSpanContext)
 
@@ -69,7 +67,7 @@ internal class TracerImpl(
                 return@sdkGuardOrDefault invalidSpan
             }
 
-            val ctx = parentContext ?: currentContext()
+            val ctx = parentContext ?: Context.current()
 
             val parentSpanContext = when (ctx) {
                 root -> invalidSpanContext

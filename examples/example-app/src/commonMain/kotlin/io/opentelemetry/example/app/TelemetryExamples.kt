@@ -3,7 +3,7 @@
 package io.opentelemetry.example.app
 
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.context.currentContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.logging.Logger
 import io.opentelemetry.kotlin.logging.SeverityNumber
 import io.opentelemetry.kotlin.semconv.DbAttributes
@@ -13,8 +13,8 @@ import io.opentelemetry.kotlin.semconv.HttpAttributes
 import io.opentelemetry.kotlin.semconv.IncubatingApi
 import io.opentelemetry.kotlin.semconv.UrlAttributes
 import io.opentelemetry.kotlin.semconv.UserAttributes
-import io.opentelemetry.kotlin.tracing.Tracer
 import io.opentelemetry.kotlin.tracing.SpanKind
+import io.opentelemetry.kotlin.tracing.Tracer
 
 /**
  * Runs platform-independent examples demonstrating how to use opentelemetry-kotlin's API.
@@ -89,7 +89,7 @@ private fun demonstrateSpanNesting(tracer: Tracer) {
         SpanKind.INTERNAL,
         0
     ) { setStringAttribute("operation.type", "database-transaction") }
-    val parentContext = currentContext().storeSpan(parentSpan)
+    val parentContext = Context.current().storeSpan(parentSpan)
 
     // Create first child span (database query)
     val childSpan1 =

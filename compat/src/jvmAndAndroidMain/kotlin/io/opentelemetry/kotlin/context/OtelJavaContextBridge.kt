@@ -117,14 +117,14 @@ internal object OtelJavaContextBridge {
             try {
                 overlayOnRoot(java)
             } catch (ignored: Throwable) {
-                rootContext()
+                Context.root()
             }
         }
         return cache.getOrPut(java, context)
     }
 
     private fun overlayOnRoot(java: OtelJavaContext): Context =
-        overlay(java, Mirror(rootContext(), null, null))
+        overlay(java, Mirror(Context.root(), null, null))
 
     /**
      * Applies the span and baggage Java changed since [mirror] was built, and records [java] as

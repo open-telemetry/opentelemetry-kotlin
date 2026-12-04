@@ -2,7 +2,6 @@ package io.opentelemetry.kotlin.propagation
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.context.Context
-import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.propagation.utils.W3CTraceStateCodec
 import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.TraceState
@@ -37,14 +36,14 @@ internal class W3CTraceContextPropagatorTest {
     @Test
     fun `inject does nothing on root context with no span`() {
         val carrier = mutableMapOf<String, String>()
-        propagator.inject(rootContext(), carrier, MapTextMapSetter)
+        propagator.inject(Context.root(), carrier, MapTextMapSetter)
         assertTrue(carrier.isEmpty())
     }
 
     @Test
     fun `inject does nothing when current span is invalid`() {
         val carrier = mutableMapOf<String, String>()
-        val context = rootContext().storeSpanContext(createInvalidSpanContext())
+        val context = Context.root().storeSpanContext(createInvalidSpanContext())
         propagator.inject(context, carrier, MapTextMapSetter)
         assertTrue(carrier.isEmpty())
     }
@@ -128,14 +127,14 @@ internal class W3CTraceContextPropagatorTest {
 
     @Test
     fun `extract returns original context when traceparent header is absent`() {
-        val root = rootContext()
+        val root = Context.root()
         val result = propagator.extract(root, emptyMap(), MapTextMapGetter)
         assertSame(root, result)
     }
 
     @Test
     fun `extract returns original context when traceparent has wrong field count`() {
-        val root = rootContext()
+        val root = Context.root()
         val carrier = mapOf("traceparent" to "00-$traceId-$spanId")
         val result = propagator.extract(root, carrier, MapTextMapGetter)
         assertSame(root, result)
@@ -143,7 +142,7 @@ internal class W3CTraceContextPropagatorTest {
 
     @Test
     fun `extract returns original context when traceparent contains uppercase hex`() {
-        val root = rootContext()
+        val root = Context.root()
         val carrier = mapOf("traceparent" to "00-${traceId.uppercase()}-$spanId-01")
         val result = propagator.extract(root, carrier, MapTextMapGetter)
         assertSame(root, result)
@@ -151,7 +150,7 @@ internal class W3CTraceContextPropagatorTest {
 
     @Test
     fun `extract returns original context when traceparent uses forbidden version ff`() {
-        val root = rootContext()
+        val root = Context.root()
         val carrier = mapOf("traceparent" to "ff-$traceId-$spanId-01")
         val result = propagator.extract(root, carrier, MapTextMapGetter)
         assertSame(root, result)
@@ -159,7 +158,7 @@ internal class W3CTraceContextPropagatorTest {
 
     @Test
     fun `extract returns original context when traceparent has all-zero traceId`() {
-        val root = rootContext()
+        val root = Context.root()
         val carrier = mapOf("traceparent" to "00-00000000000000000000000000000000-$spanId-01")
         val result = propagator.extract(root, carrier, MapTextMapGetter)
         assertSame(root, result)
@@ -167,7 +166,7 @@ internal class W3CTraceContextPropagatorTest {
 
     @Test
     fun `extract returns original context when traceparent has all-zero spanId`() {
-        val root = rootContext()
+        val root = Context.root()
         val carrier = mapOf("traceparent" to "00-$traceId-0000000000000000-01")
         val result = propagator.extract(root, carrier, MapTextMapGetter)
         assertSame(root, result)
@@ -175,7 +174,7 @@ internal class W3CTraceContextPropagatorTest {
 
     @Test
     fun `extract ignores tracestate when traceparent is invalid`() {
-        val root = rootContext()
+        val root = Context.root()
         val carrier = mapOf(
             "traceparent" to "ff-$traceId-$spanId-01",
             "tracestate" to "foo=bar",
@@ -187,7 +186,7 @@ internal class W3CTraceContextPropagatorTest {
     @Test
     fun `extract produces a SpanContext with isRemote=true`() {
         val carrier = mapOf("traceparent" to "00-$traceId-$spanId-01")
-        val result = propagator.extract(rootContext(), carrier, MapTextMapGetter)
+        val result = propagator.extract(Context.root(), carrier, MapTextMapGetter)
         val sc = result.span.spanContext
         assertTrue(sc.isRemote)
     }
@@ -197,10 +196,10 @@ internal class W3CTraceContextPropagatorTest {
         val sampledCarrier = mapOf("traceparent" to "00-$traceId-$spanId-01")
         val unsampledCarrier = mapOf("traceparent" to "00-$traceId-$spanId-00")
 
-        val sampled = propagator.extract(rootContext(), sampledCarrier, MapTextMapGetter)
+        val sampled = propagator.extract(Context.root(), sampledCarrier, MapTextMapGetter)
             .span
             .spanContext
-        val unsampled = propagator.extract(rootContext(), unsampledCarrier, MapTextMapGetter)
+        val unsampled = propagator.extract(Context.root(), unsampledCarrier, MapTextMapGetter)
             .span
             .spanContext
 
@@ -211,7 +210,7 @@ internal class W3CTraceContextPropagatorTest {
     @Test
     fun `extract attaches an empty TraceState when tracestate header is absent`() {
         val carrier = mapOf("traceparent" to "00-$traceId-$spanId-01")
-        val result = propagator.extract(rootContext(), carrier, MapTextMapGetter)
+        val result = propagator.extract(Context.root(), carrier, MapTextMapGetter)
         val sc = result.span.spanContext
         assertTrue(sc.traceState.asMap().isEmpty())
     }
@@ -222,7 +221,7 @@ internal class W3CTraceContextPropagatorTest {
             "traceparent" to "00-$traceId-$spanId-01",
             "tracestate" to "foo=bar,baz=qux",
         )
-        val result = propagator.extract(rootContext(), carrier, MapTextMapGetter)
+        val result = propagator.extract(Context.root(), carrier, MapTextMapGetter)
         val sc = result.span.spanContext
         assertEquals(mapOf("foo" to "bar", "baz" to "qux"), sc.traceState.asMap())
     }
@@ -233,7 +232,7 @@ internal class W3CTraceContextPropagatorTest {
             "traceparent" to "00-$traceId-$spanId-01",
             "tracestate" to "foo=bar,bogus,baz=qux",
         )
-        val result = propagator.extract(rootContext(), carrier, MapTextMapGetter)
+        val result = propagator.extract(Context.root(), carrier, MapTextMapGetter)
         val sc = result.span.spanContext
         assertEquals(mapOf("foo" to "bar", "baz" to "qux"), sc.traceState.asMap())
     }
@@ -275,7 +274,7 @@ internal class W3CTraceContextPropagatorTest {
     @Test
     fun `extract attaches a non-recording span on the returned context`() {
         val carrier = mapOf("traceparent" to "00-$traceId-$spanId-01")
-        val result = propagator.extract(rootContext(), carrier, MapTextMapGetter)
+        val result = propagator.extract(Context.root(), carrier, MapTextMapGetter)
         val span = result.span
         assertFalse(span.isRecording())
         assertEquals(traceId, span.spanContext.traceId)
@@ -289,7 +288,7 @@ internal class W3CTraceContextPropagatorTest {
             "traceparent" to "00-$traceId-$spanId-01",
             "tracestate" to "keep=ok,$large",
         )
-        val result = propagator.extract(rootContext(), carrier, MapTextMapGetter)
+        val result = propagator.extract(Context.root(), carrier, MapTextMapGetter)
         val sc = result.span.spanContext
 
         assertTrue(sc.isValid)
@@ -309,7 +308,7 @@ internal class W3CTraceContextPropagatorTest {
             traceState = state,
         )
         val carrier = injectInto(contextWithSpan(original))
-        val extracted = propagator.extract(rootContext(), carrier, MapTextMapGetter)
+        val extracted = propagator.extract(Context.root(), carrier, MapTextMapGetter)
         val sc = extracted.span.spanContext
 
         assertEquals(original.traceId, sc.traceId)
@@ -332,7 +331,7 @@ internal class W3CTraceContextPropagatorTest {
     }
 
     private fun contextWithSpan(spanContext: SpanContext): Context =
-        rootContext().storeSpanContext(spanContext)
+        Context.root().storeSpanContext(spanContext)
 
     private fun injectInto(context: Context): MutableMap<String, String> {
         val carrier = mutableMapOf<String, String>()
@@ -345,7 +344,7 @@ internal class W3CTraceContextPropagatorTest {
             "traceparent" to listOf("00-$traceId-$spanId-01"),
             "tracestate" to tracestate.toList(),
         )
-        val result = propagator.extract(rootContext(), carrier, MultiValueMapTextMapGetter)
+        val result = propagator.extract(Context.root(), carrier, MultiValueMapTextMapGetter)
         return result.span.spanContext.traceState.asMap()
     }
 

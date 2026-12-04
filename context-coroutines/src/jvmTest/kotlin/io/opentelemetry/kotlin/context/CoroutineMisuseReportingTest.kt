@@ -38,17 +38,17 @@ internal class CoroutineMisuseReportingTest {
 
     @Test
     fun testUndispatchedWithContextReportsNothing() = runBlocking {
-        val ctx = rootContext().set(ContextKey.create("key"), "value")
+        val ctx = Context.root().set(ContextKey.create("key"), "value")
         withContext(ctx.asCoroutineContextElement()) {
             withContext(NonCancellable) {
-                assertSame(ctx, currentContext())
+                assertSame(ctx, Context.current())
             }
             withContext(CoroutineName("name")) {
-                assertSame(ctx, currentContext())
+                assertSame(ctx, Context.current())
             }
-            assertSame(ctx, currentContext())
+            assertSame(ctx, Context.current())
         }
-        assertSame(rootContext(), currentContext())
+        assertSame(Context.root(), Context.current())
         assertTrue(errorHandler.errors.isEmpty(), "unexpected reports: ${errorHandler.errors}")
     }
 }
