@@ -3,7 +3,6 @@ package io.opentelemetry.kotlin.docs.snippets.propagation
 import io.opentelemetry.kotlin.OpenTelemetry
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.ContextKey
-import io.opentelemetry.kotlin.context.createContextKey
 import io.opentelemetry.kotlin.createOpenTelemetry
 import io.opentelemetry.kotlin.propagation.TextMapGetter
 import io.opentelemetry.kotlin.propagation.TextMapPropagator
@@ -18,7 +17,7 @@ object TenantPropagator : TextMapPropagator {
     private const val HEADER = "x-tenant-id"
     private val FIELDS = listOf(HEADER)
 
-    val TENANT_ID: ContextKey<String> = createContextKey("tenant.id")
+    val TENANT_ID: ContextKey<String> = ContextKey.create("tenant.id")
 
     override fun fields(): Collection<String> = FIELDS
 

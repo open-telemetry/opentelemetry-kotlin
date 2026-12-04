@@ -41,7 +41,7 @@ internal class CurrentContextEntrypointTest {
         }
     }
 
-    private val key = createContextKey<String>("key")
+    private val key = ContextKey.create<String>("key")
     private val installed = mutableListOf<CurrentContextStorage>()
     private var errorHandler: RecordingSdkErrorHandler? = null
 

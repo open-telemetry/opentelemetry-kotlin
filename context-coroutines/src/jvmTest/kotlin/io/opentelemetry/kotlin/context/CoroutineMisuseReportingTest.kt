@@ -38,7 +38,7 @@ internal class CoroutineMisuseReportingTest {
 
     @Test
     fun testUndispatchedWithContextReportsNothing() = runBlocking {
-        val ctx = rootContext().set(createContextKey("key"), "value")
+        val ctx = rootContext().set(ContextKey.create("key"), "value")
         withContext(ctx.asCoroutineContextElement()) {
             withContext(NonCancellable) {
                 assertSame(ctx, currentContext())
