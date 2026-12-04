@@ -10,11 +10,10 @@ import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.factory.hexToByteArray
 import io.opentelemetry.kotlin.init.SamplerConfigImpl
+import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.SpanKind
 import io.opentelemetry.kotlin.tracing.SpanLinkImpl
-import io.opentelemetry.kotlin.tracing.createInvalidSpanContext
 import io.opentelemetry.kotlin.tracing.createNonRecordingSpan
-import io.opentelemetry.kotlin.tracing.createSpanContext
 import io.opentelemetry.kotlin.tracing.model.SpanLink
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -168,7 +167,7 @@ internal class ComposableRuleBasedSamplerTest {
         val context = contextWithParent(sampled = true, isRemote = true)
         val attributes = AttributesModel().apply { setStringAttribute("http.route", "/checkout") }
         val links = listOf(
-            SpanLinkImpl(createInvalidSpanContext(), DEFAULT_ATTRIBUTE_LIMIT, DEFAULT_ATTRIBUTE_VALUE_LENGTH_LIMIT)
+            SpanLinkImpl(SpanContext.invalid, DEFAULT_ATTRIBUTE_LIMIT, DEFAULT_ATTRIBUTE_VALUE_LENGTH_LIMIT)
         )
         sampler.intentFor(
             context = context,
@@ -253,7 +252,7 @@ internal class ComposableRuleBasedSamplerTest {
     }
 
     private fun contextWithParent(sampled: Boolean, isRemote: Boolean, otValue: String? = null): Context {
-        val parentSpanContext = createSpanContext("12345678901234567890123456789012", "1234567890123456") {
+        val parentSpanContext = SpanContext.create("12345678901234567890123456789012", "1234567890123456") {
             isSampled = sampled
             this.isRemote = isRemote
             if (otValue != null) {

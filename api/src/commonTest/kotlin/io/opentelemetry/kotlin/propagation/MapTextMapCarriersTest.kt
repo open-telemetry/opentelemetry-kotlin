@@ -2,7 +2,7 @@ package io.opentelemetry.kotlin.propagation
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.context.rootContext
-import io.opentelemetry.kotlin.tracing.createSpanContext
+import io.opentelemetry.kotlin.tracing.SpanContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -48,7 +48,7 @@ internal class MapTextMapCarriersTest {
 
     @Test
     fun traceContextRoundTripsThroughMapCarriers() {
-        val spanContext = createSpanContext("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331")
+        val spanContext = SpanContext.create("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331")
         val context = rootContext().storeSpanContext(spanContext)
         val carrier = mutableMapOf<String, String>()
         val propagator = createW3CTraceContextPropagator()

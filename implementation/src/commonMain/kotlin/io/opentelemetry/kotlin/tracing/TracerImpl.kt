@@ -40,7 +40,7 @@ internal class TracerImpl(
 
     private val propagatingNoopTracer = PropagatingNoopTracer(sdkErrorHandler)
     private val root = rootContext()
-    private val invalidSpanContext = createInvalidSpanContext()
+    private val invalidSpanContext = SpanContext.invalid
     private val invalidSpan = createNonRecordingSpan(invalidSpanContext)
 
     override fun enabled(): Boolean =
@@ -156,7 +156,7 @@ internal class TracerImpl(
         samplerTraceState: TraceState,
     ): SpanContext {
         // invalid IDs are replaced with all zeros
-        return createSpanContext(traceIdBytes, spanIdBytes) {
+        return SpanContext.create(traceIdBytes, spanIdBytes) {
             isSampled = sampled
             isRandom = randomTraceId
             val entries = samplerTraceState.asMap()

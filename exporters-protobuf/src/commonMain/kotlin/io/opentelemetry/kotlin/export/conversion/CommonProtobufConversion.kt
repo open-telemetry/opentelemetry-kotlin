@@ -8,7 +8,6 @@ import io.opentelemetry.kotlin.resource.Resource
 import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.TraceFlags
 import io.opentelemetry.kotlin.tracing.TraceState
-import io.opentelemetry.kotlin.tracing.createSpanContext
 import io.opentelemetry.kotlin.tracing.hex
 import io.opentelemetry.kotlin.proto.common.v1.InstrumentationScope
 import okio.ByteString
@@ -96,7 +95,7 @@ internal fun deserializedSpanContext(
     flags: Int = 0,
     traceStateString: String = "",
     isRemote: Boolean = false,
-): SpanContext = createSpanContext(traceIdBytes, spanIdBytes) {
+): SpanContext = SpanContext.create(traceIdBytes, spanIdBytes) {
     isSampled = (flags and SAMPLED_FLAG) != 0
     isRandom = (flags and RANDOM_FLAG) != 0
     this.isRemote = isRemote
