@@ -70,7 +70,7 @@ internal class SimpleLogRecordProcessor(
                 val result = withTimeout(BatchTelemetryDefaults.EXPORT_TIMEOUT_MS) {
                     exporter.export(listOf(data))
                 }
-                if (result == OperationResultCode.Failure) {
+                if (result is OperationResultCode.Failure) {
                     sdkErrorHandler.reportError(
                         SdkError.UserCodeError(
                             LogExportUnsuccessfulException(),
@@ -88,7 +88,7 @@ internal class SimpleLogRecordProcessor(
                 sdkErrorHandler.reportError(
                     SdkError.UserCodeError(e, "Export timed out", SdkErrorSeverity.WARNING)
                 )
-                OperationResultCode.Failure
+                OperationResultCode.Timeout
             }
         }
     }
