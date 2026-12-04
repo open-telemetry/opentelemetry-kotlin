@@ -19,7 +19,6 @@ public interface MeterProvider {
      *
      * The name must document the instrumentation scope: https://opentelemetry.io/docs/specs/otel/glossary/#instrumentation-scope
      */
-    @ThreadSafe
     public fun getMeter(
         name: String,
         version: String? = null,
