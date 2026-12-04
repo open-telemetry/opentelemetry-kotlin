@@ -1,6 +1,8 @@
 public abstract interface class io/opentelemetry/kotlin/testing/OpenTelemetryTestHarness {
 	public abstract fun awaitLogs-8Mi8wO0 (IJLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun awaitLogs-8Mi8wO0$default (Lio/opentelemetry/kotlin/testing/OpenTelemetryTestHarness;IJLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun awaitSpans-8Mi8wO0 (IJLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun awaitSpans-8Mi8wO0$default (Lio/opentelemetry/kotlin/testing/OpenTelemetryTestHarness;IJLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun getLogs ()Ljava/util/List;
 	public abstract fun getOpenTelemetry ()Lio/opentelemetry/kotlin/OpenTelemetrySdk;
 	public abstract fun getSpans ()Ljava/util/List;

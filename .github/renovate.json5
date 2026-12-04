@@ -25,7 +25,7 @@
       "description": "Never bump the minimum-supported version pins in the version catalog. sharedVariableName is the version.ref of the catalog entry, with '-'/'_' normalized to '.'",
       "matchManagers": ["gradle"],
       "matchJsonata": [
-        "sharedVariableName in ['android.minSdk', 'android.minCompileSdk', 'android.minAgpVersion', 'minSupportedKotlinLang', 'minSupportedKotlinPlugin', 'minSupportedKotlinKlib', 'minSupportedGradle']"
+        "sharedVariableName in ['android.minSdk', 'android.minCompileSdk', 'android.minAgpVersion', 'minSupportedKotlinLang', 'minSupportedKotlinPlugin', 'minSupportedKotlinKlib', 'minSupportedGradle', 'minSupportedGradleKlib']"
       ],
       "enabled": false
     },
@@ -34,17 +34,6 @@
       "matchManagers": ["gradle"],
       "matchJsonata": ["sharedVariableName = 'junit5'"],
       "allowedVersions": "<6"
-    },
-    {
-      "description": "Newer minors of these libraries break the minimum supported Kotlin version, so only take patch updates. Remove when bumping minSupportedKotlin* in the version catalog.",
-      "matchManagers": ["gradle"],
-      "matchPackageNames": [
-        "io.ktor:**",
-        "org.jetbrains.kotlinx:kotlinx-coroutines-**",
-        "org.jetbrains.kotlinx:kotlinx-serialization-**"
-      ],
-      "matchUpdateTypes": ["major", "minor"],
-      "enabled": false
     },
     {
       "description": "opentelemetry-bom-alpha versions always end in -alpha, which Renovate treats as unstable and won't bump across minors by default. Allow it, and group it with opentelemetry-bom so the sdk and incubator versions never drift apart. Must come after the patch group so this groupName wins.",
