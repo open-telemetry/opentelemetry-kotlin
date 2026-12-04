@@ -8,7 +8,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Delegates to several [MetricExporter]s, calling them one after another in the order given. Each
- * one is guarded by a [GuardedMetricExporter] (a nested composite is flattened into its exporters), and every one is
+ * one is guarded by a [GuardedMetricExporter] (a nested composite is flattened into its exporters, which still
+ * stop being reached once that nested composite has been shut down), and every one is
  * called even if an earlier one fails or times out. An operation succeeds only if every exporter
  * succeeds, and returns [OperationResultCode.Timeout] if any of them timed out.
  *
@@ -27,26 +28,41 @@ internal class CompositeMetricExporter(
     private val sdkErrorHandler: SdkErrorHandler,
 ) : MetricExporter {
 
-    // A nested composite is flattened into its guarded exporters, so an exporter that is given both
-    // directly and through a nested composite is still only used once. A raw exporter reuses the
-    // guard a nested composite already made for it, whichever comes first, so that guard's state
-    // (such as having been shut down) is kept.
-    internal val guardedExporters: List<GuardedMetricExporter> = run {
+    /**
+     * A guarded exporter and the nested composites it was reached through. Once any of them has
+     * been shut down, [export] and [forceFlush] no longer reach it, even if that shutdown was
+     * cancelled before it got to this exporter.
+     */
+    internal class Slot(val guard: GuardedMetricExporter, val gates: List<CompositeMetricExporter>) {
+        val open: Boolean get() = gates.none { it.closed.value }
+    }
+
+    // A nested composite is flattened into its slots, so an exporter that is given both directly
+    // and through a nested composite is still only used once. A raw exporter reuses the guard a
+    // nested composite already made for it, whichever comes first, so that guard's state (such as
+    // having been shut down) is kept. An exporter that is also given directly is not gated by the
+    // nested composite.
+    internal val slots: List<Slot> = run {
         val existing = exporters.flatMap {
             when (it) {
-                is CompositeMetricExporter -> it.guardedExporters
+                is CompositeMetricExporter -> it.slots.map { slot -> slot.guard }
                 is GuardedMetricExporter -> listOf(it)
                 else -> emptyList()
             }
         }
         val all = exporters.flatMap {
             when (it) {
-                is CompositeMetricExporter -> it.guardedExporters
-                is GuardedMetricExporter -> listOf(it)
-                else -> listOf(existing.firstOrNull { guard -> guard.delegate === it } ?: guard(it))
+                is CompositeMetricExporter -> it.slots.map { s -> Slot(s.guard, listOf(it) + s.gates) }
+                is GuardedMetricExporter -> listOf(Slot(it, emptyList()))
+                else -> listOf(Slot(guardFor(it, existing), emptyList()))
             }
         }
-        all.filterIndexed { i, e -> all.indexOfFirst { it.delegate === e.delegate } == i }
+        all.filterIndexed { i, slot ->
+            all.indexOfFirst { it.guard.delegate === slot.guard.delegate } == i
+        }.map { first ->
+            val ungated = all.firstOrNull { it.guard === first.guard && it.gates.isEmpty() }
+            ungated ?: first
+        }
     }
 
     // Set before shutdown fans out, so a shutdown cancelled part way through still stops exports
@@ -57,8 +73,11 @@ internal class CompositeMetricExporter(
         if (closed.value) {
             return OperationResultCode.Failure
         }
-        return batchExportOperationSuspend(guardedExporters, sdkErrorHandler) {
-            it.export(telemetry)
+        return batchExportOperationSuspend(slots, sdkErrorHandler) {
+            when {
+                it.open -> it.guard.export(telemetry)
+                else -> OperationResultCode.Failure
+            }
         }
     }
 
@@ -66,8 +85,11 @@ internal class CompositeMetricExporter(
         if (closed.value) {
             return OperationResultCode.Success
         }
-        return batchExportOperationSuspend(guardedExporters, sdkErrorHandler) {
-            it.forceFlush()
+        return batchExportOperationSuspend(slots, sdkErrorHandler) {
+            when {
+                it.open -> it.guard.forceFlush()
+                else -> OperationResultCode.Success
+            }
         }
     }
 
@@ -75,11 +97,15 @@ internal class CompositeMetricExporter(
     // guard shuts its exporter down only once.
     override suspend fun shutdown(): OperationResultCode {
         closed.value = true
-        return batchExportOperationSuspend(guardedExporters, sdkErrorHandler) {
-            it.shutdown()
+        return batchExportOperationSuspend(slots, sdkErrorHandler) {
+            it.guard.shutdown()
         }
     }
 
-    private fun guard(exporter: MetricExporter): GuardedMetricExporter =
-        GuardedMetricExporter(exporter, sdkErrorHandler)
+    private fun guardFor(
+        exporter: MetricExporter,
+        existing: List<GuardedMetricExporter>,
+    ): GuardedMetricExporter =
+        existing.firstOrNull { it.delegate === exporter }
+            ?: GuardedMetricExporter(exporter, sdkErrorHandler)
 }
