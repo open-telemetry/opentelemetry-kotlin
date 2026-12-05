@@ -134,7 +134,7 @@ internal class TracerProviderConfigImplTest {
     @Test
     fun testTracingConfigWithEmptyProcessorEmitsNoError() {
         var errorCount = 0
-        class ErrorHandler: SdkErrorHandler {
+        class ErrorHandler : SdkErrorHandler {
             override fun onError(error: SdkError) {
                 errorCount++
             }

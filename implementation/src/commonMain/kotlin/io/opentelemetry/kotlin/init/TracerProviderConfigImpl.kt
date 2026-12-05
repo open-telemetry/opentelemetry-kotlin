@@ -66,16 +66,23 @@ internal class TracerProviderConfigImpl(
         tracerConfigurator = configurator
     }
 
+    @Suppress("SpreadOperator")
     fun generateTracingConfig(
         base: Resource,
         processorBehaviors: List<SpanProcessorBehavior> = emptyList(),
     ): TracingConfig {
         val action = samplerAction ?: { parentBased(root = alwaysOn()) }
+
+        val resolvedProcessor = processor ?: run {
+            val processors = processorBehaviors.mapNotNull { processorFromBehavior(it) }
+
+            val errorHandler = if (processors.isEmpty()) { NoopSdkErrorHandler } else { sdkErrorHandler }
+            ExportConfigDslImpl(clock, errorHandler)
+                .compositeSpanProcessor(*processors.toTypedArray())
+        }
+
         return TracingConfig(
-            processor = processor ?: processorBehaviors.mapNotNull { processorFromBehavior(it) }.let { resolved ->
-                ExportConfigDslImpl(clock, if (resolved.isEmpty()) NoopSdkErrorHandler else sdkErrorHandler)
-                    .compositeSpanProcessor(*resolved.toTypedArray())
-            },
+            processor = resolvedProcessor,
             resource = base.merge(resourceConfig.toBehavior().toResource()),
             sdkErrorHandler = sdkErrorHandler,
             samplerFactory = { SamplerConfigImpl(sdkErrorHandler).action() },
