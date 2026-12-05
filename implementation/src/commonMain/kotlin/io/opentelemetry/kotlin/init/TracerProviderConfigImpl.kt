@@ -7,6 +7,7 @@ import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
 import io.opentelemetry.kotlin.config.dsl.ExportConfigDslImpl
 import io.opentelemetry.kotlin.config.dsl.ResourceConfigDslImpl
 import io.opentelemetry.kotlin.config.dsl.tracing.SpanLimitsConfigDslImpl
+import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
@@ -71,7 +72,7 @@ internal class TracerProviderConfigImpl(
     ): TracingConfig {
         val action = samplerAction ?: { parentBased(root = alwaysOn()) }
         return TracingConfig(
-            processor = processor ?: ExportConfigDslImpl(clock, sdkErrorHandler).compositeSpanProcessor(
+            processor = processor ?: ExportConfigDslImpl(clock, NoopSdkErrorHandler).compositeSpanProcessor(
                 *processorBehaviors.mapNotNull { processorFromBehavior(it) }.toTypedArray()
             ),
             resource = base.merge(resourceConfig.toBehavior().toResource()),

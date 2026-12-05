@@ -12,6 +12,8 @@ import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkError
+import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.factory.ResourceFactoryImpl
 import io.opentelemetry.kotlin.factory.hexToByteArray
 import io.opentelemetry.kotlin.resource.SdkMode
@@ -127,6 +129,18 @@ internal class TracerProviderConfigImplTest {
             )
         )
         assertEquals("CompositeSpanProcessor", cfg.processor?.let { it::class.simpleName })
+    }
+
+    @Test
+    fun testTracingConfigWithEmptyProcessorEmitsNoError() {
+        var errorCount = 0
+        class ErrorHandler: SdkErrorHandler {
+            override fun onError(error: SdkError) {
+                errorCount++
+            }
+        }
+        TracerProviderConfigImpl(clock, ErrorHandler()).generateTracingConfig(base)
+        assertEquals(0, errorCount)
     }
 
     @Test
