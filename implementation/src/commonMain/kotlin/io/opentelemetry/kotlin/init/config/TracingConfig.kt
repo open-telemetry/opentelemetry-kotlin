@@ -18,9 +18,9 @@ import io.opentelemetry.kotlin.tracing.sampling.Sampler
 internal class TracingConfig(
 
     /**
-     * The processors to use for span data.
+     * The processor to use for span data.
      */
-    val processors: List<SpanProcessor>,
+    val processor: SpanProcessor?,
 
     /**
      * A resource to append to spans.

@@ -28,7 +28,7 @@ internal class SpanProcessorErrorHandlingTest {
         errorHandler = FakeSdkErrorHandler()
         tracer = TracerImpl(
             clock = FakeClock(),
-            processors = listOf(processor),
+            processor = processor,
             scope = key,
             resource = FakeResource(),
             spanLimitConfig = fakeSpanLimitsConfig,

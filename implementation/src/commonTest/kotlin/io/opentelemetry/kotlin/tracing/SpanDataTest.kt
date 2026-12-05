@@ -37,7 +37,7 @@ internal class SpanDataTest {
         shutdownState = MutableShutdownState()
         tracer = TracerImpl(
             clock = clock,
-            processors = listOf(processor),
+            processor = processor,
             scope = key,
             resource = fakeResource,
             spanLimitConfig = fakeSpanLimitsConfig,

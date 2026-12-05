@@ -103,7 +103,7 @@ internal class TracerErrorHandlingTest {
         errorHandler: SdkErrorHandler,
     ) = TracerImpl(
         clock = case.clock,
-        processors = listOf(processor),
+        processor = processor,
         scope = key,
         resource = FakeResource(),
         spanLimitConfig = fakeSpanLimitsConfig,

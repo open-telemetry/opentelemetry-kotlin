@@ -41,10 +41,7 @@ internal class TracerProviderImpl(
     // Processors shut down first so that any spans still in flight finish before the sampler
     // releases its resources.
     private val closeable: TelemetryCloseable = CompositeTelemetryCloseable(
-        buildList {
-            addAll(tracingConfig.processors)
-            add(SamplerCloseable(sampler))
-        },
+        listOfNotNull(tracingConfig.processor, SamplerCloseable(sampler)),
         sdkErrorHandler,
     )
     private val noopTracer = PropagatingNoopTracer(sdkErrorHandler)
@@ -52,7 +49,7 @@ internal class TracerProviderImpl(
     private val spanLimitConfig = SpanLimitConfig(spanLimits)
 
     private val apiProvider = ApiProviderImpl<Tracer> { key ->
-        if (tracingConfig.processors.isEmpty()) {
+        if (tracingConfig.processor == null) {
             return@ApiProviderImpl noopTracer
         }
         // A throwing configurator falls back to the default config, so the tracer is still cached
@@ -68,7 +65,7 @@ internal class TracerProviderImpl(
         } else {
             TracerImpl(
                 clock = clock,
-                processors = tracingConfig.processors,
+                processor = tracingConfig.processor,
                 scope = key,
                 resource = tracingConfig.resource,
                 spanLimitConfig = spanLimitConfig,

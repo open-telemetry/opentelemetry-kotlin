@@ -26,7 +26,7 @@ internal class SpanContextOverrideTest {
         val idGenerator = IdGeneratorImpl()
         tracer = TracerImpl(
             clock = FakeClock(),
-            processors = listOf(processor),
+            processor = processor,
             scope = scope,
             resource = FakeResource(),
             spanLimitConfig = fakeSpanLimitsConfig,

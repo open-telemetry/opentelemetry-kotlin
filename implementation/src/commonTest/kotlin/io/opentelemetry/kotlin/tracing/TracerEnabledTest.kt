@@ -52,7 +52,7 @@ internal class TracerEnabledTest {
         shutdownState: MutableShutdownState = MutableShutdownState(),
     ) = TracerImpl(
         clock = clock,
-        processors = listOfNotNull(processor),
+        processor = processor,
         scope = key,
         resource = FakeResource(),
         spanLimitConfig = fakeSpanLimitsConfig,

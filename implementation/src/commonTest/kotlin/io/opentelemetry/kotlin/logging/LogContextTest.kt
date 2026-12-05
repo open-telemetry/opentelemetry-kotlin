@@ -48,7 +48,7 @@ internal class LogContextTest {
         )
         tracer = TracerImpl(
             clock = clock,
-            processors = listOf(FakeSpanProcessor()),
+            processor = FakeSpanProcessor(),
             scope = key,
             resource = FakeResource(),
             spanLimitConfig = fakeSpanLimitsConfig,

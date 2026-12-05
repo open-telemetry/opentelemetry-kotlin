@@ -117,7 +117,7 @@ internal class SpanOnEndingOtherThreadTest {
 
     private fun tracer(processor: FakeSpanProcessor): TracerImpl = TracerImpl(
         clock = FakeClock(),
-        processors = listOf(processor),
+        processor = processor,
         scope = InstrumentationScopeInfoImpl("key", null, null, emptyMap()),
         resource = FakeResource(),
         spanLimitConfig = fakeSpanLimitsConfig,

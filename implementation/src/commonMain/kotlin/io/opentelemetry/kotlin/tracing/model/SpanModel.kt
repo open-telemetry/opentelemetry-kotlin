@@ -34,7 +34,7 @@ import io.opentelemetry.kotlin.tracing.toSnapshot
  */
 internal class SpanModel(
     override val clock: Clock,
-    private val processors: List<SpanProcessor>,
+    private val processor: SpanProcessor?,
     name: String,
     override val spanKind: SpanKind,
     override val startTimestamp: Long,
@@ -145,24 +145,16 @@ internal class SpanModel(
             if (!shouldEnd) {
                 return
             }
-            for (processor in processors) {
-                sdkErrorHandler.guard {
-                    processor.takeIf(SpanProcessor::isOnEndingRequired)?.let { endingProcessor ->
-                        val callbackSpan = endingSpan.value
-                        val previousEndingSpan = callbackSpan.get()
-                        callbackSpan.set(this)
-                        try {
-                            endingProcessor.onEnding(ReadWriteSpanImpl(this))
-                        } finally {
-                            callbackSpan.set(previousEndingSpan)
-                        }
+            sdkErrorHandler.guard {
+                processor?.takeIf(SpanProcessor::isOnEndingRequired)?.let { endingProcessor ->
+                    val callbackSpan = endingSpan.value
+                    val previousEndingSpan = callbackSpan.get()
+                    callbackSpan.set(this)
+                    try {
+                        endingProcessor.onEnding(ReadWriteSpanImpl(this))
+                    } finally {
+                        callbackSpan.set(previousEndingSpan)
                     }
-                }
-            }
-
-            val endingProcessors = processors.filter { processor ->
-                sdkErrorHandler.guardOrDefault(false, "SpanProcessor.isEndRequired failed") {
-                    processor.isEndRequired()
                 }
             }
 
@@ -171,14 +163,13 @@ internal class SpanModel(
                 // take a snapshot so that processors retain plain data rather than this
                 // model, releasing its properties once the span
                 // has ended. Only built if a processor needs it.
-                if (endingProcessors.isEmpty()) {
-                    return@write emptyList()
+                processor?.takeIf { userCode { it.isEndRequired() } }?.let { endProcessor ->
+                    endProcessor to toSpanData()
                 }
-                val spanData = toSpanData()
-                endingProcessors.map { endProcessor -> endProcessor to spanData }
             }
 
-            toExport.forEach { (endProcessor, snapshot) ->
+            if (toExport != null) {
+                val (endProcessor, snapshot) = toExport
                 sdkErrorHandler.guard {
                     endProcessor.onEnd(snapshot)
                 }

@@ -28,7 +28,7 @@ import io.opentelemetry.kotlin.tracing.sampling.SamplingResult
 
 internal class TracerImpl(
     private val clock: Clock,
-    private val processors: List<SpanProcessor>,
+    private val processor: SpanProcessor?,
     private val idGenerator: IdGenerator,
     private val scope: InstrumentationScopeInfo,
     private val resource: Resource,
@@ -45,7 +45,7 @@ internal class TracerImpl(
 
     override fun enabled(): Boolean =
         sdkErrorHandler.sdkGuardOrDefault(false, "Tracer.enabled failed") {
-            !shutdownState.isShutdown && processors.isNotEmpty()
+            !shutdownState.isShutdown && processor != null
         }
 
     override fun startSpan(
@@ -122,7 +122,7 @@ internal class TracerImpl(
 
             val spanModel = SpanModel(
                 clock = clock,
-                processors = processors,
+                processor = processor,
                 name = name,
                 spanKind = spanKind,
                 startTimestamp = when {
@@ -141,11 +141,9 @@ internal class TracerImpl(
             )
             collector?.let { spanModel.copyAttributes(it.attributes) }
             spanModel.copyAttributes(userCode { result.attributes.typedAttributesOrConvert() })
-            processors.forEach { processor ->
-                sdkErrorHandler.guard {
-                    processor.takeIf(SpanProcessor::isStartRequired)
-                        ?.onStart(ReadWriteSpanImpl(spanModel), ctx)
-                }
+            sdkErrorHandler.guard {
+                processor?.takeIf(SpanProcessor::isStartRequired)
+                    ?.onStart(ReadWriteSpanImpl(spanModel), ctx)
             }
             CreatedSpan(spanModel)
         }

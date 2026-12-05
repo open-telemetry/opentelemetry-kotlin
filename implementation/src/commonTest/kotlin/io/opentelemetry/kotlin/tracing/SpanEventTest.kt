@@ -37,7 +37,7 @@ internal class SpanEventTest {
         )
         tracer = TracerImpl(
             clock = clock,
-            processors = listOf(processor),
+            processor = processor,
             scope = key,
             resource = FakeResource(),
             spanLimitConfig = spanLimitConfig,

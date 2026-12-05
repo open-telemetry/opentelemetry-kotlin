@@ -45,7 +45,7 @@ internal class TracerInvalidSpanNameTest {
 
     private fun createTracer() = TracerImpl(
         clock = clock,
-        processors = listOf(processor),
+        processor = processor,
         scope = key,
         resource = FakeResource(),
         spanLimitConfig = fakeSpanLimitsConfig,

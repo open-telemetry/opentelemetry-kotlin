@@ -146,7 +146,7 @@ internal class SpanMutatorErrorHandlingTest {
         errorHandler: SdkErrorHandler,
     ) = SpanModel(
         clock = clock,
-        processors = listOfNotNull(processor),
+        processor = processor,
         name = "span",
         spanKind = SpanKind.INTERNAL,
         startTimestamp = 0L,

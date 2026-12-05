@@ -35,7 +35,7 @@ internal class BuiltInSamplersTest {
 
     private fun buildTracer(sampler: Sampler) = TracerImpl(
         clock = clock,
-        processors = listOf(FakeSpanProcessor()),
+        processor = FakeSpanProcessor(),
         scope = scope,
         resource = FakeResource(),
         spanLimitConfig = fakeSpanLimitsConfig,

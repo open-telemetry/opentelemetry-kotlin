@@ -39,7 +39,7 @@ internal class TracerSpanContextTest {
         idGenerator = IdGeneratorImpl()
         tracer = TracerImpl(
             clock = clock,
-            processors = listOf(processor),
+            processor = processor,
             scope = key,
             resource = FakeResource(),
             spanLimitConfig = fakeSpanLimitsConfig,

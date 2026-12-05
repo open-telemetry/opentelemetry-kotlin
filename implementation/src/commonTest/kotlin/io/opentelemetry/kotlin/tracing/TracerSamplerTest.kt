@@ -42,7 +42,7 @@ internal class TracerSamplerTest {
         limitsCfg: SpanLimitConfig = fakeSpanLimitsConfig
     ) = TracerImpl(
         clock = clock,
-        processors = listOf(processor),
+        processor = processor,
         scope = key,
         resource = FakeResource(),
         spanLimitConfig = limitsCfg,

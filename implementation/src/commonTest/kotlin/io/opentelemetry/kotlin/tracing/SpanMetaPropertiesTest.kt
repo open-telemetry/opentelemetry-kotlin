@@ -25,7 +25,7 @@ internal class SpanMetaPropertiesTest {
         processor = FakeSpanProcessor()
         tracer = TracerImpl(
             clock = clock,
-            processors = listOf(processor),
+            processor = processor,
             scope = key,
             resource = fakeResource,
             spanLimitConfig = fakeSpanLimitsConfig,

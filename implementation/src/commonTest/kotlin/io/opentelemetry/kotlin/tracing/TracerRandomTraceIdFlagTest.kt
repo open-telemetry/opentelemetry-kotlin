@@ -97,7 +97,7 @@ internal class TracerRandomTraceIdFlagTest {
     ): TracerImpl {
         return TracerImpl(
             clock = FakeClock(),
-            processors = listOf(FakeSpanProcessor()),
+            processor = FakeSpanProcessor(),
             scope = key,
             resource = FakeResource(),
             spanLimitConfig = fakeSpanLimitsConfig,
