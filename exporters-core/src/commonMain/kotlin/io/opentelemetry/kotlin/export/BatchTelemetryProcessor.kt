@@ -54,15 +54,15 @@ internal class BatchTelemetryProcessor<T>(
                 else -> OperationResultCode.Failure
             }
         }
-        return runWithTimeout(config.forceFlushTimeoutMs) { request.await() }
+        return runWithTimeout(config.forceFlushTimeout) { request.await() }
     }
 
     override suspend fun shutdown(): OperationResultCode =
-        shutdownState.shutdown(config.forceFlushTimeoutMs) {
+        shutdownState.shutdown(config.forceFlushTimeout) {
             try {
                 queue.close()
                 worker.join()
-                guardUserCode("Exporter forceFlush failed", config.forceFlushTimeoutMs, flushAction)
+                guardUserCode("Exporter forceFlush failed", config.forceFlushTimeout, flushAction)
             } finally {
                 scope.cancel()
             }
@@ -170,7 +170,7 @@ internal class BatchTelemetryProcessor<T>(
             remaining -= batch.size
             result = result and exportBatch(batch)
         }
-        val flushResult = guardUserCode("Exporter forceFlush failed", config.forceFlushTimeoutMs, flushAction)
+        val flushResult = guardUserCode("Exporter forceFlush failed", config.forceFlushTimeout, flushAction)
         return result and flushResult
     }
 
@@ -201,12 +201,6 @@ internal class BatchTelemetryProcessor<T>(
             OperationResultCode.Timeout
         }
     }
-
-    private suspend fun guardUserCode(
-        details: String,
-        timeoutMs: Long,
-        action: suspend () -> OperationResultCode,
-    ): OperationResultCode = config.sdkErrorHandler.guardExporterCode(details) { runWithTimeout(timeoutMs, action) }
 }
 
 internal infix fun OperationResultCode.and(other: OperationResultCode): OperationResultCode = when {
