@@ -262,6 +262,44 @@ internal class ResourceImplTest {
         )
     }
 
+    @Test
+    fun testAsNewResourceDropsEmptyKey() {
+        val resource = ResourceImpl(AttributesModel(attrs = typed(mapOf("key" to "value"))), null)
+        val another = resource.asNewResource {
+            attributes[""] = "ignored"
+            attributes["other"] = "kept"
+        }
+        assertEquals(mapOf("key" to "value", "other" to "kept"), another.attributes)
+        assertEmptyKeyReported("Resource.asNewResource")
+    }
+
+    @Test
+    fun testMergeDropsEmptyKey() {
+        val base = ResourceImpl(AttributesModel(attrs = typed(mapOf("a" to "1"))), null)
+        val other = object : Resource {
+            override val attributes: Map<String, Any> = mapOf("" to "ignored", "b" to "2")
+            override val schemaUrl: String? = null
+            override fun asNewResource(action: MutableResource.() -> Unit): Resource = this
+            override fun merge(other: Resource): Resource = this
+        }
+        assertEquals(mapOf("a" to "1", "b" to "2"), base.merge(other).attributes)
+        assertEmptyKeyReported("Resource.merge")
+    }
+
+    @Test
+    fun testNonEmptyKeysReportNothing() {
+        val base = ResourceImpl(AttributesModel(attrs = typed(mapOf("a" to "1"))), null)
+        val other = ResourceImpl(AttributesModel(attrs = typed(mapOf("b" to "2"))), null)
+        base.asNewResource { attributes["c"] = "3" }.merge(other)
+        assertEquals(emptyList(), errors)
+    }
+
+    private fun assertEmptyKeyReported(api: String) {
+        val error = assertIs<SdkError.ApiMisuse>(errors.single())
+        assertEquals(api, error.api)
+        assertEquals(SdkErrorSeverity.WARNING, error.severity)
+    }
+
     private fun typed(attrs: Map<String, Any>): MutableMap<String, AttributeValue> =
         attrs.toAttributeValues().toMutableMap()
 }
