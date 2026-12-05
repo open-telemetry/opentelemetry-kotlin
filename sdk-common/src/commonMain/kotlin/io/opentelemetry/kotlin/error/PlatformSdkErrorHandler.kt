@@ -19,6 +19,7 @@ public object PlatformSdkErrorHandler : SdkErrorHandler {
             is SdkError.ApiMisuse -> safelyPlatformLog(error.toLogMessage(), level, logger = logger)
             is SdkError.UserCodeError -> safelyPlatformLog(error.toLogMessage(), level, error.cause, logger)
             is SdkError.SdkCodeError -> safelyPlatformLog(error.toLogMessage(), level, error.cause, logger)
+            is SdkError.TransientError -> safelyPlatformLog(error.toLogMessage(), level, error.cause, logger)
         }
     }
 }
@@ -44,11 +45,15 @@ internal fun safelyPlatformLog(
         }
     }
 }
+        }
+    }
+}
 
 internal fun SdkError.toLogMessage(): String = when (this) {
     is SdkError.ApiMisuse -> "$api misused: $message"
     is SdkError.UserCodeError -> "User code failed: $message"
     is SdkError.SdkCodeError -> "SDK code failed: $message"
+    is SdkError.TransientError -> "Transient error: $message"
 }
 
 internal fun SdkErrorSeverity.toPlatformLogLevel(): PlatformLogLevel = when (this) {

@@ -39,6 +39,20 @@ public sealed class SdkError(
     }
 
     /**
+     * A transient, intermittent, or network/I/O error occurred during an operation (such as export).
+     */
+    public class TransientError(
+        public val cause: Throwable?,
+        message: String,
+        severity: SdkErrorSeverity,
+    ) : SdkError(message, severity) {
+        override fun toString(): String {
+            val causeSuffix = if (cause != null) " ($cause)" else ""
+            return "[$severity] transient error: $message$causeSuffix"
+        }
+    }
+
+    /**
      * SDK code threw.
      */
     public class SdkCodeError(
