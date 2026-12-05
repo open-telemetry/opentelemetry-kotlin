@@ -16,6 +16,7 @@ internal class SpanLimitsConfigDslImplTest {
         val dsl = SpanLimitsConfigDslImpl().apply {
             attributeCountLimit = 1
             attributeValueLengthLimit = 2
+            attributeValueDepthLimit = 7
             linkCountLimit = 3
             eventCountLimit = 4
             attributeCountPerEventLimit = 5
@@ -26,6 +27,7 @@ internal class SpanLimitsConfigDslImplTest {
             SpanLimitsBehavior(
                 attributeCountLimit = 1,
                 attributeValueLengthLimit = 2,
+                attributeValueDepthLimit = 7,
                 linkCountLimit = 3,
                 eventCountLimit = 4,
                 attributeCountPerEventLimit = 5,
@@ -37,8 +39,12 @@ internal class SpanLimitsConfigDslImplTest {
 
     @Test
     fun preservesALimitOfZero() {
-        val dsl = SpanLimitsConfigDslImpl().apply { eventCountLimit = 0 }
+        val dsl = SpanLimitsConfigDslImpl().apply {
+            eventCountLimit = 0
+            attributeValueDepthLimit = 0
+        }
         assertEquals(0, dsl.toBehavior().eventCountLimit)
+        assertEquals(0, dsl.toBehavior().attributeValueDepthLimit)
     }
 
     @Test
@@ -46,6 +52,7 @@ internal class SpanLimitsConfigDslImplTest {
         val dsl = SpanLimitsConfigDslImpl().apply {
             attributeCountLimit = -1
             attributeValueLengthLimit = -1
+            attributeValueDepthLimit = -1
             linkCountLimit = -1
             eventCountLimit = -1
             attributeCountPerEventLimit = -1

@@ -110,12 +110,16 @@ public sealed class AttributeValue {
 
     /**
      * An [AnyValue], including byte arrays as [AnyValue.BytesValue]. Nested strings and bytes are
-     * truncated too. Nesting deeper than [transform]'s default depth, and containers that contain
-     * themselves, are replaced with [AnyValue.NullValue].
+     * truncated too. [AnyValue.ListValue] and [AnyValue.MapValue] containers nested deeper than
+     * [depthLimit], and containers that contain themselves, are replaced with [AnyValue.NullValue].
      */
-    public class Value(value: AnyValue, lengthLimit: Int = NO_LIMIT) : AttributeValue() {
+    public class Value(
+        value: AnyValue,
+        lengthLimit: Int = NO_LIMIT,
+        depthLimit: Int = DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT,
+    ) : AttributeValue() {
         @Suppress("MemberNameEqualsClassName") // consistent with every other case's value
-        public val value: AnyValue = value.transform { leaf -> leaf.truncate(lengthLimit) }
+        public val value: AnyValue = value.transform(maxDepth = depthLimit) { leaf -> leaf.truncate(lengthLimit) }
 
         override fun toAny(): Any = value
 

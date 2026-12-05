@@ -20,4 +20,9 @@ public interface AttributeLimitsConfigDsl {
      * The maximum length of an attribute value
      */
     public var attributeValueLengthLimit: Int?
+
+    /**
+     * The maximum nesting depth of a complex attribute value
+     */
+    public var attributeValueDepthLimit: Int?
 }

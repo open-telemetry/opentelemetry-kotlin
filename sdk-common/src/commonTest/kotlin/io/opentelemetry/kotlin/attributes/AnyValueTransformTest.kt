@@ -76,17 +76,70 @@ internal class AnyValueTransformTest {
     fun testDeepNestingIsTruncated() {
         var value: AnyValue = AnyValue.StringValue("leaf")
         repeat(100) { value = AnyValue.ListValue(listOf(value)) }
-        assertEquals(16, value.transform().listDepth())
+        assertEquals(64, value.transform().listDepth())
     }
 
     @Test
     fun testCustomMaxDepth() {
         val value = AnyValue.ListValue(listOf(AnyValue.ListValue(listOf(AnyValue.StringValue("leaf")))))
+        assertEquals(value, value.transform(maxDepth = 2))
         assertEquals(
-            AnyValue.ListValue(listOf(AnyValue.ListValue(listOf(AnyValue.NullValue)))),
-            value.transform(maxDepth = 2)
+            AnyValue.ListValue(listOf(AnyValue.NullValue)),
+            value.transform(maxDepth = 1)
         )
         assertSame(AnyValue.NullValue, value.transform(maxDepth = 0))
+    }
+
+    @Test
+    fun testZeroMaxDepthPreservesScalarsAndReplacesContainers() {
+        val bytes = byteArrayOf(1, 2)
+        assertEquals(AnyValue.StringValue("leaf"), AnyValue.StringValue("leaf").transform(maxDepth = 0))
+        assertEquals(AnyValue.LongValue(42), AnyValue.LongValue(42).transform(maxDepth = 0))
+        assertEquals(AnyValue.BytesValue(byteArrayOf(1, 2)), AnyValue.BytesValue(bytes).transform(maxDepth = 0))
+        assertSame(AnyValue.NullValue, AnyValue.ListValue(listOf(AnyValue.LongValue(1))).transform(maxDepth = 0))
+        assertSame(
+            AnyValue.NullValue,
+            AnyValue.MapValue(mapOf("k" to AnyValue.StringValue("v"))).transform(maxDepth = 0)
+        )
+    }
+
+    @Test
+    fun testMapNestingReplacesOnlyContainersBeyondMaxDepth() {
+        val value = AnyValue.MapValue(
+            mapOf(
+                "scalar" to AnyValue.StringValue("keep"),
+                "nested" to AnyValue.MapValue(mapOf("inner" to AnyValue.StringValue("drop"))),
+            )
+        )
+        assertEquals(
+            AnyValue.MapValue(
+                mapOf(
+                    "scalar" to AnyValue.StringValue("keep"),
+                    "nested" to AnyValue.NullValue,
+                )
+            ),
+            value.transform(maxDepth = 1)
+        )
+        assertEquals(value, value.transform(maxDepth = 2))
+    }
+
+    @Test
+    fun testCycleCheckRemainsIndependentOfMaxDepth() {
+        val listValues = mutableListOf<AnyValue>(AnyValue.StringValue("a"))
+        val list = AnyValue.ListValue(listValues)
+        listValues.add(list)
+        assertEquals(
+            AnyValue.ListValue(listOf(AnyValue.StringValue("a"), AnyValue.NullValue)),
+            list.transform(maxDepth = Int.MAX_VALUE)
+        )
+
+        val mapValues = mutableMapOf<String, AnyValue>()
+        val map = AnyValue.MapValue(mapValues)
+        mapValues["self"] = map
+        assertEquals(
+            AnyValue.MapValue(mapOf("self" to AnyValue.NullValue)),
+            map.transform(maxDepth = Int.MAX_VALUE)
+        )
     }
 
     @Test
