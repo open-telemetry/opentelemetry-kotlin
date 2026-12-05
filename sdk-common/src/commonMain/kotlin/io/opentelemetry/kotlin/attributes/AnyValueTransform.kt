@@ -12,44 +12,125 @@ package io.opentelemetry.kotlin.attributes
  *   or any container that is already on the current path (compared by reference), is replaced with
  *   [AnyValue.NullValue]. A negative [maxDepth] disables depth truncation while keeping cycle
  *   detection.
+ *
+ * Traversal is iterative, so a value nested arbitrarily deeper than [maxDepth] doesn't overflow the
+ * stack.
  */
 public fun AnyValue.transform(
     maxDepth: Int = DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT,
     leaf: (AnyValue) -> AnyValue = { it },
-): AnyValue = transform(maxDepth, leaf, ArrayList())
+): AnyValue = transformAll(maxDepth, sanitize = leaf)
 
 public const val DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT: Int = 64
 
-private fun AnyValue.transform(
-    maxDepth: Int,
-    sanitize: (AnyValue) -> AnyValue,
-    path: MutableList<AnyValue>,
-): AnyValue = when (this) {
-    is AnyValue.ListValue -> when {
-        path.any { it === this } || (maxDepth >= 0 && path.size >= maxDepth) -> AnyValue.NullValue
-        else -> path.visit(this) {
-            AnyValue.ListValue(value.map { it.transform(maxDepth, sanitize, path) })
-        }
-    }
-    is AnyValue.MapValue -> when {
-        path.any { it === this } || (maxDepth >= 0 && path.size >= maxDepth) -> AnyValue.NullValue
-        else -> path.visit(this) {
-            AnyValue.MapValue(value.mapValues { it.value.transform(maxDepth, sanitize, path) })
-        }
-    }
-    is AnyValue.BytesValue -> sanitize(this).let { result ->
+/**
+ * One open container on the transformation stack. Children are visited by index and the rebuilt
+ * container is assembled incrementally, so no recursion is needed.
+ */
+private class Frame(keys: List<String>?, values: List<AnyValue>) {
+    val keys: List<String>? = keys
+    val values: List<AnyValue> = values.toList()
+    val rebuiltList = ArrayList<AnyValue>()
+    val rebuiltMap = LinkedHashMap<String, AnyValue>()
+    var index = 0
+
+    fun add(value: AnyValue) {
+        val key = keys?.get(index)
+        index++
         when {
-            result === this -> AnyValue.BytesValue(value.copyOf())
-            else -> result
+            key != null -> rebuiltMap[key] = value
+            else -> rebuiltList.add(value)
         }
     }
-    is AnyValue.StringValue -> sanitize(this)
-    else -> this
+
+    fun build(): AnyValue = when {
+        keys == null -> AnyValue.ListValue(rebuiltList)
+        else -> AnyValue.MapValue(rebuiltMap)
+    }
 }
 
-private inline fun MutableList<AnyValue>.visit(container: AnyValue, block: () -> AnyValue): AnyValue {
-    add(container)
-    val result = block()
-    removeAt(lastIndex)
-    return result
+private fun AnyValue.transformAll(maxDepth: Int, sanitize: (AnyValue) -> AnyValue): AnyValue {
+    val frames = ArrayDeque<Frame>()
+    val path = ArrayDeque<AnyValue>()
+    var current: AnyValue = this
+
+    while (true) {
+        var value: AnyValue = current
+        var descend: AnyValue? = null
+        when (current) {
+            is AnyValue.ListValue -> when {
+                path.any { it === current } || (maxDepth >= 0 && path.size >= maxDepth) -> {
+                    value = AnyValue.NullValue
+                }
+                else -> {
+                    // Snapshot first: iterating here keeps hostile inputs throwing inside the caller's
+                    // guard, exactly like the previous recursive `value.map` did.
+                    val children: List<AnyValue> = current.value.toList()
+                    when {
+                        children.isEmpty() -> {
+                            value = AnyValue.ListValue(emptyList())
+                        }
+                        else -> {
+                            frames.addLast(Frame(keys = null, values = children))
+                            path.addLast(current)
+                            descend = children.first()
+                        }
+                    }
+                }
+            }
+            is AnyValue.MapValue -> when {
+                path.any { it === current } || (maxDepth >= 0 && path.size >= maxDepth) -> {
+                    value = AnyValue.NullValue
+                }
+                else -> {
+                    val entries: List<Map.Entry<String, AnyValue>> = current.value.entries.toList()
+                    when {
+                        entries.isEmpty() -> {
+                            value = AnyValue.MapValue(emptyMap())
+                        }
+                        else -> {
+                            frames.addLast(Frame(entries.map { it.key }, entries.map { it.value }))
+                            path.addLast(current)
+                            descend = entries.first().value
+                        }
+                    }
+                }
+            }
+            is AnyValue.BytesValue -> sanitize(current).let { result ->
+                value = when {
+                    result === current -> AnyValue.BytesValue(current.value.copyOf())
+                    else -> result
+                }
+            }
+            is AnyValue.StringValue -> value = sanitize(current)
+            else -> value = current
+        }
+
+        if (descend == null) {
+            // Unwind completed containers until one still has a pending child or the stack drains.
+            var finalValue: AnyValue = value
+            var resumed = false
+            while (frames.isNotEmpty()) {
+                val frame = frames.last()
+                frame.add(finalValue)
+                when {
+                    frame.index < frame.values.size -> {
+                        current = frame.values[frame.index]
+                        resumed = true
+                        break
+                    }
+                    else -> {
+                        frames.removeLast()
+                        path.removeLast()
+                        finalValue = frame.build()
+                    }
+                }
+            }
+            when {
+                !resumed -> return finalValue
+            }
+        } else {
+            current = descend
+        }
+    }
 }
