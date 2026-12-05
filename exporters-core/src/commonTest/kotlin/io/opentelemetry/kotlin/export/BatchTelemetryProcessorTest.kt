@@ -170,7 +170,7 @@ internal class BatchTelemetryProcessorTest {
             val exports = mutableListOf<List<Int>>()
             val processor = createProcessor(
                 exportTimeout = exportTimeout,
-                forceFlushTimeoutMs = BatchTelemetryDefaults.EXPORT_TIMEOUT_MS + 1000,
+                forceFlushTimeout = (BatchTelemetryDefaults.EXPORT_TIMEOUT_MS + 1000).milliseconds,
             ) {
                 delay(BatchTelemetryDefaults.EXPORT_TIMEOUT_MS.milliseconds + 1.milliseconds)
                 exports += it
@@ -290,7 +290,7 @@ internal class BatchTelemetryProcessorTest {
     @Test
     fun testShutdownFlushTimeout() = runTest {
         val processor = createProcessor(
-            forceFlushTimeoutMs = 10,
+            forceFlushTimeout = 10.milliseconds,
             flushAction = {
                 delay(100)
                 OperationResultCode.Success
@@ -326,7 +326,7 @@ internal class BatchTelemetryProcessorTest {
     @Test
     fun testForceFlushTimeoutDoesNotBlockWorker() = runTest {
         val exports = mutableListOf<List<Int>>()
-        val processor = createProcessor(forceFlushTimeoutMs = 10, exportTimeout = 50.milliseconds) {
+        val processor = createProcessor(forceFlushTimeout = 10.milliseconds, exportTimeout = 50.milliseconds) {
             if (it == listOf(1)) {
                 delay(100)
             }
@@ -433,7 +433,7 @@ internal class BatchTelemetryProcessorTest {
         scheduleDelayMs: Long = 10_000,
         batchSize: Int = 3,
         exportTimeout: Duration = 1000.milliseconds,
-        forceFlushTimeoutMs: Long = 1000,
+        forceFlushTimeout: Duration = 1000.milliseconds,
         sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
         flushAction: suspend () -> OperationResultCode = { OperationResultCode.Success },
         exportAction: suspend (List<Int>) -> OperationResultCode,
@@ -443,7 +443,7 @@ internal class BatchTelemetryProcessorTest {
             maxExportBatchSize = batchSize,
             scheduleDelay = scheduleDelayMs.milliseconds,
             exportTimeout = exportTimeout,
-            forceFlushTimeoutMs = forceFlushTimeoutMs,
+            forceFlushTimeout = forceFlushTimeout,
             sdkErrorHandler = sdkErrorHandler,
         ),
         dispatcher = StandardTestDispatcher(testScheduler),

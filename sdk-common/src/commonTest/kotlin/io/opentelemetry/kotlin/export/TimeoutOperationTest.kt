@@ -9,6 +9,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.microseconds
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalApi::class)
 internal class TimeoutOperationTest {
@@ -26,6 +28,44 @@ internal class TimeoutOperationTest {
             OperationResultCode.Success
         }
         assertEquals(OperationResultCode.Timeout, result)
+    }
+
+    @Test
+    fun testDurationAndMillisecondOverloadsAgree() = runTest {
+        assertEquals(
+            runWithTimeout(10) { OperationResultCode.Success },
+            runWithTimeout(10.milliseconds) { OperationResultCode.Success },
+        )
+        assertEquals(
+            runWithTimeout(10) {
+                delay(20)
+                OperationResultCode.Success
+            },
+            runWithTimeout(10.milliseconds) {
+                delay(20)
+                OperationResultCode.Success
+            },
+        )
+    }
+
+    // Both of these fail if a sub-millisecond budget is carried as whole milliseconds: it becomes
+    // zero, and `withTimeout(0)` times out before the action is given a chance to run.
+    @Test
+    fun testSubMillisecondTimeoutStillLetsTheActionRun() = runTest {
+        assertEquals(
+            OperationResultCode.Success,
+            runWithTimeout(500.microseconds) { OperationResultCode.Success },
+        )
+    }
+
+    @Test
+    fun testShutdownTakesADurationAndKeepsItsPrecision() = runTest {
+        val state = MutableShutdownState()
+        assertEquals(
+            OperationResultCode.Success,
+            state.shutdown(500.microseconds) { OperationResultCode.Success },
+        )
+        assertTrue(state.isShutdown)
     }
 
     @Test

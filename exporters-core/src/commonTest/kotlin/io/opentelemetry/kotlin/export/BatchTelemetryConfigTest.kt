@@ -18,7 +18,7 @@ internal class BatchTelemetryConfigTest {
         assertEquals(BatchTelemetryDefaults.SPAN_SCHEDULE_DELAY_MS.milliseconds, cfg.scheduleDelay)
         assertEquals(BatchTelemetryDefaults.EXPORT_TIMEOUT_MS.milliseconds, cfg.exportTimeout)
         assertEquals(BatchTelemetryDefaults.MAX_EXPORT_BATCH_SIZE, cfg.maxExportBatchSize)
-        assertEquals(BatchTelemetryDefaults.FORCE_FLUSH_TIMEOUT_MS, cfg.forceFlushTimeoutMs)
+        assertEquals(BatchTelemetryDefaults.FORCE_FLUSH_TIMEOUT_MS.milliseconds, cfg.forceFlushTimeout)
     }
 
     @Test
@@ -29,7 +29,7 @@ internal class BatchTelemetryConfigTest {
             scheduleDelay = (-1).milliseconds,
             exportTimeout = (-1).milliseconds,
             maxExportBatchSize = -1,
-            forceFlushTimeoutMs = -1,
+            forceFlushTimeout = (-1).milliseconds,
             sdkErrorHandler = handler,
         )
         assertEquals(5, handler.apiMisuses.size)
@@ -38,7 +38,7 @@ internal class BatchTelemetryConfigTest {
         assertEquals(default.scheduleDelay, cfg.scheduleDelay)
         assertEquals(default.exportTimeout, cfg.exportTimeout)
         assertEquals(default.maxExportBatchSize, cfg.maxExportBatchSize)
-        assertEquals(default.forceFlushTimeoutMs, cfg.forceFlushTimeoutMs)
+        assertEquals(default.forceFlushTimeout, cfg.forceFlushTimeout)
     }
 
     @Test
@@ -47,13 +47,13 @@ internal class BatchTelemetryConfigTest {
         val cfg = BatchTelemetryConfig(
             maxQueueSize = 0,
             maxExportBatchSize = 0,
-            forceFlushTimeoutMs = 0,
+            forceFlushTimeout = Duration.ZERO,
             sdkErrorHandler = handler,
         )
         assertEquals(3, handler.apiMisuses.size)
         assertEquals(BatchTelemetryDefaults.MAX_QUEUE_SIZE, cfg.maxQueueSize)
         assertEquals(BatchTelemetryDefaults.MAX_EXPORT_BATCH_SIZE, cfg.maxExportBatchSize)
-        assertEquals(BatchTelemetryDefaults.FORCE_FLUSH_TIMEOUT_MS, cfg.forceFlushTimeoutMs)
+        assertEquals(BatchTelemetryDefaults.FORCE_FLUSH_TIMEOUT_MS.milliseconds, cfg.forceFlushTimeout)
     }
 
     @Test
@@ -86,12 +86,14 @@ internal class BatchTelemetryConfigTest {
         val cfg = BatchTelemetryConfig(
             scheduleDelay = 500.microseconds,
             exportTimeout = 750.microseconds,
+            forceFlushTimeout = 900.microseconds,
             sdkErrorHandler = handler,
         )
 
         assertTrue(handler.apiMisuses.isEmpty())
         assertEquals(500.microseconds, cfg.scheduleDelay)
         assertEquals(750.microseconds, cfg.exportTimeout)
+        assertEquals(900.microseconds, cfg.forceFlushTimeout)
     }
 
     @Test
@@ -100,12 +102,14 @@ internal class BatchTelemetryConfigTest {
         val cfg = BatchTelemetryConfig(
             scheduleDelay = (-500).microseconds,
             exportTimeout = (-750).microseconds,
+            forceFlushTimeout = (-900).microseconds,
             sdkErrorHandler = handler,
         )
 
-        assertEquals(2, handler.apiMisuses.size)
+        assertEquals(3, handler.apiMisuses.size)
         assertEquals(BatchTelemetryDefaults.SPAN_SCHEDULE_DELAY_MS.milliseconds, cfg.scheduleDelay)
         assertEquals(BatchTelemetryDefaults.EXPORT_TIMEOUT_MS.milliseconds, cfg.exportTimeout)
+        assertEquals(BatchTelemetryDefaults.FORCE_FLUSH_TIMEOUT_MS.milliseconds, cfg.forceFlushTimeout)
     }
 
     @Test

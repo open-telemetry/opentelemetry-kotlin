@@ -11,7 +11,7 @@ internal class BatchTelemetryConfig(
     scheduleDelay: Duration = defaultScheduleDelay,
     exportTimeout: Duration = BatchTelemetryDefaults.EXPORT_TIMEOUT_MS.milliseconds,
     maxExportBatchSize: Int = BatchTelemetryDefaults.MAX_EXPORT_BATCH_SIZE,
-    forceFlushTimeoutMs: Long = BatchTelemetryDefaults.FORCE_FLUSH_TIMEOUT_MS,
+    forceFlushTimeout: Duration = BatchTelemetryDefaults.FORCE_FLUSH_TIMEOUT_MS.milliseconds,
     val sdkErrorHandler: SdkErrorHandler,
 ) {
     /**
@@ -75,15 +75,16 @@ internal class BatchTelemetryConfig(
     }
 
     /**
-     * Timeout for forceFlush, in milliseconds.
+     * Timeout for forceFlush. Unlike [exportTimeout], zero is not "no limit" but out of range,
+     * as it was when this was a millisecond count.
      */
-    val forceFlushTimeoutMs: Long = validateOrUseDefault(
+    val forceFlushTimeout: Duration = validateOrUseDefault(
         sdkErrorHandler = sdkErrorHandler,
         api = API,
-        configParameterName = "forceFlushTimeoutMs",
-        value = forceFlushTimeoutMs,
-        default = BatchTelemetryDefaults.FORCE_FLUSH_TIMEOUT_MS,
-    ) { it > 0 }
+        configParameterName = "forceFlushTimeout",
+        value = forceFlushTimeout,
+        default = BatchTelemetryDefaults.FORCE_FLUSH_TIMEOUT_MS.milliseconds,
+    ) { it > Duration.ZERO }
 
     private companion object {
         const val API = "BatchTelemetryConfig"
