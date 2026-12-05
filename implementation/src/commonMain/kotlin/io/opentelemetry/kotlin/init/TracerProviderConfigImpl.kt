@@ -70,11 +70,10 @@ internal class TracerProviderConfigImpl(
         processorBehaviors: List<SpanProcessorBehavior> = emptyList(),
     ): TracingConfig {
         val action = samplerAction ?: { parentBased(root = alwaysOn()) }
-        val compositeProcessor = ExportConfigDslImpl(clock, sdkErrorHandler).compositeSpanProcessor(
-            *processorBehaviors.mapNotNull { processorFromBehavior(it) }.toTypedArray()
-        )
         return TracingConfig(
-            processor = processor ?: compositeProcessor,
+            processor = processor ?: ExportConfigDslImpl(clock, sdkErrorHandler).compositeSpanProcessor(
+                *processorBehaviors.mapNotNull { processorFromBehavior(it) }.toTypedArray()
+            ),
             resource = base.merge(resourceConfig.toBehavior().toResource()),
             sdkErrorHandler = sdkErrorHandler,
             samplerFactory = { SamplerConfigImpl(sdkErrorHandler).action() },
