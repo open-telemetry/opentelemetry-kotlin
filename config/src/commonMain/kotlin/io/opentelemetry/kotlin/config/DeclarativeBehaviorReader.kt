@@ -10,7 +10,7 @@ import io.opentelemetry.kotlin.init.DeclarativeConfigReader
 /**
  * Reads the declarative config file the SDK was pointed at.
  */
-@ExperimentalApi
+@OptIn(ExperimentalApi::class)
 fun interface DeclarativeBehaviorReader : DeclarativeConfigReader {
 
     /**
@@ -19,13 +19,29 @@ fun interface DeclarativeBehaviorReader : DeclarativeConfigReader {
      * Throws if the file cannot be read, or does not hold a valid configuration.
      */
     fun read(path: String): OpenTelemetryBehavior
+
+    /**
+     * Reads and parses the declarative config file at [path], reporting recoverable problems in its
+     * contents to [sdkErrorHandler].
+     *
+     * Throws if the file cannot be read, or does not hold a valid configuration.
+     */
+    fun read(path: String, sdkErrorHandler: SdkErrorHandler): OpenTelemetryBehavior = read(path)
+
+    /**
+     * Reads the `.instrumentation` node of the declarative config file at [path], or returns `null`
+     * if this reader does not support it.
+     *
+     * Throws if the file cannot be read, or is not valid YAML.
+     */
+    fun readInstrumentation(path: String): ConfigProperties? = null
 }
 
 /**
  * Returns the reader behind a registered [DeclarativeConfigReader], or `null` and reports an
  * error if it did not come from an opentelemetry-kotlin artifact.
  */
-@ExperimentalApi
+@OptIn(ExperimentalApi::class)
 fun DeclarativeConfigReader.toBehaviorReader(sdkErrorHandler: SdkErrorHandler): DeclarativeBehaviorReader? {
     if (this is DeclarativeBehaviorReader) {
         return this

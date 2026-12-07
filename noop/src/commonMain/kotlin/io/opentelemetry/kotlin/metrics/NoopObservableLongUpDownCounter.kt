@@ -5,12 +5,14 @@ import io.opentelemetry.kotlin.ExperimentalApi
 /**
  * No-op implementation of [ObservableLongUpDownCounter].
  */
-@ExperimentalApi
-internal class NoopObservableLongUpDownCounter(
-    override val name: String,
-    override val unit: String?,
-    override val description: String?,
-) : ObservableLongUpDownCounter {
+@OptIn(ExperimentalApi::class)
+internal object NoopObservableLongUpDownCounter : ObservableLongUpDownCounter {
+    override val name: String = ""
+    override val unit: String? = null
+    override val description: String? = null
+
+    override val measurement: ObservableLongMeasurement = NoopObservableLongMeasurement()
+
     override fun registerCallback(callback: (ObservableLongMeasurement) -> Unit): AutoCloseable =
         NoopCallbackHandle
 

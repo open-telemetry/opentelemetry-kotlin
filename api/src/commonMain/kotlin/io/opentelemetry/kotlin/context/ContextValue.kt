@@ -22,29 +22,36 @@ private val INVALID_SPAN: Span = createNonRecordingSpan(createInvalidSpanContext
 
 /**
  * Immutable [Context] backed by a map. Equality is by reference.
+ *
+ * [attach] dispatches to the storage that [storageSource] supplies. Derived contexts share the
+ * same [storageSource] instance.
  */
 @OptIn(ExperimentalApi::class)
 internal class ContextValue(
-    private val values: Map<ContextKey<*>, Any?> = emptyMap()
+    private val storageSource: CurrentContextStorageSource,
+    private val values: Map<ContextKey<*>, Any?> = emptyMap(),
 ) : Context {
 
-    override fun <T> set(key: ContextKey<T>, value: T?): Context = ContextValue(values + (key to value))
+    override fun <T> set(key: ContextKey<T>, value: T?): Context =
+        ContextValue(storageSource, values + (key to value))
 
     @Suppress("UNCHECKED_CAST")
     override fun <T> get(key: ContextKey<T>): T? = values[key] as? T
 
-    override fun attach(): Scope = UnattachedScope
+    override fun attach(): Scope = storageSource.installed()?.attach(this) ?: UnattachedScope
 
     override fun storeSpan(span: Span): Context = set(SPAN_KEY, span)
 
     override fun storeSpanContext(spanContext: SpanContext): Context =
         storeSpan(createNonRecordingSpan(spanContext))
 
-    override fun extractSpan(): Span = get(SPAN_KEY) ?: INVALID_SPAN
+    override val span: Span
+        get() = get(SPAN_KEY) ?: INVALID_SPAN
 
     override fun storeBaggage(baggage: Baggage): Context = set(BAGGAGE_KEY, baggage)
 
-    override fun extractBaggage(): Baggage = get(BAGGAGE_KEY) ?: EMPTY_BAGGAGE
+    override val baggage: Baggage
+        get() = get(BAGGAGE_KEY) ?: EMPTY_BAGGAGE
 
     override fun clearBaggage(): Context = set(BAGGAGE_KEY, null)
 }

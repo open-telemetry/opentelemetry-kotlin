@@ -8,6 +8,7 @@ import io.opentelemetry.kotlin.init.TracerProviderConfigDsl
 import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import kotlinx.coroutines.runBlocking
+import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -44,6 +45,41 @@ internal class OpenTelemetryConfigFileTest {
     }
 
     @Test
+    fun `a config file with an instrumentation node surfaces it on the configProvider`() {
+        val sdk = create { configFile(yamlConfigReader(), writeConfigFile(INSTRUMENTATION_CONFIG_FILE)) }
+        val instrumentationConfig = sdk.configProvider.instrumentationConfig
+        assertEquals("bar", instrumentationConfig.getString("foo"))
+        assertEquals(42L, instrumentationConfig.getStructured("nested")?.getLong("count"))
+    }
+
+    @Test
+    fun `a config file without an instrumentation node yields an empty configProvider`() {
+        val sdk = create { configFile(yamlConfigReader(), writeConfigFile(ATTRIBUTE_LIMIT_CONFIG_FILE)) }
+        assertEquals(emptySet(), sdk.configProvider.instrumentationConfig.propertyKeys)
+    }
+
+    @Test
+    fun `the instrumentation config is read on first access rather than at init`() {
+        val file = File(writeConfigFile(ATTRIBUTE_LIMIT_CONFIG_FILE))
+        val sdk = create { configFile(yamlConfigReader(), file.absolutePath) }
+        file.writeText(INSTRUMENTATION_CONFIG_FILE)
+        assertEquals("bar", sdk.configProvider.instrumentationConfig.getString("foo"))
+    }
+
+    @Test
+    fun `an instrumentation config that cannot be read is reported and empty`() {
+        val handler = FakeSdkErrorHandler()
+        val file = File(writeConfigFile(INSTRUMENTATION_CONFIG_FILE))
+        val sdk = create {
+            errorHandler(handler)
+            configFile(yamlConfigReader(), file.absolutePath)
+        }
+        file.delete()
+        assertEquals(emptySet(), sdk.configProvider.instrumentationConfig.propertyKeys)
+        assertEquals("OTEL_CONFIG_FILE", handler.apiMisuses.single().api)
+    }
+
+    @Test
     fun `a config file supplies the global attribute limits`() {
         val (spans, logs) = emitWithAttributes(ATTRIBUTE_LIMIT_CONFIG_FILE)
         assertEquals(64, spans.endCalls.single().attributes.size)
@@ -61,25 +97,25 @@ internal class OpenTelemetryConfigFileTest {
 
     @Test
     fun `a config file with console exporters installs processors`() {
-        captureStdout { output ->
+        captureJul("io.opentelemetry.kotlin") { messages ->
             val sdk = create { configFile(yamlConfigReader(), writeConfigFile(CONSOLE_CONFIG_FILE)) }
             sdk.tracerProvider.getTracer("test").startSpan("console-span").end()
             sdk.loggerProvider.getLogger("test").emit("console-log")
-            assertTrue(awaitOutput(output, "console-span"))
-            assertTrue(awaitOutput(output, "console-log"))
+            assertTrue(awaitJulOutput(messages, "console-span"))
+            assertTrue(awaitJulOutput(messages, "console-log"))
         }
     }
 
     @Test
     fun `a batch config file buffers telemetry until flush`() {
-        captureStdout { output ->
+        captureJul("io.opentelemetry.kotlin") { messages ->
             val sdk = create { configFile(yamlConfigReader(), writeConfigFile(BATCH_CONSOLE_CONFIG_FILE)) }
             sdk.tracerProvider.getTracer("test").startSpan("batch-console-span").end()
             sdk.loggerProvider.getLogger("test").emit("batch-console-log")
-            assertTrue(output.toString().isEmpty())
+            assertTrue(messages.isEmpty())
             runBlocking { sdk.forceFlush() }
-            assertTrue(output.toString().contains("batch-console-span"))
-            assertTrue(output.toString().contains("batch-console-log"))
+            assertTrue(messages.any { it.contains("batch-console-span") })
+            assertTrue(messages.any { it.contains("batch-console-log") })
         }
     }
 
@@ -87,7 +123,7 @@ internal class OpenTelemetryConfigFileTest {
     fun `the dsl export takes precedence over console in the config file`() {
         val spanProcessor = FakeSpanProcessor()
         val logProcessor = FakeLogRecordProcessor()
-        val stdout = captureStdout {
+        val messages = captureJul("io.opentelemetry.kotlin") {
             val sdk = create {
                 configFile(yamlConfigReader(), writeConfigFile(CONSOLE_CONFIG_FILE))
                 tracerProvider { export { spanProcessor } }
@@ -98,7 +134,7 @@ internal class OpenTelemetryConfigFileTest {
         }
         assertEquals(1, spanProcessor.endCalls.size)
         assertEquals(1, logProcessor.logs.size)
-        assertFalse(stdout.contains("dsl-span"))
+        assertFalse(messages.any { it.contains("dsl-span") || it.contains("dsl-log") })
     }
 
     @Test

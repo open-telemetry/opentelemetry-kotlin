@@ -14,14 +14,15 @@ internal class ParentBasedSampler(
     private val localParentNotSampled: Sampler,
 ) : Sampler {
 
-    override val description: String =
-        "ParentBased{" +
-            "root:${root.description}," +
-            "remoteParentSampled:${remoteParentSampled.description}," +
-            "remoteParentNotSampled:${remoteParentNotSampled.description}," +
-            "localParentSampled:${localParentSampled.description}," +
-            "localParentNotSampled:${localParentNotSampled.description}" +
-            "}"
+    override val description: String
+        get() =
+            "ParentBased{" +
+                "root:${root.description}," +
+                "remoteParentSampled:${remoteParentSampled.description}," +
+                "remoteParentNotSampled:${remoteParentNotSampled.description}," +
+                "localParentSampled:${localParentSampled.description}," +
+                "localParentNotSampled:${localParentNotSampled.description}" +
+                "}"
 
     override fun shouldSample(
         context: Context,
@@ -31,7 +32,7 @@ internal class ParentBasedSampler(
         attributes: AttributeContainer,
         links: List<SpanLink>,
     ): SamplingResult {
-        val parent = context.extractSpan().spanContext
+        val parent = context.span.spanContext
         val delegate = when {
             !parent.isValid -> root
             parent.isRemote && parent.traceFlags.isSampled -> remoteParentSampled
