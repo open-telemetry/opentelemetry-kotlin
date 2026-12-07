@@ -3,6 +3,8 @@ package io.opentelemetry.kotlin.config.envar
 import io.opentelemetry.kotlin.behavior.AttributeLimitsBehavior
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
 import io.opentelemetry.kotlin.behavior.OpenTelemetryBehavior
+import io.opentelemetry.kotlin.behavior.PropagatorBehavior
+import io.opentelemetry.kotlin.behavior.PropagatorType
 import io.opentelemetry.kotlin.behavior.ResourceBehavior
 import io.opentelemetry.kotlin.behavior.SeverityLevel
 import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
@@ -186,8 +188,23 @@ internal class OpenTelemetryEnvVarsTest {
     }
 
     @Test
+    fun `should map propagator env var`() {
+        val env = mapOf(PropagatorEnvVars.PROPAGATORS to "tracecontext,baggage")
+        assertEquals(
+            PropagatorBehavior.Composite(listOf(PropagatorType.TRACE_CONTEXT, PropagatorType.BAGGAGE)),
+            toBehavior(env::get).propagator,
+        )
+    }
+
+    @Test
+    fun `should leave propagator unset when OTEL_PROPAGATORS is unset`() {
+        assertNull(toBehavior(getEnvVar = { null }).propagator)
+    }
+
+    @Test
     fun `should forward warnings from invalid env vars`() {
         val env = mapOf(
+            PropagatorEnvVars.PROPAGATORS to "not_a_propagator",
             AttributeLimitsEnvVars.ATTRIBUTE_COUNT_LIMIT to "invalid",
             ResourceEnvVars.RESOURCE_ATTRIBUTES to "invalid",
             SamplerEnvVars.SAMPLER to "not_a_sampler",
@@ -200,6 +217,7 @@ internal class OpenTelemetryEnvVarsTest {
 
         assertEquals(
             setOf(
+                PropagatorEnvVars.PROPAGATORS,
                 AttributeLimitsEnvVars.ATTRIBUTE_COUNT_LIMIT,
                 ResourceEnvVars.RESOURCE_ATTRIBUTES,
                 SamplerEnvVars.SAMPLER,

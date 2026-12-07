@@ -38,6 +38,7 @@ class OpenTelemetryEnvVars(
         entities = null, // TODO: Add support for entities. Blocked by !1251.
         resource = ResourceEnvVars(reader).toBehavior(),
         attributeLimits = AttributeLimitsEnvVars(reader).toBehavior(),
+        propagator = PropagatorEnvVars(reader).toBehavior(),
         tracerProvider = TracerProviderBehavior(
             spanLimits = SpanLimitsEnvVars(reader).toBehavior(),
             sampler = SamplerEnvVars(reader).toBehavior(),
