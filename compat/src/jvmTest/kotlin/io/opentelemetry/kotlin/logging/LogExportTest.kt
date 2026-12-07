@@ -3,7 +3,7 @@ package io.opentelemetry.kotlin.logging
 import io.opentelemetry.kotlin.assertions.assertSpanContextsMatch
 import io.opentelemetry.kotlin.attributes.AnyValue
 import io.opentelemetry.kotlin.context.Context
-import io.opentelemetry.kotlin.context.createContextKey
+import io.opentelemetry.kotlin.context.ContextKey
 import io.opentelemetry.kotlin.context.currentContext
 import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.export.OperationResultCode
@@ -165,7 +165,7 @@ internal class LogExportTest {
 
         // Create a context key and add a test value
         val currentContext = currentContext()
-        val contextKey = createContextKey<String>("best_team")
+        val contextKey = ContextKey.create<String>("best_team")
         val testContextValue = "independiente"
         val testContext = currentContext.set(contextKey, testContextValue)
 

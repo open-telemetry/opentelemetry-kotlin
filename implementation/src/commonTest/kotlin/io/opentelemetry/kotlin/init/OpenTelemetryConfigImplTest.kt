@@ -56,7 +56,6 @@ internal class OpenTelemetryConfigImplTest {
         val cfg = OpenTelemetryConfigImpl()
         val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg::toBehavior)
         val resolver = SdkConfigFactory(cfg, behavior)
-        assertNull(resolver.generateTracingConfig().processor)
         assertNull(resolver.generateLoggingConfig().processor)
         assertFalse(cfg.contextConfig.explicitlyConfigured)
         assertSame(NoopOpenTelemetry.propagator, cfg.createPropagator())

@@ -32,8 +32,8 @@ internal class CompatContextTest {
 
     @Test
     fun `test same named keys are not interchangeable`() {
-        val key = createContextKey<String>("my_key")
-        val sameName = createContextKey<String>("my_key")
+        val key = ContextKey.create<String>("my_key")
+        val sameName = ContextKey.create<String>("my_key")
         val ctx = rootContext().set(key, "my_value")
 
         assertEquals("my_value", ctx.get(key))
@@ -43,7 +43,7 @@ internal class CompatContextTest {
     @Test
     fun `test current`() {
         createCompatOpenTelemetry().also(sdks::track)
-        val ctx = rootContext().set(createContextKey("key"), "value")
+        val ctx = rootContext().set(ContextKey.create("key"), "value")
         val scope = ctx.attach()
         try {
             assertSame(ctx, currentContext())

@@ -6,6 +6,30 @@
 // - Show declarations: true
 
 // Library unique name: <opentelemetry-kotlin:exporters-otlp>
+final enum class io.opentelemetry.kotlin.metrics.export/OtlpDefaultHistogramAggregation : kotlin/Enum<io.opentelemetry.kotlin.metrics.export/OtlpDefaultHistogramAggregation> { // io.opentelemetry.kotlin.metrics.export/OtlpDefaultHistogramAggregation|null[0]
+    enum entry BASE2_EXPONENTIAL_BUCKET_HISTOGRAM // io.opentelemetry.kotlin.metrics.export/OtlpDefaultHistogramAggregation.BASE2_EXPONENTIAL_BUCKET_HISTOGRAM|null[0]
+    enum entry EXPLICIT_BUCKET_HISTOGRAM // io.opentelemetry.kotlin.metrics.export/OtlpDefaultHistogramAggregation.EXPLICIT_BUCKET_HISTOGRAM|null[0]
+
+    final val entries // io.opentelemetry.kotlin.metrics.export/OtlpDefaultHistogramAggregation.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.opentelemetry.kotlin.metrics.export/OtlpDefaultHistogramAggregation> // io.opentelemetry.kotlin.metrics.export/OtlpDefaultHistogramAggregation.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.opentelemetry.kotlin.metrics.export/OtlpDefaultHistogramAggregation // io.opentelemetry.kotlin.metrics.export/OtlpDefaultHistogramAggregation.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.opentelemetry.kotlin.metrics.export/OtlpDefaultHistogramAggregation> // io.opentelemetry.kotlin.metrics.export/OtlpDefaultHistogramAggregation.values|values#static(){}[0]
+}
+
+final enum class io.opentelemetry.kotlin.metrics.export/OtlpMetricTemporalityPreference : kotlin/Enum<io.opentelemetry.kotlin.metrics.export/OtlpMetricTemporalityPreference> { // io.opentelemetry.kotlin.metrics.export/OtlpMetricTemporalityPreference|null[0]
+    enum entry CUMULATIVE // io.opentelemetry.kotlin.metrics.export/OtlpMetricTemporalityPreference.CUMULATIVE|null[0]
+    enum entry DELTA // io.opentelemetry.kotlin.metrics.export/OtlpMetricTemporalityPreference.DELTA|null[0]
+    enum entry LOW_MEMORY // io.opentelemetry.kotlin.metrics.export/OtlpMetricTemporalityPreference.LOW_MEMORY|null[0]
+
+    final val entries // io.opentelemetry.kotlin.metrics.export/OtlpMetricTemporalityPreference.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.opentelemetry.kotlin.metrics.export/OtlpMetricTemporalityPreference> // io.opentelemetry.kotlin.metrics.export/OtlpMetricTemporalityPreference.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun aggregationTemporality(io.opentelemetry.kotlin.metrics.instrument/InstrumentKind): io.opentelemetry.kotlin.metrics.data/AggregationTemporality // io.opentelemetry.kotlin.metrics.export/OtlpMetricTemporalityPreference.aggregationTemporality|aggregationTemporality(io.opentelemetry.kotlin.metrics.instrument.InstrumentKind){}[0]
+    final fun valueOf(kotlin/String): io.opentelemetry.kotlin.metrics.export/OtlpMetricTemporalityPreference // io.opentelemetry.kotlin.metrics.export/OtlpMetricTemporalityPreference.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.opentelemetry.kotlin.metrics.export/OtlpMetricTemporalityPreference> // io.opentelemetry.kotlin.metrics.export/OtlpMetricTemporalityPreference.values|values#static(){}[0]
+}
+
 abstract interface io.opentelemetry.kotlin.export/OtlpFileExporterConfigDsl { // io.opentelemetry.kotlin.export/OtlpFileExporterConfigDsl|null[0]
     abstract var sink // io.opentelemetry.kotlin.export/OtlpFileExporterConfigDsl.sink|{}sink[0]
         abstract fun <get-sink>(): kotlin/Function1<kotlin/String, kotlin/Unit> // io.opentelemetry.kotlin.export/OtlpFileExporterConfigDsl.sink.<get-sink>|<get-sink>(){}[0]
@@ -28,6 +52,15 @@ abstract interface io.opentelemetry.kotlin.export/OtlpHttpExporterConfigDsl { //
     abstract var timeoutMs // io.opentelemetry.kotlin.export/OtlpHttpExporterConfigDsl.timeoutMs|{}timeoutMs[0]
         abstract fun <get-timeoutMs>(): kotlin/Long // io.opentelemetry.kotlin.export/OtlpHttpExporterConfigDsl.timeoutMs.<get-timeoutMs>|<get-timeoutMs>(){}[0]
         abstract fun <set-timeoutMs>(kotlin/Long) // io.opentelemetry.kotlin.export/OtlpHttpExporterConfigDsl.timeoutMs.<set-timeoutMs>|<set-timeoutMs>(kotlin.Long){}[0]
+}
+
+abstract interface io.opentelemetry.kotlin.metrics.export/OtlpHttpMetricExporterConfigDsl : io.opentelemetry.kotlin.export/OtlpHttpExporterConfigDsl { // io.opentelemetry.kotlin.metrics.export/OtlpHttpMetricExporterConfigDsl|null[0]
+    abstract var defaultHistogramAggregation // io.opentelemetry.kotlin.metrics.export/OtlpHttpMetricExporterConfigDsl.defaultHistogramAggregation|{}defaultHistogramAggregation[0]
+        abstract fun <get-defaultHistogramAggregation>(): io.opentelemetry.kotlin.metrics.export/OtlpDefaultHistogramAggregation // io.opentelemetry.kotlin.metrics.export/OtlpHttpMetricExporterConfigDsl.defaultHistogramAggregation.<get-defaultHistogramAggregation>|<get-defaultHistogramAggregation>(){}[0]
+        abstract fun <set-defaultHistogramAggregation>(io.opentelemetry.kotlin.metrics.export/OtlpDefaultHistogramAggregation) // io.opentelemetry.kotlin.metrics.export/OtlpHttpMetricExporterConfigDsl.defaultHistogramAggregation.<set-defaultHistogramAggregation>|<set-defaultHistogramAggregation>(io.opentelemetry.kotlin.metrics.export.OtlpDefaultHistogramAggregation){}[0]
+    abstract var temporalityPreference // io.opentelemetry.kotlin.metrics.export/OtlpHttpMetricExporterConfigDsl.temporalityPreference|{}temporalityPreference[0]
+        abstract fun <get-temporalityPreference>(): io.opentelemetry.kotlin.metrics.export/OtlpMetricTemporalityPreference // io.opentelemetry.kotlin.metrics.export/OtlpHttpMetricExporterConfigDsl.temporalityPreference.<get-temporalityPreference>|<get-temporalityPreference>(){}[0]
+        abstract fun <set-temporalityPreference>(io.opentelemetry.kotlin.metrics.export/OtlpMetricTemporalityPreference) // io.opentelemetry.kotlin.metrics.export/OtlpHttpMetricExporterConfigDsl.temporalityPreference.<set-temporalityPreference>|<set-temporalityPreference>(io.opentelemetry.kotlin.metrics.export.OtlpMetricTemporalityPreference){}[0]
 }
 
 final fun (io.opentelemetry.kotlin.init/ExportConfigDsl).io.opentelemetry.kotlin.logging.export/otlpHttpLogRecordExporter(kotlin/Function1<io.opentelemetry.kotlin.export/OtlpHttpExporterConfigDsl, kotlin/Unit>? = ...): io.opentelemetry.kotlin.logging.export/LogRecordExporter // io.opentelemetry.kotlin.logging.export/otlpHttpLogRecordExporter|otlpHttpLogRecordExporter@io.opentelemetry.kotlin.init.ExportConfigDsl(kotlin.Function1<io.opentelemetry.kotlin.export.OtlpHttpExporterConfigDsl,kotlin.Unit>?){}[0]
