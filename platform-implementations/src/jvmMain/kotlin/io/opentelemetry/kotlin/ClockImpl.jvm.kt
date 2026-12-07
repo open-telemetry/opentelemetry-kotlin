@@ -11,7 +11,11 @@ import java.time.Instant
  * being masked by a monotonic anchor.
  */
 public actual fun getCurrentTimeNanos(): Long =
-    instantToEpochNanos(Clock.systemUTC().instant())
+    currentTimeNanos(Clock.systemUTC())
+
+/** Reads the current instant from [clock] and converts it to epoch nanoseconds. */
+internal fun currentTimeNanos(clock: Clock): Long =
+    instantToEpochNanos(clock.instant())
 
 /** Combines an [Instant]'s epoch second and nanosecond fields into epoch nanoseconds. */
 internal fun instantToEpochNanos(instant: Instant): Long =
