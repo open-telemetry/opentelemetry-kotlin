@@ -1,29 +1,33 @@
 package io.opentelemetry.kotlin.init
 
-import io.opentelemetry.kotlin.context.Context
-import io.opentelemetry.kotlin.context.DefaultImplicitContextStorage
-import io.opentelemetry.kotlin.context.ImplicitContextStorage
-import io.opentelemetry.kotlin.context.ImplicitContextStorageMode
-import io.opentelemetry.kotlin.context.ThreadLocalImplicitContextStorage
-
-internal val DEFAULT_STORAGE_MODE = ImplicitContextStorageMode.GLOBAL
+import io.opentelemetry.kotlin.context.CurrentContextStorage
+import io.opentelemetry.kotlin.context.createSingleSlotCurrentContextStorage
+import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.guardOrDefault
+import kotlin.concurrent.Volatile
 
 internal class ContextConfigImpl : ContextConfigDsl {
-    override var storageMode: ImplicitContextStorageMode? = null
 
-    private var customStorage: ((() -> Context) -> ImplicitContextStorage)? = null
+    @Volatile private var storageSupplier: (() -> CurrentContextStorage)? = null
 
-    override fun storage(action: (rootSupplier: () -> Context) -> ImplicitContextStorage) {
-        customStorage = action
+    override fun storage(action: () -> CurrentContextStorage) {
+        storageSupplier = action
     }
 
-    internal fun generateStorage(rootSupplier: () -> Context): ImplicitContextStorage {
-        customStorage?.let { return it(rootSupplier) }
-        return when (storageMode ?: DEFAULT_STORAGE_MODE) {
-            ImplicitContextStorageMode.GLOBAL -> DefaultImplicitContextStorage(rootSupplier)
-            ImplicitContextStorageMode.THREAD_LOCAL -> ThreadLocalImplicitContextStorage(
-                rootSupplier
-            )
-        }
+    /**
+     * True if a storage was configured.
+     */
+    internal val explicitlyConfigured: Boolean
+        get() = storageSupplier != null
+
+    /**
+     * Invokes the configured supplier. Falls back to single-slot storage if no supplier was
+     * configured, or if the supplier throws.
+     */
+    internal fun generateStorage(sdkErrorHandler: SdkErrorHandler): CurrentContextStorage {
+        val supplier = storageSupplier ?: return createSingleSlotCurrentContextStorage()
+        return sdkErrorHandler.guardOrDefault(null, "Failed to create CurrentContextStorage, using default") {
+            supplier()
+        } ?: createSingleSlotCurrentContextStorage()
     }
 }

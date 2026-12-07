@@ -4,7 +4,6 @@ plugins {
     id("io.opentelemetry.kotlin.build-logic")
     id("signing")
     id("com.vanniktech.maven.publish")
-    id("org.jetbrains.kotlinx.kover")
 }
 
 kotlin {
@@ -15,6 +14,8 @@ kotlin {
                 api(project(":behavior"))
                 api(project(":config-schema"))
                 implementation(project(":platform-implementations"))
+                implementation(project(":platform-io"))
+                implementation(project(":propagation-utils"))
                 implementation(libs.yamlkt)
                 implementation(libs.okio)
             }
@@ -32,13 +33,4 @@ kotlin {
             }
         }
     }
-}
-
-tasks.register<Copy>("copyiOSTestResources") {
-    from("src/commonTest/resources")
-    into("build/bin/iosSimulatorArm64/debugTest/resources")
-}
-
-tasks.named("iosSimulatorArm64Test").configure {
-    dependsOn("copyiOSTestResources")
 }

@@ -5,7 +5,7 @@ import io.opentelemetry.kotlin.aliases.OtelJavaTracerBuilder
 
 internal class OtelJavaTracerBuilderAdapter(
     private val tracerProvider: TracerProvider,
-    private val instrumentationScopeName: String
+    private val instrumentationScopeName: String,
 ) : OtelJavaTracerBuilder {
     private var instrumentationScopeVersion: String? = null
     private var schemaUrl: String? = null

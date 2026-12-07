@@ -8,25 +8,28 @@ import io.opentelemetry.kotlin.aliases.OtelJavaScope
 import io.opentelemetry.kotlin.aliases.OtelJavaSpan
 import io.opentelemetry.kotlin.aliases.OtelJavaSpanContext
 import io.opentelemetry.kotlin.aliases.OtelJavaStatusCode
-import io.opentelemetry.kotlin.attributes.convertToMap
 import io.opentelemetry.kotlin.attributes.setExceptionAttributes
-import io.opentelemetry.kotlin.attributes.setTypedAttribute
-import io.opentelemetry.kotlin.attributes.setTypedAttributes
+import io.opentelemetry.kotlin.attributes.setOtelJavaAttribute
+import io.opentelemetry.kotlin.attributes.setOtelJavaAttributes
+import io.opentelemetry.kotlin.context.currentContext
 import io.opentelemetry.kotlin.tracing.Span
-import io.opentelemetry.kotlin.tracing.ext.toOtelJavaSpanContext
 import io.opentelemetry.kotlin.tracing.ext.toOtelKotlinStatusData
+import io.opentelemetry.kotlin.tracing.toOtelJavaSpanContext
+import io.opentelemetry.kotlin.tracing.toOtelKotlinSpanContext
 import java.util.concurrent.TimeUnit
 
-internal class OtelJavaSpanAdapter(private val span: Span) : OtelJavaSpan, OtelJavaImplicitContextKeyed {
+internal class OtelJavaSpanAdapter(
+    internal val span: Span,
+) : OtelJavaSpan, OtelJavaImplicitContextKeyed {
 
     override fun <T : Any?> setAttribute(key: OtelJavaAttributeKey<T?>, value: T?): OtelJavaSpan {
-        value?.let { span.setTypedAttribute(key.key, it) }
+        value?.let { span.setOtelJavaAttribute(key, it) }
         return this
     }
 
     override fun addEvent(name: String, attributes: OtelJavaAttributes): OtelJavaSpan {
         span.addEvent(name) {
-            setTypedAttributes(attributes.convertToMap())
+            setOtelJavaAttributes(attributes)
         }
         return this
     }
@@ -39,7 +42,7 @@ internal class OtelJavaSpanAdapter(private val span: Span) : OtelJavaSpan, OtelJ
     ): OtelJavaSpan {
         val time = unit.toNanos(timestamp)
         span.addEvent(name, time) {
-            setTypedAttributes(attributes.convertToMap())
+            setOtelJavaAttributes(attributes)
         }
         return this
     }
@@ -48,8 +51,8 @@ internal class OtelJavaSpanAdapter(private val span: Span) : OtelJavaSpan, OtelJ
         spanContext: OtelJavaSpanContext,
         attributes: OtelJavaAttributes
     ): OtelJavaSpan {
-        span.addLink(SpanContextAdapter(spanContext)) {
-            setTypedAttributes(attributes.convertToMap())
+        span.addLink(spanContext.toOtelKotlinSpanContext()) {
+            setOtelJavaAttributes(attributes)
         }
         return this
     }
@@ -65,7 +68,7 @@ internal class OtelJavaSpanAdapter(private val span: Span) : OtelJavaSpan, OtelJ
     ): OtelJavaSpan {
         span.addEvent("exception") {
             setExceptionAttributes(exception)
-            setTypedAttributes(additionalAttributes.convertToMap())
+            setOtelJavaAttributes(additionalAttributes)
         }
         return this
     }
@@ -101,7 +104,8 @@ internal class OtelJavaSpanAdapter(private val span: Span) : OtelJavaSpan, OtelJ
         return if ((span is OtelJavaImplicitContextKeyed)) {
             span.makeCurrent()
         } else {
-            super<OtelJavaImplicitContextKeyed>.makeCurrent()
+            val scope = currentContext().storeSpan(span).attach()
+            OtelJavaScope { scope.detach() }
         }
     }
 }

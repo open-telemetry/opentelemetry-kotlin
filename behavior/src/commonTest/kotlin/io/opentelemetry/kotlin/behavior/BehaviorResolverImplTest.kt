@@ -1,5 +1,15 @@
 package io.opentelemetry.kotlin.behavior
 
+import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
+import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
+import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
+import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
+import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -10,10 +20,87 @@ internal class BehaviorResolverImplTest {
     private val resolver = BehaviorResolverImpl()
 
     @Test
+    fun dslRefinesDeclarativeBatchSettingsAndPreservesExporter() {
+        val resolved = resolver.resolve(
+            envars = OpenTelemetryBehavior(
+                fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
+                loggerProvider = LoggerProviderBehavior(
+                    processor = LogRecordProcessorBehavior(
+                        batch = BatchLogRecordProcessorBehavior(exportTimeout = 60_000),
+                    ),
+                ),
+            ),
+            declarativeFile = OpenTelemetryBehavior(
+                fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
+                loggerProvider = LoggerProviderBehavior(
+                    processor = LogRecordProcessorBehavior(
+                        batch = BatchLogRecordProcessorBehavior(scheduleDelay = 1_000, maxQueueSize = 2_048),
+                    ),
+                ),
+            ),
+            dsl = OpenTelemetryBehavior(
+                fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
+                loggerProvider = LoggerProviderBehavior(
+                    processor = LogRecordProcessorBehavior(
+                        batch = BatchLogRecordProcessorBehavior(scheduleDelay = 0),
+                    ),
+                ),
+            ),
+        )
+
+        val processor = resolved.loggerProvider?.processor
+        assertEquals(BatchLogRecordProcessorBehavior(scheduleDelay = 0, maxQueueSize = 2_048), processor?.batch)
+    }
+
+    @Test
+    fun dslSelectsSimpleProcessorAndPreservesDeclarativeExporter() {
+        val resolved = resolver.resolve(
+            envars = null,
+            declarativeFile = OpenTelemetryBehavior(
+                fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
+                loggerProvider = LoggerProviderBehavior(
+                    processor = LogRecordProcessorBehavior(simple = SimpleLogRecordProcessorBehavior()),
+                ),
+            ),
+            dsl = OpenTelemetryBehavior(
+                fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
+                loggerProvider = LoggerProviderBehavior(
+                    processor = LogRecordProcessorBehavior(simple = SimpleLogRecordProcessorBehavior()),
+                ),
+            ),
+        )
+
+        val processor = resolved.loggerProvider?.processor
+        assertEquals(SimpleLogRecordProcessorBehavior(), processor?.simple)
+    }
+
+    @Test
+    fun dslSelectsSimpleSpanProcessorAndPreservesDeclarativeExporter() {
+        val resolved = resolver.resolve(
+            envars = null,
+            declarativeFile = OpenTelemetryBehavior(
+                fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
+                tracerProvider = TracerProviderBehavior(
+                    processor = SpanProcessorBehavior(),
+                ),
+            ),
+            dsl = OpenTelemetryBehavior(
+                fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
+                tracerProvider = TracerProviderBehavior(
+                    processor = SpanProcessorBehavior(simple = SimpleSpanProcessorBehavior()),
+                ),
+            ),
+        )
+
+        val processor = resolved.tracerProvider?.processor
+        assertEquals(SimpleSpanProcessorBehavior(), processor?.simple)
+    }
+
+    @Test
     fun leavesEverythingUnsetWhenNoLayerConfiguresAnything() {
         val resolved = resolver.resolve(envars = null, declarativeFile = null, dsl = null)
 
-        assertEquals(OpenTelemetryBehavior(), resolved)
+        assertEquals(OpenTelemetryBehavior(fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION), resolved)
         assertNull(resolved.resource)
         assertNull(resolved.attributeLimits)
         assertNull(resolved.tracerProvider)
@@ -82,11 +169,14 @@ internal class BehaviorResolverImplTest {
     fun emptyDeclarativeFileStillReplacesEnvars() {
         val resolved = resolver.resolve(
             envars = configWithSpanLimits(SpanLimitsBehavior(linkCountLimit = 5)),
-            declarativeFile = OpenTelemetryBehavior(),
+            declarativeFile = OpenTelemetryBehavior(fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION),
             dsl = null,
         )
 
-        assertEquals(OpenTelemetryBehavior(), resolved)
+        assertEquals(
+            OpenTelemetryBehavior(fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION),
+            resolved
+        )
     }
 
     @Test
@@ -134,16 +224,16 @@ internal class BehaviorResolverImplTest {
     }
 
     @Test
-    fun dslOverridesEnvarsForLogLimits() {
+    fun dslOverridesEnvarsForLogRecordLimits() {
         val resolved = resolver.resolve(
-            envars = configWithLogLimits(
-                LogLimitsBehavior(attributeCountLimit = 5, attributeValueLengthLimit = 6),
+            envars = configWithLogRecordLimits(
+                LogRecordLimitsBehavior(attributeCountLimit = 5, attributeValueLengthLimit = 6),
             ),
             declarativeFile = null,
-            dsl = configWithLogLimits(LogLimitsBehavior(attributeCountLimit = 50)),
+            dsl = configWithLogRecordLimits(LogRecordLimitsBehavior(attributeCountLimit = 50)),
         )
 
-        val limits = resolved.loggerProvider?.logLimits
+        val limits = resolved.loggerProvider?.logRecordLimits
         assertEquals(50, limits?.attributeCountLimit)
         assertEquals(6, limits?.attributeValueLengthLimit)
     }
@@ -152,9 +242,11 @@ internal class BehaviorResolverImplTest {
     fun declarativeFileReplacesEnvarSampler() {
         val resolved = resolver.resolve(
             envars = OpenTelemetryBehavior(
+                fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
                 tracerProvider = TracerProviderBehavior(sampler = SamplerBehavior.AlwaysOn),
             ),
             declarativeFile = OpenTelemetryBehavior(
+                fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
                 tracerProvider = TracerProviderBehavior(
                     sampler = SamplerBehavior.ParentBased(root = SamplerBehavior.AlwaysOff),
                 ),
@@ -176,9 +268,11 @@ internal class BehaviorResolverImplTest {
         val resolved = resolver.resolve(
             envars = null,
             declarativeFile = OpenTelemetryBehavior(
+                fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
                 tracerProvider = TracerProviderBehavior(idGenerator = IdGeneratorBehavior.Random),
             ),
             dsl = OpenTelemetryBehavior(
+                fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
                 tracerProvider = TracerProviderBehavior(idGenerator = custom),
             ),
         )
@@ -193,14 +287,26 @@ internal class BehaviorResolverImplTest {
     ) = resolver.resolve(envars, declarativeFile, dsl).tracerProvider?.spanLimits
 
     private fun configWithSpanLimits(spanLimits: SpanLimitsBehavior) =
-        OpenTelemetryBehavior(tracerProvider = TracerProviderBehavior(spanLimits = spanLimits))
+        OpenTelemetryBehavior(
+            fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
+            tracerProvider = TracerProviderBehavior(spanLimits = spanLimits)
+        )
 
     private fun configWithResource(resource: ResourceBehavior) =
-        OpenTelemetryBehavior(resource = resource)
+        OpenTelemetryBehavior(
+            fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
+            resource = resource
+        )
 
     private fun configWithAttributeLimits(attributeLimits: AttributeLimitsBehavior) =
-        OpenTelemetryBehavior(attributeLimits = attributeLimits)
+        OpenTelemetryBehavior(
+            fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
+            attributeLimits = attributeLimits
+        )
 
-    private fun configWithLogLimits(logLimits: LogLimitsBehavior) =
-        OpenTelemetryBehavior(loggerProvider = LoggerProviderBehavior(logLimits = logLimits))
+    private fun configWithLogRecordLimits(logRecordLimits: LogRecordLimitsBehavior) =
+        OpenTelemetryBehavior(
+            fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
+            loggerProvider = LoggerProviderBehavior(logRecordLimits = logRecordLimits)
+        )
 }

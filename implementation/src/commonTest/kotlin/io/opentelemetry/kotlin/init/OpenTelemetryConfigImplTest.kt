@@ -6,25 +6,28 @@ import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_VALUE_LENGTH_LIMIT
 import io.opentelemetry.kotlin.behavior.BehaviorResolverImpl
 import io.opentelemetry.kotlin.behavior.IdGeneratorBehavior
 import io.opentelemetry.kotlin.behavior.OpenTelemetryBehavior
-import io.opentelemetry.kotlin.behavior.TracerProviderBehavior
-import io.opentelemetry.kotlin.clock.FakeClock
-import io.opentelemetry.kotlin.context.Context
-import io.opentelemetry.kotlin.context.DefaultImplicitContextStorage
-import io.opentelemetry.kotlin.context.FakeContext
-import io.opentelemetry.kotlin.context.FakeImplicitContextStorage
-import io.opentelemetry.kotlin.context.ImplicitContextStorageMode
+import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
+import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.factory.FakeIdGenerator
 import io.opentelemetry.kotlin.factory.IdGeneratorImpl
+import io.opentelemetry.kotlin.init.config.DEFAULT_EVENT_LIMIT
+import io.opentelemetry.kotlin.init.config.DEFAULT_LINK_LIMIT
+import io.opentelemetry.kotlin.init.config.SpanLimitConfig
 import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
-import io.opentelemetry.kotlin.propagation.CompositeTextMapPropagator
-import io.opentelemetry.kotlin.propagation.W3CBaggagePropagator
+import io.opentelemetry.kotlin.propagation.FakeTextMapPropagator
+import io.opentelemetry.kotlin.propagation.SdkGuardedTextMapPropagator
+import io.opentelemetry.kotlin.propagation.createCompositePropagator
+import io.opentelemetry.kotlin.propagation.createW3CBaggagePropagator
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -33,50 +36,93 @@ import kotlin.test.assertTrue
 
 internal class OpenTelemetryConfigImplTest {
 
-    private val clock = FakeClock()
+    @Test
+    fun testShutdownTimeoutValidation() {
+        val errors = FakeSdkErrorHandler()
+        val cfg = OpenTelemetryConfigImpl().apply { errorHandler(errors) }
+        assertEquals(3000L, cfg.shutdownTimeoutMs)
+        cfg.shutdownTimeout(6000)
+        assertEquals(6000L, cfg.shutdownTimeoutMs)
+        assertEquals(0, errors.apiMisuses.size)
+        listOf(0L, -1L).forEach { timeout ->
+            cfg.shutdownTimeout(timeout)
+            assertEquals(6000L, cfg.shutdownTimeoutMs)
+        }
+        assertEquals(2, errors.apiMisuses.size)
+    }
 
     @Test
     fun testDefaultConfig() {
-        val cfg = OpenTelemetryConfigImpl(clock)
-        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg.toBehavior())
+        val cfg = OpenTelemetryConfigImpl()
+        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg::toBehavior)
         val resolver = SdkConfigFactory(cfg, behavior)
         assertNull(resolver.generateTracingConfig().processor)
         assertNull(resolver.generateLoggingConfig().processor)
-        assertNull(cfg.contextConfig.storageMode)
-        assertSame(NoopOpenTelemetry.propagator, cfg.propagatorCfg.buildPropagator())
+        assertFalse(cfg.contextConfig.explicitlyConfigured)
+        assertSame(NoopOpenTelemetry.propagator, cfg.createPropagator())
     }
 
     @Test
     fun testPropagatorOverride() {
-        val cfg = OpenTelemetryConfigImpl(clock).apply {
-            propagator { w3cBaggage() }
+        val cfg = OpenTelemetryConfigImpl().apply {
+            propagator { createW3CBaggagePropagator() }
         }
-        assertSame(W3CBaggagePropagator, cfg.propagatorCfg.buildPropagator())
+        assertSame(createW3CBaggagePropagator(), assertIs<SdkGuardedTextMapPropagator>(cfg.createPropagator()).delegate)
     }
 
     @Test
     fun testCompositePropagatorOverride() {
-        val cfg = OpenTelemetryConfigImpl(clock).apply {
-            propagator { composite(w3cBaggage()) }
+        val cfg = OpenTelemetryConfigImpl().apply {
+            propagator { createCompositePropagator(createW3CBaggagePropagator()) }
         }
-        val composite = cfg.propagatorCfg.buildPropagator()
-        assertIs<CompositeTextMapPropagator>(composite)
+        val composite = cfg.createPropagator()
         assertEquals(listOf("baggage"), composite.fields().toList())
     }
 
     @Test
+    fun testCustomPropagatorOverride() {
+        val custom = FakeTextMapPropagator()
+        val cfg = OpenTelemetryConfigImpl().apply {
+            propagator { custom }
+        }
+        assertSame(custom, assertIs<SdkGuardedTextMapPropagator>(cfg.createPropagator()).delegate)
+    }
+
+    @Test
+    fun testPropagatorSupplierIsInvokedLazily() {
+        var calls = 0
+        val cfg = OpenTelemetryConfigImpl().apply {
+            propagator {
+                calls++
+                createW3CBaggagePropagator()
+            }
+        }
+        assertEquals(0, calls)
+        assertSame(createW3CBaggagePropagator(), assertIs<SdkGuardedTextMapPropagator>(cfg.createPropagator()).delegate)
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun testThrowingPropagatorSupplierFallsBackToNoop() {
+        val errors = FakeSdkErrorHandler()
+        val cfg = OpenTelemetryConfigImpl().apply {
+            errorHandler(errors)
+            propagator { error("boom") }
+        }
+        assertSame(NoopOpenTelemetry.propagator, cfg.createPropagator())
+        assertEquals(1, errors.userCodeErrors.size)
+    }
+
+    @Test
     fun testOverrideConfig() {
-        val cfg = OpenTelemetryConfigImpl(clock)
+        val cfg = OpenTelemetryConfigImpl()
         cfg.loggerProvider {
             export { FakeLogRecordProcessor() }
         }
         cfg.tracerProvider {
             export { FakeSpanProcessor() }
         }
-        cfg.context {
-            assertNull(storageMode)
-        }
-        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg.toBehavior())
+        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg::toBehavior)
         val resolver = SdkConfigFactory(cfg, behavior)
         assertNotNull(resolver.generateTracingConfig().processor)
         assertNotNull(resolver.generateLoggingConfig().processor)
@@ -84,7 +130,7 @@ internal class OpenTelemetryConfigImplTest {
 
     @Test
     fun testIdGeneratorDefault() {
-        val cfg = OpenTelemetryConfigImpl(clock)
+        val cfg = OpenTelemetryConfigImpl()
         assertIs<IdGeneratorImpl>(SdkConfigFactory(cfg, OpenTelemetryBehavior()).idGenerator)
     }
 
@@ -94,13 +140,13 @@ internal class OpenTelemetryConfigImplTest {
             tracerProvider = TracerProviderBehavior(idGenerator = IdGeneratorBehavior.Random),
         )
 
-        assertIs<IdGeneratorImpl>(SdkConfigFactory(OpenTelemetryConfigImpl(clock), behavior).idGenerator)
+        assertIs<IdGeneratorImpl>(SdkConfigFactory(OpenTelemetryConfigImpl(), behavior).idGenerator)
     }
 
     @Test
     fun testDslIdGeneratorOverridesResolvedBehavior() {
         val custom = FakeIdGenerator()
-        val cfg = OpenTelemetryConfigImpl(clock).apply {
+        val cfg = OpenTelemetryConfigImpl().apply {
             idGenerator { custom }
         }
         val behavior = BehaviorResolverImpl().resolve(
@@ -111,25 +157,69 @@ internal class OpenTelemetryConfigImplTest {
             dsl = cfg.toBehavior(),
         )
 
-        assertSame(custom, SdkConfigFactory(cfg, behavior).idGenerator)
+        val idGenerator = SdkConfigFactory(cfg, behavior).idGenerator
+        assertContentEquals(custom.generateTraceIdBytes(), idGenerator.generateTraceIdBytes())
     }
 
     @Test
     fun testGlobalAttrLimits() {
-        val cfg = OpenTelemetryConfigImpl(clock).apply {
+        val cfg = OpenTelemetryConfigImpl().apply {
             attributeLimits {
                 attributeCountLimit = 64
             }
         }
-        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg.toBehavior())
-        val resolver = SdkConfigFactory(cfg, behavior)
-        assertEquals(64, resolver.generateTracingConfig().spanLimits.attributeCountLimit)
-        assertEquals(64, resolver.generateLoggingConfig().logLimits.attributeCountLimit)
+        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg::toBehavior)
+        assertEquals(64, behavior.spanLimitConfig().attributeCountLimit)
+        assertEquals(64, behavior.logRecordLimits().attributeCountLimit)
+    }
+
+    @Test
+    fun testGlobalAttrLimitsReachEveryAttributeLimit() {
+        val cfg = OpenTelemetryConfigImpl().apply {
+            attributeLimits {
+                attributeCountLimit = 64
+                attributeValueLengthLimit = 256
+            }
+        }
+        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg::toBehavior)
+        with(behavior.spanLimitConfig()) {
+            assertEquals(64, attributeCountLimit)
+            assertEquals(256, attributeValueLengthLimit)
+            assertEquals(64, attributeCountPerEventLimit)
+            assertEquals(64, attributeCountPerLinkLimit)
+            assertEquals(DEFAULT_EVENT_LIMIT, eventCountLimit)
+            assertEquals(DEFAULT_LINK_LIMIT, linkCountLimit)
+        }
+        with(behavior.logRecordLimits()) {
+            assertEquals(64, attributeCountLimit)
+            assertEquals(256, attributeValueLengthLimit)
+        }
+    }
+
+    @Test
+    fun testLocalEventAndLinkAttrLimitsBeatGlobal() {
+        val cfg = OpenTelemetryConfigImpl().apply {
+            attributeLimits {
+                attributeCountLimit = 64
+            }
+            tracerProvider {
+                spanLimits {
+                    attributeCountPerEventLimit = 4
+                    attributeCountPerLinkLimit = 0
+                }
+            }
+        }
+        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg::toBehavior)
+        with(behavior.spanLimitConfig()) {
+            assertEquals(64, attributeCountLimit)
+            assertEquals(4, attributeCountPerEventLimit)
+            assertEquals(0, attributeCountPerLinkLimit)
+        }
     }
 
     @Test
     fun testLocalAttrLimits() {
-        val cfg = OpenTelemetryConfigImpl(clock).apply {
+        val cfg = OpenTelemetryConfigImpl().apply {
             attributeLimits {
                 attributeCountLimit = 64
             }
@@ -139,15 +229,14 @@ internal class OpenTelemetryConfigImplTest {
                 }
             }
         }
-        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg.toBehavior())
-        val resolver = SdkConfigFactory(cfg, behavior)
-        assertEquals(32, resolver.generateTracingConfig().spanLimits.attributeCountLimit)
-        assertEquals(64, resolver.generateLoggingConfig().logLimits.attributeCountLimit)
+        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg::toBehavior)
+        assertEquals(32, behavior.spanLimitConfig().attributeCountLimit)
+        assertEquals(64, behavior.logRecordLimits().attributeCountLimit)
     }
 
     @Test
     fun testLocalSpanLimits() {
-        val cfg = OpenTelemetryConfigImpl(clock).apply {
+        val cfg = OpenTelemetryConfigImpl().apply {
             tracerProvider {
                 spanLimits {
                     linkCountLimit = 8
@@ -157,9 +246,8 @@ internal class OpenTelemetryConfigImplTest {
                 }
             }
         }
-        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg.toBehavior())
-        val resolver = SdkConfigFactory(cfg, behavior)
-        val spanLimits = resolver.generateTracingConfig().spanLimits
+        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg::toBehavior)
+        val spanLimits = behavior.spanLimitConfig()
         assertEquals(8, spanLimits.linkCountLimit)
         assertEquals(16, spanLimits.eventCountLimit)
         assertEquals(32, spanLimits.attributeCountPerEventLimit)
@@ -168,7 +256,7 @@ internal class OpenTelemetryConfigImplTest {
 
     @Test
     fun testLocalAttrLimits2() {
-        val cfg = OpenTelemetryConfigImpl(clock).apply {
+        val cfg = OpenTelemetryConfigImpl().apply {
             attributeLimits {
                 attributeCountLimit = 64
             }
@@ -178,51 +266,48 @@ internal class OpenTelemetryConfigImplTest {
                 }
             }
         }
-        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg.toBehavior())
-        val resolver = SdkConfigFactory(cfg, behavior)
-        with(resolver.generateTracingConfig().spanLimits) {
+        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg::toBehavior)
+        with(behavior.spanLimitConfig()) {
             assertEquals(64, attributeCountLimit)
             assertEquals(256, attributeValueLengthLimit)
         }
-        assertEquals(64, resolver.generateLoggingConfig().logLimits.attributeCountLimit)
+        assertEquals(64, behavior.logRecordLimits().attributeCountLimit)
     }
 
     @Test
-    fun testLocalLogLimits() {
-        val cfg = OpenTelemetryConfigImpl(clock).apply {
+    fun testLocalLogRecordLimits() {
+        val cfg = OpenTelemetryConfigImpl().apply {
             attributeLimits {
                 attributeCountLimit = 64
                 attributeValueLengthLimit = 256
             }
             loggerProvider {
-                logLimits {
+                logRecordLimits {
                     attributeCountLimit = 8
                     attributeValueLengthLimit = 16
                 }
             }
         }
-        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg.toBehavior())
-        val resolver = SdkConfigFactory(cfg, behavior)
-        val logLimits = resolver.generateLoggingConfig().logLimits
-        assertEquals(8, logLimits.attributeCountLimit)
-        assertEquals(16, logLimits.attributeValueLengthLimit)
+        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg::toBehavior)
+        val logRecordLimits = behavior.logRecordLimits()
+        assertEquals(8, logRecordLimits.attributeCountLimit)
+        assertEquals(16, logRecordLimits.attributeValueLengthLimit)
     }
 
     @Test
-    fun testLocalLogLimits2() {
-        val cfg = OpenTelemetryConfigImpl(clock).apply {
+    fun testLocalLogRecordLimits2() {
+        val cfg = OpenTelemetryConfigImpl().apply {
             attributeLimits {
                 attributeCountLimit = 64
             }
             loggerProvider {
-                logLimits {
+                logRecordLimits {
                     attributeValueLengthLimit = 256
                 }
             }
         }
-        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg.toBehavior())
-        val resolver = SdkConfigFactory(cfg, behavior)
-        with(resolver.generateLoggingConfig().logLimits) {
+        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg::toBehavior)
+        with(behavior.logRecordLimits()) {
             assertEquals(64, attributeCountLimit)
             assertEquals(256, attributeValueLengthLimit)
         }
@@ -230,7 +315,7 @@ internal class OpenTelemetryConfigImplTest {
 
     @Test
     fun testSignalZeroAttrLimitBeatsGlobal() {
-        val cfg = OpenTelemetryConfigImpl(clock).apply {
+        val cfg = OpenTelemetryConfigImpl().apply {
             attributeLimits {
                 attributeCountLimit = 64
             }
@@ -240,104 +325,40 @@ internal class OpenTelemetryConfigImplTest {
                 }
             }
             loggerProvider {
-                logLimits {
+                logRecordLimits {
                     attributeCountLimit = 0
                 }
             }
         }
-        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg.toBehavior())
-        val resolver = SdkConfigFactory(cfg, behavior)
-        assertEquals(0, resolver.generateTracingConfig().spanLimits.attributeCountLimit)
-        assertEquals(0, resolver.generateLoggingConfig().logLimits.attributeCountLimit)
+        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg::toBehavior)
+        assertEquals(0, behavior.spanLimitConfig().attributeCountLimit)
+        assertEquals(0, behavior.logRecordLimits().attributeCountLimit)
     }
 
     @Test
     fun testNegativeGlobalAttrLimitFallsBackToDefault() {
-        val cfg = OpenTelemetryConfigImpl(clock).apply {
+        val cfg = OpenTelemetryConfigImpl().apply {
             attributeLimits {
                 attributeCountLimit = -1
                 attributeValueLengthLimit = -1
             }
         }
-        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg.toBehavior())
-        val resolver = SdkConfigFactory(cfg, behavior)
-        with(resolver.generateTracingConfig().spanLimits) {
+        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg::toBehavior)
+        with(behavior.spanLimitConfig()) {
             assertEquals(DEFAULT_ATTRIBUTE_LIMIT, attributeCountLimit)
             assertEquals(DEFAULT_ATTRIBUTE_VALUE_LENGTH_LIMIT, attributeValueLengthLimit)
         }
-        with(resolver.generateLoggingConfig().logLimits) {
+        with(behavior.logRecordLimits()) {
             assertNull(attributeCountLimit)
             assertNull(attributeValueLengthLimit)
         }
     }
 
     @Test
-    fun testDefaultStorage() {
-        val cfg = OpenTelemetryConfigImpl(clock)
-        val rootContext = FakeContext()
-        val storage = cfg.contextConfig.generateStorage { rootContext }
-        assertTrue(storage is DefaultImplicitContextStorage)
-    }
-
-    @Test
-    fun testThreadLocalStorage() {
-        val cfg = OpenTelemetryConfigImpl(clock).apply {
-            context {
-                storageMode = ImplicitContextStorageMode.THREAD_LOCAL
-            }
-        }
-        val storage = cfg.contextConfig.generateStorage(::FakeContext)
-        val root = FakeContext()
-        val rootStorage = cfg.contextConfig.generateStorage { root }
-        assertNotNull(storage)
-        assertSame(root, rootStorage.implicitContext())
-    }
-
-    @Test
-    fun testCustomStorage() {
-        val custom = FakeImplicitContextStorage()
-        val cfg = OpenTelemetryConfigImpl(clock).apply {
-            context {
-                storage { custom }
-            }
-        }
-        assertSame(custom, cfg.contextConfig.generateStorage(::FakeContext))
-    }
-
-    @Test
-    fun testCustomStorageOverridesStorageMode() {
-        val custom = FakeImplicitContextStorage()
-        val cfg = OpenTelemetryConfigImpl(clock).apply {
-            context {
-                storageMode = ImplicitContextStorageMode.GLOBAL
-                storage { custom }
-            }
-        }
-        assertSame(custom, cfg.contextConfig.generateStorage(::FakeContext))
-    }
-
-    @Test
-    fun testCustomStorageReceivesRootSupplier() {
-        val root = FakeContext()
-        var captured: (() -> Context)? = null
-        val cfg = OpenTelemetryConfigImpl(clock).apply {
-            context {
-                storage { rootSupplier ->
-                    captured = rootSupplier
-                    DefaultImplicitContextStorage(rootSupplier)
-                }
-            }
-        }
-        val storage = cfg.contextConfig.generateStorage { root }
-        assertSame(root, captured?.invoke())
-        assertSame(root, storage.implicitContext())
-    }
-
-    @Test
     fun testDefaultErrorHandlerDiscardsReports() {
-        val cfg = OpenTelemetryConfigImpl(clock)
+        val cfg = OpenTelemetryConfigImpl()
         // no handler configured, so reports are swallowed rather than thrown
-        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg.toBehavior())
+        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg::toBehavior)
         val resolver = SdkConfigFactory(cfg, behavior)
         resolver.generateTracingConfig().sdkErrorHandler.onError(sdkError())
     }
@@ -345,10 +366,10 @@ internal class OpenTelemetryConfigImplTest {
     @Test
     fun testCustomErrorHandlerReceivesReports() {
         val handler = FakeSdkErrorHandler()
-        val cfg = OpenTelemetryConfigImpl(clock).apply {
+        val cfg = OpenTelemetryConfigImpl().apply {
             errorHandler(handler)
         }
-        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg.toBehavior())
+        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg::toBehavior)
         val resolver = SdkConfigFactory(cfg, behavior)
         resolver.generateTracingConfig().sdkErrorHandler.onError(sdkError("trace"))
         resolver.generateLoggingConfig().sdkErrorHandler.onError(sdkError("log"))
@@ -360,7 +381,7 @@ internal class OpenTelemetryConfigImplTest {
     fun testCustomErrorHandlerReceivesReportsWhenConfiguredLast() {
         val handler = FakeSdkErrorHandler()
         var captured: SdkErrorHandler? = null
-        OpenTelemetryConfigImpl(clock).apply {
+        OpenTelemetryConfigImpl().apply {
             tracerProvider {
                 export {
                     captured = sdkErrorHandler
@@ -378,11 +399,11 @@ internal class OpenTelemetryConfigImplTest {
     fun testLastConfiguredErrorHandlerWins() {
         val first = FakeSdkErrorHandler()
         val second = FakeSdkErrorHandler()
-        val cfg = OpenTelemetryConfigImpl(clock).apply {
+        val cfg = OpenTelemetryConfigImpl().apply {
             errorHandler(first)
             errorHandler(second)
         }
-        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg.toBehavior())
+        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg::toBehavior)
         val resolver = SdkConfigFactory(cfg, behavior)
         resolver.generateTracingConfig().sdkErrorHandler.onError(sdkError())
         assertTrue(first.errors.isEmpty())
@@ -392,10 +413,10 @@ internal class OpenTelemetryConfigImplTest {
     @Test
     fun testErrorHandlerAcceptsLambda() {
         val received = mutableListOf<SdkError>()
-        val cfg = OpenTelemetryConfigImpl(clock).apply {
+        val cfg = OpenTelemetryConfigImpl().apply {
             errorHandler { received.add(it) }
         }
-        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg.toBehavior())
+        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg::toBehavior)
         val resolver = SdkConfigFactory(cfg, behavior)
         resolver.generateTracingConfig().sdkErrorHandler.onError(sdkError())
         assertEquals(1, received.size)
@@ -404,14 +425,13 @@ internal class OpenTelemetryConfigImplTest {
 
     @Test
     fun testDefaultAttrLimits() {
-        val cfg = OpenTelemetryConfigImpl(clock)
-        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg.toBehavior())
-        val resolver = SdkConfigFactory(cfg, behavior)
-        with(resolver.generateTracingConfig().spanLimits) {
+        val cfg = OpenTelemetryConfigImpl()
+        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg::toBehavior)
+        with(behavior.spanLimitConfig()) {
             assertEquals(DEFAULT_ATTRIBUTE_LIMIT, attributeCountLimit)
             assertEquals(DEFAULT_ATTRIBUTE_VALUE_LENGTH_LIMIT, attributeValueLengthLimit)
         }
-        with(resolver.generateLoggingConfig().logLimits) {
+        with(behavior.logRecordLimits()) {
             assertNull(attributeCountLimit)
             assertNull(attributeValueLengthLimit)
         }
@@ -419,4 +439,8 @@ internal class OpenTelemetryConfigImplTest {
 
     private fun sdkError(message: String = "boom") =
         SdkError.ApiMisuse("TestApi", message, SdkErrorSeverity.WARNING)
+
+    private fun OpenTelemetryBehavior.spanLimitConfig() = SpanLimitConfig(tracerProvider?.spanLimits ?: SpanLimitsBehavior())
+
+    private fun OpenTelemetryBehavior.logRecordLimits() = loggerProvider?.logRecordLimits ?: LogRecordLimitsBehavior()
 }

@@ -5,9 +5,9 @@
 
 package io.opentelemetry.kotlin
 
-import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.toKString
-import platform.posix.getenv
+/**
+ * Apple apps do not control their process environment, so envars are never read.
+ */
+public actual fun getEnvVarValue(name: String): String? = null
 
-@OptIn(ExperimentalForeignApi::class)
-public actual fun getEnvVarValue(name: String): String? = getenv(name)?.toKString()
+public actual val supportsEnvVars: Boolean = false

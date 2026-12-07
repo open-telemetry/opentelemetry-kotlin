@@ -1,10 +1,12 @@
 package io.opentelemetry.kotlin.attributes
 
 import io.opentelemetry.api.common.AttributeKey
+import io.opentelemetry.api.common.Value
 import io.opentelemetry.kotlin.resource.FakeResource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 internal class OtelJavaAttributesExtTest {
@@ -36,9 +38,7 @@ internal class OtelJavaAttributesExtTest {
     }
 
     @Test
-    fun testAttrsFromMapDropsUnrepresentableAnyValues() {
-        // Java OTel's Attributes API has no AnyValue analogue, so these variants cannot be
-        // represented and are dropped rather than stringified.
+    fun testAttrsFromMapStoresComplexAnyValues() {
         val attrs = attrsFromMap(
             mapOf(
                 "null" to AnyValue.NullValue,
@@ -47,13 +47,34 @@ internal class OtelJavaAttributesExtTest {
                 "map" to AnyValue.MapValue(mapOf("k" to AnyValue.StringValue("v")))
             )
         )
-        assertEquals(0, attrs.size())
+        assertEquals(Value.empty(), attrs.get(AttributeKey.valueKey("null")))
+        assertEquals(Value.of(byteArrayOf(1, 2)), attrs.get(AttributeKey.valueKey("bytes")))
+        assertEquals(Value.of(listOf(Value.of(1L))), attrs.get(AttributeKey.valueKey("list")))
+        assertEquals(Value.of(mapOf("k" to Value.of("v"))), attrs.get(AttributeKey.valueKey("map")))
     }
 
     @Test
-    fun testAttrsFromMapDropsByteArray() {
+    fun testAttrsFromMapStoresByteArray() {
         val attrs = attrsFromMap(mapOf("bytes" to byteArrayOf(1, 2)))
-        assertEquals(0, attrs.size())
+        assertEquals(Value.of(byteArrayOf(1, 2)), attrs.get(AttributeKey.valueKey("bytes")))
+    }
+
+    @Test
+    fun testComplexAnyValuesRoundTripViaConvertToMap() {
+        val original = mapOf<String, Any>(
+            "null" to AnyValue.NullValue,
+            "list" to AnyValue.ListValue(listOf(AnyValue.LongValue(1), AnyValue.StringValue("a"))),
+            "map" to AnyValue.MapValue(
+                mapOf("nested" to AnyValue.ListValue(listOf(AnyValue.BoolValue(true))))
+            )
+        )
+        assertEquals(original, attrsFromMap(original).convertToMap())
+    }
+
+    @Test
+    fun testBytesRoundTripViaConvertToMap() {
+        val map = attrsFromMap(mapOf("bytes" to byteArrayOf(1, 2))).convertToMap()
+        assertEquals(AnyValue.BytesValue(byteArrayOf(1, 2)), map["bytes"])
     }
 
     @Test
@@ -104,7 +125,7 @@ internal class OtelJavaAttributesExtTest {
     }
 
     @Test
-    fun testAttrsFromMapStringifiesUnsupportedValues() {
+    fun testAttrsFromMapUnsupportedValues() {
         val attrs = attrsFromMap(
             mapOf(
                 "mixedList" to listOf("a", 1L),
@@ -112,8 +133,11 @@ internal class OtelJavaAttributesExtTest {
                 "object" to Any0
             )
         )
-        // A heterogeneous list has no typed equivalent, so each element is stringified.
-        assertEquals(listOf("a", "1"), attrs.get(AttributeKey.stringArrayKey("mixedList")))
+        // A heterogeneous list becomes an AnyValue.ListValue rather than being stringified.
+        assertEquals(
+            Value.of(listOf(Value.of("a"), Value.of(1L))),
+            attrs.get(AttributeKey.valueKey("mixedList"))
+        )
         assertEquals(emptyList<String>(), attrs.get(AttributeKey.stringArrayKey("emptyList")))
         assertEquals("Any0", attrs.get(AttributeKey.stringKey("object")))
     }
@@ -135,6 +159,39 @@ internal class OtelJavaAttributesExtTest {
     }
 
     @Test
+    fun testToOtelJavaAttributesUsesTypedValues() {
+        val container = object : TypedAttributeContainer {
+            override val attributes: Map<String, Any> = mapOf("l" to emptyList<Long>())
+            override val typedAttributes: Map<String, AttributeValue> =
+                mapOf("l" to AttributeValue.LongList(emptyList()))
+        }
+        val attrs = container.toOtelJavaAttributes()
+        assertEquals(emptyList<Long>(), attrs.get(AttributeKey.longArrayKey("l")))
+    }
+
+    @Test
+    fun testGetOtelJavaAttributeMatchesAttrsFromMap() {
+        val map = mapOf<String, Any>(
+            "long" to AnyValue.LongValue(3),
+            "str" to AnyValue.StringValue("s"),
+            "list" to AnyValue.ListValue(listOf(AnyValue.LongValue(1))),
+        )
+        val keys = listOf(
+            AttributeKey.longKey("long"),
+            AttributeKey.valueKey("long"),
+            AttributeKey.stringKey("str"),
+            AttributeKey.longKey("str"),
+            AttributeKey.valueKey("list"),
+            AttributeKey.longArrayKey("list"),
+        )
+        val attrs = attrsFromMap(map)
+        keys.forEach { key ->
+            assertEquals("key $key", attrs.get(key), map.getOtelJavaAttribute(key))
+        }
+        assertEquals(3L, map.getOtelJavaAttribute(AttributeKey.longKey("long")))
+    }
+
+    @Test
     fun testResourceFromMap() {
         val resource = resourceFromMap(
             FakeResource(
@@ -145,5 +202,30 @@ internal class OtelJavaAttributesExtTest {
         assertEquals(42L, resource.attributes.get(AttributeKey.longKey("long")))
         assertEquals("hello", resource.attributes.get(AttributeKey.stringKey("any")))
         assertEquals("https://example.com/schema", resource.schemaUrl)
+    }
+
+    @Test
+    fun testResourceFromMapReusesConversionForSameInstance() {
+        val resource = FakeResource()
+        assertSame(resourceFromMap(resource), resourceFromMap(resource))
+    }
+
+    @Test
+    fun testResourceFromMapConvertsDifferentInstances() {
+        val first = FakeResource(attributes = mapOf("k" to "first"))
+        val second = FakeResource(attributes = mapOf("k" to "second"))
+        assertEquals("first", resourceFromMap(first).attributes.get(AttributeKey.stringKey("k")))
+        assertEquals("second", resourceFromMap(second).attributes.get(AttributeKey.stringKey("k")))
+        assertEquals("first", resourceFromMap(first).attributes.get(AttributeKey.stringKey("k")))
+    }
+
+    @Test
+    fun testGetOtelJavaAttribute() {
+        val attrs = mapOf("str" to "value", "long" to 5L, "list" to listOf("a", "b"))
+        assertEquals("value", attrs.getOtelJavaAttribute(AttributeKey.stringKey("str")))
+        assertEquals(5L, attrs.getOtelJavaAttribute(AttributeKey.longKey("long")))
+        assertEquals(listOf("a", "b"), attrs.getOtelJavaAttribute(AttributeKey.stringArrayKey("list")))
+        assertNull(attrs.getOtelJavaAttribute(AttributeKey.stringKey("long")))
+        assertNull(attrs.getOtelJavaAttribute(AttributeKey.stringKey("missing")))
     }
 }

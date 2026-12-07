@@ -7,18 +7,21 @@ import io.opentelemetry.kotlin.export.BatchTelemetryDefaults
 import io.opentelemetry.kotlin.export.BatchTelemetryProcessor
 import io.opentelemetry.kotlin.export.MutableShutdownState
 import io.opentelemetry.kotlin.export.OperationResultCode
+import io.opentelemetry.kotlin.export.and
+import io.opentelemetry.kotlin.export.guardExporterCode
 import io.opentelemetry.kotlin.ioDispatcher
 import io.opentelemetry.kotlin.tracing.model.ReadWriteSpan
 import io.opentelemetry.kotlin.tracing.model.ReadableSpan
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlin.time.Duration
 
 internal class BatchSpanProcessorImpl(
     private val exporter: SpanExporter,
     maxQueueSize: Int,
-    scheduleDelayMs: Long,
-    exportTimeoutMs: Long,
+    scheduleDelay: Duration,
+    exportTimeout: Duration,
     maxExportBatchSize: Int,
-    sdkErrorHandler: SdkErrorHandler,
+    private val sdkErrorHandler: SdkErrorHandler,
     dispatcher: CoroutineDispatcher = ioDispatcher,
 ) : SpanProcessor {
 
@@ -27,13 +30,14 @@ internal class BatchSpanProcessorImpl(
         BatchTelemetryProcessor(
             config = BatchTelemetryConfig(
                 maxQueueSize = maxQueueSize,
-                scheduleDelayMs = scheduleDelayMs,
-                exportTimeoutMs = exportTimeoutMs,
+                scheduleDelay = scheduleDelay,
+                exportTimeout = exportTimeout,
                 maxExportBatchSize = maxExportBatchSize,
                 sdkErrorHandler = sdkErrorHandler,
             ),
             dispatcher = dispatcher,
-            exportAction = exporter::export
+            flushAction = exporter::forceFlush,
+            exportAction = exporter::export,
         )
 
     override fun onEnd(span: ReadableSpan) {
@@ -60,8 +64,8 @@ internal class BatchSpanProcessorImpl(
 
     override suspend fun shutdown(): OperationResultCode =
         shutdownState.shutdown(BatchTelemetryDefaults.SHUTDOWN_TIMEOUT_MS) {
-            val exporterResult = exporter.shutdown()
-            processor.shutdown()
-            exporterResult
+            processor.shutdown() and sdkErrorHandler.guardExporterCode("Exporter shutdown failed") {
+                exporter.shutdown()
+            }
         }
 }

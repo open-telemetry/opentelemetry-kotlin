@@ -5,13 +5,14 @@ import io.opentelemetry.kotlin.aliases.OtelJavaContextKey
 import io.opentelemetry.kotlin.aliases.OtelJavaLogger
 import io.opentelemetry.kotlin.aliases.OtelJavaSeverity
 import io.opentelemetry.kotlin.context.Context
-import io.opentelemetry.kotlin.context.ContextAdapter
+import io.opentelemetry.kotlin.context.toOtelJavaContext
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.framework.OtelKotlinHarness
 import io.opentelemetry.kotlin.logging.export.LogRecordProcessor
 import io.opentelemetry.kotlin.logging.model.ReadWriteLogRecord
 import kotlinx.coroutines.test.runTest
 import java.util.concurrent.TimeUnit
+import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertSame
@@ -26,6 +27,9 @@ internal class OtelJavaLogExportTest {
     fun setUp() = runTest {
         harness = OtelKotlinHarness(testScheduler)
     }
+
+    @AfterTest
+    fun tearDown() = harness.shutdown()
 
     @Test
     fun `test minimal log export`() = runTest {
@@ -107,7 +111,7 @@ internal class OtelJavaLogExportTest {
         var capturedJavaContext: OtelJavaContext? = null
 
         override fun onEmit(log: ReadWriteLogRecord, context: Context) {
-            capturedJavaContext = (context as ContextAdapter).impl
+            capturedJavaContext = context.toOtelJavaContext()
         }
 
         override suspend fun shutdown(): OperationResultCode = OperationResultCode.Success

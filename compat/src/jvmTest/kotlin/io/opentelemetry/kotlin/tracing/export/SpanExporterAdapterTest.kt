@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -60,10 +61,7 @@ internal class SpanExporterAdapterTest {
         assertEquals(originalScope.name, observedScope.name)
         assertEquals(originalScope.version, observedScope.version)
         assertEquals(originalScope.schemaUrl, observedScope.schemaUrl)
-        assertEquals(
-            emptyMap(),
-            observedScope.attributes.convertToMap()
-        ) // otel-java don't support this
+        assertEquals(originalScope.attributes, observedScope.attributes.convertToMap())
 
         val originalEvent = original.events.single()
         val observedEvent = observed.events.single()
@@ -123,21 +121,30 @@ internal class SpanExporterAdapterTest {
     @Test
     fun `test flush times out if the result never completes`() = runTest {
         impl.nextResult = { OtelJavaCompletableResultCode() }
-        assertEquals(OperationResultCode.Failure, wrapper.forceFlush())
+        assertEquals(OperationResultCode.Timeout, wrapper.forceFlush())
     }
 
     @Test
     fun `test export times out if the result never completes`() = runTest {
         impl.nextResult = { OtelJavaCompletableResultCode() }
-        assertEquals(OperationResultCode.Failure, wrapper.export(listOf(FakeSpanData())))
+        assertEquals(OperationResultCode.Timeout, wrapper.export(listOf(FakeSpanData())))
     }
 
     @Test
-    fun `test exception thrown by wrapped exporter does not propagate`() = runTest {
+    fun `test exception thrown by wrapped exporter propagates`() = runTest {
         impl.nextResult = { throw IllegalStateException("boom") }
 
-        assertEquals(OperationResultCode.Failure, wrapper.forceFlush())
-        assertEquals(OperationResultCode.Failure, wrapper.export(listOf(FakeSpanData())))
-        assertEquals(OperationResultCode.Failure, wrapper.shutdown())
+        assertFailsWith<IllegalStateException> { wrapper.forceFlush() }
+        assertFailsWith<IllegalStateException> { wrapper.export(listOf(FakeSpanData())) }
+        assertFailsWith<IllegalStateException> { wrapper.shutdown() }
+    }
+
+    @Test
+    fun `test exceptional failure from wrapped exporter propagates`() = runTest {
+        impl.nextResult = { OtelJavaCompletableResultCode.ofExceptionalFailure(IllegalStateException("boom")) }
+
+        assertFailsWith<IllegalStateException> { wrapper.forceFlush() }
+        assertFailsWith<IllegalStateException> { wrapper.export(listOf(FakeSpanData())) }
+        assertFailsWith<IllegalStateException> { wrapper.shutdown() }
     }
 }

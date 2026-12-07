@@ -1,17 +1,24 @@
 package io.opentelemetry.kotlin.tracing
 
+import io.opentelemetry.kotlin.aliases.OtelJavaSpan
 import io.opentelemetry.kotlin.assertions.assertSpanContextsMatch
+import io.opentelemetry.kotlin.attributes.AnyValue
 import io.opentelemetry.kotlin.attributes.AttributeContainer
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.context.Context
+import io.opentelemetry.kotlin.context.createContextKey
+import io.opentelemetry.kotlin.context.currentContext
+import io.opentelemetry.kotlin.context.rootContext
+import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.framework.OtelKotlinHarness
 import io.opentelemetry.kotlin.tracing.export.SpanProcessor
-import io.opentelemetry.kotlin.tracing.ext.storeInContext
 import io.opentelemetry.kotlin.tracing.ext.toOtelJavaTraceFlags
 import io.opentelemetry.kotlin.tracing.model.ReadWriteSpan
 import io.opentelemetry.kotlin.tracing.model.ReadableSpan
+import io.opentelemetry.kotlin.tracing.model.SpanAdapter
 import kotlinx.coroutines.test.runTest
+import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,6 +43,9 @@ internal class SpanExportTest {
             attributeCountPerEventLimit = 100
         }
     }
+
+    @AfterTest
+    fun tearDown() = harness.shutdown()
 
     @Test
     fun `test minimal span export`() = runTest {
@@ -103,13 +113,13 @@ internal class SpanExportTest {
 
     @Test
     fun `test span context parent`() = runTest {
-        val root = harness.kotlinApi.context.root()
+        val root = rootContext()
 
         val a = harness.tracer.startSpan("a", parentContext = root)
-        val ctxa = a.storeInContext(root)
+        val ctxa = root.storeSpan(a)
 
         val b = harness.tracer.startSpan("b", parentContext = ctxa)
-        val ctxb = b.storeInContext(ctxa)
+        val ctxb = ctxa.storeSpan(b)
 
         val c = harness.tracer.startSpan("c", parentContext = ctxb)
 
@@ -156,13 +166,13 @@ internal class SpanExportTest {
 
     @Test
     fun `test span context parent for decorated span`() = runTest {
-        val root = harness.kotlinApi.context.root()
+        val root = rootContext()
 
         // a decorating Span is not a SpanAdapter, so storing it must still preserve its span context
         val parent = DecoratedSpan(harness.tracer.startSpan("decorated_parent"))
         val child = harness.tracer.startSpan(
             name = "decorated_child",
-            parentContext = parent.storeInContext(root)
+            parentContext = root.storeSpan(parent)
         )
 
         parent.end()
@@ -189,7 +199,7 @@ internal class SpanExportTest {
 
     @Test
     fun `test invalid span context`() {
-        val invalidContext = harness.kotlinApi.spanContext.invalid
+        val invalidContext = createInvalidSpanContext()
 
         // Test invalid context properties
         assertFalse(invalidContext.isValid)
@@ -199,7 +209,7 @@ internal class SpanExportTest {
         // Test span creation with invalid parent
         val span = harness.tracer.startSpan(
             "test_span",
-            parentContext = harness.kotlinApi.context.root()
+            parentContext = rootContext()
         )
 
         // Child span should be created with a valid context
@@ -324,7 +334,7 @@ internal class SpanExportTest {
     fun `test trace and span id validation without sanitization`() = runTest {
         val span1 = harness.tracer.startSpan("validation_span_1")
         val span2 = harness.tracer.startSpan("validation_span_2")
-        val ctx = span1.storeInContext(harness.kotlinApi.context.root())
+        val ctx = rootContext().storeSpan(span1)
         val span3 = harness.tracer.startSpan("validation_span_3", ctx)
 
         span1.end()
@@ -431,8 +441,8 @@ internal class SpanExportTest {
         harness.config.spanProcessors.add(contextCapturingProcessor)
 
         // Create a context key and add a test value
-        val currentContext = harness.kotlinApi.context.implicit()
-        val contextKey = harness.kotlinApi.context.createKey<String>("best_team")
+        val currentContext = currentContext()
+        val contextKey = createContextKey<String>("best_team")
         val testContextValue = "independiente"
         val testContext = currentContext.set(contextKey, testContextValue)
 
@@ -446,17 +456,43 @@ internal class SpanExportTest {
     }
 
     @Test
+    fun `test complex attribute values export`() = runTest {
+        val list = AnyValue.ListValue(listOf(AnyValue.LongValue(1), AnyValue.StringValue("a")))
+        val map = AnyValue.MapValue(mapOf("k" to AnyValue.BoolValue(true)))
+        val bytes = byteArrayOf(1, 2)
+        val span = harness.tracer.startSpan("span", null, SpanKind.INTERNAL, 0, {
+            setAnyValueAttribute("start_list", list)
+        })
+        span.setAnyValueAttribute("map", map)
+        span.setByteArrayAttribute("bytes", bytes)
+        span.addEvent("event") {
+            setAnyValueAttribute("event_map", map)
+        }
+        span.end()
+
+        val expected = mapOf<String, Any>(
+            "start_list" to list,
+            "map" to map,
+            "bytes" to AnyValue.BytesValue(bytes),
+        )
+        harness.assertSpans(1, null) { spans ->
+            assertEquals(expected, spans[0].attributes)
+            assertEquals(mapOf<String, Any>("event_map" to map), spans[0].events.single().attributes)
+        }
+    }
+
+    @Test
     fun `test span limit export`() = runTest {
         harness.config.spanLimits = {
             attributeCountLimit = 1
             linkCountLimit = 1
             eventCountLimit = 1
             attributeCountPerLinkLimit = 1
-            attributeCountPerEventLimit
+            attributeCountPerEventLimit = 1
         }
         val a = harness.tracer.startSpan("a")
         val b = harness.tracer.startSpan("b")
-        val c = harness.tracer.startSpan("span", null, SpanKind.INTERNAL, null, {
+        val c = harness.tracer.startSpan("span", null, SpanKind.INTERNAL, 0, {
             addMultipleAttrs()
 
             addLink(a.spanContext) {
@@ -477,6 +513,89 @@ internal class SpanExportTest {
         b.end()
         c.end()
         harness.assertSpans(3, "span_limits.json")
+    }
+
+    @Test
+    fun `test span attribute can be updated after the count limit is reached`() = runTest {
+        harness.config.spanLimits = {
+            attributeCountLimit = 1
+        }
+        val span = harness.tracer.startSpan("span")
+        span.setStringAttribute("key", "first")
+        span.setStringAttribute("other", "ignored")
+        span.setStringAttribute("key", "second")
+
+        assertEquals(
+            mapOf<String, Any>("key" to "second"),
+            (span as AttributeContainer).attributes
+        )
+        span.end()
+    }
+
+    @Test
+    fun `test span attribute values are truncated to the length limit`() = runTest {
+        harness.config.spanLimits = {
+            attributeValueLengthLimit = 3
+        }
+        val span = harness.tracer.startSpan("span")
+        span.setStringAttribute("key", "abcdef")
+        span.setStringListAttribute("list", listOf("abcdef", "xy"))
+
+        assertEquals(
+            mapOf<String, Any>("key" to "abc", "list" to listOf("abc", "xy")),
+            (span as AttributeContainer).attributes
+        )
+        span.end()
+    }
+
+    @Test
+    fun `test span attribute overwrite at count limit reflects java span`() = runTest {
+        harness.config.spanLimits = {
+            attributeCountLimit = 2
+        }
+        val span = harness.tracer.startSpan("span") {
+            setStringAttribute("a", "first")
+        }
+        span.setStringAttribute("b", "b")
+        span.setStringAttribute("c", "dropped")
+        span.setStringAttribute("a", "second")
+
+        assertEquals(
+            mapOf<String, Any>("a" to "second", "b" to "b"),
+            (span as AttributeContainer).attributes
+        )
+        span.end()
+    }
+
+    @Test
+    fun `test span attributes are not affected by later mutation of the input`() = runTest {
+        val span = harness.tracer.startSpan("span")
+        val input = mutableListOf("a")
+        span.setStringListAttribute("list", input)
+        input.add("b")
+
+        assertEquals(listOf("a"), (span as AttributeContainer).attributes["list"])
+        span.end()
+    }
+
+    @Test
+    fun `test span byte array attribute is exposed as bytes value`() = runTest {
+        val span = harness.tracer.startSpan("span")
+        span.setByteArrayAttribute("bytes", byteArrayOf(1, 2))
+        assertEquals(AnyValue.BytesValue(byteArrayOf(1, 2)), (span as AttributeContainer).attributes["bytes"])
+        span.end()
+    }
+
+    @Test
+    fun `test non-recording span has no attributes`() = runTest {
+        val span = SpanAdapter(
+            OtelJavaSpan.getInvalid(),
+            null,
+            SpanKind.INTERNAL,
+            NoopSdkErrorHandler,
+        )
+        span.setStringAttribute("key", "value")
+        assertEquals(emptyMap(), span.attributes)
     }
 
     @Test

@@ -37,3 +37,13 @@ internal class OtelJavaTextMapPropagatorAdapter(
         return result.toOtelJavaContext()
     }
 }
+
+@OptIn(ExperimentalApi::class)
+internal fun TextMapPropagator.toOtelJavaTextMapPropagator(): OtelJavaTextMapPropagator {
+    val adapter = when (this) {
+        is TextMapPropagatorAdapter -> this
+        is SdkGuardedTextMapPropagator -> delegate as? TextMapPropagatorAdapter
+        else -> null
+    }
+    return adapter?.impl ?: OtelJavaTextMapPropagatorAdapter(this)
+}

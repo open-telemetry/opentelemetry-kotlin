@@ -34,6 +34,7 @@ internal class OpenTelemetryConfigurationParserTest {
             fileFormat = "1.0",
             disabled = false,
             logLevel = SeverityNumber.INFO,
+            distribution = mapOf("key" to "value"),
             resource = Resource(
                 attributes = listOf(
                     AttributeNameValue(
@@ -95,6 +96,49 @@ internal class OpenTelemetryConfigurationParserTest {
         val idGenerator = parser.parse(yaml).tracerProvider?.idGenerator
 
         assertNotNull(idGenerator?.random)
+    }
+
+    @Test
+    fun substitutesEnvVarsBeforeMapping() {
+        val envVars = mapOf("COUNT_LIMIT" to "64", "ATTRIBUTES" to "service.name=demo")
+        val yaml = """
+            $MINIMAL_DOCUMENT
+            attribute_limits:
+              attribute_count_limit: ${'$'}{COUNT_LIMIT}
+              attribute_value_length_limit: ${'$'}{UNSET:-256}
+            resource:
+              attributes_list: "${'$'}{ATTRIBUTES}"
+              schema_url: ${'$'}{UNSET}
+        """.trimIndent()
+
+        val config = OpenTelemetryConfigurationParser(envVars::get).parse(yaml)
+
+        assertEquals(AttributeLimits(attributeCountLimit = 64, attributeValueLengthLimit = 256), config.attributeLimits)
+        assertEquals(Resource(attributesList = "service.name=demo"), config.resource)
+    }
+
+    @Test
+    fun envVarCannotInjectStructure() {
+        val envVars = mapOf("LEVEL" to "info\ndisabled: true")
+        val parser = OpenTelemetryConfigurationParser(envVars::get)
+
+        assertFailsWith<IllegalArgumentException> {
+            parser.parse("$MINIMAL_DOCUMENT\nlog_level: ${'$'}{LEVEL}")
+        }
+    }
+
+    @Test
+    fun substitutionKeepsValuesWithoutReferences() {
+        val golden = loadTestFixture(GOLDEN_FILE)
+
+        assertEquals(parser.parse(golden), parser.parse("$golden\n# costs ${'$'}5"))
+    }
+
+    @Test
+    fun invalidEnvVarReferenceFails() {
+        assertFailsWith<IllegalArgumentException> {
+            parser.parse("$MINIMAL_DOCUMENT\nlog_level: ${'$'}{LEVEL:?unset}")
+        }
     }
 
     @Test

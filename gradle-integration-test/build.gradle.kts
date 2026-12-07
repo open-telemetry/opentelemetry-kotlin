@@ -1,4 +1,7 @@
 import io.opentelemetry.kotlin.isJvmAndroidModule
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import org.gradle.api.tasks.testing.logging.TestLogEvent
+import java.time.Duration
 
 plugins {
     kotlin("jvm")
@@ -34,12 +37,15 @@ fun List<Project>.names(): String = map { it.name }.sorted().joinToString(",")
 // Kotlin/Native klib writes to race against the outer build's `build/` directories.
 tasks.test {
     useJUnitPlatform()
+    timeout.set(Duration.ofMinutes(25))
     systemProperty("otelKotlinVersion", snapshotVersion)
     systemProperty("minSupportedGradle", minSupportedGradle)
     systemProperty("catalogPath", catalogFile.absolutePath)
     systemProperty("fixtureSrcDir", layout.projectDirectory.dir("src/test/resources/fixtures").asFile.absolutePath)
     systemProperty("jvmAndroidModules", publishedModules.names())
     systemProperty("klibModules", publishedModules.filterNot { it.isJvmAndroidModule() }.names())
+    // use persistent home so that Gradle distribution + dependencies can be cached rather than downloaded on every run
+    systemProperty("testKitDir", gradle.gradleUserHomeDir.resolve("testkit").absolutePath)
 
     // if version catalog changes, invalidate the build so that the test case reruns
     inputs.dir(layout.projectDirectory.dir("src/test/resources/fixtures"))
@@ -51,5 +57,9 @@ tasks.test {
     testLogging {
         showStandardStreams = true
         showStackTraces = false
+        warn {
+            events(TestLogEvent.FAILED)
+            exceptionFormat = TestExceptionFormat.FULL
+        }
     }
 }

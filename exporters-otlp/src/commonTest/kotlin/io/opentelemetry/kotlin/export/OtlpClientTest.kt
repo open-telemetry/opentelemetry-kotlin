@@ -9,22 +9,23 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
-import io.ktor.util.GZipEncoder
+import io.ktor.http.toHttpDate
+import io.ktor.util.date.GMTDate
 import io.ktor.util.toMap
 import io.ktor.utils.io.ByteReadChannel
-import io.ktor.utils.io.toByteArray
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.logging.data.FakeLogRecordData
 import io.opentelemetry.kotlin.logging.data.LogRecordData
 import io.opentelemetry.kotlin.logging.export.toProtobufByteArray
+import io.opentelemetry.kotlin.proto.collector.logs.v1.ExportLogsPartialSuccess
+import io.opentelemetry.kotlin.proto.collector.logs.v1.ExportLogsServiceResponse
+import io.opentelemetry.kotlin.proto.collector.trace.v1.ExportTracePartialSuccess
+import io.opentelemetry.kotlin.proto.collector.trace.v1.ExportTraceServiceResponse
 import io.opentelemetry.kotlin.tracing.data.FakeSpanData
 import io.opentelemetry.kotlin.tracing.data.SpanData
 import io.opentelemetry.kotlin.tracing.export.toProtobufByteArray
-import io.opentelemetry.proto.collector.logs.v1.ExportLogsPartialSuccess
-import io.opentelemetry.proto.collector.logs.v1.ExportLogsServiceResponse
-import io.opentelemetry.proto.collector.trace.v1.ExportTracePartialSuccess
-import io.opentelemetry.proto.collector.trace.v1.ExportTraceServiceResponse
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
@@ -32,7 +33,9 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 internal class OtlpClientTest {
@@ -51,7 +54,7 @@ internal class OtlpClientTest {
     private var mockResponseBody: ByteArray = ByteArray(0)
     private var serverDelayMs: Long = 0
     private var serverThrows: Boolean = false
-    private var compressedRequestBody: ByteArray = ByteArray(0)
+    private var requestBody: ByteArray = ByteArray(0)
 
     @BeforeTest
     fun setUp() {
@@ -60,9 +63,9 @@ internal class OtlpClientTest {
             if (serverThrows) {
                 error("network unreachable")
             }
-            // gzip compression is lazy and tied to the request context, so capture the body here;
+            // Body transformations are tied to the request context, so capture the body here;
             // reading it later fails after the request completes.
-            compressedRequestBody = it.body.toByteArray()
+            requestBody = it.body.toByteArray()
             if (serverDelayMs > 0) {
                 delay(serverDelayMs.milliseconds)
             }
@@ -110,8 +113,8 @@ internal class OtlpClientTest {
     fun testExportLogServerError() = runTest {
         sendAndAssertLogRequest(
             telemetry = logRecords,
-            mockResponseStatus = HttpStatusCode.GatewayTimeout,
-            expectedResponse = OtlpResponse.ServerError(504, null),
+            mockResponseStatus = HttpStatusCode.InternalServerError,
+            expectedResponse = OtlpResponse.ServerError(500, null),
         )
     }
 
@@ -122,6 +125,37 @@ internal class OtlpClientTest {
             mockResponseStatus = HttpStatusCode.OK,
             expectedResponse = OtlpResponse.Success,
         )
+    }
+
+    @Test
+    fun testBaseEndpointPreservesPathAndTrailingSlash() = runTest {
+        mockResponseStatus = HttpStatusCode.OK
+        client = OtlpClient("$baseUrl/collector/", createDefaultHttpClient(INFINITE_TIMEOUT_MS, server), errorHandler)
+
+        client.exportTraces(spans)
+
+        assertEquals("$baseUrl/collector/v1/traces", server.requestHistory.single().url.toString())
+    }
+
+    @Test
+    fun testSignalEndpointUsedAsIsForLogs() = runTest {
+        mockResponseStatus = HttpStatusCode.OK
+        val url = "$baseUrl/custom/logs/"
+        client = OtlpClient(baseUrl, createDefaultHttpClient(INFINITE_TIMEOUT_MS, server), errorHandler, url)
+
+        client.exportLogs(logRecords)
+
+        assertEquals(url, server.requestHistory.single().url.toString())
+    }
+
+    @Test
+    fun testSignalEndpointWithoutPathUsesRootForTraces() = runTest {
+        mockResponseStatus = HttpStatusCode.OK
+        client = OtlpClient(baseUrl, createDefaultHttpClient(INFINITE_TIMEOUT_MS, server), errorHandler, baseUrl)
+
+        client.exportTraces(spans)
+
+        assertEquals("$baseUrl/", server.requestHistory.single().url.toString())
     }
 
     @Test
@@ -149,8 +183,8 @@ internal class OtlpClientTest {
     fun testExportTraceServerError() = runTest {
         sendAndAssertTraceRequest(
             telemetry = spans,
-            mockResponseStatus = HttpStatusCode.GatewayTimeout,
-            expectedResponse = OtlpResponse.ServerError(504, null),
+            mockResponseStatus = HttpStatusCode.InternalServerError,
+            expectedResponse = OtlpResponse.ServerError(500, null),
         )
     }
 
@@ -217,14 +251,164 @@ internal class OtlpClientTest {
     }
 
     @Test
+    fun testHeadersAreProvidedForEachSignalRequest() = runTest {
+        mockResponseStatus = HttpStatusCode.OK
+        var token = "first"
+        client = createOtlpHttpClient(errorHandler, OtlpEndpoint.Traces, getEnvVar = { null }) {
+            httpClient = createDefaultHttpClient(INFINITE_TIMEOUT_MS, server)
+            headers = { mapOf(HttpHeaders.Authorization to "Bearer $token") }
+        }
+
+        assertEquals(OtlpResponse.Success, client.exportTraces(spans))
+        token = "second"
+        assertEquals(OtlpResponse.Success, client.exportLogs(logRecords))
+
+        assertEquals("Bearer first", server.requestHistory[0].headers[HttpHeaders.Authorization])
+        assertEquals("Bearer second", server.requestHistory[1].headers[HttpHeaders.Authorization])
+        assertEquals(expectedUserAgent, server.requestHistory[0].headers[HttpHeaders.UserAgent])
+    }
+
+    @Test
+    fun testTraceEncodingFailureIsNotSent() = runTest {
+        mockResponseStatus = HttpStatusCode.OK
+        val throwingSpan = object : SpanData by FakeSpanData() {
+            override val name: String get() = error("boom")
+        }
+
+        assertEquals(OtlpResponse.EncodingFailed, client.exportTraces(listOf(throwingSpan)))
+        assertEquals(1, errorHandler.sdkCodeErrors.size)
+        assertEquals(0, server.requestHistory.size)
+    }
+
+    @Test
+    fun testLogEncodingFailureIsNotSent() = runTest {
+        mockResponseStatus = HttpStatusCode.OK
+        val throwingLogRecord = object : LogRecordData by FakeLogRecordData() {
+            override val severityText: String get() = error("boom")
+        }
+
+        assertEquals(OtlpResponse.EncodingFailed, client.exportLogs(listOf(throwingLogRecord)))
+        assertEquals(1, errorHandler.sdkCodeErrors.size)
+        assertEquals(0, server.requestHistory.size)
+    }
+
+    @Test
+    fun testHeaderProviderFailureIsReportedWithoutSending() = runTest {
+        client = createOtlpHttpClient(errorHandler, OtlpEndpoint.Traces, getEnvVar = { null }) {
+            httpClient = createDefaultHttpClient(INFINITE_TIMEOUT_MS, server)
+            headers = { error("token refresh failed") }
+        }
+
+        assertEquals(OtlpResponse.Unknown, client.exportTraces(spans))
+        assertEquals(1, errorHandler.userCodeErrors.size)
+        assertEquals(0, server.requestHistory.size)
+    }
+
+    @Test
+    fun testHungHeaderProviderTimesOutAndSendsWithoutHeaders() = runTest {
+        mockResponseStatus = HttpStatusCode.OK
+        client = createOtlpHttpClient(errorHandler, OtlpEndpoint.Traces, getEnvVar = { null }) {
+            httpClient = createDefaultHttpClient(INFINITE_TIMEOUT_MS, server)
+            timeoutMs = requestTimeoutMs
+            headers = { awaitCancellation() }
+        }
+
+        assertEquals(OtlpResponse.Success, client.exportTraces(spans))
+        assertEquals(OtlpResponse.Success, client.exportLogs(logRecords))
+        assertEquals(2, errorHandler.userCodeErrors.size)
+        assertEquals(2, server.requestHistory.size)
+    }
+
+    @Test
+    fun testSlowHeaderProviderWithinTimeoutIsSent() = runTest {
+        mockResponseStatus = HttpStatusCode.OK
+        client = createOtlpHttpClient(errorHandler, OtlpEndpoint.Traces, getEnvVar = { null }) {
+            httpClient = createDefaultHttpClient(INFINITE_TIMEOUT_MS, server)
+            timeoutMs = requestTimeoutMs
+            headers = {
+                delay((requestTimeoutMs / 2).milliseconds)
+                mapOf(HttpHeaders.Authorization to "Bearer token")
+            }
+        }
+
+        assertEquals(OtlpResponse.Success, client.exportTraces(spans))
+        assertEquals(0, errorHandler.userCodeErrors.size)
+        assertEquals("Bearer token", server.requestHistory.single().headers[HttpHeaders.Authorization])
+    }
+
+    @Test
+    fun testZeroTimeoutMeansNoLimit() = runTest {
+        mockResponseStatus = HttpStatusCode.OK
+        client = createOtlpHttpClient(errorHandler, OtlpEndpoint.Traces, getEnvVar = { null }) {
+            httpClient = createDefaultHttpClient(INFINITE_TIMEOUT_MS, server)
+            timeoutMs = 0
+            headers = {
+                delay(10.milliseconds)
+                mapOf(HttpHeaders.Authorization to "Bearer token")
+            }
+        }
+
+        assertEquals(OtlpResponse.Success, client.exportTraces(spans))
+        assertEquals(0, errorHandler.userCodeErrors.size)
+        assertEquals(0, errorHandler.apiMisuses.size)
+        assertEquals("Bearer token", server.requestHistory.single().headers[HttpHeaders.Authorization])
+    }
+
+    @Test
+    fun testZeroTimeoutWithEngineLeaseUsesInfiniteTimeoutSentinel() = runTest {
+        mockResponseStatus = HttpStatusCode.OK
+        client = createOtlpHttpClient(errorHandler, OtlpEndpoint.Traces, getEnvVar = { null }) {
+            httpClientEngine = server
+            timeoutMs = 0
+        }
+
+        assertEquals(OtlpResponse.Success, client.exportTraces(spans))
+        assertEquals(0, errorHandler.userCodeErrors.size)
+        assertEquals(0, errorHandler.apiMisuses.size)
+    }
+
+    @Test
     fun testCreateOtlpHttpClientInvalidValuesFallBackToDefault() {
         val fakeHandler = FakeSdkErrorHandler()
-        val createdClient = createOtlpHttpClient(fakeHandler) {
+        val createdClient = createOtlpHttpClient(fakeHandler, OtlpEndpoint.Traces, getEnvVar = { null }) {
             endpoint = ""
             timeoutMs = -1
         }
         assertEquals(DEFAULT_OTLP_HTTP_ENDPOINT, createdClient.baseUrl)
         assertEquals(2, fakeHandler.apiMisuses.size)
+    }
+
+    @Test
+    fun testThrowingConfigBlockIsReportedAndKeepsPartialConfig() {
+        val fakeHandler = FakeSdkErrorHandler()
+        val createdClient = createOtlpHttpClient(fakeHandler, OtlpEndpoint.Traces, getEnvVar = { null }) {
+            endpoint = "$baseUrl/partial"
+            error("bad config")
+        }
+        assertEquals("$baseUrl/partial", createdClient.baseUrl)
+        assertEquals(1, fakeHandler.userCodeErrors.size)
+    }
+
+    @Test
+    fun testEndpointEnvironmentPrecedence() {
+        val values = mapOf(
+            "OTEL_EXPORTER_OTLP_ENDPOINT" to "$baseUrl/base",
+            "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT" to "$baseUrl/traces",
+            "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT" to "$baseUrl/logs",
+            "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT" to "$baseUrl/metrics",
+        )
+        fun create(signal: OtlpEndpoint, block: OtlpHttpExporterConfigDsl.() -> Unit = {}) =
+            createOtlpHttpClient(errorHandler, signal, values::get, block)
+
+        assertEquals("$baseUrl/traces", create(OtlpEndpoint.Traces).signalEndpoint)
+        assertEquals("$baseUrl/logs", create(OtlpEndpoint.Logs).signalEndpoint)
+        assertEquals("$baseUrl/metrics", create(OtlpEndpoint.Metrics).signalEndpoint)
+        assertEquals(null, create(OtlpEndpoint.Traces) { endpoint = "$baseUrl/user" }.signalEndpoint)
+        assertEquals("$baseUrl/user", create(OtlpEndpoint.Traces) { endpoint = "$baseUrl/user" }.baseUrl)
+        val genericValues = values - "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"
+        val genericClient = createOtlpHttpClient(errorHandler, OtlpEndpoint.Traces, genericValues::get) {}
+        assertEquals("$baseUrl/base", genericClient.baseUrl)
+        assertEquals(null, genericClient.signalEndpoint)
     }
 
     @Test
@@ -264,9 +448,45 @@ internal class OtlpClientTest {
     }
 
     @Test
+    fun testRetryAfterHttpDateInFuture() = runTest {
+        val nowSeconds = GMTDate().timestamp / 1000
+        val retryAt = GMTDate((nowSeconds + 30) * 1000)
+        val retryAfterMs = exportTracesWithRetryAfter(retryAt.toHttpDate())
+        assertNotNull(retryAfterMs)
+        assertTrue(retryAfterMs in 25_000L..30_000L, "unexpected retryAfterMs $retryAfterMs")
+    }
+
+    @Test
+    fun testRetryAfterHttpDateInPastIsZero() = runTest {
+        assertEquals(0L, exportTracesWithRetryAfter("Wed, 21 Oct 2015 07:28:00 GMT"))
+    }
+
+    @Test
+    fun testRetryAfterLargeSecondsDoesNotOverflow() = runTest {
+        val retryAfterMs = exportTracesWithRetryAfter(Long.MAX_VALUE.toString())
+        assertNotNull(retryAfterMs)
+        assertTrue(retryAfterMs > 0)
+    }
+
+    @Test
+    fun testRetryAfterMalformedIsIgnored() = runTest {
+        listOf("soon", "-5", "1.5", "", "99999999999999999999").forEach {
+            assertNull(exportTracesWithRetryAfter(it), "expected null for '$it'")
+        }
+    }
+
+    private suspend fun exportTracesWithRetryAfter(value: String): Long? {
+        mockResponseStatus = HttpStatusCode.TooManyRequests
+        mockResponseHeaders = headersOf(HttpHeaders.RetryAfter, value)
+        val response = client.exportTraces(spans)
+        assertIs<OtlpResponse.RetryableError>(response)
+        return response.retryAfterMs
+    }
+
+    @Test
     fun testExportLog4xxDeserialization() = runTest {
         mockResponseStatus = HttpStatusCode.BadRequest
-        mockResponseBody = logResponseBody(rejected = 0L, msg = "bad request")
+        mockResponseBody = statusBody("bad request")
         val response = client.exportLogs(logRecords)
         assertIs<OtlpResponse.ClientError>(response)
         assertEquals("bad request", response.errorMessage)
@@ -275,7 +495,7 @@ internal class OtlpClientTest {
     @Test
     fun testExportLog5xxDeserialization() = runTest {
         mockResponseStatus = HttpStatusCode.InternalServerError
-        mockResponseBody = logResponseBody(rejected = 0L, msg = "internal error")
+        mockResponseBody = statusBody("internal error")
         val response = client.exportLogs(logRecords)
         assertIs<OtlpResponse.ServerError>(response)
         assertEquals("internal error", response.errorMessage)
@@ -284,7 +504,7 @@ internal class OtlpClientTest {
     @Test
     fun testExportTrace4xxDeserialization() = runTest {
         mockResponseStatus = HttpStatusCode.BadRequest
-        mockResponseBody = traceResponseBody(rejected = 0L, msg = "bad request")
+        mockResponseBody = statusBody("bad request")
         val response = client.exportTraces(spans)
         assertIs<OtlpResponse.ClientError>(response)
         assertEquals("bad request", response.errorMessage)
@@ -293,7 +513,7 @@ internal class OtlpClientTest {
     @Test
     fun testExportTrace5xxDeserialization() = runTest {
         mockResponseStatus = HttpStatusCode.InternalServerError
-        mockResponseBody = traceResponseBody(rejected = 0L, msg = "internal error")
+        mockResponseBody = statusBody("internal error")
         val response = client.exportTraces(spans)
         assertIs<OtlpResponse.ServerError>(response)
         assertEquals("internal error", response.errorMessage)
@@ -320,17 +540,19 @@ internal class OtlpClientTest {
     }
 
     @Test
-    fun testExportLogUnknownHttpStatus() = runTest {
+    fun testExportLogUnexpectedHttpStatus() = runTest {
         mockResponseStatus = HttpStatusCode.MovedPermanently
         val response = client.exportLogs(logRecords)
-        assertIs<OtlpResponse.Unknown>(response)
+        assertIs<OtlpResponse.UnexpectedStatus>(response)
+        assertEquals(301, response.statusCode)
     }
 
     @Test
-    fun testExportTraceUnknownHttpStatus() = runTest {
+    fun testExportTraceUnexpectedHttpStatus() = runTest {
         mockResponseStatus = HttpStatusCode.MovedPermanently
         val response = client.exportTraces(spans)
-        assertIs<OtlpResponse.Unknown>(response)
+        assertIs<OtlpResponse.UnexpectedStatus>(response)
+        assertEquals(301, response.statusCode)
     }
 
     @Test
@@ -347,6 +569,53 @@ internal class OtlpClientTest {
         val response = client.exportTraces(spans)
         assertIs<OtlpResponse.RetryableError>(response)
         assertEquals(502, response.statusCode)
+    }
+
+    @Test
+    fun testExportNon200SuccessStatusIsSuccess() = runTest {
+        listOf(HttpStatusCode.Created, HttpStatusCode.Accepted, HttpStatusCode.NoContent).forEach { status ->
+            mockResponseStatus = status
+            assertEquals(OtlpResponse.Success, client.exportLogs(logRecords))
+            assertEquals(OtlpResponse.Success, client.exportTraces(spans))
+        }
+    }
+
+    @Test
+    fun testExportTraceAcceptedPartialSuccess() = runTest {
+        mockResponseStatus = HttpStatusCode.Accepted
+        mockResponseBody = traceResponseBody(rejected = 2L, msg = "2 spans rejected")
+        val response = client.exportTraces(spans)
+        assertIs<OtlpResponse.PartialSuccess>(response)
+        assertEquals(2L, response.rejectedCount)
+    }
+
+    @Test
+    fun testExportRetryableErrorDeserialization() = runTest {
+        mockResponseStatus = HttpStatusCode.ServiceUnavailable
+        mockResponseBody = statusBody("overloaded")
+        val response = client.exportTraces(spans)
+        assertIs<OtlpResponse.RetryableError>(response)
+        assertEquals("overloaded", response.errorMessage)
+    }
+
+    @Test
+    fun testExportOversizedResponseIsNotRetryable() = runTest {
+        listOf(HttpStatusCode.OK, HttpStatusCode.ServiceUnavailable).forEach { status ->
+            mockResponseStatus = status
+            mockResponseBody = ByteArray(4 * 1024 * 1024 + 1)
+            val response = client.exportLogs(logRecords)
+            assertIs<OtlpResponse.ResponseTooLarge>(response)
+            assertEquals(status.value, response.statusCode)
+        }
+        assertEquals(2, errorHandler.userCodeErrors.size)
+    }
+
+    @Test
+    fun testExportResponseAtSizeLimitIsAccepted() = runTest {
+        mockResponseStatus = HttpStatusCode.OK
+        mockResponseBody = ByteArray(4 * 1024 * 1024)
+        assertIs<OtlpResponse.Success>(client.exportLogs(logRecords))
+        assertEquals(0, errorHandler.userCodeErrors.size)
     }
 
     @Test
@@ -370,6 +639,14 @@ internal class OtlpClientTest {
         mockResponseBody = byteArrayOf(0xFF.toByte(), 0xFE.toByte(), 0x00, 0x42)
         val response = client.exportTraces(spans)
         assertEquals(400, response.statusCode)
+    }
+
+    /**
+     * Encodes a google.rpc.Status with `code = 3` and the given message (< 128 bytes).
+     */
+    private fun statusBody(msg: String): ByteArray {
+        val message = msg.encodeToByteArray()
+        return byteArrayOf(0x08, 0x03, 0x12, message.size.toByte()) + message
     }
 
     private fun logResponseBody(rejected: Long, msg: String): ByteArray =
@@ -433,13 +710,7 @@ internal class OtlpClientTest {
         val contentType = checkNotNull(request.body.contentType)
         assertEquals("application/x-protobuf", contentType.toString())
 
-        assertEquals("gzip,deflate", request.headers[HttpHeaders.AcceptEncoding])
-
-        assertEquals("gzip", request.body.headers[HttpHeaders.ContentEncoding])
-
-        val uncompressedBytes = GZipEncoder.decode(ByteReadChannel(compressedRequestBody))
-            .toByteArray()
-        return uncompressedBytes
+        return decodeOtlpRequestBody(request, requestBody)
     }
 
     private fun useRequestTimeout() {

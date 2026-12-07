@@ -2,6 +2,540 @@
 
 ## Unreleased
 
+## Version 0.11.0 (2026-11-27)
+
+This release targets version [v1.62.0](https://github.com/open-telemetry/opentelemetry-specification/releases/tag/v1.62.0)
+of the OpenTelemetry specification.
+
+### Migration notes
+
+- `ContextFactory` and the `OpenTelemetry.context` factory have been removed. Use `rootContext()` and
+  `currentContext()` from the `api` module instead.
+  ([#1496](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1496))
+  ([#1537](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1537))
+  ([#1539](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1539))
+  ([#1543](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1543))
+  ([#1544](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1544))
+  ([#1547](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1547))
+  ([#1549](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1549))
+  ([#1550](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1550))
+  ([#1555](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1555))
+  ([#1557](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1557))
+  ([#1559](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1559))
+- The current context storage is now configured by passing a `CurrentContextStorage` to `storage { }`,
+  replacing `CurrentContextStorageMode`. Use `createThreadLocalCurrentContextStorage()` from
+  `context-threadlocal` or `createSingleSlotCurrentContextStorage()` from `context-single-slot`. The
+  `CurrentContextStorage` interface has moved from `api` to `sdk-api`.
+  ([#1449](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1449))
+  ([#1485](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1485))
+  ([#1486](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1486))
+  ([#1540](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1540))
+  ([#1545](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1545))
+  ([#1546](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1546))
+  ([#1563](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1563))
+- `Context.extractSpan()` and `Context.extractBaggage()` have been replaced by the `Context.span` and
+  `Context.baggage` properties.
+  ([#1694](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1694))
+- `Context.asCurrentContext { }` has been removed from `api-ext`. Use `Context.runWithContext { }`
+  from `api` instead, which behaves identically.
+  ([#1583](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1583))
+- `Span.storeInContext(context)` has been removed from `compat`. Use `context.storeSpan(span)` instead.
+  ([#1583](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1583))
+- `Baggage.set()` has been renamed to `put()`, and entry metadata is now passed as a `String`:
+  `put(name, value, metadata = "")`.
+  ([#1615](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1615))
+- The B3 propagator has moved to the `propagator-b3` artifact, and `B3Format` has moved from
+  `io.opentelemetry.kotlin.init` to `io.opentelemetry.kotlin.propagation`, alongside
+  `createB3Propagator()`. Add the dependency and update the import.
+  ([#1556](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1556))
+  ([#1583](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1583))
+- `propagator { }` now only accepts propagators created from the `api` module. The DSL's
+  `w3cTraceContext()`, `w3cBaggage()` and `composite()` members have been removed in favour of
+  `createW3CTraceContextPropagator()`, `createW3CBaggagePropagator()` and `createCompositePropagator()`.
+  ([#1592](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1592))
+- YAML declarative configuration has moved to the opt-in `config-declarative` artifact, so YAML is
+  no longer parsed at SDK init unless you add it.
+  ([#1497](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1497))
+- Jaeger remote sampling has moved to the opt-in `sampler-remote` artifact. Build a sampler from a
+  response you fetched with `remoteSamplerFromJson()`.
+  ([#1593](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1593))
+- `semconv` is no longer a transitive dependency. Add `io.opentelemetry.kotlin:semconv` if you use it.
+  ([#1498](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1498))
+- The `core` module has been removed. Its dependencies are now declared directly by `implementation`
+  and `compat`.
+  ([#1582](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1582))
+- The SDK entrypoints now return `OpenTelemetrySdk` rather than `OpenTelemetry`, giving access to
+  `flush()` and `shutdown()`.
+  ([#1478](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1478))
+- The `Clock` is now set with `clock()` in the config DSL rather than passed as a separate parameter
+  when creating the SDK.
+  ([#1565](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1565))
+- Config DSL changes: properties that hold a single object are now write-only setters, the tracing
+  and logging export DSLs have been unified, `tracerProvider { }` can only be called once (supply a
+  composite for multiple processors), and `logLimits { }` has been renamed to `logRecordLimits { }`.
+  ([#1563](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1563))
+  ([#1564](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1564))
+  ([#1569](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1569))
+  ([#1633](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1633))
+  ([#1697](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1697))
+- The batch span and log record processors take `kotlin.time.Duration` for `scheduleDelay` and
+  `exportTimeout` instead of millisecond `Long` values, and the `Ms` suffix has been dropped.
+  ([#1640](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1640))
+  ([#1701](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1701))
+- Public APIs no longer expose okio or kotlinx.coroutines types. File paths are passed as a `String`.
+  ([#1628](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1628))
+- Optional lambda parameters are now nullable and timestamps are non-null across the API.
+  ([#1474](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1474))
+  ([#1475](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1475))
+  ([#1570](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1570))
+- `SeverityNumber.severityNumber` has been renamed to `value`, the `TraceFlags.hex` extension has
+  moved to `io.opentelemetry.kotlin.tracing` in `api-ext`, and `StatusData.Error` now has value
+  semantics.
+  ([#1477](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1477))
+- `AnyValue.ListValue.values` and `AnyValue.MapValue.values` have been renamed to `value`, matching the other
+  `AnyValue` variants.
+  ([#1583](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1583))
+- `OpenTelemetrySdk.idGenerator` and `OpenTelemetrySdk.resource` have been removed. Configure the ID
+  generator with `idGenerator { }`. Resource detectors still receive a `ResourceFactory` via `detect(factory)`.
+  ([#1585](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1585))
+- `IdGenerator.invalidTraceId` and `IdGenerator.invalidSpanId` have been removed, so custom generators no longer
+  implement them. Use `createInvalidSpanContext()` for the invalid IDs.
+  ([#1580](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1580))
+  ([#1585](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1585))
+- `SpanData.hasEnded` has been renamed to `isEnded`, matching `isRecording()`, `isValid` and `isRemote`. On
+  the JVM, the getter is now `isEnded()` instead of `getHasEnded()`.
+  ([#1585](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1585))
+- compat's `SpanData.toOtelJavaSpan()` has been renamed to `toOtelJavaSpanData()`, since it returns
+  opentelemetry-java `SpanData` rather than a `Span`.
+  ([#1586](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1586))
+- compat's public tracing converters have moved out of `io.opentelemetry.kotlin.tracing.ext` into the package
+  of the type they convert. `toOtelJavaSpanContext()`/`toOtelKotlinSpanContext()` now live in
+  `io.opentelemetry.kotlin.tracing`, and `toOtelJavaSpanData()`, `toOtelJavaEventData()` and
+  `toOtelJavaLinkData()` in `io.opentelemetry.kotlin.tracing.data`. Update the imports.
+  ([#1586](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1586))
+- `@ExperimentalApi` is now only applied to public API symbols. `TracerProvider` and `SpanKind` are
+  no longer experimental, and internal APIs are marked with the opt-in `@InternalApi` annotation.
+  ([#1566](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1566))
+  ([#1610](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1610))
+  ([#1687](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1687))
+  ([#1688](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1688))
+
+### 📈 Enhancements
+
+- Add `probability(ratio)` to `SamplerConfigDsl`, and support the `traceidratio` and
+  `parentbased_traceidratio` values of `OTEL_TRACES_SAMPLER`.
+  ([#1483](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1483))
+- Add `ObservableDoubleGauge`, a `measurement` handle on asynchronous instruments, and
+  `Meter.batchCallback()` for observing several instruments from one callback.
+  ([#1481](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1481))
+  ([#1502](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1502))
+  ([#1552](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1552))
+- Add `createMapTextMapGetter()` and `createMutableMapTextMapSetter()` carriers to the `api` module.
+  ([#1548](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1548))
+- `ReadWriteLogRecord` can remove attributes.
+  ([#1716](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1716))
+- Track and export the instrumentation scope's dropped attribute count.
+  ([#1700](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1700))
+- `flush()` and `shutdown()` run the tracer, logger and meter providers concurrently within a
+  configurable timeout.
+  ([#1554](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1554))
+- `compat` adds `toOtelJavaSpanExporter()`, `toOtelJavaLogRecordExporter()`, `toOtelJavaSpanData()` and
+  `toOtelKotlinBaggage()` conversions.
+  ([#1531](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1531))
+  ([#1533](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1533))
+  ([#1534](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1534))
+  ([#1535](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1535))
+- Repeated `export { }` calls register multiple span processors.
+  ([#1542](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1542))
+- Environment variables are substituted in declarative config, `ConfigProvider` is populated from the
+  config file's `.instrumentation` node, and the `disabled` and `log_level` fields are supported.
+  ([#1454](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1454))
+  ([#1484](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1484))
+  ([#1621](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1621))
+- Various improvements to configuration and how the DSL, YAML file, and envar configs are
+  processed, including span exporter/processor envars, all `TracerProvider` DSL fields, and validation
+  of batch processor values.
+  ([#1462](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1462))
+  ([#1499](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1499))
+  ([#1500](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1500))
+  ([#1504](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1504))
+  ([#1505](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1505))
+  ([#1510](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1510))
+  ([#1594](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1594))
+  ([#1595](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1595))
+  ([#1620](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1620))
+  ([#1622](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1622))
+  ([#1623](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1623))
+  ([#1624](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1624))
+  ([#1635](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1635))
+  ([#1636](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1636))
+  ([#1684](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1684))
+  ([#1717](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1717))
+- Context storage reports misuse of attach/detach to `SdkErrorHandler`.
+  ([#1488](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1488))
+- The OTLP exporters use platform-specific Ktor engines rather than CIO.
+  ([#1473](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1473))
+- JVM diagnostics are logged through `java.util.logging` with the `io.opentelemetry.kotlin` logger.
+  ([#1660](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1660))
+- `SpanProcessor.isStartRequired()`, `isEndRequired()` and `isOnEndingRequired()` now default to `true`, so
+  custom processors only override them to opt out of a callback.
+  ([#1585](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1585))
+- Add an `io.opentelemetry.kotlin:bom` BOM that aligns the versions of all published
+  opentelemetry-kotlin artifacts. `compat-bom` now imports it, along with the
+  opentelemetry-java alpha BOM.
+  ([#1572](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1572))
+- `compat` now exports `opentelemetry-api` and `opentelemetry-sdk` (and the `opentelemetry-bom`
+  platform that versions them), so calls such as `toOtelJavaApi()` compile without adding
+  opentelemetry-java as a separate dependency.
+  ([#1588](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1588))
+
+### 🛠️ Bug fixes
+
+- Improve SDK resilience by guarding user-supplied clocks, ID generators, samplers, propagators and
+  configurators, tolerating hostile throwables, keeping export workers alive after unexpected failures,
+  restoring the JVM interrupt flag, and reporting errors once rather than flooding `SdkErrorHandler`.
+  ([#1453](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1453))
+  ([#1567](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1567))
+  ([#1587](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1587))
+  ([#1589](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1589))
+  ([#1591](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1591))
+  ([#1619](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1619))
+  ([#1661](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1661))
+  ([#1662](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1662))
+  ([#1664](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1664))
+  ([#1693](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1693))
+  ([#1705](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1705))
+  ([#1709](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1709))
+- `forceFlush()` waits for telemetry to be exported, the default OTLP HTTP engine is closed on shutdown,
+  and OTLP export requests are no longer traced by the Ktor client plugin.
+  ([#1551](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1551))
+  ([#1574](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1574))
+  ([#1618](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1618))
+- Honour `OTEL_SDK_DISABLED`.
+  ([#1530](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1530))
+- Accept 0 for OTLP timeouts as infinite and for schedule delay as immediate, and fall back to the signal-specific default for logs schedule delay.
+  ([#1685](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1685))
+- Use the process executable name in the default `service.name`, and improve the process name
+  lookup on Android.
+  ([#1482](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1482))
+  ([#1708](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1708))
+- Sampler fixes: use variable-precision rejection thresholds, compute composite sampler descriptions
+  dynamically, keep the `TraceState` returned by `traceStateProvider`, treat `composableProbability()`
+  ratios below 2^-56 as never sampling, and check the parent threshold against the sampled flag in
+  `ComposableParentThreshold`.
+  ([#1511](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1511))
+  ([#1659](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1659))
+  ([#1718](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1718))
+  ([#1719](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1719))
+  ([#1720](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1720))
+- Per-event and per-link attribute count limits fall back to the global attribute limit.
+  ([#1711](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1711))
+- User-supplied log attributes take precedence over exception attributes when the limit is reached.
+  ([#1447](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1447))
+- Report the first baggage entry dropped by the 180-entry limit, and conflicting schema URLs when
+  merging resources.
+  ([#1698](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1698))
+  ([#1704](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1704))
+- Combine multiple `tracestate` header fields, and fix baggage percent encoding.
+  ([#1490](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1490))
+  ([#1643](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1643))
+- Move new and updated trace-state entries to the front after protobuf deserialization.
+  ([#1501](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1501))
+- Drop baggage entry metadata on inject when it doesn't match the W3C property grammar, so it
+  can no longer add list members or write CR, LF or non-ASCII characters into the header.
+  ([#1578](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1578))
+- Include `X-B3-Flags` in the multi-header B3 propagator's `fields()`, since inject writes it
+  for debug spans.
+  ([#1577](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1577))
+- The noop SDK returns a real context, and the noop tracer keeps the implicit parent.
+  ([#1538](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1538))
+  ([#1558](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1558))
+- Mark the resource and config file DSL scopes so nested receivers can't call outer members.
+  ([#1541](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1541))
+- In `compat`, preserve explicit empty log bodies, and default `toOtelKotlinApi()` to the platform
+  error handler rather than discarding errors.
+  ([#1446](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1446))
+  ([#1652](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1652))
+- Rename the generated protobuf package so it can't clash with opentelemetry-java.
+  ([#1471](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1471))
+
+## Version 0.10.0 (2026-11-05)
+
+### Migration notes
+
+- "Implicit context" has been renamed to "current context". `ImplicitContextStorage` is now
+  `CurrentContextStorage` and absorbs `ScopedCurrentContextStorage`,
+  `ImplicitContextStorageMode` is now `CurrentContextStorageMode` (with `GLOBAL` renamed to
+  `SINGLE_SLOT`), `ContextFactory.implicit()` is now `current()`, and `asImplicitContext { }`
+  is now `asCurrentContext { }`.
+  ([#1294](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1294))
+  ([#1336](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1336))
+  ([#1428](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1428))
+- `SpanFactory` and the `OpenTelemetry.span` factory have been removed. Use
+  `createInvalidSpanContext()`, `createNonRecordingSpan()`, and `Context.storeSpanContext()`
+instead.
+  ([#1254](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1254))
+  ([#1296](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1296))
+- `ContextFactory.createKey()` has been removed in favour of `createContextKey()` in the `api`
+  module.
+  ([#1292](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1292))
+- `Baggage` no longer restricts which strings can be used as keys and values. Entries that are
+  not valid in the W3C header are instead skipped by the baggage propagator.
+  ([#1427](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1427))
+
+### 📈 Enhancements
+
+- Add Linux targets.
+  ([#1272](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1272))
+  ([#1273](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1273))
+  ([#1274](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1274))
+- Add gauges and observable instruments to the metrics API: `createLongGauge`,
+  `createDoubleGauge`, `createObservableLongCounter`, `createObservableDoubleCounter`,
+  `createObservableLongUpDownCounter`, `createObservableDoubleUpDownCounter`, and
+  `createObservableLongGauge`.
+  ([#1326](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1326))
+  ([#1341](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1341))
+  ([#1350](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1350))
+  ([#1359](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1359))
+  ([#1360](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1360))
+  ([#1365](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1365))
+  ([#1366](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1366))
+  ([#1439](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1439))
+- The W3C trace context and B3 propagators can be created from the `api` module via
+  `createW3CTraceContextPropagator()` and `createB3Propagator()`.
+  ([#1255](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1255))
+  ([#1258](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1258))
+  ([#1259](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1259))
+- Add `OpenTelemetry.configProvider`, which exposes the `.instrumentation` node of YAML config
+  to instrumentation libraries as per the Instrumentation Configuration API.
+  ([#1264](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1264))
+- The OTLP HTTP exporters can be configured with custom certificates and mTLS on JVM and
+  Android via `configureTls()`.
+  ([#1114](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1114))
+  ([#1372](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1372))
+- Add an initial `Entity` interface and `ResourceFactory.createEntity()`.
+  ([#1276](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1276))
+  ([#1377](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1377))
+- `Sampler` has a `shutdown()` function, which is called when the `TracerProvider` shuts down.
+  ([#1435](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1435))
+- Support the `OTEL_SDK_DISABLED` and `OTEL_LOG_LEVEL` environment variables.
+  ([#1318](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1318))
+  ([#1420](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1420))
+- Update semantic conventions to v1.45.0.
+  ([#1422](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1422))
+- Various improvements to configuration and how the DSL, YAML file, and envar configs are
+  processed, including span/log record processor and exporter configuration.
+  ([#1233](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1233))
+  ([#1235](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1235))
+  ([#1236](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1236))
+  ([#1246](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1246))
+  ([#1252](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1252))
+  ([#1257](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1257))
+  ([#1265](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1265))
+  ([#1266](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1266))
+  ([#1268](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1268))
+  ([#1269](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1269))
+  ([#1270](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1270))
+  ([#1275](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1275))
+  ([#1277](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1277))
+  ([#1281](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1281))
+  ([#1290](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1290))
+  ([#1295](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1295))
+  ([#1317](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1317))
+  ([#1346](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1346))
+  ([#1347](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1347))
+  ([#1358](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1358))
+  ([#1361](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1361))
+  ([#1362](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1362))
+  ([#1363](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1363))
+  ([#1364](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1364))
+  ([#1436](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1436))
+  ([#1437](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1437))
+  ([#1443](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1443))
+  ([#1444](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1444))
+  ([#1463](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1463))
+
+### 🛠️ Bug fixes
+
+- Improve SDK resilience by routing failures in user-supplied code and the SDK itself to
+  `SdkErrorHandler` rather than crashing or failing silently.
+  ([#1315](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1315))
+  ([#1316](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1316))
+  ([#1324](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1324))
+  ([#1345](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1345))
+  ([#1354](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1354))
+  ([#1416](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1416))
+  ([#1421](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1421))
+  ([#1431](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1431))
+  ([#1432](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1432))
+  ([#1442](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1442))
+  ([#1451](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1451))
+  ([#1458](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1458))
+  ([#1459](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1459))
+- Avoid hanging on shutdown, close OTLP HTTP clients that the SDK owns, and drop telemetry
+  rather than blocking when the exporter is under pressure.
+  ([#1355](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1355))
+  ([#1374](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1374))
+  ([#1393](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1393))
+- Bound the number of concurrent OTLP export coroutines, and obtain OTLP `headers()` with a
+  timeout.
+  ([#1016](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1016))
+  ([#1406](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1406))
+- Use `OTEL_EXPORTER_OTLP_<SIGNAL>_ENDPOINT` as-is and only append `v1/<signal>` to
+  `OTEL_EXPORTER_OTLP_ENDPOINT`, and percent-decode OTLP header envars.
+  ([#1445](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1445))
+- Read the correct environment variables for the batch log record processor, and clamp its
+  batch size to the maximum queue size.
+  ([#1373](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1373))
+  ([#1392](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1392))
+- Fix resource attribute parsing from environment variables.
+  ([#1376](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1376))
+- Truncate strings without splitting Unicode characters, bound recursion when copying
+  `AnyValue` attributes, and compare byte array scope attributes by content.
+  ([#1330](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1330))
+  ([#1332](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1332))
+  ([#1414](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1414))
+- Treat null and empty instrument metadata equally.
+  ([#1441](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1441))
+- The noop tracer propagates the parent context.
+  ([#1314](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1314))
+- In `compat`, enforce span attribute limits, improve dropped count calculations, pass links
+  to sampler predicates, and preserve multiple propagation header values.
+  ([#1325](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1325))
+  ([#1327](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1327))
+  ([#1331](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1331))
+  ([#1335](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1335))
+  ([#1349](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1349))
+  ([#1411](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1411))
+
+## Version 0.9.0 (2026-10-09)
+
+### Migration notes
+
+- `Baggage` and `SpanContext` are now created from the `api` module with `createBaggage { }`,
+  `createSpanContext(traceId, spanId) { }`, and `createInvalidSpanContext()`. The `baggage`,
+  `spanContext`, `traceFlags`, and `traceState` factories have been removed from
+  `OpenTelemetry`, along with the `BaggageFactory`, `SpanContextFactory`, `TraceFlagsFactory`,
+  and `TraceStateFactory` interfaces.
+  ([#1104](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1104))
+  ([#1154](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1154))
+  ([#1192](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1192))
+  ([#1193](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1193))
+- The built-in samplers (`alwaysOn()`, `parentBased()`, `composite { }`, etc.) are now members
+  of `SamplerConfigDsl` rather than extension functions in `implementation` and `compat`.
+  Remove any imports of the old extension functions.
+  ([#1141](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1141))
+- The default resource is now the same between `implementation` and `compat`: `service.name`
+  defaults to `unknown_service:kotlin`, `telemetry.sdk.language` is `kotlin`,
+  `telemetry.sdk.version` is the opentelemetry-kotlin version, and a new `telemetry.sdk.mode`
+  attribute records which mode the SDK runs in.
+  ([#1179](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1179))
+  ([#1191](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1191))
+- `SdkErrorHandler` now defaults to an implementation that logs errors to the
+  platform log (e.g. Logcat) rather than discarding them.
+  ([#1189](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1189))
+  ([#1195](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1195))
+- Environment variables that set config are now only read on JVM and Node.js targets.
+  ([#1136](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1136))
+
+### 📈 Enhancements
+
+- Add tvOS targets.
+  ([#1097](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1097))
+- Some propagators can be created from the `api` module without an `OpenTelemetry` instance via
+  `createW3CBaggagePropagator()`, `createCompositePropagator()`, and `createNoopPropagator()`.
+  ([#1126](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1126))
+  ([#1127](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1127))
+  ([#1128](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1128))
+- Add opt-in `hostResourceDetector()` and `deviceResourceDetector()` resource detectors,
+  which populate the `os.*` and `device.*` semantic convention attributes.
+  ([#1137](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1137))
+  ([#1201](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1201))
+- The OTLP HTTP exporters accept a `headers` provider, invoked for each request so that
+  credentials can be refreshed.
+  ([#1112](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1112))
+  ([#1113](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1113))
+- OTLP HTTP responses are handled according to OpenTelemetry specification requirement.
+  ([#1149](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1149))
+  ([#1156](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1156))
+- Various improvements to configuration and how the DSL, YAML file, and envar configs are processed.
+  ([#1060](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1060))
+  ([#1061](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1061))
+  ([#1065](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1065))
+  ([#1066](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1066))
+  ([#1069](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1069))
+  ([#1078](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1078))
+  ([#1087](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1087))
+  ([#1090](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1090))
+  ([#1093](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1093))
+  ([#1094](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1094))
+  ([#1099](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1099))
+  ([#1103](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1103))
+  ([#1105](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1105))
+  ([#1110](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1110))
+  ([#1115](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1115))
+  ([#1118](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1118))
+  ([#1119](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1119))
+  ([#1132](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1132))
+  ([#1165](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1165))
+  ([#1167](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1167))
+  ([#1200](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1200))
+  ([#1203](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1203))
+- Improvements to `compat` mode to better support Java -> Kotlin and Kotlin -> Java interop.
+  ([#1124](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1124))
+  ([#1125](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1125))
+  ([#1144](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1144))
+  ([#1150](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1150))
+  ([#1176](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1176))
+  ([#1177](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1177))
+- `toOtelJavaApi()` can share opentelemetry-java's context storage by opting in with
+  `context { useOtelJavaContextStorage() }`, so existing Java instrumentation sees the same
+  context as Kotlin code.
+  ([#1196](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1196))
+- `toOtelKotlinApi()` accepts an `SdkErrorHandler`, and errors from opentelemetry-java
+  exporters are reported to it rather than swallowed.
+  ([#1188](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1188))
+- Android defaults to a monotonic clock anchored to wall time, matching opentelemetry-android.
+  ([#1085](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1085))
+
+### 🛠️ Bug fixes
+
+- Replace the batch processor's non-thread-safe queue with a single worker reading from a
+  bounded channel.
+  ([#1096](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1096))
+- Reject writes from other threads while `SpanProcessor.onEnding` runs, so a span cannot be
+  modified after the processor has observed it.
+  ([#1064](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1064))
+- Avoid holding a lock while running user-supplied lambdas for span events and links.
+  ([#1143](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1143))
+  ([#1182](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1182))
+- Fall back to the default sampler if a custom sampler throws during construction.
+  ([#1088](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1088))
+  ([#1130](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1130))
+- Prevent a deeply nested `parent_based` sampler in YAML config from overflowing the stack.
+  ([#1071](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1071))
+- Move modified `tracestate` keys to the front of the list, as per the W3C specification.
+  ([#1073](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1073))
+- Use the clock's time when a timestamp of zero or less is supplied, and drop invalid span
+  links.
+  ([#1092](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1092))
+  ([#1131](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1131))
+  ([#1135](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1135))
+- Do not serialize all-zero trace and span IDs in OTLP payloads.
+  ([#1129](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1129))
+- Copy byte array attributes when they are set, and do not coerce doubles to longs.
+  ([#1185](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1185))
+  ([#1187](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1187))
+- In `compat`, use the configured `ContextFactory` throughout so context is shared
+  between Java/Kotlin implementations.
+  ([#1151](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1151))
+  ([#1152](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1152))
+  ([#1158](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1158))
+  ([#1164](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1164))
+  ([#1180](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1180))
+  ([#1181](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1181))
+  ([#1163](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1163))
+
 ## Version 0.8.0 (2026-09-17)
 
 ### Migration notes

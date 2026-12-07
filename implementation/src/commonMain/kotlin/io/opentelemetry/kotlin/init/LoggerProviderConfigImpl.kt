@@ -1,36 +1,40 @@
 package io.opentelemetry.kotlin.init
 
 import io.opentelemetry.kotlin.Clock
-import io.opentelemetry.kotlin.behavior.LogLimitsBehavior
-import io.opentelemetry.kotlin.behavior.LogRecordProcessorBehavior
-import io.opentelemetry.kotlin.behavior.LoggerProviderBehavior
-import io.opentelemetry.kotlin.config.dsl.LogLimitsConfigDslImpl
+import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
+import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
+import io.opentelemetry.kotlin.config.dsl.ExportConfigDslImpl
+import io.opentelemetry.kotlin.config.dsl.ResourceConfigDslImpl
+import io.opentelemetry.kotlin.config.dsl.logging.LogRecordLimitsConfigDslImpl
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.reportError
+import io.opentelemetry.kotlin.export.BatchTelemetryDefaults
 import io.opentelemetry.kotlin.init.config.LoggingConfig
 import io.opentelemetry.kotlin.logging.LoggerConfigImpl
 import io.opentelemetry.kotlin.logging.LoggerConfigurator
 import io.opentelemetry.kotlin.logging.export.LogRecordProcessor
+import io.opentelemetry.kotlin.logging.export.batchLogRecordProcessor
 import io.opentelemetry.kotlin.logging.export.simpleLogRecordProcessor
 import io.opentelemetry.kotlin.logging.export.stdoutLogRecordExporter
 import io.opentelemetry.kotlin.resource.Resource
+import kotlin.time.Duration.Companion.milliseconds
 
 internal class LoggerProviderConfigImpl(
     private val clock: Clock,
     private val sdkErrorHandler: SdkErrorHandler,
-    private val resourceConfigImpl: ResourceConfigImpl = ResourceConfigImpl()
-) : LoggerProviderConfigDsl, ResourceConfigDsl by resourceConfigImpl {
+    private val resourceConfig: ResourceConfigDslImpl = ResourceConfigDslImpl()
+) : LoggerProviderConfigDsl, ResourceConfigDsl by resourceConfig {
 
     private var processor: LogRecordProcessor? = null
-    private val logLimits = LogLimitsConfigDslImpl()
+    private val logRecordLimits = LogRecordLimitsConfigDslImpl()
     private val defaultLoggerConfig = LoggerConfigImpl(true)
     private var loggerConfigurator: LoggerConfigurator = LoggerConfigurator {
         defaultLoggerConfig
     }
 
-    override fun export(action: LogExportConfigDsl.() -> LogRecordProcessor) {
+    override fun export(action: ExportConfigDsl.() -> LogRecordProcessor) {
         if (processor != null) {
             sdkErrorHandler.reportError(
                 SdkError.ApiMisuse(
@@ -41,11 +45,11 @@ internal class LoggerProviderConfigImpl(
             )
             return
         }
-        processor = LogExportConfigImpl(clock, sdkErrorHandler).action()
+        processor = ExportConfigDslImpl(clock, sdkErrorHandler).action()
     }
 
-    override fun logLimits(action: LogLimitsConfigDsl.() -> Unit) {
-        logLimits.action()
+    override fun logRecordLimits(action: LogRecordLimitsConfigDsl.() -> Unit) {
+        logRecordLimits.action()
     }
 
     override fun loggerConfigurator(configurator: LoggerConfigurator) {
@@ -54,27 +58,37 @@ internal class LoggerProviderConfigImpl(
 
     fun generateLoggingConfig(
         base: Resource,
-        logLimits: LogLimitsBehavior,
         processorBehavior: LogRecordProcessorBehavior? = null,
     ): LoggingConfig = LoggingConfig(
         processor = processor ?: processorFromBehavior(processorBehavior),
-        logLimits = logLimits,
-        resource = base.merge(resourceConfigImpl.generateResource()),
+        resource = base.merge(resourceConfig.toBehavior().toResource()),
         sdkErrorHandler = sdkErrorHandler,
         loggerConfigurator = loggerConfigurator,
     )
 
     fun toBehavior(): LoggerProviderBehavior =
         LoggerProviderBehavior(
-            logLimits = logLimits.toBehavior()
+            logRecordLimits = logRecordLimits.toBehavior(),
         )
 
     private fun processorFromBehavior(processorBehavior: LogRecordProcessorBehavior?): LogRecordProcessor? {
-        if (processorBehavior?.console == null) {
+        val simple = processorBehavior?.simple
+        val batch = processorBehavior?.batch
+        if (simple?.exporter?.console == null && batch?.exporter?.console == null) {
             return null
         }
-        return LogExportConfigImpl(clock, sdkErrorHandler).run {
-            simpleLogRecordProcessor(stdoutLogRecordExporter())
+        return ExportConfigDslImpl(clock, sdkErrorHandler).run {
+            when {
+                batch != null -> batchLogRecordProcessor(
+                    exporter = stdoutLogRecordExporter(),
+                    scheduleDelay = (batch.scheduleDelay ?: BatchTelemetryDefaults.LOG_SCHEDULE_DELAY_MS).milliseconds,
+                    exportTimeout = (batch.exportTimeout ?: BatchTelemetryDefaults.EXPORT_TIMEOUT_MS).milliseconds,
+                    maxQueueSize = batch.maxQueueSize ?: BatchTelemetryDefaults.MAX_QUEUE_SIZE,
+                    maxExportBatchSize = batch.maxExportBatchSize ?: BatchTelemetryDefaults.MAX_EXPORT_BATCH_SIZE
+                )
+                simple != null -> simpleLogRecordProcessor(stdoutLogRecordExporter())
+                else -> null
+            }
         }
     }
 }

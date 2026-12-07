@@ -3,17 +3,12 @@ package io.opentelemetry.kotlin.tracing.sampling
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.context.Context
+import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
-import io.opentelemetry.kotlin.factory.ContextFactoryImpl
 import io.opentelemetry.kotlin.factory.IdGeneratorImpl
-import io.opentelemetry.kotlin.factory.SpanContextFactoryImpl
-import io.opentelemetry.kotlin.factory.SpanFactoryImpl
-import io.opentelemetry.kotlin.factory.TraceFlagsFactoryImpl
-import io.opentelemetry.kotlin.factory.TraceStateFactoryImpl
 import io.opentelemetry.kotlin.factory.hexToByteArray
 import io.opentelemetry.kotlin.tracing.SpanKind
-import io.opentelemetry.kotlin.tracing.TraceFlags
-import io.opentelemetry.kotlin.tracing.TraceFlagsImpl
+import io.opentelemetry.kotlin.tracing.createSpanContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -22,29 +17,63 @@ import kotlin.test.assertFailsWith
 internal class ProbabilitySamplerTest {
 
     private val idGenerator = IdGeneratorImpl()
-    private val traceFlagsFactory = TraceFlagsFactoryImpl()
-    private val traceStateFactory = TraceStateFactoryImpl()
-    private val spanContextFactory = SpanContextFactoryImpl(traceFlagsFactory, traceStateFactory)
-    private val spanFactory = SpanFactoryImpl(spanContextFactory)
-    private val contextFactory = ContextFactoryImpl(spanFactory)
     private val sdkErrorHandler = NoopSdkErrorHandler
 
-    private fun createParentContext(traceId: String, otTraceStateValue: String, flags: TraceFlags): Context {
-        val traceState = traceStateFactory.default.put("ot", otTraceStateValue)
-        val parentSpanContext = spanContextFactory.create(
-            traceIdBytes = traceId.hexToByteArray(),
-            spanIdBytes = idGenerator.generateSpanIdBytes(),
-            traceFlags = flags,
-            traceState = traceState,
-            isRemote = true,
+    @Test
+    fun testDecisionUsesThresholdQuantizedFromOriginalProbability() {
+        val sampler = ProbabilitySampler(65544.25 / (1L shl 56), sdkErrorHandler)
+        val cases = mapOf(
+            "000000000000000000fffffffffefff0" to SamplingResult.Decision.RECORD_AND_SAMPLE,
+            "000000000000000000fffffffffeffef" to SamplingResult.Decision.DROP,
         )
-        return contextFactory.root().storeSpan(spanFactory.fromSpanContext(parentSpanContext))
+        for ((traceId, expected) in cases) {
+            val result = sampler.shouldSample(
+                context = rootContext(),
+                traceIdBytes = traceId.hexToByteArray(),
+                name = "span",
+                spanKind = SpanKind.INTERNAL,
+                attributes = AttributesModel(),
+                links = emptyList(),
+            )
+            assertEquals(expected, result.decision)
+            assertEquals("th:fffffffffefff", result.traceState.get("ot"))
+        }
+    }
+
+    @Test
+    fun testDecisionUsesEncodedThresholdPrecision() {
+        val sampler = ProbabilitySampler(0.1, sdkErrorHandler)
+        val cases = mapOf(
+            "000000000000000000e6660000000000" to SamplingResult.Decision.RECORD_AND_SAMPLE,
+            "000000000000000000e665ffffffffff" to SamplingResult.Decision.DROP,
+        )
+        for ((traceId, expected) in cases) {
+            val result = sampler.shouldSample(
+                context = rootContext(),
+                traceIdBytes = traceId.hexToByteArray(),
+                name = "span",
+                spanKind = SpanKind.INTERNAL,
+                attributes = AttributesModel(),
+                links = emptyList(),
+            )
+            assertEquals(expected, result.decision)
+            assertEquals("th:e666", result.traceState.get("ot"))
+        }
+    }
+
+    private fun createParentContext(traceId: String, otTraceStateValue: String): Context {
+        val parentSpanContext = createSpanContext(traceId.hexToByteArray(), idGenerator.generateSpanIdBytes()) {
+            isSampled = true
+            isRemote = true
+            traceState { put("ot", otTraceStateValue) }
+        }
+        return rootContext().storeSpanContext(parentSpanContext)
     }
 
     @Test
     fun testRecordsAndSamplesSpan() {
         val result = ProbabilitySampler(0.5, sdkErrorHandler).shouldSample(
-            context = contextFactory.root(),
+            context = rootContext(),
             traceIdBytes = "000000000000000000ffffffffffffff".hexToByteArray(),
             name = "span",
             spanKind = SpanKind.INTERNAL,
@@ -57,7 +86,7 @@ internal class ProbabilitySamplerTest {
     @Test
     fun testDropsSpan() {
         val result = ProbabilitySampler(0.5, sdkErrorHandler).shouldSample(
-            context = contextFactory.root(),
+            context = rootContext(),
             traceIdBytes = "ffffffffffffffffff00000000000000".hexToByteArray(),
             name = "span",
             spanKind = SpanKind.INTERNAL,
@@ -71,7 +100,7 @@ internal class ProbabilitySamplerTest {
     fun testRecordsAndSamplesSpanAtMinimumRatio() {
         val ratio = 1.0 / (1L shl 56).toDouble()
         val result = ProbabilitySampler(ratio, sdkErrorHandler).shouldSample(
-            context = contextFactory.root(),
+            context = rootContext(),
             traceIdBytes = "000000000000000000ffffffffffffff".hexToByteArray(),
             name = "span",
             spanKind = SpanKind.INTERNAL,
@@ -85,7 +114,7 @@ internal class ProbabilitySamplerTest {
     fun testDropsSpanAtMinimumRatio() {
         val ratio = 1.0 / (1L shl 56).toDouble()
         val result = ProbabilitySampler(ratio, sdkErrorHandler).shouldSample(
-            context = contextFactory.root(),
+            context = rootContext(),
             traceIdBytes = "000000000000000000fffffffffffffe".hexToByteArray(),
             name = "span",
             spanKind = SpanKind.INTERNAL,
@@ -114,7 +143,6 @@ internal class ProbabilitySamplerTest {
         val context = createParentContext(
             traceId = traceId,
             otTraceStateValue = "rv:$aboveThreshold",
-            flags = traceFlagsFactory.default
         )
         val result = ProbabilitySampler(ratio, sdkErrorHandler).shouldSample(
             context = context,
@@ -133,7 +161,6 @@ internal class ProbabilitySamplerTest {
         val context = createParentContext(
             traceId = traceId,
             otTraceStateValue = "rv:garbage",
-            flags = traceFlagsFactory.default
         )
         val result = ProbabilitySampler(0.5, sdkErrorHandler).shouldSample(
             context = context,
@@ -152,7 +179,6 @@ internal class ProbabilitySamplerTest {
         val context = createParentContext(
             traceId = traceId,
             otTraceStateValue = "th:123",
-            flags = traceFlagsFactory.default
         )
         val result = ProbabilitySampler(0.5, sdkErrorHandler).shouldSample(
             context = context,
@@ -171,7 +197,6 @@ internal class ProbabilitySamplerTest {
         val context = createParentContext(
             traceId = traceId,
             otTraceStateValue = "rv:a0000000000000;th:c", // rv < th
-            flags = TraceFlagsImpl(isSampled = true, traceFlagsFactory.default.isRandom),
         )
         val result = ProbabilitySampler(0.5, sdkErrorHandler).shouldSample(
             context = context,

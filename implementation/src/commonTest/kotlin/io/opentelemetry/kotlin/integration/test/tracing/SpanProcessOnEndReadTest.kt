@@ -11,6 +11,7 @@ import io.opentelemetry.kotlin.tracing.export.SpanProcessor
 import io.opentelemetry.kotlin.tracing.model.ReadWriteSpan
 import io.opentelemetry.kotlin.tracing.model.ReadableSpan
 import kotlinx.coroutines.test.runTest
+import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -27,10 +28,13 @@ internal class SpanProcessOnEndReadTest {
             IntegrationTestHarness(testScheduler)
     }
 
+    @AfterTest
+    fun tearDown() = harness.shutdown()
+
     @Test
     fun testReadPropertiesInProcessor() = runTest {
         harness.config.spanProcessors.add(OnEndSpanProcessor())
-        harness.tracer.startSpan("span", null, SpanKind.INTERNAL, null) {
+        harness.tracer.startSpan("span", null, SpanKind.INTERNAL, 0) {
             setStringAttribute("key", "value")
             addLink(FakeSpanContext.INVALID) {
                 setStringAttribute("foo", "bar")
@@ -50,7 +54,7 @@ internal class SpanProcessOnEndReadTest {
             // assert properties can be read
             assertEquals("span", name)
             assertEquals(StatusData.Unset, status)
-            assertTrue(hasEnded)
+            assertTrue(isEnded)
             assertEquals(SpanKind.INTERNAL, spanKind)
             assertEquals(0, startTimestamp)
             assertEquals(0L, endTimestamp)

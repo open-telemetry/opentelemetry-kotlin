@@ -15,8 +15,8 @@ import io.opentelemetry.kotlin.tracing.data.SpanEventData
 import io.opentelemetry.kotlin.tracing.data.FakeSpanData
 import io.opentelemetry.kotlin.tracing.data.SpanLinkData
 import io.opentelemetry.kotlin.tracing.StatusData
-import io.opentelemetry.proto.trace.v1.Span
-import io.opentelemetry.proto.trace.v1.Status
+import io.opentelemetry.kotlin.proto.trace.v1.Span
+import io.opentelemetry.kotlin.proto.trace.v1.Status
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -173,6 +173,25 @@ class SpanDataProtobufConversionTest {
         assertTrue(link.spanContext.isRemote)
         assertTrue(link.spanContext.traceFlags.isSampled)
         assertEquals(mapOf("foo" to "bar"), link.spanContext.traceState.asMap())
+    }
+
+    @Test
+    fun testParentSpanIdConversion() {
+        val root = FakeSpanData(parent = FakeSpanContext.INVALID).toProtobuf()
+        assertEquals(0, root.parent_span_id.size)
+
+        val child = FakeSpanData(parent = localContext).toProtobuf()
+        assertEquals(localContext.spanId, child.parent_span_id.toByteArray().toHexString())
+    }
+
+    @Test
+    fun testRootSpanRoundTrip() {
+        val obj = FakeSpanData(parent = FakeSpanContext.INVALID, spanContext = localContext)
+        val roundTrip = obj.toProtobuf().toSpanData(FakeResource(), FakeInstrumentationScopeInfo())
+
+        assertFalse(roundTrip.parent.isValid)
+        assertEquals(FakeSpanContext.INVALID.spanId, roundTrip.parent.spanId)
+        assertTrue(roundTrip.spanContext.isValid)
     }
 
     @Test

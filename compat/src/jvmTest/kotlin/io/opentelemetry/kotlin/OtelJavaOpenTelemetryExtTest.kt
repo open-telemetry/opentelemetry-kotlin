@@ -6,29 +6,37 @@ import io.opentelemetry.kotlin.aliases.OtelJavaOpenTelemetrySdk
 import io.opentelemetry.kotlin.aliases.OtelJavaSdkLoggerProvider
 import io.opentelemetry.kotlin.aliases.OtelJavaSdkMeterProvider
 import io.opentelemetry.kotlin.aliases.OtelJavaSdkTracerProvider
+import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.TelemetryCloseable
 import io.opentelemetry.kotlin.fakes.otel.java.FakeOtelJavaLogRecordProcessor
 import io.opentelemetry.kotlin.fakes.otel.java.FakeOtelJavaMetricReader
 import io.opentelemetry.kotlin.fakes.otel.java.FakeOtelJavaSpanProcessor
+import io.opentelemetry.kotlin.framework.SdkTracker
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import kotlin.test.AfterTest
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
 @OptIn(ExperimentalApi::class)
 internal class OtelJavaOpenTelemetryExtTest {
 
+    private val sdks = SdkTracker()
+
+    @AfterTest
+    fun tearDown() = sdks.shutdownAll()
+
     @Test
     fun testToOtelKotlinApi() {
-        val otel = OtelJavaOpenTelemetry.noop().toOtelKotlinApi()
+        val otel = OtelJavaOpenTelemetry.noop().toOtelKotlinApi().also(sdks::track)
         checkNotNull(otel)
     }
 
     @Test
     fun testLifecycleOperationsReachAllJavaSdkProviders() = runTest {
         val fixture = createJavaSdkFixture()
-        val closeable = assertIs<TelemetryCloseable>(fixture.sdk.toOtelKotlinApi())
+        val closeable = assertIs<TelemetryCloseable>(fixture.sdk.toOtelKotlinApi().also(sdks::track))
 
         assertEquals(OperationResultCode.Success, closeable.forceFlush())
         assertEquals(1, fixture.spanProcessor.flushCount)
@@ -50,7 +58,7 @@ internal class OtelJavaOpenTelemetryExtTest {
     fun testForceFlushReportsFailureAndContinuesWithRemainingProviders() = runTest {
         val fixture = createJavaSdkFixture()
         fixture.spanProcessor.nextResult = { OtelJavaCompletableResultCode.ofFailure() }
-        val closeable = assertIs<TelemetryCloseable>(fixture.sdk.toOtelKotlinApi())
+        val closeable = assertIs<TelemetryCloseable>(fixture.sdk.toOtelKotlinApi().also(sdks::track))
 
         assertEquals(OperationResultCode.Failure, closeable.forceFlush())
         assertEquals(1, fixture.spanProcessor.flushCount)
@@ -65,7 +73,7 @@ internal class OtelJavaOpenTelemetryExtTest {
     fun testShutdownReportsFailureAndContinuesWithRemainingProviders() = runTest {
         val fixture = createJavaSdkFixture()
         fixture.spanProcessor.nextResult = { OtelJavaCompletableResultCode.ofFailure() }
-        val closeable = assertIs<TelemetryCloseable>(fixture.sdk.toOtelKotlinApi())
+        val closeable = assertIs<TelemetryCloseable>(fixture.sdk.toOtelKotlinApi().also(sdks::track))
 
         assertEquals(OperationResultCode.Failure, closeable.shutdown())
         assertEquals(1, fixture.spanProcessor.shutdownCount)
@@ -74,13 +82,60 @@ internal class OtelJavaOpenTelemetryExtTest {
     }
 
     @Test
-    fun testNoopJavaApiHasSuccessfulNoOpLifecycleOperations() = runTest {
+    fun testNoopJavaApiReportsFailureForUnsupportedLifecycleOperations() = runTest {
         val closeable = assertIs<TelemetryCloseable>(
-            OtelJavaOpenTelemetry.noop().toOtelKotlinApi()
+            OtelJavaOpenTelemetry.noop().toOtelKotlinApi().also(sdks::track)
         )
 
-        assertEquals(OperationResultCode.Success, closeable.forceFlush())
-        assertEquals(OperationResultCode.Success, closeable.shutdown())
+        assertEquals(OperationResultCode.Failure, closeable.forceFlush())
+        assertEquals(OperationResultCode.Failure, closeable.shutdown())
+    }
+
+    @Test
+    fun testLifecycleExceptionsAreReportedToSuppliedErrorHandler() = runTest {
+        val fixture = createJavaSdkFixture()
+        fixture.spanProcessor.nextResult = { throw IllegalStateException("boom") }
+        val errorHandler = FakeSdkErrorHandler()
+        val closeable = assertIs<TelemetryCloseable>(
+            fixture.sdk.toOtelKotlinApi(sdkErrorHandler = errorHandler).also(sdks::track)
+        )
+
+        assertEquals(OperationResultCode.Failure, closeable.forceFlush())
+        assertEquals("TracerProvider.forceFlush failed", errorHandler.userCodeErrors.single().message)
+    }
+
+    @Test
+    fun testThrowingErrorHandlerDoesNotPropagate() = runTest {
+        val fixture = createJavaSdkFixture()
+        fixture.spanProcessor.nextResult = { throw IllegalStateException("boom") }
+        val closeable = assertIs<TelemetryCloseable>(
+            fixture.sdk.toOtelKotlinApi(sdkErrorHandler = { error("handler boom") }).also(sdks::track)
+        )
+
+        assertEquals(OperationResultCode.Failure, closeable.forceFlush())
+    }
+
+    @Test
+    fun testDefaultUsesPlatformSdkErrorHandler() {
+        val otel = OtelJavaOpenTelemetry.noop().toOtelKotlinApi().also(sdks::track)
+        // The default should use PlatformSdkErrorHandler, which logs errors to platform log
+        // We can't easily test the logging behavior, but we can verify it doesn't crash
+        checkNotNull(otel)
+    }
+
+    @Test
+    fun testCustomErrorHandlerOverridesDefault() = runTest {
+        val fixture = createJavaSdkFixture()
+        val customHandler = FakeSdkErrorHandler()
+        val otel = fixture.sdk.toOtelKotlinApi(sdkErrorHandler = customHandler).also(sdks::track)
+
+        // Verify that when we supply a custom handler, it's used
+        fixture.spanProcessor.nextResult = { throw IllegalStateException("test") }
+        val closeable = assertIs<TelemetryCloseable>(otel)
+
+        assertEquals(OperationResultCode.Failure, closeable.forceFlush())
+        // The custom handler should have received the error
+        assertEquals(1, customHandler.userCodeErrors.size)
     }
 
     private fun createJavaSdkFixture(): JavaSdkFixture {

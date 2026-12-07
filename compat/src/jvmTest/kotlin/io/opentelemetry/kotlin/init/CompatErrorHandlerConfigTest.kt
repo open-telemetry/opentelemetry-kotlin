@@ -1,6 +1,5 @@
 package io.opentelemetry.kotlin.init
 
-import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
@@ -11,8 +10,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
 internal class CompatErrorHandlerConfigTest {
-
-    private val clock = FakeClock()
 
     @Test
     fun `configured error handler receives reports`() {
@@ -35,7 +32,7 @@ internal class CompatErrorHandlerConfigTest {
     }
 
     @Test
-    fun `reports are discarded when no error handler is configured`() {
+    fun `reports do not throw when no error handler is configured`() {
         val captured = captureExportErrorHandler { }
         captured.onError(sdkError())
     }
@@ -57,7 +54,7 @@ internal class CompatErrorHandlerConfigTest {
         configure: CompatOpenTelemetryConfig.() -> Unit,
     ): SdkErrorHandler {
         var captured: SdkErrorHandler? = null
-        val cfg = CompatOpenTelemetryConfig(clock)
+        val cfg = CompatOpenTelemetryConfig()
         if (configureHandlerFirst) {
             cfg.configure()
         }

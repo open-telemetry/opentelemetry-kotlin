@@ -1,31 +1,24 @@
 package io.opentelemetry.kotlin
 
 import io.opentelemetry.kotlin.clock.FakeClock
+import io.opentelemetry.kotlin.config.FakeConfigProvider
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.OperationResultCode.Failure
 import io.opentelemetry.kotlin.export.OperationResultCode.Success
+import io.opentelemetry.kotlin.export.OperationResultCode.Timeout
 import io.opentelemetry.kotlin.export.TelemetryCloseable
-import io.opentelemetry.kotlin.factory.BaggageFactoryImpl
-import io.opentelemetry.kotlin.factory.FakeBaggageFactory
-import io.opentelemetry.kotlin.factory.FakeContextFactory
-import io.opentelemetry.kotlin.factory.FakeIdGenerator
-import io.opentelemetry.kotlin.factory.FakeResourceFactory
-import io.opentelemetry.kotlin.factory.FakeSpanContextFactory
-import io.opentelemetry.kotlin.factory.FakeSpanFactory
-import io.opentelemetry.kotlin.factory.FakeTraceFlagsFactory
-import io.opentelemetry.kotlin.factory.FakeTraceStateFactory
 import io.opentelemetry.kotlin.logging.FakeLoggerProvider
 import io.opentelemetry.kotlin.logging.LoggerProvider
 import io.opentelemetry.kotlin.metrics.FakeMeterProvider
 import io.opentelemetry.kotlin.tracing.FakeTracerProvider
 import io.opentelemetry.kotlin.tracing.TracerProvider
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
 
-@OptIn(ExperimentalApi::class)
+@OptIn(ExperimentalApi::class, ExperimentalCoroutinesApi::class)
 internal class OpenTelemetryImplTest {
 
     @Test
@@ -118,6 +111,7 @@ internal class OpenTelemetryImplTest {
 
         val result = api.forceFlush()
         assertEquals(Success, result)
+        assertEquals(10L, testScheduler.currentTime)
         assertEquals(1, tracerProvider.flushCount)
         assertEquals(1, loggerProvider.flushCount)
     }
@@ -130,6 +124,7 @@ internal class OpenTelemetryImplTest {
 
         val result = api.shutdown()
         assertEquals(Success, result)
+        assertEquals(10L, testScheduler.currentTime)
         assertEquals(1, tracerProvider.shutdownCount)
         assertEquals(1, loggerProvider.shutdownCount)
     }
@@ -141,7 +136,7 @@ internal class OpenTelemetryImplTest {
         val api = createOpenTelemetry(tracerProvider, loggerProvider)
 
         val result = api.forceFlush()
-        assertEquals(Failure, result)
+        assertEquals(Timeout, result)
     }
 
     @Test
@@ -151,7 +146,7 @@ internal class OpenTelemetryImplTest {
         val api = createOpenTelemetry(tracerProvider, loggerProvider)
 
         val result = api.shutdown()
-        assertEquals(Failure, result)
+        assertEquals(Timeout, result)
     }
 
     @Test
@@ -166,20 +161,6 @@ internal class OpenTelemetryImplTest {
         assertEquals(Success, api.shutdown())
         assertEquals(1, tracerProvider.shutdownCount)
         assertEquals(1, loggerProvider.shutdownCount)
-    }
-
-    @Test
-    fun testBaggageFactory() {
-        val api = createOpenTelemetry()
-        assertIs<BaggageFactoryImpl>(api.baggage)
-
-        val baggage = api.baggage.create {
-            put("user", "alice")
-            put("region", "eu", metadata = "secure")
-        }
-        assertEquals("alice", baggage.getValue("user"))
-        assertEquals("eu", baggage.getValue("region"))
-        assertEquals("secure", baggage.asMap()["region"]?.metadata?.value)
     }
 
     @Test
@@ -201,15 +182,8 @@ internal class OpenTelemetryImplTest {
         tracerProvider = tracerProvider,
         loggerProvider = loggerProvider,
         meterProvider = FakeMeterProvider(),
+        configProvider = FakeConfigProvider(),
         clock = FakeClock(),
-        spanContext = FakeSpanContextFactory(),
-        traceFlags = FakeTraceFlagsFactory(),
-        traceState = FakeTraceStateFactory(),
-        context = FakeContextFactory(),
-        span = FakeSpanFactory(),
-        baggage = FakeBaggageFactory(),
-        idGenerator = FakeIdGenerator(),
-        resource = FakeResourceFactory(),
         propagator = NoopOpenTelemetry.propagator,
     )
 

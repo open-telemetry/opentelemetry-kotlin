@@ -1,18 +1,17 @@
 package io.opentelemetry.kotlin.init
 
 import io.opentelemetry.kotlin.behavior.OpenTelemetryBehavior
-import io.opentelemetry.kotlin.behavior.SamplerBehavior
-import io.opentelemetry.kotlin.behavior.TracerProviderBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
+import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
 import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.config.envar.reader.EnvVarReader
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
-import io.opentelemetry.kotlin.factory.CompatContextFactory
 import io.opentelemetry.kotlin.tracing.Span
+import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import io.opentelemetry.kotlin.tracing.sampling.FakeSampler
 import io.opentelemetry.kotlin.tracing.sampling.SamplingResult
-import io.opentelemetry.kotlin.tracing.sampling.alwaysOn
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -22,7 +21,6 @@ import kotlin.test.assertTrue
 internal class CompatResolvedSamplerConfigTest {
 
     private val clock = FakeClock()
-    private val contextFactory = CompatContextFactory()
 
     private fun startSpan(
         getEnvVar: (String) -> String? = { null },
@@ -30,17 +28,20 @@ internal class CompatResolvedSamplerConfigTest {
         errorHandler: SdkErrorHandler? = null,
         configure: TracerProviderConfigDsl.() -> Unit = {},
     ): Span {
-        val cfg = CompatOpenTelemetryConfig(clock).apply {
+        val cfg = CompatOpenTelemetryConfig().apply {
             if (errorHandler != null) {
                 errorHandler(errorHandler)
             }
-            tracerProvider(configure)
+            tracerProvider {
+                export { FakeSpanProcessor() }
+                configure()
+            }
         }
         val behavior = resolved ?: defaultCompatBehaviorReader(
             envVarReader = EnvVarReader(getEnvVar),
             sdkErrorHandler = cfg.sdkErrorHandler,
-        ).read(cfg.configFilePath, cfg.toBehavior())
-        return CompatSdkConfigFactory(cfg, behavior, clock, contextFactory)
+        ).read(cfg.configFilePath, cfg::toBehavior)
+        return CompatSdkConfigFactory(cfg, behavior, clock)
             .buildTracerProvider()
             .getTracer("test")
             .startSpan("span")

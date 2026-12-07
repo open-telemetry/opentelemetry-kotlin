@@ -1,8 +1,10 @@
 package io.opentelemetry.kotlin
 
+import io.opentelemetry.kotlin.framework.SdkTracker
 import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
 import io.opentelemetry.kotlin.metrics.MeterImpl
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -10,6 +12,12 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalApi::class)
 internal class CreateOpenTelemetryAttributeLimitsTest {
+
+    private val sdks = SdkTracker()
+
+    @AfterTest
+    fun tearDown() = sdks.shutdownAll()
+
     @Test
     fun `global attribute limits apply to tracer scope attributes`() {
         val spanProcessor = FakeSpanProcessor()
@@ -22,7 +30,7 @@ internal class CreateOpenTelemetryAttributeLimitsTest {
             tracerProvider {
                 export { spanProcessor }
             }
-        }
+        }.also(sdks::track)
 
         api.tracerProvider.getTracer("test") {
             setStringAttribute("first", "abcdef")
@@ -31,6 +39,7 @@ internal class CreateOpenTelemetryAttributeLimitsTest {
 
         val spanTrace = spanProcessor.endCalls.single()
         assertEquals(mapOf("first" to "abc"), spanTrace.instrumentationScopeInfo.attributes)
+        assertEquals(1, spanTrace.instrumentationScopeInfo.droppedAttributesCount)
     }
 
     @Test
@@ -45,7 +54,7 @@ internal class CreateOpenTelemetryAttributeLimitsTest {
             loggerProvider {
                 export { logProcessor }
             }
-        }
+        }.also(sdks::track)
 
         api.loggerProvider.getLogger("test") {
             setStringAttribute("first", "abcdef")
@@ -54,6 +63,7 @@ internal class CreateOpenTelemetryAttributeLimitsTest {
 
         val logRecord = logProcessor.logs.single()
         assertEquals(mapOf("first" to "abc"), logRecord.instrumentationScopeInfo.attributes)
+        assertEquals(1, logRecord.instrumentationScopeInfo.droppedAttributesCount)
     }
 
     @Test
@@ -63,7 +73,7 @@ internal class CreateOpenTelemetryAttributeLimitsTest {
                 attributeCountLimit = 1
                 attributeValueLengthLimit = 3
             }
-        }
+        }.also(sdks::track)
 
         val meter = api.meterProvider.getMeter("test") {
             setStringAttribute("first", "abcdef")
@@ -75,6 +85,7 @@ internal class CreateOpenTelemetryAttributeLimitsTest {
             mapOf("first" to "abc"),
             meterImpl.instrumentationScopeInfo.attributes,
         )
+        assertEquals(1, meterImpl.instrumentationScopeInfo.droppedAttributesCount)
     }
 
     @Test
@@ -93,7 +104,7 @@ internal class CreateOpenTelemetryAttributeLimitsTest {
                 }
                 export { spanProcessor }
             }
-        }
+        }.also(sdks::track)
 
         api.tracerProvider.getTracer("test") {
             setStringAttribute("first", "abcdef")
@@ -105,7 +116,7 @@ internal class CreateOpenTelemetryAttributeLimitsTest {
     }
 
     @Test
-    fun `log limits do not override logger scope attribute limits`() {
+    fun `log record limits do not override logger scope attribute limits`() {
         val logProcessor = FakeLogRecordProcessor()
 
         val api = createOpenTelemetry {
@@ -114,13 +125,13 @@ internal class CreateOpenTelemetryAttributeLimitsTest {
                 attributeValueLengthLimit = 3
             }
             loggerProvider {
-                logLimits {
+                logRecordLimits {
                     attributeCountLimit = 2
                     attributeValueLengthLimit = 6
                 }
                 export { logProcessor }
             }
-        }
+        }.also(sdks::track)
 
         api.loggerProvider.getLogger("test") {
             setStringAttribute("first", "abcdef")
@@ -137,7 +148,7 @@ internal class CreateOpenTelemetryAttributeLimitsTest {
             attributeLimits {
                 attributeCountLimit = 0
             }
-        }
+        }.also(sdks::track)
 
         val meter = api.meterProvider.getMeter("test") {
             setStringAttribute("first", "abcdef")
@@ -145,6 +156,31 @@ internal class CreateOpenTelemetryAttributeLimitsTest {
 
         val meterImpl = assertIs<MeterImpl>(meter)
         assertTrue(meterImpl.instrumentationScopeInfo.attributes.isEmpty())
+        assertEquals(1, meterImpl.instrumentationScopeInfo.droppedAttributesCount)
+    }
+
+    @Test
+    fun `scope dropped attributes count is zero when the limit is not reached`() {
+        val spanProcessor = FakeSpanProcessor()
+
+        val api = createOpenTelemetry {
+            attributeLimits {
+                attributeCountLimit = 2
+            }
+            tracerProvider {
+                export { spanProcessor }
+            }
+        }.also(sdks::track)
+
+        api.tracerProvider.getTracer("test") {
+            setStringAttribute("first", "abc")
+            setStringAttribute("first", "xyz")
+            setStringAttribute("second", "xyz")
+        }.startSpan("span").end()
+
+        val scope = spanProcessor.endCalls.single().instrumentationScopeInfo
+        assertEquals(mapOf("first" to "xyz", "second" to "xyz"), scope.attributes)
+        assertEquals(0, scope.droppedAttributesCount)
     }
 
     @Test
@@ -163,7 +199,7 @@ internal class CreateOpenTelemetryAttributeLimitsTest {
             tracerProvider {
                 export { spanProcessor }
             }
-        }
+        }.also(sdks::track)
 
         api.tracerProvider.getTracer("test").startSpan("span").end()
 

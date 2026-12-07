@@ -4,6 +4,7 @@
     "config:best-practices",
     "helpers:pinGitHubActionDigestsToSemver"
   ],
+  "minimumReleaseAge": "7 days",
   "packageRules": [
     {
       "groupName": "all patch versions",
@@ -15,12 +16,39 @@
       "schedule": ["before 8am on Monday"]
     },
     {
+      "description": "Raise all GitHub Actions updates as one weekly PR. Must come after the patch group so this groupName wins.",
+      "matchManagers": ["github-actions"],
+      "groupName": "github actions",
+      "schedule": ["before 8am on Monday"]
+    },
+    {
       "description": "Never bump the minimum-supported version pins in the version catalog. sharedVariableName is the version.ref of the catalog entry, with '-'/'_' normalized to '.'",
       "matchManagers": ["gradle"],
       "matchJsonata": [
         "sharedVariableName in ['android.minSdk', 'android.minCompileSdk', 'android.minAgpVersion', 'minSupportedKotlinLang', 'minSupportedKotlinPlugin', 'minSupportedKotlinKlib', 'minSupportedGradle']"
       ],
       "enabled": false
+    },
+    {
+      "description": "Newer minors of these libraries break the minimum supported Kotlin version, so only take patch updates. Remove when bumping minSupportedKotlin* in the version catalog.",
+      "matchManagers": ["gradle"],
+      "matchPackageNames": [
+        "io.ktor:**",
+        "org.jetbrains.kotlinx:kotlinx-coroutines-**",
+        "org.jetbrains.kotlinx:kotlinx-serialization-**"
+      ],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false
+    },
+    {
+      "description": "opentelemetry-bom-alpha versions always end in -alpha, which Renovate treats as unstable and won't bump across minors by default. Allow it, and group it with opentelemetry-bom so the sdk and incubator versions never drift apart. Must come after the patch group so this groupName wins.",
+      "matchManagers": ["gradle"],
+      "matchPackageNames": [
+        "io.opentelemetry:opentelemetry-bom",
+        "io.opentelemetry:opentelemetry-bom-alpha"
+      ],
+      "groupName": "opentelemetry-java",
+      "ignoreUnstable": false
     }
   ],
   "labels": [

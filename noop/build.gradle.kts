@@ -4,18 +4,20 @@ plugins {
     id("io.opentelemetry.kotlin.build-logic")
     id("signing")
     id("com.vanniktech.maven.publish")
-    id("org.jetbrains.kotlinx.kover")
 }
 
 kotlin {
     sourceSets {
         commonMain {
             dependencies {
-                api(project(":sdk-api"))
+                api(project(":api"))
+                implementation(project(":sdk-api"))
             }
         }
         commonTest {
             dependencies {
+                implementation(project(":sdk-common"))
+                implementation(project(":test-fakes"))
                 implementation(libs.kotlinx.coroutines.test)
             }
         }

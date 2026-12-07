@@ -8,22 +8,40 @@ import io.opentelemetry.api.baggage.BaggageBuilder
 import io.opentelemetry.api.baggage.BaggageEntry
 import io.opentelemetry.api.baggage.BaggageEntryMetadata
 import io.opentelemetry.api.common.AttributeKey
+import io.opentelemetry.api.common.AttributeType
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.api.common.AttributesBuilder
+import io.opentelemetry.api.common.KeyValue
+import io.opentelemetry.api.common.Value
+import io.opentelemetry.api.common.ValueType
 import io.opentelemetry.api.internal.ImmutableSpanContext
 import io.opentelemetry.api.logs.LogRecordBuilder
 import io.opentelemetry.api.logs.Logger
 import io.opentelemetry.api.logs.LoggerBuilder
 import io.opentelemetry.api.logs.LoggerProvider
 import io.opentelemetry.api.logs.Severity
+import io.opentelemetry.api.metrics.BatchCallback
+import io.opentelemetry.api.metrics.DoubleCounter
+import io.opentelemetry.api.metrics.DoubleCounterBuilder
+import io.opentelemetry.api.metrics.DoubleGauge
+import io.opentelemetry.api.metrics.DoubleGaugeBuilder
 import io.opentelemetry.api.metrics.DoubleUpDownCounter
 import io.opentelemetry.api.metrics.DoubleUpDownCounterBuilder
+import io.opentelemetry.api.metrics.LongCounter
+import io.opentelemetry.api.metrics.LongCounterBuilder
+import io.opentelemetry.api.metrics.LongGauge
+import io.opentelemetry.api.metrics.LongGaugeBuilder
 import io.opentelemetry.api.metrics.LongUpDownCounter
 import io.opentelemetry.api.metrics.LongUpDownCounterBuilder
 import io.opentelemetry.api.metrics.Meter
 import io.opentelemetry.api.metrics.MeterBuilder
 import io.opentelemetry.api.metrics.MeterProvider
+import io.opentelemetry.api.metrics.ObservableDoubleCounter
+import io.opentelemetry.api.metrics.ObservableDoubleGauge
 import io.opentelemetry.api.metrics.ObservableDoubleMeasurement
+import io.opentelemetry.api.metrics.ObservableDoubleUpDownCounter
+import io.opentelemetry.api.metrics.ObservableLongCounter
+import io.opentelemetry.api.metrics.ObservableLongGauge
 import io.opentelemetry.api.metrics.ObservableLongMeasurement
 import io.opentelemetry.api.metrics.ObservableLongUpDownCounter
 import io.opentelemetry.api.metrics.ObservableMeasurement
@@ -42,6 +60,7 @@ import io.opentelemetry.api.trace.TracerBuilder
 import io.opentelemetry.api.trace.TracerProvider
 import io.opentelemetry.context.Context
 import io.opentelemetry.context.ContextKey
+import io.opentelemetry.context.ContextStorage
 import io.opentelemetry.context.ImplicitContextKeyed
 import io.opentelemetry.context.Scope
 import io.opentelemetry.context.propagation.ContextPropagators
@@ -97,6 +116,7 @@ typealias OtelJavaBaggageEntry = BaggageEntry
 typealias OtelJavaBaggageEntryMetadata = BaggageEntryMetadata
 typealias OtelJavaAttributes = Attributes
 typealias OtelJavaAttributeKey<T> = AttributeKey<T>
+typealias OtelJavaAttributeType = AttributeType
 typealias OtelJavaSpan = Span
 typealias OtelJavaSpanContext = SpanContext
 typealias OtelJavaTraceFlags = TraceFlags
@@ -104,6 +124,7 @@ typealias OtelJavaTraceState = TraceState
 typealias OtelJavaSpanKind = SpanKind
 typealias OtelJavaStatusCode = StatusCode
 typealias OtelJavaContext = Context
+typealias OtelJavaContextStorage = ContextStorage
 typealias OtelJavaContextKey<T> = ContextKey<T>
 typealias OtelJavaTracer = Tracer
 typealias OtelJavaTracerProvider = TracerProvider
@@ -139,10 +160,24 @@ typealias OtelJavaScopeConfigurator<T> = ScopeConfigurator<T>
 typealias OtelJavaMeterProvider = MeterProvider
 typealias OtelJavaMeterBuilder = MeterBuilder
 typealias OtelJavaMeter = Meter
+typealias OtelJavaBatchCallback = BatchCallback
+typealias OtelJavaDoubleCounter = DoubleCounter
+typealias OtelJavaLongCounter = LongCounter
+typealias OtelJavaDoubleCounterBuilder = DoubleCounterBuilder
+typealias OtelJavaDoubleGauge = DoubleGauge
+typealias OtelJavaDoubleGaugeBuilder = DoubleGaugeBuilder
+typealias OtelJavaLongCounterBuilder = LongCounterBuilder
+typealias OtelJavaLongGauge = LongGauge
+typealias OtelJavaLongGaugeBuilder = LongGaugeBuilder
 typealias OtelJavaDoubleUpDownCounter = DoubleUpDownCounter
 typealias OtelJavaLongUpDownCounter = LongUpDownCounter
 typealias OtelJavaDoubleUpDownCounterBuilder = DoubleUpDownCounterBuilder
 typealias OtelJavaLongUpDownCounterBuilder = LongUpDownCounterBuilder
+typealias OtelJavaObservableDoubleCounter = ObservableDoubleCounter
+typealias OtelJavaObservableDoubleGauge = ObservableDoubleGauge
+typealias OtelJavaObservableLongCounter = ObservableLongCounter
+typealias OtelJavaObservableLongGauge = ObservableLongGauge
+typealias OtelJavaObservableDoubleUpDownCounter = ObservableDoubleUpDownCounter
 typealias OtelJavaObservableLongUpDownCounter = ObservableLongUpDownCounter
 typealias OtelJavaObservableMeasurement = ObservableMeasurement
 typealias OtelJavaObservableLongMeasurement = ObservableLongMeasurement
@@ -154,6 +189,9 @@ typealias OtelJavaSdkTracerProviderBuilder = SdkTracerProviderBuilder
 typealias OtelJavaSdkTracerProviderUtil = SdkTracerProviderUtil
 typealias OtelJavaTracerConfig = TracerConfig
 typealias OtelJavaBody = Body
+typealias OtelJavaValue<T> = Value<T>
+typealias OtelJavaValueType = ValueType
+typealias OtelJavaKeyValue = KeyValue
 typealias OtelJavaInstrumentationLibraryInfo = InstrumentationLibraryInfo
 typealias OtelJavaAttributesBuilder = AttributesBuilder
 typealias OtelJavaSpanBuilder = SpanBuilder

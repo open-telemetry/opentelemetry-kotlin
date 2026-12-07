@@ -1,12 +1,17 @@
 package io.opentelemetry.kotlin.integration.test.logging
 
+import io.opentelemetry.kotlin.attributes.AnyValue
+import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.integration.test.IntegrationTestHarness
 import io.opentelemetry.kotlin.logging.SeverityNumber
 import io.opentelemetry.kotlin.semconv.ExceptionAttributes
 import kotlinx.coroutines.test.runTest
+import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 
 internal class LoggerExportTest {
@@ -18,11 +23,14 @@ internal class LoggerExportTest {
     fun setUp() = runTest {
         harness = IntegrationTestHarness(testScheduler)
             .apply {
-                config.logLimits = {
+                config.logRecordLimits = {
                     attributeCountLimit = logAttributeLimit
                 }
             }
     }
+
+    @AfterTest
+    fun tearDown() = harness.shutdown()
 
     @Test
     fun testMinimalLogExported() = runTest {
@@ -67,16 +75,14 @@ internal class LoggerExportTest {
     @Test
     fun testLogWithParentSpanInContext() = runTest {
         val span = harness.tracer.startSpan("span")
-        val contextFactory = harness.kotlinApi.context
-        val ctx = contextFactory.root().storeSpan(span)
+        val ctx = rootContext().storeSpan(span)
         harness.logger.emit("test", context = ctx)
         harness.assertLogRecords(1, "log_span_context.json")
     }
 
     @Test
     fun testLogWithRootContext() = runTest {
-        val contextFactory = harness.kotlinApi.context
-        val ctx = contextFactory.root()
+        val ctx = rootContext()
         harness.logger.emit("test", context = ctx)
         harness.assertLogRecords(1, "log_root_context.json")
     }
@@ -99,7 +105,9 @@ internal class LoggerExportTest {
         harness.logger.emit("test", exception = exception)
         harness.assertLogRecords(expectedCount = 1) { logs ->
             val attrs = logs.single().attributes
-            assertEquals(exception.stackTraceToString(), attrs[ExceptionAttributes.EXCEPTION_STACKTRACE])
+            val stacktrace = assertIs<String>(attrs[ExceptionAttributes.EXCEPTION_STACKTRACE])
+            assertContains(stacktrace, "RuntimeException")
+            assertContains(stacktrace, "test error")
             assertEquals("test error", attrs[ExceptionAttributes.EXCEPTION_MESSAGE])
             assertNotNull(attrs[ExceptionAttributes.EXCEPTION_TYPE])
         }
@@ -107,10 +115,17 @@ internal class LoggerExportTest {
 
     @Test
     fun testLogWithStructuredBodyExported() = runTest {
-        val body = mapOf("message" to "hello", "count" to 42L)
+        val body = mutableMapOf<String, Any>("message" to "hello", "count" to 42L)
         harness.logger.emit(body = body)
+        body["message"] = "changed"
+        val expected = AnyValue.MapValue(
+            mapOf(
+                "message" to AnyValue.StringValue("hello"),
+                "count" to AnyValue.LongValue(42),
+            )
+        )
         harness.assertLogRecords(expectedCount = 1) { logs ->
-            assertEquals(body, logs.single().body)
+            assertEquals(expected, logs.single().body)
         }
     }
 

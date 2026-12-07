@@ -1,54 +1,34 @@
 package io.opentelemetry.kotlin.tracing.sampling
 
 import io.opentelemetry.kotlin.attributes.AttributesModel
-import io.opentelemetry.kotlin.behavior.SamplerBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
 import io.opentelemetry.kotlin.context.Context
-import io.opentelemetry.kotlin.factory.ContextFactoryImpl
-import io.opentelemetry.kotlin.factory.SpanContextFactoryImpl
-import io.opentelemetry.kotlin.factory.SpanFactoryImpl
-import io.opentelemetry.kotlin.factory.TraceFlagsFactoryImpl
-import io.opentelemetry.kotlin.factory.TraceStateFactoryImpl
+import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.factory.hexToByteArray
-import io.opentelemetry.kotlin.init.SamplerConfigDsl
-import io.opentelemetry.kotlin.tracing.NonRecordingSpan
+import io.opentelemetry.kotlin.init.SamplerConfigImpl
 import io.opentelemetry.kotlin.tracing.SpanKind
-import io.opentelemetry.kotlin.tracing.TraceFlagsImpl
+import io.opentelemetry.kotlin.tracing.createNonRecordingSpan
+import io.opentelemetry.kotlin.tracing.createSpanContext
 import io.opentelemetry.kotlin.tracing.sampling.SamplingResult.Decision
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 internal class SamplerBehaviorMappingTest {
 
-    private val traceFlagsFactory = TraceFlagsFactoryImpl()
-    private val traceStateFactory = TraceStateFactoryImpl()
-    private val spanContextFactory = SpanContextFactoryImpl(traceFlagsFactory, traceStateFactory)
-    private val spanFactory = SpanFactoryImpl(spanContextFactory)
-    private val contextFactory = ContextFactoryImpl(spanFactory)
-
-    private val samplerDsl = object : SamplerConfigDsl {
-        override val spanFactory = this@SamplerBehaviorMappingTest.spanFactory
-    }
+    private val samplerDsl = SamplerConfigImpl()
 
     private fun contextWithParent(sampled: Boolean, isRemote: Boolean): Context {
-        val traceFlags = if (sampled) {
-            traceFlagsFactory.default
-        } else {
-            TraceFlagsImpl(isSampled = false, isRandom = false)
+        val parentSpanContext = createSpanContext("12345678901234567890123456789012", "1234567890123456") {
+            isSampled = sampled
+            this.isRemote = isRemote
         }
-        val parentSpanContext = spanContextFactory.create(
-            traceId = "12345678901234567890123456789012",
-            spanId = "1234567890123456",
-            traceFlags = traceFlags,
-            traceState = traceStateFactory.default,
-            isRemote = isRemote,
-        )
-        val parentSpan = NonRecordingSpan(spanContextFactory.invalid, parentSpanContext)
-        return contextFactory.root().storeSpan(parentSpan)
+        val parentSpan = createNonRecordingSpan(parentSpanContext)
+        return rootContext().storeSpan(parentSpan)
     }
 
     private fun sample(
         sampler: Sampler,
-        context: Context = contextFactory.root(),
+        context: Context = rootContext(),
     ): SamplingResult = sampler.shouldSample(
         context = context,
         traceIdBytes = ZERO_TRACE_ID,
@@ -72,6 +52,14 @@ internal class SamplerBehaviorMappingTest {
         val sampler = samplerDsl.toSampler(SamplerBehavior.AlwaysOff)
         assertEquals("AlwaysOffSampler", sampler.description)
         assertEquals(Decision.DROP, sample(sampler).decision)
+    }
+
+    /** Maps [SamplerBehavior.Probability] to a sampler that keeps every span at ratio 1.0. */
+    @Test
+    fun probabilityMapsToProbabilitySampler() {
+        val sampler = samplerDsl.toSampler(SamplerBehavior.Probability(1.0))
+        assertEquals(Decision.RECORD_AND_SAMPLE, sample(sampler).decision)
+        assertEquals(Decision.DROP, sample(samplerDsl.toSampler(SamplerBehavior.Probability(0.0))).decision)
     }
 
     /**

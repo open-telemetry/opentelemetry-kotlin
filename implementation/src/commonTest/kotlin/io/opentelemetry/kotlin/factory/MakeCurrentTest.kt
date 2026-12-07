@@ -1,26 +1,36 @@
 package io.opentelemetry.kotlin.factory
 
+import io.opentelemetry.kotlin.context.createSingleSlotCurrentContextStorage
+import io.opentelemetry.kotlin.context.currentContext
+import io.opentelemetry.kotlin.context.installContextStorage
+import io.opentelemetry.kotlin.context.rootContext
+import io.opentelemetry.kotlin.context.uninstallContextStorage
 import io.opentelemetry.kotlin.tracing.FakeSpan
+import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertSame
 
 internal class MakeCurrentTest {
 
-    private lateinit var contextFactory: ContextFactoryImpl
+    private val storage = createSingleSlotCurrentContextStorage()
 
     @BeforeTest
     fun setUp() {
-        val spanFactory = SpanFactoryImpl(SpanContextFactoryImpl())
-        contextFactory = ContextFactoryImpl(spanFactory)
+        installContextStorage(storage)
+    }
+
+    @AfterTest
+    fun tearDown() {
+        uninstallContextStorage(storage)
     }
 
     @Test
     fun testMakeCurrent() {
         val span = FakeSpan()
-        val scope = contextFactory.implicit().storeSpan(span).attach()
+        val scope = currentContext().storeSpan(span).attach()
         try {
-            assertSame(span, contextFactory.implicit().extractSpan())
+            assertSame(span, currentContext().span)
         } finally {
             scope.detach()
         }
@@ -28,11 +38,11 @@ internal class MakeCurrentTest {
 
     @Test
     fun testMakeCurrentDetach() {
-        val root = contextFactory.root()
+        val root = rootContext()
         val span = FakeSpan()
-        val scope = contextFactory.implicit().storeSpan(span).attach()
+        val scope = currentContext().storeSpan(span).attach()
         scope.detach()
-        assertSame(root, contextFactory.implicit())
+        assertSame(root, currentContext())
     }
 
     @Test
@@ -40,16 +50,16 @@ internal class MakeCurrentTest {
         val span1 = FakeSpan("a")
         val span2 = FakeSpan("b")
 
-        val scope1 = contextFactory.implicit().storeSpan(span1).attach()
-        assertSame(span1, contextFactory.implicit().extractSpan())
+        val scope1 = currentContext().storeSpan(span1).attach()
+        assertSame(span1, currentContext().span)
 
-        val scope2 = contextFactory.implicit().storeSpan(span2).attach()
-        assertSame(span2, contextFactory.implicit().extractSpan())
+        val scope2 = currentContext().storeSpan(span2).attach()
+        assertSame(span2, currentContext().span)
 
         scope2.detach()
-        assertSame(span1, contextFactory.implicit().extractSpan())
+        assertSame(span1, currentContext().span)
 
         scope1.detach()
-        assertSame(contextFactory.root(), contextFactory.implicit())
+        assertSame(rootContext(), currentContext())
     }
 }

@@ -1,5 +1,6 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
+import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
 
 plugins {
     kotlin("multiplatform")
@@ -11,7 +12,7 @@ plugins {
 kotlin {
     jvmToolchain(11)
 
-    androidLibrary {
+    android {
         namespace = "io.opentelemetry.kotlin.example.app"
         compileSdk = 37
         minSdk = 21
@@ -19,18 +20,16 @@ kotlin {
 
     jvm()
 
-    js(IR) {
+    js {
         nodejs()
         binaries.executable()
     }
 
-    listOf(
-        iosArm64(),
-        iosSimulatorArm64()
-    ).forEach { target ->
-        target.binaries.framework {
-            baseName = "SharedExampleApp"
-        }
+    iosArm64()
+
+    // avoid building the slow release variants
+    iosSimulatorArm64().binaries.framework(listOf(NativeBuildType.DEBUG)) {
+        baseName = "SharedExampleApp"
     }
 
     applyDefaultHierarchyTemplate()
@@ -38,7 +37,6 @@ kotlin {
     sourceSets {
         commonMain {
             dependencies {
-                implementation(project(":core"))
                 implementation(project(":implementation"))
                 implementation(project(":semconv"))
                 implementation(libs.kotlinx.coroutines)
@@ -49,10 +47,10 @@ kotlin {
         val composeMain = create("composeMain") {
             dependsOn(commonMain.get())
             dependencies {
-                implementation(compose.runtime)
-                implementation(compose.foundation)
-                implementation(compose.material3)
-                implementation(compose.ui)
+                implementation(libs.compose.runtime)
+                implementation(libs.compose.foundation)
+                implementation(libs.compose.material3)
+                implementation(libs.compose.ui)
             }
         }
 

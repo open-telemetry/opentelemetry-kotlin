@@ -4,64 +4,55 @@ import io.opentelemetry.kotlin.assertHasSdkDefaultAttributes
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_LIMIT
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
-import io.opentelemetry.kotlin.behavior.SpanLimitsBehavior
-import io.opentelemetry.kotlin.behavior.SpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanExporterBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
 import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.context.Context
+import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
-import io.opentelemetry.kotlin.factory.ContextFactoryImpl
-import io.opentelemetry.kotlin.factory.FakeSpanFactory
-import io.opentelemetry.kotlin.factory.SpanContextFactoryImpl
-import io.opentelemetry.kotlin.factory.SpanFactoryImpl
-import io.opentelemetry.kotlin.factory.TraceFlagsFactoryImpl
-import io.opentelemetry.kotlin.factory.TraceStateFactoryImpl
+import io.opentelemetry.kotlin.factory.ResourceFactoryImpl
 import io.opentelemetry.kotlin.factory.hexToByteArray
+import io.opentelemetry.kotlin.resource.SdkMode
+import io.opentelemetry.kotlin.resource.sdkDefaultResource
 import io.opentelemetry.kotlin.sdkDefaultAttributes
 import io.opentelemetry.kotlin.sdkDefaultSchemaUrl
 import io.opentelemetry.kotlin.semconv.ServiceAttributes
 import io.opentelemetry.kotlin.semconv.TelemetryAttributes
-import io.opentelemetry.kotlin.tracing.NonRecordingSpan
 import io.opentelemetry.kotlin.tracing.SpanKind
-import io.opentelemetry.kotlin.tracing.TraceFlagsImpl
+import io.opentelemetry.kotlin.tracing.createNonRecordingSpan
+import io.opentelemetry.kotlin.tracing.createSpanContext
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
-import io.opentelemetry.kotlin.tracing.export.SpanProcessor
 import io.opentelemetry.kotlin.tracing.export.compositeSpanProcessor
 import io.opentelemetry.kotlin.tracing.sampling.FakeSampler
 import io.opentelemetry.kotlin.tracing.sampling.ParentBasedSampler
 import io.opentelemetry.kotlin.tracing.sampling.Sampler
 import io.opentelemetry.kotlin.tracing.sampling.SamplingResult.Decision
-import io.opentelemetry.kotlin.tracing.sampling.alwaysOn
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
-import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 
 internal class TracerProviderConfigImplTest {
 
     private val clock = FakeClock()
-    private val base = sdkDefaultResource()
-    private val noSpanLimits = SpanLimitsBehavior()
-
-    private val traceFlagsFactory = TraceFlagsFactoryImpl()
-    private val traceStateFactory = TraceStateFactoryImpl()
-    private val spanContextFactory = SpanContextFactoryImpl(traceFlagsFactory, traceStateFactory)
-    private val contextFactory = ContextFactoryImpl(SpanFactoryImpl(spanContextFactory))
+    private val base = ResourceFactoryImpl(NoopSdkErrorHandler).sdkDefaultResource(SdkMode.REGULAR)
 
     @Test
     fun testDefaultSamplerParentBased() {
-        val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).generateTracingConfig(base, noSpanLimits)
-        val sampler = assertIs<ParentBasedSampler>(cfg.samplerFactory(FakeSpanFactory()))
+        val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).generateTracingConfig(base)
+        val sampler = assertIs<ParentBasedSampler>(cfg.samplerFactory())
         assertContains(sampler.description, "root:AlwaysOnSampler")
     }
 
     @Test
     fun testDefaultSamplerRootSamples() {
-        assertEquals(Decision.RECORD_AND_SAMPLE, defaultSampler().decisionFor(contextFactory.root()))
+        assertEquals(Decision.RECORD_AND_SAMPLE, defaultSampler().decisionFor(rootContext()))
     }
 
     @Test
@@ -92,8 +83,8 @@ internal class TracerProviderConfigImplTest {
     fun testBuiltInSamplerConfig() {
         val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).apply {
             sampler { alwaysOn() }
-        }.generateTracingConfig(base, noSpanLimits)
-        assertNotNull(cfg.samplerFactory(FakeSpanFactory()))
+        }.generateTracingConfig(base)
+        assertNotNull(cfg.samplerFactory())
     }
 
     @Test
@@ -103,35 +94,86 @@ internal class TracerProviderConfigImplTest {
             sampler {
                 sampler
             }
-        }.generateTracingConfig(base, noSpanLimits)
-        assertSame(sampler, cfg.samplerFactory(FakeSpanFactory()))
+        }.generateTracingConfig(base)
+        assertSame(sampler, cfg.samplerFactory())
     }
 
     @Test
     fun testDefaultTracingConfig() {
-        val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).generateTracingConfig(base, noSpanLimits)
+        val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).generateTracingConfig(base)
         assertNull(cfg.processor)
         assertEquals(sdkDefaultAttributes, cfg.resource.attributes)
         assertEquals(sdkDefaultSchemaUrl, cfg.resource.schemaUrl)
-
-        with(cfg.spanLimits) {
-            assertEquals(128, linkCountLimit)
-            assertEquals(128, eventCountLimit)
-            assertEquals(128, attributeCountLimit)
-            assertEquals(128, attributeCountPerLinkLimit)
-            assertEquals(128, attributeCountPerEventLimit)
-            assertEquals(Int.MAX_VALUE, attributeValueLengthLimit)
-        }
     }
 
     @Test
     fun testConsoleBehaviorInstallsProcessor() {
+        assertEquals(
+            "SimpleSpanProcessor",
+            processorClassName(
+                SpanProcessorBehavior(
+                    simple = SimpleSpanProcessorBehavior(
+                        exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()),
+                    ),
+                )
+            ),
+        )
+    }
+
+    @Test
+    fun testSimpleBehaviorInstallsSimpleProcessor() {
+        assertEquals(
+            "SimpleSpanProcessor",
+            processorClassName(
+                SpanProcessorBehavior(
+                    simple = SimpleSpanProcessorBehavior(
+                        exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()),
+                    ),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun testBatchBehaviorInstallsBatchProcessor() {
+        assertEquals(
+            "BatchSpanProcessorImpl",
+            processorClassName(
+                SpanProcessorBehavior(
+                    batch = BatchSpanProcessorBehavior(
+                        scheduleDelay = 100,
+                        exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()),
+                    ),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun testExplicitSimpleWinsOverBatch() {
+        assertEquals(
+            "SimpleSpanProcessor",
+            processorClassName(
+                SpanProcessorBehavior(
+                    simple = SimpleSpanProcessorBehavior(
+                        exporter = SpanExporterBehavior(console = ConsoleExporterBehavior())
+                    ),
+                    batch = BatchSpanProcessorBehavior(
+                        scheduleDelay = 100,
+                        exporter = SpanExporterBehavior(console = ConsoleExporterBehavior())
+                    ),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun testSimpleWithoutConsoleInstallsNothing() {
         val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).generateTracingConfig(
             base,
-            noSpanLimits,
-            SpanProcessorBehavior(console = ConsoleExporterBehavior()),
+            SpanProcessorBehavior(simple = SimpleSpanProcessorBehavior()),
         )
-        assertNotNull(cfg.processor)
+        assertNull(cfg.processor)
     }
 
     @Test
@@ -141,15 +183,20 @@ internal class TracerProviderConfigImplTest {
             export { dslProcessor }
         }.generateTracingConfig(
             base,
-            noSpanLimits,
-            SpanProcessorBehavior(console = ConsoleExporterBehavior()),
+            SpanProcessorBehavior(
+                simple = SimpleSpanProcessorBehavior(
+                    exporter = SpanExporterBehavior(
+                        console = ConsoleExporterBehavior(),
+                    ),
+                )
+            ),
         )
         assertSame(dslProcessor, cfg.processor)
     }
 
     @Test
     fun testSdkDefaultAttributes() {
-        val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).generateTracingConfig(base, noSpanLimits)
+        val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).generateTracingConfig(base)
         assertHasSdkDefaultAttributes(cfg.resource.attributes)
     }
 
@@ -157,12 +204,6 @@ internal class TracerProviderConfigImplTest {
     fun testOverrideTracingConfig() {
         val firstProcessor = FakeSpanProcessor()
         val secondProcessor = FakeSpanProcessor()
-        val linkCount = 100
-        val eventCount = 200
-        val attrCount = 300
-        val attrCountPerLink = 400
-        val attrCountPerEvent = 500
-        val attrValueLength = 600
         val schemaUrl = "https://example.com/schema"
 
         val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).apply {
@@ -171,59 +212,31 @@ internal class TracerProviderConfigImplTest {
             resource(schemaUrl) {
                 setStringAttribute("key", "value")
             }
-        }.generateTracingConfig(
-            base,
-            SpanLimitsBehavior(
-                linkCountLimit = linkCount,
-                eventCountLimit = eventCount,
-                attributeCountLimit = attrCount,
-                attributeCountPerLinkLimit = attrCountPerLink,
-                attributeCountPerEventLimit = attrCountPerEvent,
-                attributeValueLengthLimit = attrValueLength,
-            )
-        )
+        }.generateTracingConfig(base)
 
         assertNotNull(cfg.processor)
         assertEquals(schemaUrl, cfg.resource.schemaUrl)
         assertEquals(sdkDefaultAttributes + mapOf("key" to "value"), cfg.resource.attributes)
-
-        with(cfg.spanLimits) {
-            assertEquals(linkCount, linkCountLimit)
-            assertEquals(eventCount, eventCountLimit)
-            assertEquals(attrCount, attributeCountLimit)
-            assertEquals(attrCountPerLink, attributeCountPerLinkLimit)
-            assertEquals(attrCountPerEvent, attributeCountPerEventLimit)
-            assertEquals(attrValueLength, attributeValueLengthLimit)
-        }
     }
 
     @Test
     fun testDoubleExportConfigKeepsFirst() {
-        var first: SpanProcessor? = null
-        var second: SpanProcessor? = null
+        val first = FakeSpanProcessor()
+        val second = FakeSpanProcessor()
         val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).apply {
-            export {
-                compositeSpanProcessor(FakeSpanProcessor()).apply {
-                    first = this
-                }
-            }
-            export {
-                compositeSpanProcessor(FakeSpanProcessor()).apply {
-                    second = this
-                }
-            }
-        }.generateTracingConfig(base, noSpanLimits)
+            export { first }
+            export { second }
+        }.generateTracingConfig(base)
         assertSame(first, cfg.processor)
-        assertNotSame(second, cfg.processor)
     }
 
     @Test
     fun testDoubleExportReportsApiMisuse() {
         val handler = FakeSdkErrorHandler()
         TracerProviderConfigImpl(clock, handler).apply {
-            export { compositeSpanProcessor(FakeSpanProcessor()) }
-            export { compositeSpanProcessor(FakeSpanProcessor()) }
-        }.generateTracingConfig(base, noSpanLimits)
+            export { FakeSpanProcessor() }
+            export { FakeSpanProcessor() }
+        }.generateTracingConfig(base)
         assertEquals(1, handler.apiMisuses.size)
         assertEquals("TracerProviderConfigDsl.export", handler.apiMisuses.single().api)
         assertEquals("export() should only be called once.", handler.apiMisuses.single().message)
@@ -233,7 +246,7 @@ internal class TracerProviderConfigImplTest {
     fun testResourceOverride() {
         val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).apply {
             resource(mapOf("extra" to true))
-        }.generateTracingConfig(base, noSpanLimits)
+        }.generateTracingConfig(base)
         assertEquals(sdkDefaultAttributes + mapOf("extra" to true), cfg.resource.attributes)
     }
 
@@ -241,7 +254,7 @@ internal class TracerProviderConfigImplTest {
     fun testSimpleResourceConfig() {
         val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).apply {
             resource(mapOf("key" to "value"))
-        }.generateTracingConfig(base, noSpanLimits)
+        }.generateTracingConfig(base)
         assertEquals(sdkDefaultAttributes + mapOf("key" to "value"), cfg.resource.attributes)
     }
 
@@ -251,7 +264,7 @@ internal class TracerProviderConfigImplTest {
         val attrs = (0 until count).associate { "key$it" to "value$it" }
         val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).apply {
             resource(attrs)
-        }.generateTracingConfig(base, noSpanLimits)
+        }.generateTracingConfig(base)
         assertEquals(count + sdkDefaultAttributes.size, cfg.resource.attributes.size)
     }
 
@@ -260,7 +273,7 @@ internal class TracerProviderConfigImplTest {
         val value = "my-custom-sdk"
         val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).apply {
             resource(mapOf(TelemetryAttributes.TELEMETRY_SDK_NAME to value))
-        }.generateTracingConfig(base, noSpanLimits)
+        }.generateTracingConfig(base)
         assertEquals(value, cfg.resource.attributes[TelemetryAttributes.TELEMETRY_SDK_NAME])
     }
 
@@ -269,7 +282,7 @@ internal class TracerProviderConfigImplTest {
         val value = "my-service"
         val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).apply {
             resource(mapOf(ServiceAttributes.SERVICE_NAME to value))
-        }.generateTracingConfig(base, noSpanLimits)
+        }.generateTracingConfig(base)
         assertEquals(value, cfg.resource.attributes[ServiceAttributes.SERVICE_NAME])
     }
 
@@ -278,7 +291,7 @@ internal class TracerProviderConfigImplTest {
         val value = "my-service"
         val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).apply {
             serviceName = value
-        }.generateTracingConfig(base, noSpanLimits)
+        }.generateTracingConfig(base)
         assertEquals(value, cfg.resource.attributes[ServiceAttributes.SERVICE_NAME])
     }
 
@@ -288,30 +301,29 @@ internal class TracerProviderConfigImplTest {
         val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).apply {
             resource(mapOf(ServiceAttributes.SERVICE_NAME to "res"))
             serviceName = value
-        }.generateTracingConfig(base, noSpanLimits)
+        }.generateTracingConfig(base)
         assertEquals(value, cfg.resource.attributes[ServiceAttributes.SERVICE_NAME])
     }
+
+    private fun processorClassName(behavior: SpanProcessorBehavior): String? =
+        TracerProviderConfigImpl(clock, NoopSdkErrorHandler)
+            .generateTracingConfig(base, behavior)
+            .processor
+            ?.let { it::class.simpleName }
 
     private fun defaultSampler(): Sampler =
         TracerProviderConfigImpl(
             clock,
             NoopSdkErrorHandler
-        ).generateTracingConfig(base, noSpanLimits).samplerFactory(FakeSpanFactory())
+        ).generateTracingConfig(base).samplerFactory()
 
     private fun contextWithParent(sampled: Boolean, isRemote: Boolean): Context {
-        val traceFlags = when {
-            sampled -> traceFlagsFactory.default
-            else -> TraceFlagsImpl(isSampled = false, isRandom = false)
+        val parentSpanContext = createSpanContext("12345678901234567890123456789012", "1234567890123456") {
+            isSampled = sampled
+            this.isRemote = isRemote
         }
-        val parentSpanContext = spanContextFactory.create(
-            traceId = "12345678901234567890123456789012",
-            spanId = "1234567890123456",
-            traceFlags = traceFlags,
-            traceState = traceStateFactory.default,
-            isRemote = isRemote,
-        )
-        val parentSpan = NonRecordingSpan(spanContextFactory.invalid, parentSpanContext)
-        return contextFactory.root().storeSpan(parentSpan)
+        val parentSpan = createNonRecordingSpan(parentSpanContext)
+        return rootContext().storeSpan(parentSpan)
     }
 
     private fun Sampler.decisionFor(context: Context): Decision = shouldSample(

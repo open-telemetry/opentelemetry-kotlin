@@ -1,5 +1,8 @@
 package io.opentelemetry.kotlin.factory
 
+import io.opentelemetry.kotlin.propagation.utils.SPAN_ID_BYTES
+import io.opentelemetry.kotlin.propagation.utils.TRACE_ID_BYTES
+import io.opentelemetry.kotlin.propagation.utils.isAllZeroBytes
 import kotlin.random.Random
 
 /**
@@ -17,9 +20,6 @@ internal class IdGeneratorImpl(
 
     override fun generateTraceIdBytes(): ByteArray = generateId(TRACE_ID_BYTES)
     override fun generateSpanIdBytes(): ByteArray = generateId(SPAN_ID_BYTES)
-
-    override val invalidTraceId: ByteArray = ByteArray(TRACE_ID_BYTES)
-    override val invalidSpanId: ByteArray = ByteArray(SPAN_ID_BYTES)
 
     /**
      * Every byte is drawn from [Random], so the generated trace IDs satisfy the W3C Trace Context

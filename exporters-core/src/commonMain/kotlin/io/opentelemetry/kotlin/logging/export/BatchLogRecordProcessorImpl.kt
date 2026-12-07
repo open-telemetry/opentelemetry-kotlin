@@ -8,18 +8,22 @@ import io.opentelemetry.kotlin.export.BatchTelemetryDefaults
 import io.opentelemetry.kotlin.export.BatchTelemetryProcessor
 import io.opentelemetry.kotlin.export.MutableShutdownState
 import io.opentelemetry.kotlin.export.OperationResultCode
+import io.opentelemetry.kotlin.export.and
+import io.opentelemetry.kotlin.export.guardExporterCode
 import io.opentelemetry.kotlin.ioDispatcher
 import io.opentelemetry.kotlin.logging.SeverityNumber
 import io.opentelemetry.kotlin.logging.model.ReadWriteLogRecord
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 internal class BatchLogRecordProcessorImpl(
     private val exporter: LogRecordExporter,
     maxQueueSize: Int,
-    scheduleDelayMs: Long,
-    exportTimeoutMs: Long,
+    scheduleDelay: Duration,
+    exportTimeout: Duration,
     maxExportBatchSize: Int,
-    sdkErrorHandler: SdkErrorHandler,
+    private val sdkErrorHandler: SdkErrorHandler,
     dispatcher: CoroutineDispatcher = ioDispatcher,
 ) : LogRecordProcessor {
 
@@ -28,13 +32,15 @@ internal class BatchLogRecordProcessorImpl(
         BatchTelemetryProcessor(
             config = BatchTelemetryConfig(
                 maxQueueSize = maxQueueSize,
-                scheduleDelayMs = scheduleDelayMs,
-                exportTimeoutMs = exportTimeoutMs,
+                scheduleDelay = scheduleDelay,
+                defaultScheduleDelay = BatchTelemetryDefaults.LOG_SCHEDULE_DELAY_MS.milliseconds,
+                exportTimeout = exportTimeout,
                 maxExportBatchSize = maxExportBatchSize,
                 sdkErrorHandler = sdkErrorHandler,
             ),
             dispatcher = dispatcher,
-            exportAction = exporter::export
+            flushAction = exporter::forceFlush,
+            exportAction = exporter::export,
         )
 
     override fun onEmit(
@@ -55,8 +61,8 @@ internal class BatchLogRecordProcessorImpl(
 
     override suspend fun shutdown(): OperationResultCode =
         shutdownState.shutdown(BatchTelemetryDefaults.SHUTDOWN_TIMEOUT_MS) {
-            val exporterResult = exporter.shutdown()
-            processor.shutdown()
-            exporterResult
+            processor.shutdown() and sdkErrorHandler.guardExporterCode("Exporter shutdown failed") {
+                exporter.shutdown()
+            }
         }
 }

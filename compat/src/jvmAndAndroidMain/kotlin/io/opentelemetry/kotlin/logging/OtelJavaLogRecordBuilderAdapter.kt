@@ -1,25 +1,31 @@
 package io.opentelemetry.kotlin.logging
 
 import io.opentelemetry.kotlin.aliases.OtelJavaAttributeKey
+import io.opentelemetry.kotlin.aliases.OtelJavaAttributes
 import io.opentelemetry.kotlin.aliases.OtelJavaContext
 import io.opentelemetry.kotlin.aliases.OtelJavaLogRecordBuilder
 import io.opentelemetry.kotlin.aliases.OtelJavaSeverity
-import io.opentelemetry.kotlin.attributes.setTypedAttributes
+import io.opentelemetry.kotlin.aliases.OtelJavaValue
+import io.opentelemetry.kotlin.attributes.setOtelJavaAttributes
+import io.opentelemetry.kotlin.attributes.toOtelKotlinBody
+import io.opentelemetry.kotlin.context.currentContext
 import io.opentelemetry.kotlin.context.toOtelKotlinContext
 import java.time.Instant
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
-internal class OtelJavaLogRecordBuilderAdapter(private val impl: Logger) :
-    OtelJavaLogRecordBuilder {
+internal class OtelJavaLogRecordBuilderAdapter(
+    private val impl: Logger,
+) : OtelJavaLogRecordBuilder {
 
-    private var timestamp: Long? = null
-    private var observedTimestamp: Long? = null
+    private var timestamp: Long = 0
+    private var observedTimestamp: Long = 0
     private var context: OtelJavaContext? = null
     private var severity: OtelJavaSeverity? = null
     private var severityText: String? = null
     private var body: Any? = null
-    private val attrs = ConcurrentHashMap<String, Any>()
+    private var eventName: String? = null
+    private var exception: Throwable? = null
+    private val attrs = OtelJavaAttributes.builder()
 
     override fun setTimestamp(timestamp: Long, unit: TimeUnit): OtelJavaLogRecordBuilder {
         this.timestamp = unit.toNanos(timestamp)
@@ -65,32 +71,52 @@ internal class OtelJavaLogRecordBuilderAdapter(private val impl: Logger) :
         return this
     }
 
+    override fun setBody(body: OtelJavaValue<*>): OtelJavaLogRecordBuilder {
+        this.body = body.toOtelKotlinBody()
+        return this
+    }
+
+    override fun setEventName(eventName: String): OtelJavaLogRecordBuilder {
+        this.eventName = eventName
+        return this
+    }
+
+    override fun setException(throwable: Throwable): OtelJavaLogRecordBuilder {
+        this.exception = throwable
+        return this
+    }
+
     override fun <T : Any?> setAttribute(
         key: OtelJavaAttributeKey<T>,
         value: T?
     ): OtelJavaLogRecordBuilder {
-        value?.let { attrs[key.key] = it }
+        value?.let { attrs.put(key, it) }
         return this
     }
 
     override fun emit() {
         impl.emit(
             body = body,
+            eventName = eventName,
             timestamp = timestamp,
             observedTimestamp = observedTimestamp,
-            context = context?.toOtelKotlinContext(),
+            context = context?.toOtelKotlinContext() ?: currentContext(),
             severityNumber = severity?.toOtelKotlinSeverityNumber(),
             severityText = severityText,
-            attributes = { setTypedAttributes(attrs) }
+            exception = exception,
+            attributes = { setOtelJavaAttributes(attrs.build()) }
         )
     }
 
-    private fun Instant.convertToNanos(): Long? {
+    /**
+     * Converts to epoch nanoseconds, returning 0 (unset) if the conversion fails.
+     */
+    private fun Instant.convertToNanos(): Long {
         runCatching {
             val seconds: Long = epochSecond
             val nanos: Int = nano
             return seconds * 1000000000L + nanos
         }
-        return null
+        return 0
     }
 }

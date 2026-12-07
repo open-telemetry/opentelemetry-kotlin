@@ -1,7 +1,8 @@
 package io.opentelemetry.kotlin.config.envar.tracing
 
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.behavior.SpanLimitsBehavior
+import io.opentelemetry.kotlin.behavior.BehaviorSupplier
+import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
 import io.opentelemetry.kotlin.config.envar.reader.ReportingEnvVarReader
 
 /**
@@ -10,12 +11,12 @@ import io.opentelemetry.kotlin.config.envar.reader.ReportingEnvVarReader
  *
  * https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/#span-limits
  */
-@ExperimentalApi
+@OptIn(ExperimentalApi::class)
 class SpanLimitsEnvVars(
     private val reader: ReportingEnvVarReader,
-) {
+) : BehaviorSupplier<SpanLimitsBehavior> {
 
-    fun toBehavior(): SpanLimitsBehavior = SpanLimitsBehavior(
+    override fun toBehavior(): SpanLimitsBehavior = SpanLimitsBehavior(
         attributeCountLimit = reader.readNonNegativeInt(ATTRIBUTE_COUNT_LIMIT),
         attributeValueLengthLimit = reader.readNonNegativeInt(ATTRIBUTE_VALUE_LENGTH_LIMIT),
         linkCountLimit = reader.readNonNegativeInt(LINK_COUNT_LIMIT),
@@ -24,7 +25,7 @@ class SpanLimitsEnvVars(
         attributeCountPerLinkLimit = reader.readNonNegativeInt(LINK_ATTRIBUTE_COUNT_LIMIT),
     )
 
-    private companion object {
+    internal companion object {
         const val ATTRIBUTE_COUNT_LIMIT = "OTEL_SPAN_ATTRIBUTE_COUNT_LIMIT"
         const val ATTRIBUTE_VALUE_LENGTH_LIMIT = "OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT"
         const val LINK_COUNT_LIMIT = "OTEL_SPAN_LINK_COUNT_LIMIT"

@@ -5,22 +5,18 @@ import io.opentelemetry.kotlin.InstrumentationScopeInfoImpl
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.context.Context
+import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.export.MutableShutdownState
-import io.opentelemetry.kotlin.factory.ContextFactoryImpl
 import io.opentelemetry.kotlin.factory.IdGeneratorImpl
-import io.opentelemetry.kotlin.factory.SpanContextFactoryImpl
-import io.opentelemetry.kotlin.factory.SpanFactoryImpl
-import io.opentelemetry.kotlin.factory.TraceFlagsFactoryImpl
-import io.opentelemetry.kotlin.factory.TraceStateFactoryImpl
 import io.opentelemetry.kotlin.factory.hexToByteArray
-import io.opentelemetry.kotlin.init.SamplerConfigDsl
+import io.opentelemetry.kotlin.init.SamplerConfigImpl
 import io.opentelemetry.kotlin.resource.FakeResource
 import io.opentelemetry.kotlin.tracing.FakeTraceState
-import io.opentelemetry.kotlin.tracing.NonRecordingSpan
 import io.opentelemetry.kotlin.tracing.SpanKind
-import io.opentelemetry.kotlin.tracing.TraceFlagsImpl
 import io.opentelemetry.kotlin.tracing.TracerImpl
+import io.opentelemetry.kotlin.tracing.createNonRecordingSpan
+import io.opentelemetry.kotlin.tracing.createSpanContext
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import io.opentelemetry.kotlin.tracing.fakeSpanLimitsConfig
 import kotlin.test.Test
@@ -33,23 +29,13 @@ internal class BuiltInSamplersTest {
 
     private val clock = FakeClock()
     private val idGenerator = IdGeneratorImpl()
-    private val traceFlagsFactory = TraceFlagsFactoryImpl()
-    private val traceStateFactory = TraceStateFactoryImpl()
-    private val spanContextFactory = SpanContextFactoryImpl(traceFlagsFactory, traceStateFactory)
-    private val spanFactory = SpanFactoryImpl(spanContextFactory)
-    private val contextFactory = ContextFactoryImpl(spanFactory)
     private val scope = InstrumentationScopeInfoImpl("test", null, null, emptyMap())
 
-    private val samplerDsl = object : SamplerConfigDsl {
-        override val spanFactory = this@BuiltInSamplersTest.spanFactory
-    }
+    private val samplerDsl = SamplerConfigImpl()
 
     private fun buildTracer(sampler: Sampler) = TracerImpl(
         clock = clock,
         processor = FakeSpanProcessor(),
-        contextFactory = contextFactory,
-        spanContextFactory = spanContextFactory,
-        traceFlagsFactory = traceFlagsFactory,
         scope = scope,
         resource = FakeResource(),
         spanLimitConfig = fakeSpanLimitsConfig,
@@ -60,19 +46,12 @@ internal class BuiltInSamplersTest {
     )
 
     private fun contextWithParent(sampled: Boolean, isRemote: Boolean): Context {
-        val traceFlags = when {
-            sampled -> traceFlagsFactory.default
-            else -> TraceFlagsImpl(isSampled = false, isRandom = false)
+        val parentSpanContext = createSpanContext("12345678901234567890123456789012", "1234567890123456") {
+            isSampled = sampled
+            this.isRemote = isRemote
         }
-        val parentSpanContext = spanContextFactory.create(
-            traceId = "12345678901234567890123456789012",
-            spanId = "1234567890123456",
-            traceFlags = traceFlags,
-            traceState = traceStateFactory.default,
-            isRemote = isRemote,
-        )
-        val parentSpan = NonRecordingSpan(spanContextFactory.invalid, parentSpanContext)
-        return contextFactory.root().storeSpan(parentSpan)
+        val parentSpan = createNonRecordingSpan(parentSpanContext)
+        return rootContext().storeSpan(parentSpan)
     }
 
     @Test
@@ -90,6 +69,22 @@ internal class BuiltInSamplersTest {
     }
 
     @Test
+    fun testProbabilityOneSamplesSpan() {
+        val span = buildTracer(samplerDsl.probability(1.0)).startSpan("span")
+        assertTrue(span.isRecording())
+        assertTrue(span.spanContext.traceFlags.isSampled)
+    }
+
+    @Test
+    fun testProbabilityZeroDropsSpan() {
+        listOf(0.0, 1e-20).forEach { ratio ->
+            val span = buildTracer(samplerDsl.probability(ratio)).startSpan("span")
+            assertFalse(span.isRecording(), "ratio $ratio should drop")
+            assertFalse(span.spanContext.traceFlags.isSampled, "ratio $ratio should drop")
+        }
+    }
+
+    @Test
     fun testParentBasedDescription() {
         val sampler = samplerDsl.parentBased(root = samplerDsl.alwaysOn())
         assertEquals(
@@ -98,6 +93,16 @@ internal class BuiltInSamplersTest {
                 "localParentNotSampled:AlwaysOffSampler}",
             sampler.description
         )
+    }
+
+    @Test
+    fun testParentBasedDescriptionReflectsDelegateChanges() {
+        val delegate = mutableDescriptionSampler("initial")
+        val sampler = samplerDsl.parentBased(root = delegate)
+
+        assertTrue(sampler.description.contains("root:initial"))
+        delegate.description = "updated"
+        assertTrue(sampler.description.contains("root:updated"))
     }
 
     @Test
@@ -147,10 +152,20 @@ internal class BuiltInSamplersTest {
     }
 
     @Test
+    fun testAlwaysRecordSamplerDescriptionReflectsDelegateChanges() {
+        val delegate = mutableDescriptionSampler("initial")
+        val sampler = samplerDsl.alwaysRecord(root = delegate)
+
+        assertEquals("AlwaysRecordSampler{initial}", sampler.description)
+        delegate.description = "updated"
+        assertEquals("AlwaysRecordSampler{updated}", sampler.description)
+    }
+
+    @Test
     fun testAlwaysRecordSamplerDrop() {
         val fakeSampler = FakeSampler(SamplingResult.Decision.DROP)
         val result = samplerDsl.alwaysRecord(root = fakeSampler).shouldSample(
-            context = contextFactory.root(),
+            context = rootContext(),
             traceIdBytes = "000000000000000000ffffffffffffff".hexToByteArray(),
             name = "span",
             spanKind = SpanKind.INTERNAL,
@@ -164,7 +179,7 @@ internal class BuiltInSamplersTest {
     fun testAlwaysRecordSamplerRecordOnly() {
         val fakeSampler = FakeSampler(SamplingResult.Decision.RECORD_ONLY)
         val result = samplerDsl.alwaysRecord(root = fakeSampler).shouldSample(
-            context = contextFactory.root(),
+            context = rootContext(),
             traceIdBytes = "000000000000000000ffffffffffffff".hexToByteArray(),
             name = "span",
             spanKind = SpanKind.INTERNAL,
@@ -178,7 +193,7 @@ internal class BuiltInSamplersTest {
     fun testAlwaysRecordSamplerRecordAndSample() {
         val fakeSampler = FakeSampler(SamplingResult.Decision.RECORD_AND_SAMPLE)
         val result = samplerDsl.alwaysRecord(root = fakeSampler).shouldSample(
-            context = contextFactory.root(),
+            context = rootContext(),
             traceIdBytes = "000000000000000000ffffffffffffff".hexToByteArray(),
             name = "span",
             spanKind = SpanKind.INTERNAL,
@@ -197,7 +212,7 @@ internal class BuiltInSamplersTest {
             samplerTraceState = traceState,
         )
         val result = samplerDsl.alwaysRecord(root = fakeSampler).shouldSample(
-            context = contextFactory.root(),
+            context = rootContext(),
             traceIdBytes = "000000000000000000ffffffffffffff".hexToByteArray(),
             name = "span",
             spanKind = SpanKind.INTERNAL,
@@ -208,4 +223,9 @@ internal class BuiltInSamplersTest {
         assertEquals("value", result.attributes.attributes["key"])
         assertEquals("data", result.traceState.get("vendor"))
     }
+
+    private fun mutableDescriptionSampler(initialDescription: String) =
+        object : Sampler by FakeSampler() {
+            override var description: String = initialDescription
+        }
 }

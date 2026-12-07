@@ -2,15 +2,11 @@ package io.opentelemetry.kotlin.tracing
 
 import io.opentelemetry.kotlin.InstrumentationScopeInfoImpl
 import io.opentelemetry.kotlin.clock.FakeClock
+import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.export.MutableShutdownState
-import io.opentelemetry.kotlin.factory.ContextFactoryImpl
 import io.opentelemetry.kotlin.factory.IdGenerator
 import io.opentelemetry.kotlin.factory.IdGeneratorImpl
-import io.opentelemetry.kotlin.factory.SpanContextFactoryImpl
-import io.opentelemetry.kotlin.factory.SpanFactoryImpl
-import io.opentelemetry.kotlin.factory.TraceFlagsFactoryImpl
-import io.opentelemetry.kotlin.factory.TraceStateFactoryImpl
 import io.opentelemetry.kotlin.factory.hexToByteArray
 import io.opentelemetry.kotlin.resource.FakeResource
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
@@ -28,8 +24,6 @@ import kotlin.test.assertTrue
 internal class TracerInvalidIdTest {
 
     private val key = InstrumentationScopeInfoImpl("key", null, null, emptyMap())
-    private val traceFlagsFactory = TraceFlagsFactoryImpl()
-    private val traceStateFactory = TraceStateFactoryImpl()
     private val zeroTraceId = "0".repeat(32)
     private val zeroSpanId = "0".repeat(16)
 
@@ -119,17 +113,15 @@ internal class TracerInvalidIdTest {
     fun testDescendantOfRemoteParentIsNotRemote() {
         val idGenerator = IdGeneratorImpl()
         val tracer = buildTracer(idGenerator)
-        val spanFactory = SpanFactoryImpl(SpanContextFactoryImpl(traceFlagsFactory, traceStateFactory))
-        val contextFactory = ContextFactoryImpl(spanFactory)
 
         val child = tracer.startSpan(
             "child",
-            parentContext = contextFactory.root()
-                .storeSpan(spanFactory.fromSpanContext(remoteParent())),
+            parentContext = rootContext()
+                .storeSpanContext(remoteParent()),
         )
         val grandchild = tracer.startSpan(
             "grandchild",
-            parentContext = contextFactory.root().storeSpan(child),
+            parentContext = rootContext().storeSpan(child),
         )
 
         assertFalse(child.spanContext.isRemote)
@@ -145,29 +137,21 @@ internal class TracerInvalidIdTest {
     }
 
     private fun remoteParent(): SpanContext =
-        SpanContextFactoryImpl(traceFlagsFactory, traceStateFactory).create(
-            traceId = "12345678901234567890123456789012",
-            spanId = "1234567890123456",
-            traceFlags = traceFlagsFactory.default,
-            traceState = traceStateFactory.default,
-            isRemote = true,
-        )
+        createSpanContext("12345678901234567890123456789012", "1234567890123456") {
+            isSampled = true
+            isRemote = true
+        }
 
     private fun startChildOf(parent: SpanContext, idGenerator: IdGenerator): Span {
-        val spanFactory = SpanFactoryImpl(SpanContextFactoryImpl(traceFlagsFactory, traceStateFactory))
         val parentContext =
-            ContextFactoryImpl(spanFactory).root().storeSpan(spanFactory.fromSpanContext(parent))
+            rootContext().storeSpanContext(parent)
         return buildTracer(idGenerator).startSpan("test", parentContext = parentContext)
     }
 
     private fun buildTracer(idGenerator: IdGenerator): TracerImpl {
-        val spanContextFactory = SpanContextFactoryImpl(traceFlagsFactory, traceStateFactory)
         return TracerImpl(
             clock = FakeClock(),
             processor = FakeSpanProcessor(),
-            contextFactory = ContextFactoryImpl(SpanFactoryImpl(spanContextFactory)),
-            spanContextFactory = spanContextFactory,
-            traceFlagsFactory = traceFlagsFactory,
             scope = key,
             resource = FakeResource(),
             spanLimitConfig = fakeSpanLimitsConfig,
@@ -187,8 +171,6 @@ internal class TracerInvalidIdTest {
     ) : IdGenerator {
         override fun generateTraceIdBytes(): ByteArray = traceIdBytes ?: impl.generateTraceIdBytes()
         override fun generateSpanIdBytes(): ByteArray = spanIdBytes ?: impl.generateSpanIdBytes()
-        override val invalidTraceId: ByteArray = impl.invalidTraceId
-        override val invalidSpanId: ByteArray = impl.invalidSpanId
         override val generatesRandomTraceIds: Boolean = impl.generatesRandomTraceIds
     }
 }

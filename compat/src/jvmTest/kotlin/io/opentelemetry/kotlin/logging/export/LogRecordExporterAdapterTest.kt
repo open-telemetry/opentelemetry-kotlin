@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -47,7 +48,7 @@ internal class LogRecordExporterAdapterTest {
         assertEquals(original.timestamp, observed.timestampEpochNanos)
         assertEquals(original.observedTimestamp, observed.observedTimestampEpochNanos)
         assertEquals(original.severityText, observed.severityText)
-        assertEquals(original.severityNumber?.severityNumber, observed.severity.severityNumber)
+        assertEquals(original.severityNumber?.value, observed.severity.severityNumber)
         assertEquals(original.body, observed.bodyValue?.asString())
         assertEquals(original.attributes, observed.attributes.convertToMap())
         assertEquals(original.resource.attributes, observed.resource.attributes.convertToMap())
@@ -108,21 +109,29 @@ internal class LogRecordExporterAdapterTest {
     @Test
     fun `test flush times out if the result never completes`() = runTest {
         impl.nextResult = { OtelJavaCompletableResultCode() }
-        assertEquals(OperationResultCode.Failure, wrapper.forceFlush())
+        assertEquals(OperationResultCode.Timeout, wrapper.forceFlush())
     }
 
     @Test
     fun `test export times out if the result never completes`() = runTest {
         impl.nextResult = { OtelJavaCompletableResultCode() }
-        assertEquals(OperationResultCode.Failure, wrapper.export(listOf(FakeLogRecordData())))
+        assertEquals(OperationResultCode.Timeout, wrapper.export(listOf(FakeLogRecordData())))
     }
 
     @Test
-    fun `test exception thrown by wrapped exporter does not propagate`() = runTest {
+    fun `test exception thrown by wrapped exporter propagates`() = runTest {
         impl.nextResult = { throw IllegalStateException("boom") }
 
-        assertEquals(OperationResultCode.Failure, wrapper.forceFlush())
-        assertEquals(OperationResultCode.Failure, wrapper.export(listOf(FakeLogRecordData())))
-        assertEquals(OperationResultCode.Failure, wrapper.shutdown())
+        assertFailsWith<IllegalStateException> { wrapper.forceFlush() }
+        assertFailsWith<IllegalStateException> { wrapper.export(listOf(FakeLogRecordData())) }
+        assertFailsWith<IllegalStateException> { wrapper.shutdown() }
+    }
+
+    @Test
+    fun `test exceptional failure from wrapped exporter propagates`() = runTest {
+        impl.nextResult = { OtelJavaCompletableResultCode.ofExceptionalFailure(IllegalStateException("boom")) }
+        assertFailsWith<IllegalStateException> { wrapper.forceFlush() }
+        assertFailsWith<IllegalStateException> { wrapper.export(listOf(FakeLogRecordData())) }
+        assertFailsWith<IllegalStateException> { wrapper.shutdown() }
     }
 }

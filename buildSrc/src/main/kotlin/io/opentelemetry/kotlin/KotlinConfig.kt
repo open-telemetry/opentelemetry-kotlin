@@ -5,7 +5,6 @@ import org.gradle.kotlin.dsl.exclude
 import org.jetbrains.kotlin.gradle.dsl.KotlinCommonCompilerOptions
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
-import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
 
 private val KOTLIN_VERSION = KotlinVersion.KOTLIN_2_0
 private const val JDK_VERSION = 11
@@ -21,30 +20,7 @@ fun Project.configureKotlin(
         }
 
         if (!project.isJvmAndroidModule()) {
-            js(IR) {
-                nodejs()
-                browser {
-                    testTask {
-                        // disable browser tests, as nodejs is enough
-                        enabled = false
-                    }
-                }
-                binaries.library()
-            }
-
-            val frameworkName = createIosFrameworkName(project.name)
-            val framework = XCFramework(frameworkName)
-
-            listOf(
-                iosArm64(),
-                iosSimulatorArm64()
-            ).forEach { target ->
-                compilerOptions.configureCompiler()
-                target.binaries.framework {
-                    baseName = frameworkName
-                }
-                framework.add(target.binaries.getFramework("RELEASE"))
-            }
+            configureNonJvmTargets()
         }
 
         sourceSets.apply {
@@ -76,7 +52,14 @@ fun Project.configureKotlin(
             }
 
             if (!project.isJvmAndroidModule()) {
-                getByName("jsMain")
+                // shared by every target except JS
+                val nonJsMain = create("nonJsMain").apply {
+                    dependsOn(commonMain.get())
+                }
+                jvmAndAndroidMain.dependsOn(nonJsMain)
+                getByName("nativeMain").apply {
+                    dependsOn(nonJsMain)
+                }
             }
         }
         compilerOptions {
@@ -85,22 +68,33 @@ fun Project.configureKotlin(
     }
 }
 
+/**
+ * Declares every target other than JVM and Android. This is the single place to add a new target.
+ */
+private fun KotlinMultiplatformExtension.configureNonJvmTargets() {
+    js {
+        nodejs()
+        browser {
+            testTask {
+                // disable browser tests, as nodejs is enough
+                enabled = false
+            }
+        }
+    }
+
+    // assume that consumers depend on the published klibs and link their own frameworks
+    iosArm64()
+    iosSimulatorArm64()
+    tvosArm64()
+    tvosSimulatorArm64()
+
+    linuxX64()
+    linuxArm64()
+}
+
 fun KotlinCommonCompilerOptions.configureCompiler() {
     allWarningsAsErrors.set(true)
     apiVersion.set(KOTLIN_VERSION)
     languageVersion.set(KOTLIN_VERSION)
     freeCompilerArgs.addAll("-Xexpect-actual-classes", "-Xsuppress-version-warnings")
-}
-
-private fun createIosFrameworkName(input: String): String {
-    return input
-        .split("-")
-        .mapIndexed { _, part ->
-            val normalized = when {
-                part.equals("opentelemetry") -> "Otel"
-                else -> part.replaceFirstChar { it.uppercase() }
-            }
-            normalized
-        }
-        .joinToString("")
 }

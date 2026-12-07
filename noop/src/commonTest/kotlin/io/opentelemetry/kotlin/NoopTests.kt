@@ -1,25 +1,38 @@
 package io.opentelemetry.kotlin
 
-import io.opentelemetry.kotlin.baggage.NoopBaggage
 import io.opentelemetry.kotlin.config.NoopConfigProperties
 import io.opentelemetry.kotlin.config.NoopConfigProvider
-import io.opentelemetry.kotlin.context.NoopContext
-import io.opentelemetry.kotlin.context.NoopContextKey
+import io.opentelemetry.kotlin.context.Context
+import io.opentelemetry.kotlin.context.FakeContext
+import io.opentelemetry.kotlin.context.FakeCurrentContextStorage
+import io.opentelemetry.kotlin.context.createContextKey
+import io.opentelemetry.kotlin.context.currentContext
+import io.opentelemetry.kotlin.context.installContextStorage
+import io.opentelemetry.kotlin.context.rootContext
+import io.opentelemetry.kotlin.context.uninstallContextStorage
 import io.opentelemetry.kotlin.export.OperationResultCode
-import io.opentelemetry.kotlin.factory.NoopBaggageFactory
 import io.opentelemetry.kotlin.logging.SeverityNumber
-import io.opentelemetry.kotlin.propagation.NoopTextMapPropagator
+import io.opentelemetry.kotlin.metrics.NoopObservableDoubleMeasurement
+import io.opentelemetry.kotlin.metrics.NoopObservableLongMeasurement
+import io.opentelemetry.kotlin.metrics.ObservableDoubleMeasurement
+import io.opentelemetry.kotlin.metrics.ObservableLongMeasurement
 import io.opentelemetry.kotlin.propagation.TextMapGetter
 import io.opentelemetry.kotlin.propagation.TextMapSetter
+import io.opentelemetry.kotlin.propagation.createCompositePropagator
+import io.opentelemetry.kotlin.propagation.createNoopPropagator
+import io.opentelemetry.kotlin.propagation.createW3CBaggagePropagator
+import io.opentelemetry.kotlin.propagation.createW3CTraceContextPropagator
+import io.opentelemetry.kotlin.tracing.FakeSpan
+import io.opentelemetry.kotlin.tracing.FakeSpanContext
 import io.opentelemetry.kotlin.tracing.NoopSpan
-import io.opentelemetry.kotlin.tracing.NoopSpanContext
-import io.opentelemetry.kotlin.tracing.NoopTraceFlags
+import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanKind
+import io.opentelemetry.kotlin.tracing.createInvalidSpanContext
+import io.opentelemetry.kotlin.tracing.createNonRecordingSpan
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -63,8 +76,67 @@ internal class NoopTests {
         assertTrue(traceState.asMap().isEmpty())
         assertEquals(null, traceState.get("any-key"))
 
-        assertSame(traceState, traceState.put("key", "value"))
+        assertEquals(mapOf("key" to "value"), traceState.put("key", "value").asMap())
+        assertTrue(traceState.asMap().isEmpty())
         assertSame(traceState, traceState.remove("key"))
+    }
+
+    @Test
+    fun testNoopTracerPropagatesValidParent() {
+        val tracer = NoopOpenTelemetry.tracerProvider.getTracer("test-tracer")
+        val parent = FakeContext(span = FakeSpan(spanContext = FakeSpanContext.VALID))
+
+        val span = tracer.startSpan("span", parentContext = parent)
+        assertEquals(FakeSpanContext.VALID.traceId, span.spanContext.traceId)
+        assertEquals(FakeSpanContext.VALID.spanId, span.spanContext.spanId)
+        assertFalse(span.parent.isValid)
+        assertFalse(span.isRecording())
+    }
+
+    @Test
+    fun testNoopTracerIgnoresInvalidParent() {
+        val tracer = NoopOpenTelemetry.tracerProvider.getTracer("test-tracer")
+        val span = tracer.startSpan("span", parentContext = FakeContext())
+        assertTrue(span is NoopSpan)
+    }
+
+    @Test
+    fun testNoopTracerPropagatesImplicitParent() {
+        val tracer = NoopOpenTelemetry.tracerProvider.getTracer("test-tracer")
+        val remoteParent = rootContext().storeSpanContext(FakeSpanContext.VALID)
+        val storage = FakeCurrentContextStorage()
+        assertTrue(installContextStorage(storage))
+        try {
+            val scope = remoteParent.attach()
+            val span = try {
+                tracer.startSpan("span")
+            } finally {
+                scope.detach()
+            }
+            assertEquals(FakeSpanContext.VALID.traceId, span.spanContext.traceId)
+            assertEquals(FakeSpanContext.VALID.spanId, span.spanContext.spanId)
+            assertFalse(span.isRecording())
+        } finally {
+            uninstallContextStorage(storage)
+        }
+    }
+
+    @Test
+    fun testNoopTracerReturnsNonRecordingParentDirectly() {
+        val tracer = NoopOpenTelemetry.tracerProvider.getTracer("test-tracer")
+        val parentSpan = createNonRecordingSpan(FakeSpanContext.VALID)
+        val span = tracer.startSpan("span", parentContext = rootContext().storeSpan(parentSpan))
+        assertSame(parentSpan, span)
+    }
+
+    @Test
+    fun testNoopTracerSurvivesThrowingParentContext() {
+        val tracer = NoopOpenTelemetry.tracerProvider.getTracer("test-tracer")
+        val parent = object : Context by rootContext() {
+            override val span: Span
+                get() = error("hostile")
+        }
+        assertSame(NoopSpan, tracer.startSpan("span", parentContext = parent))
     }
 
     @Test
@@ -93,6 +165,22 @@ internal class NoopTests {
             }
         )
         assertFalse(logger.enabled())
+    }
+
+    @OptIn(ExperimentalApi::class)
+    @Test
+    fun testNoopBatchCallback() {
+        val meter = NoopOpenTelemetry.meterProvider.getMeter("test-meter")
+        var calls = 0
+
+        val registration = meter.batchCallback(
+            NoopObservableLongMeasurement(),
+            NoopObservableDoubleMeasurement(),
+        ) { calls++ }
+
+        registration.close()
+        registration.close()
+        assertEquals(0, calls)
     }
 
     @Test
@@ -126,7 +214,7 @@ internal class NoopTests {
 
     @Test
     fun testNoopClockDefault() {
-        val otel = NoopOpenTelemetry as OpenTelemetrySdk
+        val otel = NoopOpenTelemetrySdk
         val clock = otel.clock
 
         // Noop clock always returns 0
@@ -136,137 +224,100 @@ internal class NoopTests {
 
     @Test
     fun testNoopExplicitContext() {
-        val otel = NoopOpenTelemetry
+        val key = createContextKey<String>("key")
 
-        val key = otel.context.createKey<String>("key")
-        assertTrue(key is NoopContextKey)
-
-        val ctx = otel.context.root()
+        val ctx = rootContext()
 
         val other = ctx.set(key, "value")
-        assertSame(ctx, other)
-
+        assertEquals("value", other.get(key))
         assertNull(ctx.get(key))
     }
 
     @Test
-    fun testNoopImplicitContext() {
-        val otel = NoopOpenTelemetry
-        val ctx = otel.context.root()
+    fun testNoopCurrentContext() {
+        val ctx = rootContext()
 
-        // implicit context
-        ctx.attach().detach()
-        assertNotNull(otel.context.implicit())
-    }
-
-    @Test
-    fun testNoopSpanContext() {
-        val otel = NoopOpenTelemetry as OpenTelemetrySdk
-        val invalid = otel.spanContext.invalid
-        assertTrue(invalid is NoopSpanContext)
-        assertFalse(invalid.isValid)
-        assertEquals(16, invalid.traceIdBytes.size)
-        assertEquals(8, invalid.spanIdBytes.size)
-
-        val other = otel.spanContext.create(
-            otel.idGenerator.generateTraceIdBytes(),
-            otel.idGenerator.generateSpanIdBytes(),
-            otel.traceFlags.default,
-            otel.traceState.default,
-            false,
-        )
-        assertSame(invalid, other)
+        // no storage is installed, so the current context is root and attach is a no-op
+        assertSame(ctx, currentContext())
+        assertTrue(ctx.attach().detach())
+        assertSame(ctx, currentContext())
     }
 
     @Test
     fun testStoreSpan() {
         val otel = NoopOpenTelemetry
         val span = otel.tracerProvider.getTracer("tracer").startSpan("span")
-        val ctx = otel.context.root().storeSpan(span)
-        assertTrue(ctx is NoopContext)
+        val ctx = rootContext().storeSpan(span)
+        assertSame(span, ctx.span)
     }
 
     @Test
-    fun testNoopTraceFlagsFactory() {
-        val otel = NoopOpenTelemetry
-        val traceFlagsFactory = otel.traceFlags
-        assertTrue(traceFlagsFactory.fromHex("01") is NoopTraceFlags)
-        assertTrue(traceFlagsFactory.fromHex("01") is NoopTraceFlags)
+    fun testStoreSpanContext() {
+        val root = rootContext()
+        val ctx = root.storeSpanContext(FakeSpanContext.VALID)
+        assertSame(FakeSpanContext.VALID, ctx.span.spanContext)
+        assertFalse(root.span.spanContext.isValid)
+    }
+
+    @Test
+    fun testPropagatorsRoundTripThroughNoopRootContext() {
+        val propagator = createCompositePropagator(
+            createW3CTraceContextPropagator(),
+            createW3CBaggagePropagator(),
+        )
+        val traceparent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+        val carrier = mapOf("traceparent" to traceparent, "baggage" to "key=value")
+
+        val extracted = propagator.extract(rootContext(), carrier, MapGetter)
+        assertEquals("0af7651916cd43dd8448eb211c80319c", extracted.span.spanContext.traceId)
+        assertEquals("value", extracted.baggage.getValue("key"))
+
+        val injected = mutableMapOf<String, String>()
+        propagator.inject(extracted, injected, TextMapSetter { map, key, value -> map[key] = value })
+        assertEquals(traceparent, injected["traceparent"])
+        assertEquals("key=value", injected["baggage"])
+
+        val span = NoopOpenTelemetry.tracerProvider.getTracer("").startSpan("x", parentContext = extracted)
+        assertEquals(extracted.span.spanContext, span.spanContext)
     }
 
     @Test
     fun testNoopSpan() {
-        val otel = NoopOpenTelemetry
-
-        val first = otel.span.invalid
-        assertTrue(first is NoopSpan)
-        assertFalse(first.isRecording())
-
-        val second = otel.span.fromSpanContext(otel.spanContext.invalid)
-        assertTrue(second is NoopSpan)
-
-        val third = otel.context.root().extractSpan()
-        assertTrue(third is NoopSpan)
-    }
-
-    @Test
-    fun testNoopResource() {
-        val otel = NoopOpenTelemetry as OpenTelemetrySdk
-        val resourceFactory = otel.resource
-
-        // empty resource has no attributes and no schemaUrl
-        val empty = resourceFactory.empty
-        assertTrue(empty.attributes.isEmpty())
-        assertNull(empty.schemaUrl)
-
-        // created resource is also noop — attributes and schemaUrl are ignored
-        val created = resourceFactory.create(schemaUrl = "https://example.com") {
-            setStringAttribute("service.name", "test")
-        }
-        assertTrue(created.attributes.isEmpty())
-        assertNull(created.schemaUrl)
-
-        // merge and asNewResource return the same noop instance
-        assertSame(empty, empty.merge(created))
-        assertSame(empty, empty.asNewResource { attributes["k"] = "v" })
+        val span = NoopOpenTelemetry.tracerProvider.getTracer("tracer").startSpan("span")
+        assertTrue(span is NoopSpan)
+        assertFalse(span.isRecording())
+        assertSame(createInvalidSpanContext(), span.spanContext)
+        assertSame(createInvalidSpanContext(), span.parent)
+        verifySpanOperationsAreNoop(span)
+        span.setByteArrayAttribute("bytes", byteArrayOf(1))
+        span.setName("name")
+        span.end()
     }
 
     @Test
     fun testNoopTextMapPropagator() {
-        assertEquals(emptyList(), NoopTextMapPropagator.fields())
+        assertEquals(emptyList(), createNoopPropagator().fields())
 
-        val ctx = NoopOpenTelemetry.context.root()
+        val ctx = rootContext()
         val carrier = mutableMapOf("key" to "value")
 
         // inject is a no-op — setter must never be called
-        NoopTextMapPropagator.inject(ctx, carrier, TextMapSetter { _, _, _ -> error("setter should not be called") })
+        createNoopPropagator().inject(ctx, carrier, TextMapSetter { _, _, _ -> error("setter should not be called") })
         assertEquals(mapOf("key" to "value"), carrier)
 
         // extract returns the original context unchanged
         val getter = object : TextMapGetter<MutableMap<String, String>> {
             override fun keys(carrier: MutableMap<String, String>) = carrier.keys
-            override fun get(carrier: MutableMap<String, String>?, key: String) = carrier?.get(key)
-            override fun getAll(carrier: MutableMap<String, String>?, key: String): List<String> =
-                carrier?.get(key)?.let { listOf(it) } ?: emptyList()
+            override fun get(carrier: MutableMap<String, String>, key: String) = carrier[key]
+            override fun getAll(carrier: MutableMap<String, String>, key: String): List<String> =
+                carrier[key]?.let { listOf(it) } ?: emptyList()
         }
-        assertSame(ctx, NoopTextMapPropagator.extract(ctx, carrier, getter))
+        assertSame(ctx, createNoopPropagator().extract(ctx, carrier, getter))
     }
 
     @Test
     fun testNoopOpenTelemetryPropagator() {
-        assertSame(NoopTextMapPropagator, NoopOpenTelemetry.propagator)
-    }
-
-    @Test
-    fun testNoopBaggageFactory() {
-        assertSame(NoopBaggage, NoopBaggageFactory.empty())
-        assertSame(NoopBaggage, NoopBaggageFactory.create { })
-    }
-
-    @Test
-    fun testNoopOpenTelemetryBaggage() {
-        assertSame(NoopBaggageFactory, NoopOpenTelemetry.baggage)
-        assertSame(NoopBaggage, NoopOpenTelemetry.baggage.create { put("k", "v") })
+        assertSame(createNoopPropagator(), NoopOpenTelemetry.propagator)
     }
 
     @Test
@@ -284,6 +335,10 @@ internal class NoopTests {
         assertNull(NoopConfigProperties.getStructured(""))
         assertNull(NoopConfigProperties.getStructuredList(""))
         assertSame(emptySet(), NoopConfigProperties.propertyKeys)
+
+        assertSame(NoopConfigProvider, NoopOpenTelemetry.configProvider)
+        assertSame(NoopConfigProperties, NoopOpenTelemetry.configProvider.instrumentationConfig)
+        assertSame(emptySet(), NoopOpenTelemetry.configProvider.instrumentationConfig.propertyKeys)
     }
 
     @OptIn(ExperimentalApi::class)
@@ -295,9 +350,9 @@ internal class NoopTests {
             unit = "{item}",
             description = "items in stock",
         )
-        assertEquals("store.inventory", longCounter.name)
-        assertEquals("{item}", longCounter.unit)
-        assertEquals("items in stock", longCounter.description)
+        assertEquals("", longCounter.name)
+        assertEquals(null, longCounter.unit)
+        assertEquals(null, longCounter.description)
         assertFalse(longCounter.enabled())
         longCounter.add(1)
         longCounter.add(-1) { setStringAttribute("account.type", "commercial") }
@@ -307,12 +362,140 @@ internal class NoopTests {
             unit = "{item}",
             description = "queue size",
         )
-        assertEquals("queue.depth", doubleCounter.name)
-        assertEquals("{item}", doubleCounter.unit)
-        assertEquals("queue size", doubleCounter.description)
+        assertEquals("", doubleCounter.name)
+        assertEquals(null, doubleCounter.unit)
+        assertEquals(null, doubleCounter.description)
         assertFalse(doubleCounter.enabled())
         doubleCounter.add(1.0)
         doubleCounter.add(-1.0) { setStringAttribute("account.type", "commercial") }
+
+        var callbackInvoked = false
+        val creationCallback: (ObservableDoubleMeasurement) -> Unit = { measurement ->
+            callbackInvoked = true
+            measurement.record(1.5)
+        }
+        val observableCounter = meter.createObservableDoubleCounter(
+            name = "process.cpu.time",
+            callbacks = arrayOf(creationCallback),
+        )
+        observableCounter.registerCallback {
+            callbackInvoked = true
+            it.record(2.5)
+        }.close()
+        observableCounter.close()
+        assertFalse(callbackInvoked)
+
+        var longCallbackInvoked = false
+        val longCreationCallback: (ObservableLongMeasurement) -> Unit = { measurement ->
+            longCallbackInvoked = true
+            measurement.record(1L)
+        }
+        val observableLongCounter = meter.createObservableLongCounter(
+            name = "process.page.faults",
+            callbacks = arrayOf(longCreationCallback),
+        )
+        observableLongCounter.registerCallback {
+            longCallbackInvoked = true
+            it.record(2L)
+        }.close()
+        observableLongCounter.close()
+        assertFalse(longCallbackInvoked)
+
+        var longGaugeCallbackInvoked = false
+        val longGaugeCreationCallback: (ObservableLongMeasurement) -> Unit = { measurement ->
+            longGaugeCallbackInvoked = true
+            measurement.record(3L)
+        }
+        val observableLongGauge = meter.createObservableLongGauge(
+            name = "queue.depth",
+            callbacks = arrayOf(longGaugeCreationCallback),
+        )
+        observableLongGauge.registerCallback {
+            longGaugeCallbackInvoked = true
+            it.record(4L)
+        }.close()
+        observableLongGauge.close()
+        assertFalse(longGaugeCallbackInvoked)
+
+        var doubleGaugeCallbackInvoked = false
+        val doubleGaugeCreationCallback: (ObservableDoubleMeasurement) -> Unit = { measurement ->
+            doubleGaugeCallbackInvoked = true
+            measurement.record(21.5)
+        }
+        val observableDoubleGauge = meter.createObservableDoubleGauge(
+            name = "temperature",
+            callbacks = arrayOf(doubleGaugeCreationCallback),
+        )
+        observableDoubleGauge.registerCallback {
+            doubleGaugeCallbackInvoked = true
+            it.record(22.0)
+        }.close()
+        observableDoubleGauge.close()
+        assertFalse(doubleGaugeCallbackInvoked)
+    }
+
+    @OptIn(ExperimentalApi::class)
+    @Test
+    fun testNoopObservableMeasurementHandles() {
+        val meter = NoopOpenTelemetry.meterProvider.getMeter("test-meter")
+        val longInstruments = listOf(
+            meter.createObservableLongCounter("long.counter"),
+            meter.createObservableLongUpDownCounter("long.up_down_counter"),
+            meter.createObservableLongGauge("long.gauge"),
+        )
+        val doubleInstruments = listOf(
+            meter.createObservableDoubleCounter("double.counter"),
+            meter.createObservableDoubleUpDownCounter("double.up_down_counter"),
+            meter.createObservableDoubleGauge("double.gauge"),
+        )
+
+        longInstruments.forEach {
+            assertSame(it.measurement, it.measurement)
+            it.measurement.record(1)
+            it.close()
+        }
+        doubleInstruments.forEach {
+            assertSame(it.measurement, it.measurement)
+            it.measurement.record(1.5)
+            it.close()
+        }
+    }
+
+    @OptIn(ExperimentalApi::class)
+    @Test
+    fun testNoopObservableLongMeasurement() {
+        val noopObservableLongMeasurement = NoopObservableLongMeasurement()
+        var attributesCalled = false
+
+        noopObservableLongMeasurement.record(1)
+        noopObservableLongMeasurement.record(1) {
+            attributesCalled = true
+            setStringAttribute("account.type", "commercial")
+        }
+
+        assertFalse(attributesCalled)
+    }
+
+    @OptIn(ExperimentalApi::class)
+    @Test
+    fun testNoopObservableDoubleMeasurement() {
+        val noopObservableDoubleMeasurement = NoopObservableDoubleMeasurement()
+        var attributesCalled = false
+
+        noopObservableDoubleMeasurement.record(1.5)
+        noopObservableDoubleMeasurement.record(1.5) {
+            attributesCalled = true
+            setStringAttribute("account.type", "commercial")
+        }
+
+        assertFalse(attributesCalled)
+    }
+
+    private object MapGetter : TextMapGetter<Map<String, String>> {
+        override fun keys(carrier: Map<String, String>) = carrier.keys
+        override fun get(carrier: Map<String, String>, key: String) = carrier[key]
+        override fun getAll(carrier: Map<String, String>, key: String): List<String> =
+            carrier[key]?.let { listOf(it) } ?: emptyList()
     }
 
     private fun verifySpanOperationsAreNoop(span: NoopSpan) {
@@ -345,7 +528,7 @@ internal class NoopTests {
 
     @Test
     fun testNoopFlushAndShutdown() = runTest {
-        val otel = NoopOpenTelemetry as OpenTelemetrySdk
+        val otel = NoopOpenTelemetrySdk
         assertEquals(OperationResultCode.Success, otel.forceFlush())
         assertEquals(OperationResultCode.Success, otel.shutdown())
     }

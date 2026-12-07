@@ -6,16 +6,17 @@ import io.opentelemetry.kotlin.aliases.OtelJavaSpan
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.toOtelJavaContext
 import io.opentelemetry.kotlin.context.toOtelKotlinContext
+import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.framework.OtelKotlinHarness
 import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.SpanKind
-import io.opentelemetry.kotlin.tracing.ext.storeInContext
-import io.opentelemetry.kotlin.tracing.ext.toOtelKotlinSpanContext
 import io.opentelemetry.kotlin.tracing.model.ReadWriteSpan
 import io.opentelemetry.kotlin.tracing.model.ReadableSpan
+import io.opentelemetry.kotlin.tracing.toOtelKotlinSpanContext
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.assertEquals
 
@@ -27,6 +28,9 @@ internal class OtelJavaSpanProcessorAdapterTest {
     fun setUp() = runTest {
         harness = OtelKotlinHarness(testScheduler)
     }
+
+    @AfterTest
+    fun tearDown() = harness.shutdown()
 
     @Test
     fun `span propagated correctly`() {
@@ -95,11 +99,11 @@ internal class OtelJavaSpanProcessorAdapterTest {
     fun `isOnEndingRequired delegates to impl`() {
         assertEquals(
             true,
-            OtelJavaSpanProcessorAdapter(FakeSpanProcessor(onEndingRequired = true)).isOnEndingRequired()
+            OtelJavaSpanProcessorAdapter(FakeSpanProcessor(onEndingRequired = true), FakeSdkErrorHandler()).isOnEndingRequired()
         )
         assertEquals(
             false,
-            OtelJavaSpanProcessorAdapter(FakeSpanProcessor(onEndingRequired = false)).isOnEndingRequired()
+            OtelJavaSpanProcessorAdapter(FakeSpanProcessor(onEndingRequired = false), FakeSdkErrorHandler()).isOnEndingRequired()
         )
     }
 
@@ -125,7 +129,7 @@ internal class OtelJavaSpanProcessorAdapterTest {
             parentSpan = tracer.startSpan("parent")
             val childSpan = tracer.startSpan(
                 name = "name",
-                parentContext = parentSpan.storeInContext(rootContext)
+                parentContext = rootContext.storeSpan(parentSpan)
             )
             childSpan.end()
 

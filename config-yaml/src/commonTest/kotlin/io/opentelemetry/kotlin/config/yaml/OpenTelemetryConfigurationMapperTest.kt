@@ -1,37 +1,32 @@
 package io.opentelemetry.kotlin.config.yaml
 
 import io.opentelemetry.kotlin.behavior.AttributeLimitsBehavior
-import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
 import io.opentelemetry.kotlin.behavior.IdGeneratorBehavior
-import io.opentelemetry.kotlin.behavior.LogLimitsBehavior
-import io.opentelemetry.kotlin.behavior.LogRecordProcessorBehavior
-import io.opentelemetry.kotlin.behavior.LoggerProviderBehavior
 import io.opentelemetry.kotlin.behavior.OpenTelemetryBehavior
-import io.opentelemetry.kotlin.behavior.OtlpHttpExporterBehavior
-import io.opentelemetry.kotlin.behavior.SamplerBehavior
-import io.opentelemetry.kotlin.behavior.SpanLimitsBehavior
-import io.opentelemetry.kotlin.behavior.SpanProcessorBehavior
-import io.opentelemetry.kotlin.behavior.TracerProviderBehavior
+import io.opentelemetry.kotlin.behavior.ResourceBehavior
+import io.opentelemetry.kotlin.behavior.SeverityLevel
+import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
+import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
+import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
+import io.opentelemetry.kotlin.behavior.toSeverityLevel
+import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
 import io.opentelemetry.kotlin.config.schema.model.AlwaysOffSampler
-import io.opentelemetry.kotlin.config.schema.model.ConsoleExporter
 import io.opentelemetry.kotlin.config.schema.model.IdGenerator
-import io.opentelemetry.kotlin.config.schema.model.LogRecordExporter
-import io.opentelemetry.kotlin.config.schema.model.LogRecordProcessor
-import io.opentelemetry.kotlin.config.schema.model.LoggerProvider
 import io.opentelemetry.kotlin.config.schema.model.OpenTelemetryConfiguration
-import io.opentelemetry.kotlin.config.schema.model.OtlpHttpExporter
 import io.opentelemetry.kotlin.config.schema.model.RandomIdGenerator
 import io.opentelemetry.kotlin.config.schema.model.Sampler
-import io.opentelemetry.kotlin.config.schema.model.SimpleLogRecordProcessor
-import io.opentelemetry.kotlin.config.schema.model.SimpleSpanProcessor
-import io.opentelemetry.kotlin.config.schema.model.SpanExporter
+import io.opentelemetry.kotlin.config.schema.model.SeverityNumber
 import io.opentelemetry.kotlin.config.schema.model.SpanLimits
-import io.opentelemetry.kotlin.config.schema.model.SpanProcessor
 import io.opentelemetry.kotlin.config.schema.model.TracerProvider
+import io.opentelemetry.kotlin.config.yaml.tracing.toBehavior
+import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.framework.loadTestFixture
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 internal class OpenTelemetryConfigurationMapperTest {
 
@@ -40,18 +35,32 @@ internal class OpenTelemetryConfigurationMapperTest {
         val config = OpenTelemetryConfigurationParser().parse(loadTestFixture(GOLDEN_FILE))
 
         val expected = OpenTelemetryBehavior(
+            fileFormat = "1.0",
+            disabled = false,
+            logLevel = SeverityLevel.INFO,
+            distribution = mapOf("key" to "value"),
             attributeLimits = AttributeLimitsBehavior(
                 attributeCountLimit = 128,
                 attributeValueLengthLimit = 4096,
             ),
+            resource = ResourceBehavior(
+                schemaUrl = "https://opentelemetry.io/schemas/1.37.0",
+                attributes = mapOf(
+                    "service.namespace" to "demo",
+                    "service.version" to "1.0.0",
+                    "service.name" to "unknown_service",
+                ),
+            ),
             tracerProvider = TracerProviderBehavior(
+                processor = SpanProcessorBehavior(),
                 spanLimits = SpanLimitsBehavior(
                     attributeCountLimit = 128,
                     eventCountLimit = 64,
                 ),
             ),
             loggerProvider = LoggerProviderBehavior(
-                logLimits = LogLimitsBehavior(
+                processor = LogRecordProcessorBehavior(),
+                logRecordLimits = LogRecordLimitsBehavior(
                     attributeCountLimit = 64,
                     attributeValueLengthLimit = 256,
                 ),
@@ -63,118 +72,30 @@ internal class OpenTelemetryConfigurationMapperTest {
     @Test
     fun leavesOmittedSectionsUnset() {
         val config = OpenTelemetryConfiguration(fileFormat = FILE_FORMAT)
-        assertEquals(OpenTelemetryBehavior(), config.toBehavior())
+        assertEquals(OpenTelemetryBehavior(fileFormat = FILE_FORMAT), config.toBehavior())
     }
 
     @Test
     fun leavesLimitsTheSpecDisallowsUnset() {
-        val behavior = OpenTelemetryConfiguration(
-            fileFormat = FILE_FORMAT,
-            tracerProvider = TracerProvider(
-                processors = emptyList(),
-                limits = SpanLimits(attributeCountLimit = -1),
-            ),
-        ).toBehavior()
-
-        assertEquals(SpanLimitsBehavior(), behavior.tracerProvider?.spanLimits)
-        assertNull(behavior.tracerProvider?.processor)
-    }
-
-    @Test
-    fun mapsConsoleExportersOntoProcessorBehavior() {
-        val console = ConsoleExporterBehavior()
-        val config = OpenTelemetryConfiguration(
-            fileFormat = FILE_FORMAT,
-            tracerProvider = TracerProvider(
-                processors = listOf(
-                    SpanProcessor(simple = SimpleSpanProcessor(exporter = SpanExporter(console = ConsoleExporter()))),
-                ),
-            ),
-            loggerProvider = LoggerProvider(
-                processors = listOf(
-                    LogRecordProcessor(
-                        simple = SimpleLogRecordProcessor(exporter = LogRecordExporter(console = ConsoleExporter())),
-                    ),
-                ),
-            ),
-        )
-
+        val config = SpanLimits(attributeCountLimit = -1)
         assertEquals(
-            OpenTelemetryBehavior(
-                tracerProvider = TracerProviderBehavior(
-                    processor = SpanProcessorBehavior(console = console),
-                ),
-                loggerProvider = LoggerProviderBehavior(
-                    processor = LogRecordProcessorBehavior(console = console),
-                ),
-            ),
-            config.toBehavior(),
-        )
-    }
-
-    @Test
-    fun mapsHttpExportersOntoProcessorBehavior() {
-        val http = OtlpHttpExporterBehavior(
-            endpoint = "http://localhost:4317",
-            timeout = 10_000,
-        )
-        val config = OpenTelemetryConfiguration(
-            fileFormat = FILE_FORMAT,
-            tracerProvider = TracerProvider(
-                processors = listOf(
-                    SpanProcessor(
-                        simple = SimpleSpanProcessor(
-                            exporter = SpanExporter(
-                                otlpHttp = OtlpHttpExporter(
-                                    endpoint = "http://localhost:4317",
-                                    timeout = 10_000,
-                                )
-                            )
-                        )
-                    ),
-                ),
-            ),
-            loggerProvider = LoggerProvider(
-                processors = listOf(
-                    LogRecordProcessor(
-                        simple = SimpleLogRecordProcessor(
-                            exporter = LogRecordExporter(
-                                otlpHttp = OtlpHttpExporter(
-                                    endpoint = "http://localhost:4317",
-                                    timeout = 10_000,
-                                )
-                            )
-                        ),
-                    ),
-                ),
-            ),
-        )
-
-        assertEquals(
-            OpenTelemetryBehavior(
-                tracerProvider = TracerProviderBehavior(
-                    processor = SpanProcessorBehavior(http = http),
-                ),
-                loggerProvider = LoggerProviderBehavior(
-                    processor = LogRecordProcessorBehavior(http = http),
-                ),
-            ),
-            config.toBehavior(),
+            SpanLimitsBehavior(),
+            config.toBehavior()
         )
     }
 
     @Test
     fun mapsTracerProviderSampler() {
-        val config = OpenTelemetryConfiguration(
-            fileFormat = FILE_FORMAT,
-            tracerProvider = TracerProvider(
-                processors = emptyList(),
-                sampler = Sampler(alwaysOff = AlwaysOffSampler()),
-            )
+        val config = TracerProvider(
+            processors = emptyList(),
+            sampler = Sampler(alwaysOff = AlwaysOffSampler()),
         )
         assertEquals(
-            TracerProviderBehavior(sampler = SamplerBehavior.AlwaysOff),
-            config.toBehavior().tracerProvider
+            TracerProviderBehavior(
+                processor = SpanProcessorBehavior(),
+                sampler = SamplerBehavior.AlwaysOff,
+            ),
+            config.toBehavior()
         )
     }
 
@@ -201,6 +122,38 @@ internal class OpenTelemetryConfigurationMapperTest {
             IdGeneratorBehavior.Random,
             config.toBehavior().tracerProvider?.idGenerator,
         )
+    }
+
+    @Test
+    fun mapsSeverityNumberToSeverityLevel() {
+        SeverityNumber.entries.forEach {
+            assertEquals(it.name, it.toString().toSeverityLevel()?.name)
+        }
+    }
+
+    @Test
+    fun sdkErrorHandlerReceivesWarningForMalformedAttributesList() {
+        val handler = FakeSdkErrorHandler()
+        val config = OpenTelemetryConfiguration(
+            fileFormat = FILE_FORMAT,
+            resource = io.opentelemetry.kotlin.config.schema.model.Resource(attributesList = "bad-entry-no-equals"),
+        )
+        config.toBehavior(handler)
+
+        assertEquals(1, handler.apiMisuses.size)
+        assertEquals("resource.attributes_list", handler.apiMisuses.single().api)
+    }
+
+    @Test
+    fun noErrorWhenResourceAttributesAreValid() {
+        val handler = FakeSdkErrorHandler()
+        val config = OpenTelemetryConfiguration(
+            fileFormat = FILE_FORMAT,
+            resource = io.opentelemetry.kotlin.config.schema.model.Resource(attributesList = "k=v"),
+        )
+        config.toBehavior(handler)
+
+        assertTrue(handler.errors.isEmpty())
     }
 
     private companion object {

@@ -2,20 +2,15 @@ package io.opentelemetry.kotlin.tracing
 
 import io.opentelemetry.kotlin.InstrumentationScopeInfoImpl
 import io.opentelemetry.kotlin.clock.FakeClock
+import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.export.MutableShutdownState
-import io.opentelemetry.kotlin.factory.ContextFactoryImpl
 import io.opentelemetry.kotlin.factory.IdGenerator
 import io.opentelemetry.kotlin.factory.IdGeneratorImpl
-import io.opentelemetry.kotlin.factory.SpanContextFactoryImpl
-import io.opentelemetry.kotlin.factory.SpanFactoryImpl
-import io.opentelemetry.kotlin.factory.TraceFlagsFactoryImpl
-import io.opentelemetry.kotlin.factory.TraceStateFactoryImpl
 import io.opentelemetry.kotlin.propagation.FakeTextMapSetter
-import io.opentelemetry.kotlin.propagation.W3CTraceContextPropagator
+import io.opentelemetry.kotlin.propagation.createW3CTraceContextPropagator
 import io.opentelemetry.kotlin.resource.FakeResource
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
-import io.opentelemetry.kotlin.tracing.model.hex
 import io.opentelemetry.kotlin.tracing.sampling.AlwaysOnSampler
 import io.opentelemetry.kotlin.tracing.sampling.FakeSampler
 import io.opentelemetry.kotlin.tracing.sampling.Sampler
@@ -32,8 +27,6 @@ import kotlin.test.assertTrue
 internal class TracerRandomTraceIdFlagTest {
 
     private val key = InstrumentationScopeInfoImpl("key", null, null, emptyMap())
-    private val traceFlagsFactory = TraceFlagsFactoryImpl()
-    private val traceStateFactory = TraceStateFactoryImpl()
 
     @Test
     fun testInterfaceDefaultIsNotRandom() {
@@ -65,18 +58,10 @@ internal class TracerRandomTraceIdFlagTest {
     @Test
     fun testRandomFlagIsPropagatedInTraceParentHeader() {
         val idGenerator = IdGeneratorImpl()
-        val spanContextFactory = SpanContextFactoryImpl(traceFlagsFactory, traceStateFactory)
-        val spanFactory = SpanFactoryImpl(spanContextFactory)
-        val propagator = W3CTraceContextPropagator(
-            traceFlagsFactory = traceFlagsFactory,
-            traceStateFactory = traceStateFactory,
-            spanContextFactory = spanContextFactory,
-            spanFactory = spanFactory,
-            sdkErrorHandler = NoopSdkErrorHandler,
-        )
+        val propagator = createW3CTraceContextPropagator()
         val span = buildTracer(idGenerator).startSpan("test")
         val carrier = mutableMapOf<String, String>()
-        propagator.inject(ContextFactoryImpl(spanFactory).root().storeSpan(span), carrier, FakeTextMapSetter)
+        propagator.inject(rootContext().storeSpan(span), carrier, FakeTextMapSetter)
 
         val spanContext = span.spanContext
         assertEquals("00-${spanContext.traceId}-${spanContext.spanId}-03", carrier["traceparent"])
@@ -84,29 +69,25 @@ internal class TracerRandomTraceIdFlagTest {
 
     @Test
     fun testChildSpanInheritsRandomFlagFromParent() {
-        val span = startChildOfRemoteParent(NonRandomIdGenerator(), parentFlags = "03")
+        val span = startChildOfRemoteParent(NonRandomIdGenerator(), parentIsRandom = true)
         assertTrue(span.spanContext.traceFlags.isRandom)
         assertEquals("03", span.spanContext.traceFlags.hex)
     }
 
     @Test
     fun testChildSpanInheritsAbsentRandomFlagFromParent() {
-        val span = startChildOfRemoteParent(IdGeneratorImpl(), parentFlags = "01")
+        val span = startChildOfRemoteParent(IdGeneratorImpl(), parentIsRandom = false)
         assertFalse(span.spanContext.traceFlags.isRandom)
         assertEquals("01", span.spanContext.traceFlags.hex)
     }
 
-    private fun startChildOfRemoteParent(idGenerator: IdGenerator, parentFlags: String): Span {
-        val spanContextFactory = SpanContextFactoryImpl(traceFlagsFactory, traceStateFactory)
-        val spanFactory = SpanFactoryImpl(spanContextFactory)
-        val parent = spanContextFactory.create(
-            traceId = "12345678901234567890123456789012",
-            spanId = "1234567890123456",
-            traceFlags = traceFlagsFactory.fromHex(parentFlags),
-            traceState = traceStateFactory.default,
-            isRemote = true,
-        )
-        val parentContext = ContextFactoryImpl(spanFactory).root().storeSpan(spanFactory.fromSpanContext(parent))
+    private fun startChildOfRemoteParent(idGenerator: IdGenerator, parentIsRandom: Boolean): Span {
+        val parent = createSpanContext("12345678901234567890123456789012", "1234567890123456") {
+            isSampled = true
+            isRandom = parentIsRandom
+            isRemote = true
+        }
+        val parentContext = rootContext().storeSpanContext(parent)
         return buildTracer(idGenerator).startSpan("test", parentContext = parentContext)
     }
 
@@ -114,13 +95,9 @@ internal class TracerRandomTraceIdFlagTest {
         idGenerator: IdGenerator,
         sampler: Sampler = AlwaysOnSampler,
     ): TracerImpl {
-        val spanContextFactory = SpanContextFactoryImpl(traceFlagsFactory, traceStateFactory)
         return TracerImpl(
             clock = FakeClock(),
             processor = FakeSpanProcessor(),
-            contextFactory = ContextFactoryImpl(SpanFactoryImpl(spanContextFactory)),
-            spanContextFactory = spanContextFactory,
-            traceFlagsFactory = traceFlagsFactory,
             scope = key,
             resource = FakeResource(),
             spanLimitConfig = fakeSpanLimitsConfig,
@@ -137,7 +114,5 @@ internal class TracerRandomTraceIdFlagTest {
     private class NonRandomIdGenerator(private val impl: IdGenerator = IdGeneratorImpl()) : IdGenerator {
         override fun generateSpanIdBytes(): ByteArray = impl.generateSpanIdBytes()
         override fun generateTraceIdBytes(): ByteArray = impl.generateTraceIdBytes()
-        override val invalidTraceId: ByteArray = impl.invalidTraceId
-        override val invalidSpanId: ByteArray = impl.invalidSpanId
     }
 }

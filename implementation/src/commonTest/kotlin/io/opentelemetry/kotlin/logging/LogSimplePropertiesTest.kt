@@ -4,11 +4,9 @@ import io.opentelemetry.kotlin.InstrumentationScopeInfoImpl
 import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.export.MutableShutdownState
-import io.opentelemetry.kotlin.factory.FakeContextFactory
-import io.opentelemetry.kotlin.factory.FakeSpanContextFactory
 import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
 import io.opentelemetry.kotlin.resource.FakeResource
-import io.opentelemetry.kotlin.tracing.fakeLogLimitsConfig
+import io.opentelemetry.kotlin.tracing.fakeLogRecordLimitsConfig
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -28,11 +26,9 @@ internal class LogSimplePropertiesTest {
         logger = LoggerImpl(
             clock = clock,
             processor = processor,
-            contextFactory = FakeContextFactory(),
-            spanContextFactory = FakeSpanContextFactory(),
             key = key,
             resource = FakeResource(),
-            logLimits = fakeLogLimitsConfig,
+            logRecordLimits = fakeLogRecordLimitsConfig,
             shutdownState = MutableShutdownState(),
             sdkErrorHandler = NoopSdkErrorHandler,
         )
@@ -46,7 +42,7 @@ internal class LogSimplePropertiesTest {
 
         val log = processor.logs.single()
         assertNull(log.body)
-        assertEquals(now, log.timestamp)
+        assertNull(log.timestamp)
         assertEquals(now, log.observedTimestamp)
         assertEquals(SeverityNumber.UNKNOWN, log.severityNumber)
         assertNull(log.severityText)
@@ -70,5 +66,25 @@ internal class LogSimplePropertiesTest {
         assertEquals(3, log.observedTimestamp)
         assertEquals(SeverityNumber.INFO, log.severityNumber)
         assertEquals(severityText, log.severityText)
+    }
+
+    @Test
+    fun testZeroTimestampsAreInvalid() {
+        clock.time = 5
+        logger.emit(timestamp = 0, observedTimestamp = 0)
+
+        val log = processor.logs.single()
+        assertNull(log.timestamp)
+        assertEquals(clock.time, log.observedTimestamp)
+    }
+
+    @Test
+    fun testNegativeTimestampsAreInvalid() {
+        clock.time = 5
+        logger.emit(timestamp = -1, observedTimestamp = -1)
+
+        val log = processor.logs.single()
+        assertNull(log.timestamp)
+        assertEquals(clock.time, log.observedTimestamp)
     }
 }

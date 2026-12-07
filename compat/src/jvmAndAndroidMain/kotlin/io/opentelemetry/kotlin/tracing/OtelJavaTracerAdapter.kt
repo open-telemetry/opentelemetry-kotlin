@@ -4,7 +4,8 @@ import io.opentelemetry.kotlin.aliases.OtelJavaSpanBuilder
 import io.opentelemetry.kotlin.aliases.OtelJavaTracer
 
 internal class OtelJavaTracerAdapter(
-    private val tracer: Tracer
+    private val tracer: Tracer,
 ) : OtelJavaTracer {
-    override fun spanBuilder(spanName: String): OtelJavaSpanBuilder = OtelJavaSpanBuilderAdapter(tracer, spanName)
+    override fun spanBuilder(spanName: String): OtelJavaSpanBuilder =
+        OtelJavaSpanBuilderAdapter(tracer, spanName)
 }

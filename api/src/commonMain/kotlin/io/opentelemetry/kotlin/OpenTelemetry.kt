@@ -1,11 +1,6 @@
 package io.opentelemetry.kotlin
 
-import io.opentelemetry.kotlin.factory.BaggageFactory
-import io.opentelemetry.kotlin.factory.ContextFactory
-import io.opentelemetry.kotlin.factory.SpanContextFactory
-import io.opentelemetry.kotlin.factory.SpanFactory
-import io.opentelemetry.kotlin.factory.TraceFlagsFactory
-import io.opentelemetry.kotlin.factory.TraceStateFactory
+import io.opentelemetry.kotlin.config.ConfigProvider
 import io.opentelemetry.kotlin.logging.Logger
 import io.opentelemetry.kotlin.logging.LoggerProvider
 import io.opentelemetry.kotlin.metrics.Meter
@@ -39,34 +34,11 @@ public interface OpenTelemetry {
     public val meterProvider: MeterProvider
 
     /**
-     * Factory that constructs SpanContext objects.
+     * The [ConfigProvider] that instrumentation libraries read their configuration from.
+     *
+     * https://opentelemetry.io/docs/specs/otel/configuration/api/
      */
-    public val spanContext: SpanContextFactory
-
-    /**
-     * Factory that constructs TraceFlags objects.
-     */
-    public val traceFlags: TraceFlagsFactory
-
-    /**
-     * Factory that constructs TraceState objects.
-     */
-    public val traceState: TraceStateFactory
-
-    /**
-     * Factory that constructs Context objects.
-     */
-    public val context: ContextFactory
-
-    /**
-     * Factory that constructs Span objects.
-     */
-    public val span: SpanFactory
-
-    /**
-     * Factory that constructs Baggage objects.
-     */
-    public val baggage: BaggageFactory
+    public val configProvider: ConfigProvider
 
     /**
      * The [TextMapPropagator] used to inject and extract context across process boundaries.

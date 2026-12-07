@@ -4,6 +4,7 @@ public abstract interface class io/opentelemetry/kotlin/Clock {
 
 public abstract interface class io/opentelemetry/kotlin/InstrumentationScopeInfo {
 	public abstract fun getAttributes ()Ljava/util/Map;
+	public abstract fun getDroppedAttributesCount ()I
 	public abstract fun getName ()Ljava/lang/String;
 	public abstract fun getSchemaUrl ()Ljava/lang/String;
 	public abstract fun getVersion ()Ljava/lang/String;
@@ -11,78 +12,31 @@ public abstract interface class io/opentelemetry/kotlin/InstrumentationScopeInfo
 
 public abstract interface class io/opentelemetry/kotlin/OpenTelemetrySdk : io/opentelemetry/kotlin/OpenTelemetry, io/opentelemetry/kotlin/export/TelemetryCloseable {
 	public abstract fun getClock ()Lio/opentelemetry/kotlin/Clock;
-	public abstract fun getIdGenerator ()Lio/opentelemetry/kotlin/factory/IdGenerator;
-	public abstract fun getResource ()Lio/opentelemetry/kotlin/factory/ResourceFactory;
 }
 
 public abstract interface class io/opentelemetry/kotlin/attributes/AttributeContainer {
 	public abstract fun getAttributes ()Ljava/util/Map;
 }
 
-public abstract interface class io/opentelemetry/kotlin/context/ImplicitContextStorage {
-	public abstract fun implicitContext ()Lio/opentelemetry/kotlin/context/Context;
-	public abstract fun setImplicitContext (Lio/opentelemetry/kotlin/context/Context;)V
-}
-
-public final class io/opentelemetry/kotlin/context/ImplicitContextStorageMode : java/lang/Enum {
-	public static final field GLOBAL Lio/opentelemetry/kotlin/context/ImplicitContextStorageMode;
-	public static final field THREAD_LOCAL Lio/opentelemetry/kotlin/context/ImplicitContextStorageMode;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lio/opentelemetry/kotlin/context/ImplicitContextStorageMode;
-	public static fun values ()[Lio/opentelemetry/kotlin/context/ImplicitContextStorageMode;
-}
-
-public final class io/opentelemetry/kotlin/error/NoopSdkErrorHandler : io/opentelemetry/kotlin/error/SdkErrorHandler {
-	public static final field INSTANCE Lio/opentelemetry/kotlin/error/NoopSdkErrorHandler;
-	public fun onError (Lio/opentelemetry/kotlin/error/SdkError;)V
-}
-
-public abstract class io/opentelemetry/kotlin/error/SdkError {
-	public synthetic fun <init> (Ljava/lang/String;Lio/opentelemetry/kotlin/error/SdkErrorSeverity;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun getMessage ()Ljava/lang/String;
-	public final fun getSeverity ()Lio/opentelemetry/kotlin/error/SdkErrorSeverity;
-}
-
-public final class io/opentelemetry/kotlin/error/SdkError$ApiMisuse : io/opentelemetry/kotlin/error/SdkError {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lio/opentelemetry/kotlin/error/SdkErrorSeverity;)V
-	public final fun getApi ()Ljava/lang/String;
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class io/opentelemetry/kotlin/error/SdkError$SdkCodeError : io/opentelemetry/kotlin/error/SdkError {
-	public fun <init> (Ljava/lang/Throwable;Ljava/lang/String;Lio/opentelemetry/kotlin/error/SdkErrorSeverity;)V
-	public final fun getCause ()Ljava/lang/Throwable;
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class io/opentelemetry/kotlin/error/SdkError$UserCodeError : io/opentelemetry/kotlin/error/SdkError {
-	public fun <init> (Ljava/lang/Throwable;Ljava/lang/String;Lio/opentelemetry/kotlin/error/SdkErrorSeverity;)V
-	public final fun getCause ()Ljava/lang/Throwable;
-	public fun toString ()Ljava/lang/String;
-}
-
-public abstract interface class io/opentelemetry/kotlin/error/SdkErrorHandler {
-	public abstract fun onError (Lio/opentelemetry/kotlin/error/SdkError;)V
-}
-
-public final class io/opentelemetry/kotlin/error/SdkErrorSeverity : java/lang/Enum {
-	public static final field ERROR Lio/opentelemetry/kotlin/error/SdkErrorSeverity;
-	public static final field INFO Lio/opentelemetry/kotlin/error/SdkErrorSeverity;
-	public static final field WARNING Lio/opentelemetry/kotlin/error/SdkErrorSeverity;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lio/opentelemetry/kotlin/error/SdkErrorSeverity;
-	public static fun values ()[Lio/opentelemetry/kotlin/error/SdkErrorSeverity;
-}
-
 public abstract class io/opentelemetry/kotlin/export/OperationResultCode {
 }
 
-public final class io/opentelemetry/kotlin/export/OperationResultCode$Failure : io/opentelemetry/kotlin/export/OperationResultCode {
+public class io/opentelemetry/kotlin/export/OperationResultCode$Failure : io/opentelemetry/kotlin/export/OperationResultCode {
+	public static final field Companion Lio/opentelemetry/kotlin/export/OperationResultCode$Failure$Companion;
 	public static final field INSTANCE Lio/opentelemetry/kotlin/export/OperationResultCode$Failure;
+	public fun <init> ()V
+}
+
+public final class io/opentelemetry/kotlin/export/OperationResultCode$Failure$Companion : io/opentelemetry/kotlin/export/OperationResultCode$Failure {
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class io/opentelemetry/kotlin/export/OperationResultCode$Success : io/opentelemetry/kotlin/export/OperationResultCode {
 	public static final field INSTANCE Lio/opentelemetry/kotlin/export/OperationResultCode$Success;
+}
+
+public final class io/opentelemetry/kotlin/export/OperationResultCode$Timeout : io/opentelemetry/kotlin/export/OperationResultCode$Failure {
+	public static final field INSTANCE Lio/opentelemetry/kotlin/export/OperationResultCode$Timeout;
 }
 
 public abstract interface class io/opentelemetry/kotlin/export/TelemetryCloseable {
@@ -94,8 +48,6 @@ public abstract interface class io/opentelemetry/kotlin/factory/IdGenerator {
 	public abstract fun generateSpanIdBytes ()[B
 	public abstract fun generateTraceIdBytes ()[B
 	public abstract fun getGeneratesRandomTraceIds ()Z
-	public abstract fun getInvalidSpanId ()[B
-	public abstract fun getInvalidTraceId ()[B
 }
 
 public final class io/opentelemetry/kotlin/factory/IdGenerator$DefaultImpls {
@@ -109,11 +61,14 @@ public final class io/opentelemetry/kotlin/factory/IdGeneratorKt {
 
 public abstract interface class io/opentelemetry/kotlin/factory/ResourceFactory {
 	public abstract fun create (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/kotlin/resource/Resource;
+	public abstract fun createEntity (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/kotlin/resource/Entity;
 	public abstract fun getEmpty ()Lio/opentelemetry/kotlin/resource/Resource;
 }
 
 public final class io/opentelemetry/kotlin/factory/ResourceFactory$DefaultImpls {
 	public static synthetic fun create$default (Lio/opentelemetry/kotlin/factory/ResourceFactory;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/opentelemetry/kotlin/resource/Resource;
+	public static fun createEntity (Lio/opentelemetry/kotlin/factory/ResourceFactory;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/kotlin/resource/Entity;
+	public static synthetic fun createEntity$default (Lio/opentelemetry/kotlin/factory/ResourceFactory;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/opentelemetry/kotlin/resource/Entity;
 }
 
 public abstract interface class io/opentelemetry/kotlin/init/AttributeLimitsConfigDsl {
@@ -121,14 +76,6 @@ public abstract interface class io/opentelemetry/kotlin/init/AttributeLimitsConf
 	public abstract fun getAttributeValueLengthLimit ()Ljava/lang/Integer;
 	public abstract fun setAttributeCountLimit (Ljava/lang/Integer;)V
 	public abstract fun setAttributeValueLengthLimit (Ljava/lang/Integer;)V
-}
-
-public final class io/opentelemetry/kotlin/init/B3Format : java/lang/Enum {
-	public static final field MULTI Lio/opentelemetry/kotlin/init/B3Format;
-	public static final field SINGLE Lio/opentelemetry/kotlin/init/B3Format;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lio/opentelemetry/kotlin/init/B3Format;
-	public static fun values ()[Lio/opentelemetry/kotlin/init/B3Format;
 }
 
 public abstract interface class io/opentelemetry/kotlin/init/ComposableRuleBasedConfigDsl : io/opentelemetry/kotlin/init/SamplerConfigDsl {
@@ -139,26 +86,31 @@ public abstract interface annotation class io/opentelemetry/kotlin/init/ConfigDs
 }
 
 public abstract interface class io/opentelemetry/kotlin/init/ConfigFileDsl {
-	public abstract fun configFile (Ljava/lang/String;)V
+	public abstract fun configFile (Lio/opentelemetry/kotlin/init/DeclarativeConfigReader;Ljava/lang/String;)V
+}
+
+public final class io/opentelemetry/kotlin/init/ConfigFileDsl$DefaultImpls {
+	public static synthetic fun configFile$default (Lio/opentelemetry/kotlin/init/ConfigFileDsl;Lio/opentelemetry/kotlin/init/DeclarativeConfigReader;Ljava/lang/String;ILjava/lang/Object;)V
 }
 
 public abstract interface class io/opentelemetry/kotlin/init/ContextConfigDsl {
-	public abstract fun getStorageMode ()Lio/opentelemetry/kotlin/context/ImplicitContextStorageMode;
-	public abstract fun setStorageMode (Lio/opentelemetry/kotlin/context/ImplicitContextStorageMode;)V
-	public abstract fun storage (Lkotlin/jvm/functions/Function1;)V
+	public abstract fun storage (Lkotlin/jvm/functions/Function0;)V
 }
 
-public abstract interface class io/opentelemetry/kotlin/init/LogExportConfigDsl {
+public abstract interface class io/opentelemetry/kotlin/init/DeclarativeConfigReader {
+}
+
+public abstract interface class io/opentelemetry/kotlin/init/ExportConfigDsl {
 	public abstract fun getClock ()Lio/opentelemetry/kotlin/Clock;
 	public abstract fun getSdkErrorHandler ()Lio/opentelemetry/kotlin/error/SdkErrorHandler;
 }
 
-public abstract interface class io/opentelemetry/kotlin/init/LogLimitsConfigDsl : io/opentelemetry/kotlin/init/AttributeLimitsConfigDsl {
+public abstract interface class io/opentelemetry/kotlin/init/LogRecordLimitsConfigDsl : io/opentelemetry/kotlin/init/AttributeLimitsConfigDsl {
 }
 
 public abstract interface class io/opentelemetry/kotlin/init/LoggerProviderConfigDsl : io/opentelemetry/kotlin/init/ResourceConfigDsl {
 	public abstract fun export (Lkotlin/jvm/functions/Function1;)V
-	public abstract fun logLimits (Lkotlin/jvm/functions/Function1;)V
+	public abstract fun logRecordLimits (Lkotlin/jvm/functions/Function1;)V
 	public abstract fun loggerConfigurator (Lio/opentelemetry/kotlin/logging/LoggerConfigurator;)V
 }
 
@@ -167,25 +119,18 @@ public abstract interface class io/opentelemetry/kotlin/init/MeterProviderConfig
 
 public abstract interface class io/opentelemetry/kotlin/init/OpenTelemetryConfigDsl : io/opentelemetry/kotlin/init/ConfigFileDsl, io/opentelemetry/kotlin/init/ResourceConfigDsl {
 	public abstract fun attributeLimits (Lkotlin/jvm/functions/Function1;)V
+	public abstract fun clock (Lio/opentelemetry/kotlin/Clock;)V
 	public abstract fun context (Lkotlin/jvm/functions/Function1;)V
+	public abstract fun disabled (Z)V
 	public abstract fun errorHandler (Lio/opentelemetry/kotlin/error/SdkErrorHandler;)V
 	public abstract fun idGenerator (Lkotlin/jvm/functions/Function0;)V
+	public abstract fun logLevel (Lio/opentelemetry/kotlin/logging/SeverityNumber;)V
 	public abstract fun loggerProvider (Lkotlin/jvm/functions/Function1;)V
 	public abstract fun meterProvider (Lkotlin/jvm/functions/Function1;)V
-	public abstract fun propagator (Lkotlin/jvm/functions/Function1;)V
+	public abstract fun propagator (Lkotlin/jvm/functions/Function0;)V
 	public abstract fun resourceDetection (Lkotlin/jvm/functions/Function1;)V
+	public abstract fun shutdownTimeout (J)V
 	public abstract fun tracerProvider (Lkotlin/jvm/functions/Function1;)V
-}
-
-public abstract interface class io/opentelemetry/kotlin/init/PropagatorConfigDsl {
-	public abstract fun b3 (Lio/opentelemetry/kotlin/init/B3Format;)Lio/opentelemetry/kotlin/propagation/TextMapPropagator;
-	public abstract fun composite ([Lio/opentelemetry/kotlin/propagation/TextMapPropagator;)Lio/opentelemetry/kotlin/propagation/TextMapPropagator;
-	public abstract fun w3cBaggage ()Lio/opentelemetry/kotlin/propagation/TextMapPropagator;
-	public abstract fun w3cTraceContext ()Lio/opentelemetry/kotlin/propagation/TextMapPropagator;
-}
-
-public final class io/opentelemetry/kotlin/init/PropagatorConfigDsl$DefaultImpls {
-	public static synthetic fun b3$default (Lio/opentelemetry/kotlin/init/PropagatorConfigDsl;Lio/opentelemetry/kotlin/init/B3Format;ILjava/lang/Object;)Lio/opentelemetry/kotlin/propagation/TextMapPropagator;
 }
 
 public abstract interface class io/opentelemetry/kotlin/init/ResourceConfigDsl {
@@ -204,7 +149,22 @@ public abstract interface class io/opentelemetry/kotlin/init/ResourceDetectionCo
 }
 
 public abstract interface class io/opentelemetry/kotlin/init/SamplerConfigDsl {
-	public abstract fun getSpanFactory ()Lio/opentelemetry/kotlin/factory/SpanFactory;
+	public abstract fun alwaysOff ()Lio/opentelemetry/kotlin/tracing/sampling/Sampler;
+	public abstract fun alwaysOn ()Lio/opentelemetry/kotlin/tracing/sampling/Sampler;
+	public abstract fun alwaysRecord (Lio/opentelemetry/kotlin/tracing/sampling/Sampler;)Lio/opentelemetry/kotlin/tracing/sampling/Sampler;
+	public abstract fun composableAlwaysOff ()Lio/opentelemetry/kotlin/tracing/sampling/ComposableSampler;
+	public abstract fun composableAlwaysOn ()Lio/opentelemetry/kotlin/tracing/sampling/ComposableSampler;
+	public abstract fun composableAnnotating (Lio/opentelemetry/kotlin/tracing/sampling/ComposableSampler;Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/kotlin/tracing/sampling/ComposableSampler;
+	public abstract fun composableParentThreshold (Lio/opentelemetry/kotlin/tracing/sampling/ComposableSampler;)Lio/opentelemetry/kotlin/tracing/sampling/ComposableSampler;
+	public abstract fun composableProbability (D)Lio/opentelemetry/kotlin/tracing/sampling/ComposableSampler;
+	public abstract fun composableRuleBased (Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/kotlin/tracing/sampling/ComposableSampler;
+	public abstract fun composite (Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/kotlin/tracing/sampling/Sampler;
+	public abstract fun parentBased (Lio/opentelemetry/kotlin/tracing/sampling/Sampler;Lio/opentelemetry/kotlin/tracing/sampling/Sampler;Lio/opentelemetry/kotlin/tracing/sampling/Sampler;Lio/opentelemetry/kotlin/tracing/sampling/Sampler;Lio/opentelemetry/kotlin/tracing/sampling/Sampler;)Lio/opentelemetry/kotlin/tracing/sampling/Sampler;
+	public abstract fun probability (D)Lio/opentelemetry/kotlin/tracing/sampling/Sampler;
+}
+
+public final class io/opentelemetry/kotlin/init/SamplerConfigDsl$DefaultImpls {
+	public static synthetic fun parentBased$default (Lio/opentelemetry/kotlin/init/SamplerConfigDsl;Lio/opentelemetry/kotlin/tracing/sampling/Sampler;Lio/opentelemetry/kotlin/tracing/sampling/Sampler;Lio/opentelemetry/kotlin/tracing/sampling/Sampler;Lio/opentelemetry/kotlin/tracing/sampling/Sampler;Lio/opentelemetry/kotlin/tracing/sampling/Sampler;ILjava/lang/Object;)Lio/opentelemetry/kotlin/tracing/sampling/Sampler;
 }
 
 public abstract interface class io/opentelemetry/kotlin/init/SpanLimitsConfigDsl : io/opentelemetry/kotlin/init/AttributeLimitsConfigDsl {
@@ -216,11 +176,6 @@ public abstract interface class io/opentelemetry/kotlin/init/SpanLimitsConfigDsl
 	public abstract fun setAttributeCountPerLinkLimit (Ljava/lang/Integer;)V
 	public abstract fun setEventCountLimit (Ljava/lang/Integer;)V
 	public abstract fun setLinkCountLimit (Ljava/lang/Integer;)V
-}
-
-public abstract interface class io/opentelemetry/kotlin/init/TraceExportConfigDsl {
-	public abstract fun getClock ()Lio/opentelemetry/kotlin/Clock;
-	public abstract fun getSdkErrorHandler ()Lio/opentelemetry/kotlin/error/SdkErrorHandler;
 }
 
 public abstract interface class io/opentelemetry/kotlin/init/TracerProviderConfigDsl : io/opentelemetry/kotlin/init/ResourceConfigDsl {
@@ -280,6 +235,7 @@ public abstract interface class io/opentelemetry/kotlin/logging/model/ReadWriteL
 	public abstract fun getSeverityText ()Ljava/lang/String;
 	public abstract fun getSpanContext ()Lio/opentelemetry/kotlin/tracing/SpanContext;
 	public abstract fun getTimestamp ()Ljava/lang/Long;
+	public abstract fun removeAttribute (Ljava/lang/String;)V
 	public abstract fun setBody (Ljava/lang/Object;)V
 	public abstract fun setEventName (Ljava/lang/String;)V
 	public abstract fun setObservedTimestamp (Ljava/lang/Long;)V
@@ -401,6 +357,18 @@ public final class io/opentelemetry/kotlin/metrics/instrument/InstrumentValueTyp
 	public static fun values ()[Lio/opentelemetry/kotlin/metrics/instrument/InstrumentValueType;
 }
 
+public abstract interface class io/opentelemetry/kotlin/resource/Entity {
+	public abstract fun getDescription ()Ljava/util/Map;
+	public abstract fun getId ()Ljava/util/Map;
+	public abstract fun getSchemaUrl ()Ljava/lang/String;
+	public abstract fun getType ()Ljava/lang/String;
+}
+
+public abstract interface class io/opentelemetry/kotlin/resource/EntityAttributesMutator {
+	public abstract fun description (Lkotlin/jvm/functions/Function1;)V
+	public abstract fun id (Lkotlin/jvm/functions/Function1;)V
+}
+
 public abstract interface class io/opentelemetry/kotlin/resource/MutableResource {
 	public abstract fun getAttributes ()Ljava/util/Map;
 	public abstract fun getSchemaUrl ()Ljava/lang/String;
@@ -432,7 +400,6 @@ public abstract interface class io/opentelemetry/kotlin/tracing/data/SpanData : 
 	public abstract fun getDroppedLinksCount ()I
 	public abstract fun getEndTimestamp ()Ljava/lang/Long;
 	public abstract fun getEvents ()Ljava/util/List;
-	public abstract fun getHasEnded ()Z
 	public abstract fun getInstrumentationScopeInfo ()Lio/opentelemetry/kotlin/InstrumentationScopeInfo;
 	public abstract fun getLinks ()Ljava/util/List;
 	public abstract fun getName ()Ljava/lang/String;
@@ -442,6 +409,7 @@ public abstract interface class io/opentelemetry/kotlin/tracing/data/SpanData : 
 	public abstract fun getSpanKind ()Lio/opentelemetry/kotlin/tracing/SpanKind;
 	public abstract fun getStartTimestamp ()J
 	public abstract fun getStatus ()Lio/opentelemetry/kotlin/tracing/StatusData;
+	public abstract fun isEnded ()Z
 }
 
 public abstract interface class io/opentelemetry/kotlin/tracing/data/SpanEventData : io/opentelemetry/kotlin/attributes/AttributeContainer {
@@ -468,6 +436,12 @@ public abstract interface class io/opentelemetry/kotlin/tracing/export/SpanProce
 	public abstract fun onStart (Lio/opentelemetry/kotlin/tracing/model/ReadWriteSpan;Lio/opentelemetry/kotlin/context/Context;)V
 }
 
+public final class io/opentelemetry/kotlin/tracing/export/SpanProcessor$DefaultImpls {
+	public static fun isEndRequired (Lio/opentelemetry/kotlin/tracing/export/SpanProcessor;)Z
+	public static fun isOnEndingRequired (Lio/opentelemetry/kotlin/tracing/export/SpanProcessor;)Z
+	public static fun isStartRequired (Lio/opentelemetry/kotlin/tracing/export/SpanProcessor;)Z
+}
+
 public abstract interface class io/opentelemetry/kotlin/tracing/model/ReadWriteSpan : io/opentelemetry/kotlin/tracing/Span, io/opentelemetry/kotlin/tracing/model/ReadableSpan {
 	public abstract fun getSpanContext ()Lio/opentelemetry/kotlin/tracing/SpanContext;
 	public abstract fun setSpanContext (Lio/opentelemetry/kotlin/tracing/SpanContext;)V
@@ -491,6 +465,11 @@ public abstract interface class io/opentelemetry/kotlin/tracing/sampling/Composa
 public abstract interface class io/opentelemetry/kotlin/tracing/sampling/Sampler {
 	public abstract fun getDescription ()Ljava/lang/String;
 	public abstract fun shouldSample (Lio/opentelemetry/kotlin/context/Context;[BLjava/lang/String;Lio/opentelemetry/kotlin/tracing/SpanKind;Lio/opentelemetry/kotlin/attributes/AttributeContainer;Ljava/util/List;)Lio/opentelemetry/kotlin/tracing/sampling/SamplingResult;
+	public abstract fun shutdown (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class io/opentelemetry/kotlin/tracing/sampling/Sampler$DefaultImpls {
+	public static fun shutdown (Lio/opentelemetry/kotlin/tracing/sampling/Sampler;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public abstract interface class io/opentelemetry/kotlin/tracing/sampling/SamplingIntent {

@@ -6,6 +6,24 @@ Multiplatform Library.
 
 Please read [the docs](https://opentelemetry.io/docs/languages/kotlin/getting-started/) to get started.
 
+### Supported targets
+
+| Platform              | Tier | Tests run in CI | Example app | Production use | Notes                                            |
+|-----------------------|------|-----------------|-------------|----------------|--------------------------------------------------|
+| JVM                   | 1    | ✅              | ✅          | ✅             | Heavily tested and supported for production use. |
+| Android (API 21+)     | 1    | ✅              | ✅          | ✅             | Heavily tested and supported for production use. |
+| iOS                   | 2    | ✅              | ✅          | ❌             | Compiles.                                        |
+| tvOS                  | 2    | ❌              | ❌          | ❌             | Compiles. Shares iOS's Apple implementation.     |
+| JS                    | 2    | ✅              | ✅          | ❌             | Compiles.                                        |
+| Linux (x64 and ARM64) | 2    | ✅              | ❌          | ❌             | Compiles. CI runs tests on x64 only.             |
+
+Tier 1 targets are best-supported for production use. Tier 2 targets compile and pass shared tests, but
+have received limited real-world testing. Support may be dropped for targets if their
+maintenance burden becomes too great.
+
+Interested in adding support for another platform?
+See [adding a new target](CONTRIBUTING.md#adding-a-new-target).
+
 ### Example Apps
 
 Example usage of the library can be found [here](examples).
@@ -54,6 +72,8 @@ For more information about the approver role, see the [community repository](htt
 - [Juan Vega](https://github.com/jdvr), New Relic
 - [Andrey Chernov](https://github.com/inetand)
 - [Viorel Alexandrescu](https://github.com/viorel-alexandrescu)
+- [Ilia Liferov](https://github.com/iliferov)
+- [Rafael Nicolau](https://github.com/Rxfa) OLX
 
 For more information about the triager role, see the [community repository](https://github.com/open-telemetry/community/blob/main/guides/contributor/membership.md#triager).
 

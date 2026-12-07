@@ -1,6 +1,7 @@
 package io.opentelemetry.kotlin.init
 
 import io.opentelemetry.exporter.logging.LoggingSpanExporter
+import io.opentelemetry.kotlin.COMPAT_DEFAULT_TIMEOUT_MS
 import io.opentelemetry.kotlin.Clock
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.aliases.OtelJavaIdGenerator
@@ -13,17 +14,15 @@ import io.opentelemetry.kotlin.aliases.OtelJavaTracerConfig
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.attributes.CompatAttributesModel
 import io.opentelemetry.kotlin.attributes.attrsFromMap
-import io.opentelemetry.kotlin.attributes.setTypedAttributes
-import io.opentelemetry.kotlin.behavior.SamplerBehavior
-import io.opentelemetry.kotlin.behavior.SpanLimitsBehavior
-import io.opentelemetry.kotlin.behavior.SpanProcessorBehavior
-import io.opentelemetry.kotlin.behavior.TracerProviderBehavior
-import io.opentelemetry.kotlin.config.dsl.SpanLimitsConfigDslImpl
+import io.opentelemetry.kotlin.attributes.setAttributeMap
+import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
+import io.opentelemetry.kotlin.config.dsl.ExportConfigDslImpl
+import io.opentelemetry.kotlin.config.dsl.tracing.SpanLimitsConfigDslImpl
 import io.opentelemetry.kotlin.error.SdkErrorHandler
-import io.opentelemetry.kotlin.factory.CompatContextFactory
-import io.opentelemetry.kotlin.factory.CompatSpanContextFactory
-import io.opentelemetry.kotlin.factory.CompatSpanFactory
-import io.opentelemetry.kotlin.factory.ContextFactory
+import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.factory.IdGenerator
 import io.opentelemetry.kotlin.factory.OtelJavaIdGeneratorAdapter
 import io.opentelemetry.kotlin.resource.Resource
@@ -35,13 +34,16 @@ import io.opentelemetry.kotlin.tracing.TracerProvider
 import io.opentelemetry.kotlin.tracing.TracerProviderAdapter
 import io.opentelemetry.kotlin.tracing.export.OtelJavaSpanProcessorAdapter
 import io.opentelemetry.kotlin.tracing.export.SpanProcessor
+import io.opentelemetry.kotlin.tracing.sampling.CompatSamplerConfig
 import io.opentelemetry.kotlin.tracing.sampling.OtelJavaSamplerAdapter
 import io.opentelemetry.kotlin.tracing.sampling.Sampler
 import io.opentelemetry.kotlin.tracing.sampling.SamplerAdapter
 import io.opentelemetry.kotlin.tracing.sampling.toSampler
+import java.util.concurrent.TimeUnit
+import io.opentelemetry.sdk.trace.export.BatchSpanProcessor as OtelJavaBatchSpanProcessor
 import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor as OtelJavaSimpleSpanProcessor
 
-@ExperimentalApi
+@OptIn(ExperimentalApi::class)
 internal class CompatTracerProviderConfig(
     private val clock: Clock,
     private val sdkErrorHandler: SdkErrorHandler,
@@ -54,6 +56,7 @@ internal class CompatTracerProviderConfig(
     private var resourceSchemaUrl: String? = null
     private val spanLimitsDsl = SpanLimitsConfigDslImpl()
     private var sampler: Sampler? = null
+    private val processors = mutableListOf<SpanProcessor>()
     private var exportConfigured = false
 
     override var serviceName: String? = null
@@ -68,41 +71,60 @@ internal class CompatTracerProviderConfig(
     }
 
     override fun resource(map: Map<String, Any>) {
-        resourceAttrs.apply { setTypedAttributes(map) }
+        resourceAttrs.apply { setAttributeMap(map) }
     }
 
     override fun spanLimits(action: SpanLimitsConfigDsl.() -> Unit) {
         spanLimitsDsl.action()
     }
 
-    override fun export(action: TraceExportConfigDsl.() -> SpanProcessor) {
+    override fun export(action: ExportConfigDsl.() -> SpanProcessor) {
         exportConfigured = true
-        val processor = TraceExportConfigCompat(clock, sdkErrorHandler).action()
-        builder.addSpanProcessor(OtelJavaSpanProcessorAdapter(processor))
+        val processor = ExportConfigDslImpl(clock, sdkErrorHandler).action()
+        processors.add(processor)
     }
 
     override fun sampler(action: SamplerConfigDsl.() -> Sampler) {
-        sampler = newSamplerDsl.action()
+        sampler = buildSampler { action() }
     }
 
     internal fun applyResolvedSampler(behavior: SamplerBehavior?) {
         if (sampler != null || behavior == null) {
             return
         }
-        sampler = newSamplerDsl.toSampler(behavior)
+        sampler = buildSampler { toSampler(behavior) }
     }
 
+    private fun buildSampler(action: SamplerConfigDsl.() -> Sampler): Sampler =
+        sdkErrorHandler.guardOrDefault(defaultSampler, "Failed to create sampler, using default") {
+            newSamplerDsl.action()
+        }
+
     internal fun applyResolvedProcessor(behavior: SpanProcessorBehavior?) {
-        if (exportConfigured || behavior?.console == null) {
+        val simple = behavior?.simple
+        val batch = behavior?.batch
+        val console = batch?.exporter?.console ?: simple?.exporter?.console
+        if (exportConfigured || console == null) {
             return
         }
         exportConfigured = true
-        builder.addSpanProcessor(OtelJavaSimpleSpanProcessor.create(LoggingSpanExporter.create()))
+        val exporter = LoggingSpanExporter.create()
+        // An explicit simple processor wins when batch settings were merged from a lower layer.
+        if (batch != null && simple == null) {
+            val batchBuilder = OtelJavaBatchSpanProcessor.builder(exporter)
+            batch.scheduleDelay?.let { batchBuilder.setScheduleDelay(it, TimeUnit.MILLISECONDS) }
+            batch.exportTimeout?.let { batchBuilder.setExporterTimeout(it, TimeUnit.MILLISECONDS) }
+            batch.maxQueueSize?.let { batchBuilder.setMaxQueueSize(it) }
+            batch.maxExportBatchSize?.let { batchBuilder.setMaxExportBatchSize(it) }
+            builder.addSpanProcessor(batchBuilder.build())
+        } else {
+            builder.addSpanProcessor(OtelJavaSimpleSpanProcessor.create(exporter))
+        }
     }
 
-    private val newSamplerDsl: SamplerConfigDsl = object : SamplerConfigDsl {
-        override val spanFactory = CompatSpanFactory(CompatSpanContextFactory())
-    }
+    private val newSamplerDsl: SamplerConfigDsl = CompatSamplerConfig()
+
+    private val defaultSampler: Sampler = newSamplerDsl.parentBased(root = newSamplerDsl.alwaysOn())
 
     private fun setSampler(sampler: Sampler) {
         val otelJavaSampler = when (sampler) {
@@ -132,7 +154,7 @@ internal class CompatTracerProviderConfig(
         idGenerator: IdGenerator,
         baseResource: Resource = ResourceAdapter(OtelJavaResource.builder().build()),
         spanLimits: SpanLimitsBehavior,
-        contextFactory: ContextFactory = CompatContextFactory(),
+        timeoutMs: Long = COMPAT_DEFAULT_TIMEOUT_MS,
     ): TracerProvider {
         builder.setIdGenerator(
             when (idGenerator) {
@@ -156,18 +178,16 @@ internal class CompatTracerProviderConfig(
             val attrs = attrsFromMap(merged.attributes)
             builder.setResource(OtelJavaResource.create(attrs, merged.schemaUrl))
         }
-        builder.setClock(OtelJavaClockWrapper(clock))
+        builder.setClock(clock.toOtelJavaClock())
         sampler?.let(::setSampler)
-        return TracerProviderAdapter(builder.build(), clock, spanLimitsConfig, contextFactory)
+        processors.forEach {
+            builder.addSpanProcessor(OtelJavaSpanProcessorAdapter(it, sdkErrorHandler, timeoutMs))
+        }
+        return TracerProviderAdapter(builder.build(), sdkErrorHandler, timeoutMs)
     }
 
     fun toBehavior(): TracerProviderBehavior =
         TracerProviderBehavior(
             spanLimits = spanLimitsDsl.toBehavior()
         )
-
-    private class TraceExportConfigCompat(
-        override val clock: Clock,
-        override val sdkErrorHandler: SdkErrorHandler,
-    ) : TraceExportConfigDsl
 }

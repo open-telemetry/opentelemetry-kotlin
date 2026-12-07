@@ -11,7 +11,8 @@ import io.opentelemetry.kotlin.export.FakeTelemetryFileSystem
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.OperationResultCode.Failure
 import io.opentelemetry.kotlin.export.OperationResultCode.Success
-import io.opentelemetry.kotlin.init.LogExportConfigDsl
+import io.opentelemetry.kotlin.export.OperationResultCode.Timeout
+import io.opentelemetry.kotlin.init.ExportConfigDsl
 import io.opentelemetry.kotlin.logging.SeverityNumber
 import io.opentelemetry.kotlin.logging.model.FakeReadWriteLogRecord
 import io.opentelemetry.kotlin.logging.model.ReadWriteLogRecord
@@ -22,6 +23,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -295,7 +297,7 @@ internal class PersistingLogRecordProcessorTest {
         advanceTimeBy(2500)
         val result = resultDeferred.await()
 
-        assertEquals(Failure, result)
+        assertEquals(Timeout, result)
         processor.shutdown()
     }
 
@@ -328,7 +330,7 @@ internal class PersistingLogRecordProcessorTest {
         advanceTimeBy(5500)
         val result = resultDeferred.await()
 
-        assertEquals(Failure, result)
+        assertEquals(Timeout, result)
     }
 
     /**
@@ -429,6 +431,7 @@ internal class PersistingLogRecordProcessorTest {
         advanceTimeBy(5000)
         assertEquals(1, delayingProcessor.logs.size)
         advanceTimeBy(5000)
+        runCurrent()
         assertEquals(1, exporter.logs.size)
         val resultDeferred = async { processor.shutdown() }
         advanceTimeBy(4000)
@@ -617,7 +620,7 @@ internal class PersistingLogRecordProcessorTest {
         scheduleDelayMs: Long = 5000,
     ): LogRecordProcessor {
         val dispatcher = StandardTestDispatcher(testScheduler)
-        val cfg = FakeLogExportConfig()
+        val cfg = FakeExportConfig()
         val processor = when {
             processors.isEmpty() -> throw UnsupportedOperationException("Processors cannot be empty")
             processors.size == 1 -> processors.single()
@@ -638,10 +641,10 @@ internal class PersistingLogRecordProcessorTest {
         )
     }
 
-    private class FakeLogExportConfig(
+    private class FakeExportConfig(
         override val clock: Clock = FakeClock(),
         override val sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
-    ) : LogExportConfigDsl
+    ) : ExportConfigDsl
 
     private class DelayingLogRecordProcessor(
         private val flushDelayMs: Long = 0,

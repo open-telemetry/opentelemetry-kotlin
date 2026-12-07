@@ -1,18 +1,41 @@
 package io.opentelemetry.kotlin.resource
 
+import io.opentelemetry.kotlin.attributes.AnyValue
+import io.opentelemetry.kotlin.attributes.AttributeValue
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_LIMIT
+import io.opentelemetry.kotlin.attributes.toAttributeValues
+import io.opentelemetry.kotlin.error.SdkError
+import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.error.setProcessSdkErrorHandler
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 
 internal class ResourceImplTest {
 
+    private val errors = mutableListOf<SdkError>()
+
+    @BeforeTest
+    fun setUp() {
+        setProcessSdkErrorHandler(null)
+        check(setProcessSdkErrorHandler(SdkErrorHandler { errors += it }))
+    }
+
+    @AfterTest
+    fun tearDown() {
+        setProcessSdkErrorHandler(null)
+    }
+
     @Test
     fun testResourceImpl() {
         val attrs =
-            AttributesModel(attrs = mutableMapOf("key" to "value"))
+            AttributesModel(attrs = typed(mapOf("key" to "value")))
         val resource = ResourceImpl(attrs, "https://example.com/schema")
         val another = resource.asNewResource {
             attributes["foo"] = "value"
@@ -32,7 +55,7 @@ internal class ResourceImplTest {
     @Test
     fun testEmptyResource() {
         val attrs =
-            AttributesModel(attrs = mutableMapOf("key" to "value"))
+            AttributesModel(attrs = typed(mapOf("key" to "value")))
         val resource = ResourceImpl(attrs, "https://example.com/schema")
         val another = resource.asNewResource {
             attributes.clear()
@@ -44,7 +67,7 @@ internal class ResourceImplTest {
 
     @Test
     fun testDefensiveCopy() {
-        val container = AttributesModel(attrs = mutableMapOf())
+        val container = AttributesModel()
         val resource = ResourceImpl(container, null)
         lateinit var attrs: MutableMap<String, Any>
         val another = resource.asNewResource {
@@ -58,7 +81,7 @@ internal class ResourceImplTest {
     fun testNewResourceNoAttributeLimit() {
         val count = DEFAULT_ATTRIBUTE_LIMIT + 3
         val attrs = (0 until count).associate { "key$it" to "value$it" }
-        val container = AttributesModel(attrs = attrs.toMutableMap())
+        val container = AttributesModel(attrs = typed(attrs))
         val resource = ResourceImpl(container, "https://example.com/schema")
         assertEquals(count, resource.attributes.size)
     }
@@ -67,7 +90,7 @@ internal class ResourceImplTest {
     fun testMutateResourceNoAttributeLimit() {
         val count = DEFAULT_ATTRIBUTE_LIMIT + 3
         val attrs = (0 until count).associate { "key$it" to "value$it" }
-        val container = AttributesModel(attrs = attrs.toMutableMap())
+        val container = AttributesModel(attrs = typed(attrs))
         val resource = ResourceImpl(container, "https://example.com/schema")
         val mutated = resource.asNewResource {
             attributes["extraKey"] = "extraValue"
@@ -78,8 +101,8 @@ internal class ResourceImplTest {
 
     @Test
     fun testMergeNonOverlapping() {
-        val base = ResourceImpl(AttributesModel(attrs = mutableMapOf("a" to "1")), "https://example.com/base")
-        val other = ResourceImpl(AttributesModel(attrs = mutableMapOf("b" to "2")), "https://example.com/other")
+        val base = ResourceImpl(AttributesModel(attrs = typed(mapOf("a" to "1"))), "https://example.com/base")
+        val other = ResourceImpl(AttributesModel(attrs = typed(mapOf("b" to "2"))), "https://example.com/other")
         val merged = base.merge(other)
         assertEquals("1", merged.attributes["a"])
         assertEquals("2", merged.attributes["b"])
@@ -87,8 +110,8 @@ internal class ResourceImplTest {
 
     @Test
     fun testMergeOtherWinsOnConflict() {
-        val base = ResourceImpl(AttributesModel(attrs = mutableMapOf("key" to "base")), null)
-        val other = ResourceImpl(AttributesModel(attrs = mutableMapOf("key" to "other")), null)
+        val base = ResourceImpl(AttributesModel(attrs = typed(mapOf("key" to "base"))), null)
+        val other = ResourceImpl(AttributesModel(attrs = typed(mapOf("key" to "other"))), null)
         val merged = base.merge(other)
         assertEquals("other", merged.attributes["key"])
     }
@@ -126,14 +149,43 @@ internal class ResourceImplTest {
         val base = ResourceImpl(AttributesModel(), "https://example.com/base")
         val other = ResourceImpl(AttributesModel(), "https://example.com/other")
         assertEquals("https://example.com/other", base.merge(other).schemaUrl)
+
+        val error = assertIs<SdkError.ApiMisuse>(errors.single())
+        assertEquals("Resource.merge", error.api)
+        assertEquals(SdkErrorSeverity.WARNING, error.severity)
+        assertEquals(
+            "Conflicting schema URLs 'https://example.com/base' and 'https://example.com/other', " +
+                "using 'https://example.com/other'.",
+            error.message,
+        )
+    }
+
+    @Test
+    fun testMergeSchemaUrlWithoutConflictReportsNothing() {
+        val none = ResourceImpl(AttributesModel(), null)
+        val schema = ResourceImpl(AttributesModel(), "https://example.com/schema")
+        none.merge(none)
+        none.merge(schema)
+        schema.merge(none)
+        schema.merge(schema)
+        assertEquals(emptyList(), errors)
+    }
+
+    @Test
+    fun testMergeEmptySchemaUrlReportsNothing() {
+        val empty = ResourceImpl(AttributesModel(), "")
+        val schema = ResourceImpl(AttributesModel(), "https://example.com/schema")
+        empty.merge(schema)
+        schema.merge(empty)
+        assertEquals(emptyList(), errors)
     }
 
     @Test
     fun testMergeNoAttributeLimit() {
         val baseAttrs = (0 until DEFAULT_ATTRIBUTE_LIMIT).associate { "base$it" to "v$it" }
         val otherAttrs = mapOf("extra" to "value")
-        val base = ResourceImpl(AttributesModel(attrs = baseAttrs.toMutableMap()), null)
-        val other = ResourceImpl(AttributesModel(attrs = otherAttrs.toMutableMap()), null)
+        val base = ResourceImpl(AttributesModel(attrs = typed(baseAttrs)), null)
+        val other = ResourceImpl(AttributesModel(attrs = typed(otherAttrs)), null)
         val merged = base.merge(other)
         assertEquals(DEFAULT_ATTRIBUTE_LIMIT + 1, merged.attributes.size)
         assertEquals("value", merged.attributes["extra"])
@@ -142,19 +194,19 @@ internal class ResourceImplTest {
     @Test
     fun testEqualsAndHashCodeByAttributesAndSchemaUrl() {
         val a = ResourceImpl(
-            AttributesModel(attrs = mutableMapOf("k" to "v")),
+            AttributesModel(attrs = typed(mapOf("k" to "v"))),
             "https://example.com/schema",
         )
         val b = ResourceImpl(
-            AttributesModel(attrs = mutableMapOf("k" to "v")),
+            AttributesModel(attrs = typed(mapOf("k" to "v"))),
             "https://example.com/schema",
         )
         val differentAttrs = ResourceImpl(
-            AttributesModel(attrs = mutableMapOf("k" to "other")),
+            AttributesModel(attrs = typed(mapOf("k" to "other"))),
             "https://example.com/schema",
         )
         val differentSchema = ResourceImpl(
-            AttributesModel(attrs = mutableMapOf("k" to "v")),
+            AttributesModel(attrs = typed(mapOf("k" to "v"))),
             "https://example.com/other",
         )
 
@@ -163,4 +215,53 @@ internal class ResourceImplTest {
         assertNotEquals(a, differentAttrs)
         assertNotEquals(a, differentSchema)
     }
+
+    @Test
+    fun testPreservesComplexAttributesOnMergeAndMutate() {
+        val base = ResourceImpl(
+            AttributesModel(
+                attrs = typed(
+                    mapOf(
+                        "map" to mapOf("k" to "v"),
+                        "listWithNull" to listOf("a", null),
+                    )
+                )
+            ),
+            null
+        )
+        val other = ResourceImpl(
+            AttributesModel(
+                attrs = typed(
+                    mapOf(
+                        "mixed" to listOf("x", 1L),
+                    )
+                )
+            ),
+            null
+        )
+        val merged = base.merge(other)
+        assertEquals(
+            AnyValue.MapValue(mapOf("k" to AnyValue.StringValue("v"))),
+            merged.attributes["map"]
+        )
+        assertEquals(
+            AnyValue.ListValue(listOf(AnyValue.StringValue("a"), AnyValue.NullValue)),
+            merged.attributes["listWithNull"]
+        )
+        assertEquals(
+            AnyValue.ListValue(listOf(AnyValue.StringValue("x"), AnyValue.LongValue(1L))),
+            merged.attributes["mixed"]
+        )
+
+        val mutated = merged.asNewResource {
+            attributes["addedMap"] = mapOf("inner" to 42L)
+        }
+        assertEquals(
+            AnyValue.MapValue(mapOf("inner" to AnyValue.LongValue(42L))),
+            mutated.attributes["addedMap"]
+        )
+    }
+
+    private fun typed(attrs: Map<String, Any>): MutableMap<String, AttributeValue> =
+        attrs.toAttributeValues().toMutableMap()
 }

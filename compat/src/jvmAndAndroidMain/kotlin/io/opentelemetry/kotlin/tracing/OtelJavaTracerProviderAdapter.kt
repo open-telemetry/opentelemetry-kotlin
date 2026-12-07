@@ -5,7 +5,7 @@ import io.opentelemetry.kotlin.aliases.OtelJavaTracerBuilder
 import io.opentelemetry.kotlin.aliases.OtelJavaTracerProvider
 
 internal class OtelJavaTracerProviderAdapter(
-    private val tracerProvider: TracerProvider
+    private val tracerProvider: TracerProvider,
 ) : OtelJavaTracerProvider {
 
     override fun get(instrumentationScopeName: String): OtelJavaTracer {

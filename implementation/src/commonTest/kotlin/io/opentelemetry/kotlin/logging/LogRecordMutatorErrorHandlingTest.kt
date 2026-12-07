@@ -10,7 +10,7 @@ import io.opentelemetry.kotlin.logging.model.LogRecordModel
 import io.opentelemetry.kotlin.logging.model.ReadWriteLogRecord
 import io.opentelemetry.kotlin.resource.FakeResource
 import io.opentelemetry.kotlin.tracing.FakeSpanContext
-import io.opentelemetry.kotlin.tracing.fakeLogLimitsConfig
+import io.opentelemetry.kotlin.tracing.fakeLogRecordLimitsConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -56,10 +56,78 @@ internal class LogRecordMutatorErrorHandlingTest {
     }
 
     @Test
+    fun testHostileBodyDoesNotEscapeSetter() {
+        val errorHandler = FakeSdkErrorHandler()
+        val log = createLogRecord(errorHandler)
+        log.body = "original"
+        log.body = HostileBody()
+
+        val error = errorHandler.userCodeErrors.single()
+        assertEquals("LogRecord.body failed", error.message)
+        assertEquals("boom", error.cause.message)
+        assertEquals("original", log.body)
+    }
+
+    @Test
+    fun testBodySetterCopiesMutableBody() {
+        val log = createLogRecord(FakeSdkErrorHandler())
+        val bytes = byteArrayOf(1, 2)
+        log.body = bytes
+        bytes[0] = 9
+        assertEquals(AnyValue.BytesValue(byteArrayOf(1, 2)), log.toLogRecordData().body)
+    }
+
+    @Test
     fun testThrowingErrorHandlerDoesNotEscapeMutator() {
         val log = createLogRecord(ThrowingSdkErrorHandler())
         log.setStringListAttribute("key", HostileList())
         assertNull(log.attributes["key"])
+    }
+
+    @Test
+    fun testRemoveAttributeRemovesExistingAttribute() {
+        val log = createLogRecord(FakeSdkErrorHandler())
+        log.setStringAttribute("key1", "value1")
+        log.setStringAttribute("key2", "value2")
+
+        log.removeAttribute("key1")
+
+        assertNull(log.attributes["key1"])
+        assertEquals("value2", log.attributes["key2"])
+    }
+
+    @Test
+    fun testRemoveMissingAttributeIsNoOp() {
+        val log = createLogRecord(FakeSdkErrorHandler())
+        log.setStringAttribute("key1", "value1")
+
+        log.removeAttribute("missing")
+
+        assertEquals("value1", log.attributes["key1"])
+    }
+
+    @Test
+    fun testAddModifyThenRemoveSameKey() {
+        val log = createLogRecord(FakeSdkErrorHandler())
+        log.setStringAttribute("key", "original")
+        log.setStringAttribute("key", "modified")
+
+        log.removeAttribute("key")
+
+        assertFalse(log.attributes.containsKey("key"))
+    }
+
+    @Test
+    fun testRemoveAttributeReflectedInLogRecordData() {
+        val log = createLogRecord(FakeSdkErrorHandler())
+        log.setStringAttribute("sensitive", "secret")
+        log.setStringAttribute("safe", "public")
+
+        log.removeAttribute("sensitive")
+
+        val data = log.toLogRecordData()
+        assertFalse(data.attributes.containsKey("sensitive"))
+        assertEquals("public", data.attributes["safe"])
     }
 
     private fun createLogRecord(errorHandler: SdkErrorHandler) = LogRecordModel(
@@ -72,7 +140,7 @@ internal class LogRecordMutatorErrorHandlingTest {
         severityText = null,
         severityNumber = SeverityNumber.INFO,
         spanContext = FakeSpanContext.VALID,
-        logLimits = fakeLogLimitsConfig,
+        logRecordLimits = fakeLogRecordLimitsConfig,
         sdkErrorHandler = errorHandler,
     )
 
@@ -88,6 +156,10 @@ internal class LogRecordMutatorErrorHandlingTest {
             get() = boom()
 
         override fun iterator(): Iterator<T> = boom()
+    }
+
+    private class HostileBody {
+        override fun toString(): String = boom()
     }
 
     private class ThrowingSdkErrorHandler : SdkErrorHandler {

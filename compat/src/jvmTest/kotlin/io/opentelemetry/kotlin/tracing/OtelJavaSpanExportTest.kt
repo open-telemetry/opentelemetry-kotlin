@@ -10,7 +10,7 @@ import io.opentelemetry.kotlin.aliases.OtelJavaTracer
 import io.opentelemetry.kotlin.aliases.OtelJavaTracerProvider
 import io.opentelemetry.kotlin.assertions.assertSpanContextsMatch
 import io.opentelemetry.kotlin.context.Context
-import io.opentelemetry.kotlin.context.ContextAdapter
+import io.opentelemetry.kotlin.context.toOtelJavaContext
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.framework.OtelKotlinHarness
 import io.opentelemetry.kotlin.tracing.export.SpanProcessor
@@ -18,6 +18,7 @@ import io.opentelemetry.kotlin.tracing.model.ReadWriteSpan
 import io.opentelemetry.kotlin.tracing.model.ReadableSpan
 import kotlinx.coroutines.test.runTest
 import java.util.concurrent.TimeUnit
+import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -40,6 +41,9 @@ internal class OtelJavaSpanExportTest {
     fun setUp() = runTest {
         harness = OtelKotlinHarness(testScheduler)
     }
+
+    @AfterTest
+    fun tearDown() = harness.shutdown()
 
     @Test
     fun `test minimal span export`() = runTest {
@@ -364,7 +368,7 @@ internal class OtelJavaSpanExportTest {
         var capturedJavaContext: OtelJavaContext? = null
 
         override fun onStart(span: ReadWriteSpan, parentContext: Context) {
-            capturedJavaContext = (parentContext as ContextAdapter).impl
+            capturedJavaContext = parentContext.toOtelJavaContext()
         }
 
         override fun onEnding(span: ReadWriteSpan) {

@@ -1,8 +1,9 @@
 package io.opentelemetry.kotlin.logging
 
+import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.framework.OtelKotlinHarness
-import io.opentelemetry.kotlin.tracing.sampling.alwaysOff
 import kotlinx.coroutines.test.runTest
+import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -17,6 +18,9 @@ internal class LoggerConfigTest {
     fun setUp() = runTest {
         harness = OtelKotlinHarness(testScheduler)
     }
+
+    @AfterTest
+    fun tearDown() = harness.shutdown()
 
     @Test
     fun `loggerConfigurator disables matching scope`() = runTest {
@@ -82,7 +86,7 @@ internal class LoggerConfigTest {
         }
 
         val logger = harness.kotlinApi.loggerProvider.getLogger("test")
-        val unsampled = harness.kotlinApi.context.root()
+        val unsampled = rootContext()
             .storeSpan(harness.tracer.startSpan("unsampled"))
 
         assertFalse(logger.enabled(context = unsampled))

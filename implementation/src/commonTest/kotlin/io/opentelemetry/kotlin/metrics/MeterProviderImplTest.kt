@@ -1,5 +1,6 @@
 package io.opentelemetry.kotlin.metrics
 
+import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.NoopOpenTelemetry
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.behavior.AttributeLimitsBehavior
@@ -7,14 +8,19 @@ import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.init.config.MetricsConfig
+import io.opentelemetry.kotlin.metrics.instrument.InstrumentDescriptor
+import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
+import io.opentelemetry.kotlin.metrics.instrument.InstrumentValueType
 import io.opentelemetry.kotlin.resource.ResourceImpl
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 internal class MeterProviderImplTest {
 
@@ -33,6 +39,173 @@ internal class MeterProviderImplTest {
     @Test
     fun testMinimalMeterProvider() {
         assertNotNull(impl.getMeter(name = ""))
+    }
+
+    @OptIn(ExperimentalApi::class)
+    @Test
+    fun testObservableLongCounterIsNoopUntilMetricsCollectionIsImplemented() {
+        var called = false
+        val counter = impl.getMeter("test").createObservableLongCounter(
+            name = "process.page.faults",
+            callbacks = arrayOf({ called = true }),
+        )
+
+        assertEquals("", counter.name)
+        assertEquals(null, counter.unit)
+        assertEquals(null, counter.description)
+        counter.registerCallback { called = true }.close()
+        counter.close()
+        assertFalse(called)
+    }
+
+    @OptIn(ExperimentalApi::class)
+    @Test
+    fun testObservableLongUpDownCounterIsNoopUntilMetricsCollectionIsImplemented() {
+        var called = false
+        val counter = impl.getMeter("test").createObservableLongUpDownCounter(
+            name = "process.memory.working_set",
+            callbacks = arrayOf({ called = true }),
+        )
+
+        assertEquals("", counter.name)
+        assertEquals(null, counter.unit)
+        assertEquals(null, counter.description)
+        counter.registerCallback { called = true }.close()
+        counter.close()
+        assertFalse(called)
+    }
+
+    @OptIn(ExperimentalApi::class)
+    @Test
+    fun testObservableDoubleUpDownCounterIsNoopUntilMetricsCollectionIsImplemented() {
+        var called = false
+        val counter = impl.getMeter("test").createObservableDoubleUpDownCounter(
+            name = "process.cpu.load",
+            callbacks = arrayOf<(ObservableDoubleMeasurement) -> Unit>({ called = true }),
+        )
+
+        assertEquals("", counter.name)
+        assertEquals(null, counter.unit)
+        assertEquals(null, counter.description)
+        counter.registerCallback { called = true }.close()
+        counter.close()
+        assertFalse(called)
+    }
+
+    @OptIn(ExperimentalApi::class)
+    @Test
+    fun testObservableLongGaugeIsNoopUntilMetricsCollectionIsImplemented() {
+        var called = false
+        val gauge = impl.getMeter("test").createObservableLongGauge(
+            name = "queue.depth",
+            callbacks = arrayOf({ called = true }),
+        )
+
+        assertEquals("", gauge.name)
+        assertEquals(null, gauge.unit)
+        assertEquals(null, gauge.description)
+        gauge.registerCallback { called = true }.close()
+        gauge.close()
+        assertFalse(called)
+    }
+
+    @OptIn(ExperimentalApi::class)
+    @Test
+    fun testObservableDoubleGaugeIsNoopUntilMetricsCollectionIsImplemented() {
+        var called = false
+        val gauge = impl.getMeter("test").createObservableDoubleGauge(
+            name = "temperature",
+            callbacks = arrayOf<(ObservableDoubleMeasurement) -> Unit>({ called = true }),
+        )
+
+        assertEquals("", gauge.name)
+        assertEquals(null, gauge.unit)
+        assertEquals(null, gauge.description)
+        gauge.registerCallback { called = true }.close()
+        gauge.close()
+        assertFalse(called)
+    }
+
+    @OptIn(ExperimentalApi::class)
+    @Test
+    fun testBatchCallbackIsNoopUntilMetricsCollectionIsImplemented() {
+        val meter = impl.getMeter("test")
+        val longMeasurement = meter.createObservableLongCounter("jobs").measurement
+        val doubleMeasurement = meter.createObservableDoubleGauge("capacity").measurement
+        var called = false
+
+        val registration = meter.batchCallback(longMeasurement, doubleMeasurement) {
+            called = true
+        }
+
+        val noopRegistration = NoopOpenTelemetry.meterProvider.getMeter("test").batchCallback(longMeasurement) {}
+        assertSame(noopRegistration, registration)
+        registration.close()
+        assertFalse(called)
+    }
+
+    @Test
+    fun testLongGaugeExposesMetadata() {
+        val gauge = impl.getMeter("test").createLongGauge(
+            name = "queue.depth",
+            unit = "{item}",
+            description = "Current queue depth",
+        )
+
+        assertEquals("queue.depth", gauge.name)
+        assertEquals("{item}", gauge.unit)
+        assertEquals("Current queue depth", gauge.description)
+        assertTrue(gauge.enabled())
+        gauge.record(10) { setStringAttribute("queue", "primary") }
+    }
+
+    @Test
+    fun testInvalidLongGaugeNameReturnsNoop() {
+        val handler = FakeSdkErrorHandler()
+        val provider = MeterProviderImpl(
+            MetricsConfig(
+                resource = ResourceImpl(AttributesModel(), null),
+                sdkErrorHandler = handler,
+            ),
+            attributeLimits,
+        )
+
+        val gauge = provider.getMeter("test").createLongGauge("1.invalid")
+
+        assertFalse(gauge.enabled())
+        assertEquals("Instrument.name", handler.apiMisuses.single().api)
+    }
+
+    @Test
+    fun testDoubleGaugeExposesMetadata() {
+        val gauge = impl.getMeter("test").createDoubleGauge(
+            name = "temperature",
+            unit = "Cel",
+            description = "Current temperature",
+        )
+
+        assertEquals("temperature", gauge.name)
+        assertEquals("Cel", gauge.unit)
+        assertEquals("Current temperature", gauge.description)
+        assertTrue(gauge.enabled())
+        gauge.record(21.5) { setStringAttribute("room", "server") }
+    }
+
+    @Test
+    fun testInvalidDoubleGaugeNameReturnsNoop() {
+        val handler = FakeSdkErrorHandler()
+        val provider = MeterProviderImpl(
+            MetricsConfig(
+                resource = ResourceImpl(AttributesModel(), null),
+                sdkErrorHandler = handler,
+            ),
+            attributeLimits,
+        )
+
+        val gauge = provider.getMeter("test").createDoubleGauge("1.invalid")
+
+        assertFalse(gauge.enabled())
+        assertEquals("Instrument.name", handler.apiMisuses.single().api)
     }
 
     @Test
@@ -97,5 +270,128 @@ internal class MeterProviderImplTest {
         val recorded = errorHandler.userCodeErrors.single()
         assertEquals("MeterProvider.getMeter failed", recorded.message)
         assertEquals("boom", recorded.cause.message)
+    }
+
+    @Test
+    fun testNullUnitPreserved() {
+        val gauge = impl.getMeter("test").createLongGauge(
+            name = "test.counter",
+            unit = null,
+            description = "test",
+        )
+        assertEquals(null, gauge.unit)
+    }
+
+    @Test
+    fun testEmptyUnitPreserved() {
+        val gauge = impl.getMeter("test").createLongGauge(
+            name = "test.counter",
+            unit = "",
+            description = "test",
+        )
+        assertEquals("", gauge.unit)
+    }
+
+    @Test
+    fun testNonAsciiUnitPreserved() {
+        val gauge = impl.getMeter("test").createLongGauge(
+            name = "test.counter",
+            unit = "°C",
+            description = "test",
+        )
+        assertEquals("°C", gauge.unit)
+    }
+
+    @Test
+    fun testLongUnitPreserved() {
+        val longUnit = "a".repeat(100)
+        val gauge = impl.getMeter("test").createLongGauge(
+            name = "test.counter",
+            unit = longUnit,
+            description = "test",
+        )
+        assertEquals(longUnit, gauge.unit)
+    }
+
+    @Test
+    fun testNullDescriptionPreserved() {
+        val gauge = impl.getMeter("test").createLongGauge(
+            name = "test.counter",
+            unit = "1",
+            description = null,
+        )
+        assertEquals(null, gauge.description)
+    }
+
+    @Test
+    fun testEmptyDescriptionPreserved() {
+        val gauge = impl.getMeter("test").createLongGauge(
+            name = "test.counter",
+            unit = "1",
+            description = "",
+        )
+        assertEquals("", gauge.description)
+    }
+
+    @Test
+    fun testLongDescriptionPreserved() {
+        val longDesc = "a".repeat(2000)
+        val gauge = impl.getMeter("test").createLongGauge(
+            name = "test.counter",
+            unit = "1",
+            description = longDesc,
+        )
+        assertEquals(longDesc, gauge.description)
+    }
+
+    @Test
+    fun testUnicodeDescriptionPreserved() {
+        val unicodeDesc = "°"
+        val gauge = impl.getMeter("test").createLongGauge(
+            name = "test.counter",
+            unit = "1",
+            description = unicodeDesc,
+        )
+        assertEquals(unicodeDesc, gauge.description)
+    }
+
+    @Test
+    fun testNullEmptyUnitDescriptorEquivalence() {
+        val desc1 = InstrumentDescriptor(
+            name = "test",
+            unit = null,
+            description = "desc",
+            kind = InstrumentKind.HISTOGRAM,
+            valueType = InstrumentValueType.LONG,
+        )
+        val desc2 = InstrumentDescriptor(
+            name = "test",
+            unit = "",
+            description = "desc",
+            kind = InstrumentKind.HISTOGRAM,
+            valueType = InstrumentValueType.LONG,
+        )
+        assertEquals(desc1, desc2)
+        assertEquals(desc1.hashCode(), desc2.hashCode())
+    }
+
+    @Test
+    fun testNullEmptyDescriptionDescriptorEquivalence() {
+        val desc1 = InstrumentDescriptor(
+            name = "test",
+            unit = "1",
+            description = null,
+            kind = InstrumentKind.HISTOGRAM,
+            valueType = InstrumentValueType.LONG,
+        )
+        val desc2 = InstrumentDescriptor(
+            name = "test",
+            unit = "1",
+            description = "",
+            kind = InstrumentKind.HISTOGRAM,
+            valueType = InstrumentValueType.LONG,
+        )
+        assertEquals(desc1, desc2)
+        assertEquals(desc1.hashCode(), desc2.hashCode())
     }
 }

@@ -4,7 +4,10 @@ import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.OtlpClient
 import io.opentelemetry.kotlin.export.TelemetryExporter
+import io.opentelemetry.kotlin.ioDispatcher
 import io.opentelemetry.kotlin.tracing.data.SpanData
+import kotlin.coroutines.CoroutineContext
+import kotlin.time.TimeSource
 
 internal class OtlpHttpSpanExporter(
     private val otlpClient: OtlpClient,
@@ -12,6 +15,8 @@ internal class OtlpHttpSpanExporter(
     maxAttemptIntervalMs: Long,
     maxAttempts: Int,
     sdkErrorHandler: SdkErrorHandler,
+    coroutineContext: CoroutineContext = ioDispatcher,
+    timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic
 ) : SpanExporter {
 
     private val exporter = TelemetryExporter(
@@ -19,6 +24,8 @@ internal class OtlpHttpSpanExporter(
         maxAttemptIntervalMs,
         maxAttempts,
         sdkErrorHandler,
+        coroutineContext,
+        timeSource
     ) {
         otlpClient.exportTraces(it)
     }
@@ -28,5 +35,10 @@ internal class OtlpHttpSpanExporter(
     }
 
     override suspend fun forceFlush(): OperationResultCode = exporter.forceFlush()
-    override suspend fun shutdown(): OperationResultCode = exporter.shutdown()
+
+    override suspend fun shutdown(): OperationResultCode = try {
+        exporter.shutdown()
+    } finally {
+        otlpClient.release()
+    }
 }

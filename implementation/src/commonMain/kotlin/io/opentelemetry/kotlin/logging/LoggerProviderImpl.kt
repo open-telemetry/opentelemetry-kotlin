@@ -4,28 +4,27 @@ import io.opentelemetry.kotlin.Clock
 import io.opentelemetry.kotlin.NoopOpenTelemetry
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.behavior.AttributeLimitsBehavior
+import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.guardOrDefault
-import io.opentelemetry.kotlin.error.guardOrDefaultSuspend
 import io.opentelemetry.kotlin.error.reportError
+import io.opentelemetry.kotlin.error.sdkGuardOrDefault
+import io.opentelemetry.kotlin.error.sdkGuardOrDefaultSuspend
 import io.opentelemetry.kotlin.export.BatchTelemetryDefaults
 import io.opentelemetry.kotlin.export.CompositeTelemetryCloseable
 import io.opentelemetry.kotlin.export.MutableShutdownState
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.TelemetryCloseable
 import io.opentelemetry.kotlin.export.runWithTimeout
-import io.opentelemetry.kotlin.factory.ContextFactory
-import io.opentelemetry.kotlin.factory.SpanContextFactory
 import io.opentelemetry.kotlin.init.config.LoggingConfig
 import io.opentelemetry.kotlin.provider.ApiProviderImpl
 
 internal class LoggerProviderImpl(
     private val clock: Clock,
     loggingConfig: LoggingConfig,
-    contextFactory: ContextFactory,
-    spanContextFactory: SpanContextFactory,
     private val attributeLimits: AttributeLimitsBehavior,
+    private val logRecordLimits: LogRecordLimitsBehavior,
 ) : LoggerProvider, TelemetryCloseable {
 
     private val sdkErrorHandler = loggingConfig.sdkErrorHandler
@@ -35,21 +34,30 @@ internal class LoggerProviderImpl(
         sdkErrorHandler,
     )
     private val noopLogger = NoopOpenTelemetry.loggerProvider.getLogger("")
+    private val defaultLoggerConfig = LoggerConfigImpl()
 
     private val apiProvider by lazy {
         ApiProviderImpl { key ->
-            val loggerConfig = loggingConfig.loggerConfigurator.loggerConfig(key)
+            if (loggingConfig.processor == null) {
+                return@ApiProviderImpl noopLogger
+            }
+            // A throwing configurator falls back to the default config, so the logger is still
+            // cached and the configurator does not run again for this scope.
+            val loggerConfig = sdkErrorHandler.guardOrDefault(
+                defaultLoggerConfig,
+                "Failed to compute logger config, using default",
+            ) {
+                loggingConfig.loggerConfigurator.loggerConfig(key)
+            }
             if (!loggerConfig.enabled) {
                 noopLogger
             } else {
                 LoggerImpl(
                     clock,
                     loggingConfig.processor,
-                    contextFactory,
-                    spanContextFactory,
                     key,
                     loggingConfig.resource,
-                    loggingConfig.logLimits,
+                    logRecordLimits,
                     shutdownState,
                     loggerConfig,
                     loggingConfig.sdkErrorHandler,
@@ -64,7 +72,7 @@ internal class LoggerProviderImpl(
         schemaUrl: String?,
         attributes: (AttributesMutator.() -> Unit)?
     ): Logger =
-        sdkErrorHandler.guardOrDefault(noopLogger, "LoggerProvider.getLogger failed") {
+        sdkErrorHandler.sdkGuardOrDefault(noopLogger, "LoggerProvider.getLogger failed") {
             shutdownState.ifActiveOrElse(noopLogger) {
                 if (name.isEmpty()) {
                     sdkErrorHandler.reportError(
@@ -87,12 +95,12 @@ internal class LoggerProviderImpl(
         }
 
     override suspend fun forceFlush(): OperationResultCode =
-        sdkErrorHandler.guardOrDefaultSuspend(OperationResultCode.Failure, "LoggerProvider.forceFlush failed") {
+        sdkErrorHandler.sdkGuardOrDefaultSuspend(OperationResultCode.Failure, "LoggerProvider.forceFlush failed") {
             runWithTimeout(BatchTelemetryDefaults.FORCE_FLUSH_TIMEOUT_MS, closeable::forceFlush)
         }
 
     override suspend fun shutdown(): OperationResultCode =
-        sdkErrorHandler.guardOrDefaultSuspend(OperationResultCode.Failure, "LoggerProvider.shutdown failed") {
+        sdkErrorHandler.sdkGuardOrDefaultSuspend(OperationResultCode.Failure, "LoggerProvider.shutdown failed") {
             shutdownState.shutdown(BatchTelemetryDefaults.SHUTDOWN_TIMEOUT_MS, closeable::shutdown)
         }
 }

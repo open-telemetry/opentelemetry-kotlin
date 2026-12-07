@@ -25,10 +25,56 @@ would be accepted.
       If your Xcode version is newer than the supported range, iOS simulator tests will fail; either
       install a supported iOS platform runtime via **Xcode → Settings → Platforms**, or exclude the
       tests temporarily with `-x iosSimulatorArm64Test -x iosArm64Test`.
+      tvOS simulator tests are skipped by default (including on CI, as tvOS shares the iOS
+      implementation). To run them, install a tvOS platform runtime and pass
+      `-Pio.opentelemetry.kotlin.enableTvosTests=true`.
    4. Android Studio or IntelliJ IDEA are recommended
 3. Follow [Running the full build including the integration test](#running-the-full-build-including-the-integration-test)
    to confirm the project builds
 4. Open an issue or update these docs if there was a step missing from these instructions!
+
+### Verifying a changeset
+
+`./gradlew verify` runs static analysis and tests for every module except `gradle-integration-test`.
+This should be sufficient for most changesets.
+
+`./gradlew ciBuild -x :gradle-integration-test:test` reproduces the `gradle-test` CI job. It is
+slower than `verify` because it also assembles every module, the benchmarks and the example app.
+
+Code coverage (Kover) is only enabled on CI, because it instruments every JVM test. To generate a
+coverage report locally, run:
+
+```bash
+./gradlew koverXmlReport -Pio.opentelemetry.kotlin.coverage=true   # writes build/reports/kover/report.xml
+```
+
+### Code samples in docs
+
+Code samples in `docs/` and the module READMEs are copied from the `docs-snippets` module, which is
+compiled as part of `verify`. This means that an API change that breaks a doc sample fails the build.
+
+To add or change a sample:
+
+1. Create one file per sample in `docs-snippets/src/<sourceSet>/kotlin/...`. Use `commonMain` unless
+   the sample is platform-specific. Put the lines to show between `// region <snippet-id>` and
+   `// end-region`, both at the start of a line. Keep the package and imports outside the region.
+   Samples that aren't Kotlin source (Gradle `.kts`, Swift) go in `docs-snippets/src/gradle/` or
+   `docs-snippets/src/swift/`. They're synced but not compiled.
+2. In the markdown, add the id after the language on the opening line of a code fence, e.g.
+   ```` ```kotlin <snippet-id> ````. GitHub only uses the first word to highlight the code.
+3. Run `./gradlew syncDocSnippets` to copy the sample into the fence.
+
+The lines between the tags are copied as they are, so write the sample at the top level of the file
+rather than indented inside a function. The only substitution is `{{otelKotlinVersion}}`, which
+becomes `io.opentelemetry.kotlin.latestReleaseVersion` from `gradle.properties`. The "Prepare release
+branch" workflow sets that property to the version being released.
+
+`./gradlew checkDocSnippets` (part of `verify`) fails if any markdown is out of date, if a fence
+names an unknown snippet, if a file doesn't contain exactly one snippet, or if two files use the same
+snippet id. Edit the sample, not the markdown: the next sync overwrites edits made inside a synced
+fence.
+
+The snippet task's own tests live in `buildSrc` and run with `./gradlew :buildSrc:test`.
 
 ### Running the full build including the integration test
 
@@ -49,7 +95,7 @@ or add `signing.skip=true` to your local `gradle.properties`.
 
 The following guidelines should be followed during development:
 
-1. Public interfaces only belong in `api`, `api-ext`, `sdk-api`, or `api-propagators`.
+1. Public interfaces only belong in `api`, `api-ext`, `sdk-api`, or `error-handling`.
 2. `api` aims to remain as close to the [OTel specification](https://opentelemetry.io/docs/specs/otel/) as possible.
 3. Enhancements and syntactic sugar that are not part of the OTel specification should be placed in `api-ext`.
 4. 1 class per source-file is preferred
@@ -59,3 +105,21 @@ The following guidelines should be followed during development:
 8. Default values for parameters is permissible. Default values for lambda parameters should be non-complex
 9. Annotate new APIs with `@ExperimentalApi` until they are considered stable
 10. Platform-specific code that isn't specific to a module (e.g. getting the current time) should go in `platform-implementations` to promote reuse
+11. Don't add global state to the public API (e.g. a global `OpenTelemetry` instance or propagator), even where the OTel specification allows it. Callers should pass an instance they created themselves. See [spec notes](SPEC_NOTES.md#global-state-is-discouraged)
+
+## Adding a new target
+
+Each Kotlin Multiplatform target adds an ongoing maintenance cost, so please [open an issue](https://github.com/open-telemetry/opentelemetry-kotlin/issues)
+to discuss new targets before opening a PR. The issue should ideally explain who will use the target
+and the level of ongoing maintenance you're able to give.
+
+A new target should meet the following requirements:
+
+1. The target should be supported on all modules or document/track what it doesn't support yet
+2. Shared tests in `commonTest` should pass on the target
+3. Shared tests should run in CI, or an issue should be created if the GitHub runner doesn't support the target
+4. The [supported targets](README.md#supported-targets) table in the README should be updated
+5. An example app should be added to [examples](examples)
+
+New targets start at Tier 2. A target can be promoted to Tier 1 once it has had substantial
+real-world testing and production usage.

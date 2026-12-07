@@ -1,10 +1,11 @@
 package io.opentelemetry.kotlin.integration.test.logging
 
+import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.integration.test.IntegrationTestHarness
 import io.opentelemetry.kotlin.logging.LoggerConfigImpl
 import io.opentelemetry.kotlin.logging.SeverityNumber
-import io.opentelemetry.kotlin.tracing.sampling.alwaysOff
 import kotlinx.coroutines.test.runTest
+import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -19,6 +20,9 @@ internal class LoggerConfigTest {
     fun setUp() = runTest {
         harness = IntegrationTestHarness(testScheduler)
     }
+
+    @AfterTest
+    fun tearDown() = harness.shutdown()
 
     @Test
     fun testLoggerConfiguratorDisablesMatchingScope() = runTest {
@@ -77,7 +81,7 @@ internal class LoggerConfigTest {
         }
 
         val logger = harness.loggerProvider.getLogger("test")
-        val unsampled = harness.kotlinApi.context.root()
+        val unsampled = rootContext()
             .storeSpan(harness.tracer.startSpan("unsampled"))
 
         assertFalse(logger.enabled(context = unsampled))

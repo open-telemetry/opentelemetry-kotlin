@@ -28,12 +28,13 @@
     "totalRecordedLinks": 0,
     "totalAttributeCount": 0,
     "resource": {
-      "schemaUrl": "null",
+      "schemaUrl": "SEMCONV_SCHEMA_URL",
       "attributes": {
-        "service.name": "unknown_service:java",
-        "telemetry.sdk.language": "java",
+        "service.name": "SDK_DEFAULT_SERVICE_NAME",
+        "telemetry.sdk.language": "kotlin",
         "telemetry.sdk.name": "opentelemetry",
-        "telemetry.sdk.version": "UNKNOWN"
+        "telemetry.sdk.version": "UNKNOWN",
+        "telemetry.sdk.mode": "compat"
       }
     },
     "instrumentationScopeInfo": {
@@ -72,12 +73,13 @@
     "totalRecordedLinks": 0,
     "totalAttributeCount": 0,
     "resource": {
-      "schemaUrl": "null",
+      "schemaUrl": "SEMCONV_SCHEMA_URL",
       "attributes": {
-        "service.name": "unknown_service:java",
-        "telemetry.sdk.language": "java",
+        "service.name": "SDK_DEFAULT_SERVICE_NAME",
+        "telemetry.sdk.language": "kotlin",
         "telemetry.sdk.name": "opentelemetry",
-        "telemetry.sdk.version": "UNKNOWN"
+        "telemetry.sdk.version": "UNKNOWN",
+        "telemetry.sdk.mode": "compat"
       }
     },
     "instrumentationScopeInfo": {
@@ -114,11 +116,10 @@
       {
         "name": "first",
         "attributes": {
-          "key1": "value",
-          "key2": "value"
+          "key1": "value"
         },
         "timestamp": 0,
-        "totalAttributesCount": 2
+        "totalAttributesCount": 1
       }
     ],
     "links": [
@@ -141,12 +142,13 @@
     "totalRecordedLinks": 2,
     "totalAttributeCount": 1,
     "resource": {
-      "schemaUrl": "null",
+      "schemaUrl": "SEMCONV_SCHEMA_URL",
       "attributes": {
-        "service.name": "unknown_service:java",
-        "telemetry.sdk.language": "java",
+        "service.name": "SDK_DEFAULT_SERVICE_NAME",
+        "telemetry.sdk.language": "kotlin",
         "telemetry.sdk.name": "opentelemetry",
-        "telemetry.sdk.version": "UNKNOWN"
+        "telemetry.sdk.version": "UNKNOWN",
+        "telemetry.sdk.mode": "compat"
       }
     },
     "instrumentationScopeInfo": {

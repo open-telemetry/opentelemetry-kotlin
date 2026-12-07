@@ -3,10 +3,11 @@
     "resource": {
       "schemaUrl": "https://example.com/foo",
       "attributes": {
-        "service.name": "unknown_service",
+        "service.name": "SDK_DEFAULT_SERVICE_NAME",
         "telemetry.sdk.name": "opentelemetry",
         "telemetry.sdk.language": "kotlin",
         "telemetry.sdk.version": "UNKNOWN",
+        "telemetry.sdk.mode": "regular",
         "resource.foo": "bar"
       }
     },
@@ -23,7 +24,7 @@
     "spanContext": {
       "traceId": "00000000000000000000000000000000",
       "spanId": "0000000000000000",
-      "traceFlags": "01",
+      "traceFlags": "00",
       "traceState": {}
     },
     "severity": "UNKNOWN",

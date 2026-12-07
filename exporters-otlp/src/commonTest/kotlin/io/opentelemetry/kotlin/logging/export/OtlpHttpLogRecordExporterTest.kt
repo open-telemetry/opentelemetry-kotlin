@@ -4,13 +4,13 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
+import io.ktor.client.plugins.HttpTimeoutConfig.Companion.INFINITE_TIMEOUT_MS
 import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.header
 import io.ktor.http.HttpStatusCode
-import io.ktor.util.GZipEncoder
 import io.ktor.util.toMap
 import io.ktor.utils.io.ByteReadChannel
-import io.ktor.utils.io.toByteArray
 import io.opentelemetry.kotlin.Clock
 import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
@@ -18,15 +18,20 @@ import io.opentelemetry.kotlin.export.EXPORT_REQUEST_TIMEOUT_MS
 import io.opentelemetry.kotlin.export.HttpClientRegistry
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.OtlpClient
-import io.opentelemetry.kotlin.export.createDefaultHttpClient
-import io.opentelemetry.kotlin.init.LogExportConfigDsl
+import io.opentelemetry.kotlin.export.createTestHttpClient
+import io.opentelemetry.kotlin.export.decodeOtlpRequestBody
+import io.opentelemetry.kotlin.export.testMockEngine
+import io.opentelemetry.kotlin.export.withShutdown
+import io.opentelemetry.kotlin.init.ExportConfigDsl
 import io.opentelemetry.kotlin.logging.data.FakeLogRecordData
 import io.opentelemetry.kotlin.logging.data.LogRecordData
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -42,81 +47,95 @@ internal class OtlpHttpLogRecordExporterTest {
     private lateinit var client: OtlpClient
     private lateinit var server: MockEngine
     private lateinit var mockResponseStatus: HttpStatusCode
-    private lateinit var exporter: OtlpHttpLogRecordExporter
     private var serverDelayMs: Long = 0
-    private var compressedRequestBody: ByteArray = ByteArray(0)
+    private val requestBody = CompletableDeferred<ByteArray>()
+
+    private val dispatcher = StandardTestDispatcher()
 
     @BeforeTest
     fun setUp() {
-        server = MockEngine {
-            // gzip compression is lazy and tied to the request context, so capture the body here;
-            // reading it later fails after the request completes.
-            compressedRequestBody = it.body.toByteArray()
+        server = testMockEngine(dispatcher) {
             delay(serverDelayMs)
-            respond(
+            val response = respond(
                 content = ByteReadChannel(""),
                 status = mockResponseStatus
             )
+            // Body transformations are tied to the request context, so capture the body here;
+            // reading it later fails after the request completes.
+            requestBody.complete(it.body.toByteArray())
+            response
         }
-        val httpClient = createDefaultHttpClient(engine = server, requestTimeoutMs = 10_000)
+        val httpClient = createTestHttpClient(INFINITE_TIMEOUT_MS, server, dispatcher)
         client = OtlpClient(baseUrl, httpClient = httpClient, sdkErrorHandler = NoopSdkErrorHandler)
-        exporter = OtlpHttpLogRecordExporter(
-            client,
-            initialDelayMs = 3,
-            maxAttemptIntervalMs = 5,
-            maxAttempts = 3,
-            sdkErrorHandler = NoopSdkErrorHandler,
-        )
     }
 
+    private fun exporter() = OtlpHttpLogRecordExporter(
+        client,
+        initialDelayMs = 3,
+        maxAttemptIntervalMs = 5,
+        maxAttempts = 3,
+        sdkErrorHandler = NoopSdkErrorHandler,
+        coroutineContext = dispatcher,
+        timeSource = dispatcher.scheduler.timeSource
+    )
+
     @Test
-    fun testExportInitialSuccess() = runTest {
-        mockResponseStatus = HttpStatusCode.OK
-        val code = exporter.export(logRecords)
-        assertEquals(OperationResultCode.Success, code)
-        waitAndAssertExportedTelemetry(logRecords)
+    fun testExportInitialSuccess() = runTest(dispatcher) {
+        exporter().withShutdown { exporter ->
+            mockResponseStatus = HttpStatusCode.OK
+            val code = exporter.export(logRecords)
+            assertEquals(OperationResultCode.Success, code)
+            waitAndAssertExportedTelemetry(logRecords)
+        }
     }
 
     @Test
     fun testExportForceFlush() = runTest {
-        val code = exporter.forceFlush()
-        assertEquals(OperationResultCode.Success, code)
+        exporter().withShutdown { exporter ->
+            val code = exporter.forceFlush()
+            assertEquals(OperationResultCode.Success, code)
+        }
     }
 
     @Test
-    fun testExportShutdown() = runTest {
-        mockResponseStatus = HttpStatusCode.OK
-        serverDelayMs = 1000
-        val code = exporter.export(logRecords)
-        assertEquals(OperationResultCode.Success, code)
+    fun testShutdownDrainsPendingTelemetry() = runTest(dispatcher) {
+        exporter().withShutdown { exporter ->
+            mockResponseStatus = HttpStatusCode.OK
+            serverDelayMs = 1000
+            val code = exporter.export(logRecords)
+            assertEquals(OperationResultCode.Success, code)
+            val shutdownCode = exporter.shutdown()
+            assertEquals(OperationResultCode.Success, shutdownCode)
+            requestBody.await()
+            assertEquals(1, server.requestHistory.size)
+        }
+    }
 
-        val shutdownCode = exporter.shutdown()
-        assertEquals(OperationResultCode.Success, shutdownCode)
+    @Test
+    fun testExportRetryAttempts() = runTest(dispatcher) {
+        exporter().withShutdown { exporter ->
+            mockResponseStatus = HttpStatusCode.OK
+            serverDelayMs = 2
+            val code = exporter.export(logRecords)
+            assertEquals(OperationResultCode.Success, code)
+            waitAndAssertExportedTelemetry(logRecords)
+        }
+    }
 
-        withTimeout(10) {
+    @Test
+    fun testExportNoOpOnEmpty() = runTest {
+        exporter().withShutdown { exporter ->
+            val code = exporter.export(emptyList())
+            assertEquals(OperationResultCode.Success, code)
             assertTrue(server.requestHistory.isEmpty())
         }
     }
 
     @Test
-    fun testExportRetryAttempts() = runTest {
-        mockResponseStatus = HttpStatusCode.OK
-        serverDelayMs = 2
-        val code = exporter.export(logRecords)
-        assertEquals(OperationResultCode.Success, code)
-        waitAndAssertExportedTelemetry(logRecords)
-    }
-
-    @Test
-    fun testExportNoOpOnEmpty() = runTest {
-        val code = exporter.export(emptyList())
-        assertEquals(OperationResultCode.Success, code)
-        assertTrue(server.requestHistory.isEmpty())
-    }
-
-    @Test
     fun testCustomHttpClientIsUsed() = runTest {
+        val request = CompletableDeferred<HttpRequestData>()
         val customServer = MockEngine {
+            request.complete(it)
             respond(content = ByteReadChannel(""), status = HttpStatusCode.OK)
         }
         val customClient = HttpClient(customServer) {
@@ -126,35 +145,39 @@ internal class OtlpHttpLogRecordExporterTest {
             endpoint = baseUrl
             httpClient = customClient
         }
-        customExporter.export(logRecords)
+        try {
+            customExporter.export(logRecords)
 
-        // use real time because the exporter runs on Dispatchers.Default.
-        withContext(Dispatchers.Default.limitedParallelism(1)) {
-            withTimeout(1000) {
-                while (customServer.requestHistory.isEmpty()) {
-                    delay(1L)
-                }
+            val headers = request.await().headers.toMap().mapValues { it.value.joinToString() }
+            assertEquals("Bearer test-token", headers["Authorization"])
+        } finally {
+            withContext(NonCancellable) {
+                customExporter.shutdown()
+                customClient.close()
+                customServer.close()
             }
         }
-        val headers = customServer.requestHistory.single().headers.toMap().mapValues { it.value.joinToString() }
-        assertEquals("Bearer test-token", headers["Authorization"])
     }
 
     @Test
-    fun testDefaultFactoryUsesSharedRegistryClient() {
+    fun testDefaultFactoryUsesSharedRegistryClient() = runTest {
         HttpClientRegistry.clear()
         val config = fakeConfig()
-
-        // 1. First exporter creation populates the registry with the default engine/client
-        config.otlpHttpLogRecordExporter { endpoint = baseUrl }
-        val client1 = HttpClientRegistry.getOrCreate(requestTimeoutMs = EXPORT_REQUEST_TIMEOUT_MS)
-
-        // 2. Second exporter creation should hit the existing cache without replacing it
-        config.otlpHttpLogRecordExporter { endpoint = baseUrl }
-        val client2 = HttpClientRegistry.getOrCreate(requestTimeoutMs = EXPORT_REQUEST_TIMEOUT_MS)
-
-        assertSame(client1, client2)
-        HttpClientRegistry.clear()
+        try {
+            // First exporter creation populates the registry with the default engine/client.
+            val exporter1 = config.otlpHttpLogRecordExporter { endpoint = baseUrl }
+            exporter1.withShutdown {
+                val client1 = HttpClientRegistry.getOrCreate(requestTimeoutMs = EXPORT_REQUEST_TIMEOUT_MS)
+                // Second exporter creation should reuse the cached client.
+                val exporter2 = config.otlpHttpLogRecordExporter { endpoint = baseUrl }
+                exporter2.withShutdown {
+                    val client2 = HttpClientRegistry.getOrCreate(requestTimeoutMs = EXPORT_REQUEST_TIMEOUT_MS)
+                    assertSame(client1, client2)
+                }
+            }
+        } finally {
+            HttpClientRegistry.clear()
+        }
     }
 
     @Test
@@ -166,40 +189,34 @@ internal class OtlpHttpLogRecordExporterTest {
             endpoint = baseUrl
             httpClientEngine = mockServer
         }
-        val code = factoryExporter.export(logRecords)
-        assertEquals(OperationResultCode.Success, code)
-
-        withTimeout(1000) {
-            while (mockServer.requestHistory.isEmpty()) {
-                delay(1L)
+        try {
+            val code = factoryExporter.export(logRecords)
+            assertEquals(OperationResultCode.Success, code)
+            // export() only enqueues; shutdown() waits for the background export to finish. The DSL exporter
+            // does real IO, so shutdown must run on real time, not the test's virtual time.
+            val shutdownCode = withContext(Dispatchers.Default) { factoryExporter.shutdown() }
+            assertEquals(OperationResultCode.Success, shutdownCode)
+            assertEquals(1, mockServer.requestHistory.size)
+        } finally {
+            withContext(NonCancellable) {
+                factoryExporter.shutdown()
+                HttpClientRegistry.clear()
+                mockServer.close()
             }
         }
-        assertEquals(1, mockServer.requestHistory.size)
-        HttpClientRegistry.clear()
     }
 
-    private suspend fun waitAndAssertExportedTelemetry(
-        telemetry: List<LogRecordData>,
-        timeoutMs: Long = 1000
-    ) {
-        // use real time because the exporter runs on Dispatchers.Default.
-        withContext(Dispatchers.Default.limitedParallelism(1)) {
-            withTimeout(timeoutMs) {
-                while (server.requestHistory.isEmpty()) {
-                    delay(1L)
-                }
-            }
-        }
+    private suspend fun waitAndAssertExportedTelemetry(telemetry: List<LogRecordData>) {
+        val body = requestBody.await()
         val requests = server.requestHistory
         check(server.requestHistory.size == 1) {
             "Expected 1 request, got ${requests.size}"
         }
-        val bytes = GZipEncoder.decode(ByteReadChannel(compressedRequestBody))
-            .toByteArray()
+        val bytes = decodeOtlpRequestBody(requests.single(), body)
         assertContentEquals(telemetry.toProtobufByteArray(), bytes)
     }
 
-    private fun fakeConfig(): LogExportConfigDsl = object : LogExportConfigDsl {
+    private fun fakeConfig(): ExportConfigDsl = object : ExportConfigDsl {
         override val clock: Clock = FakeClock()
         override val sdkErrorHandler = NoopSdkErrorHandler
     }

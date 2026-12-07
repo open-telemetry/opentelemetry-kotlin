@@ -1,32 +1,21 @@
-
 package io.opentelemetry.example.app
 
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.OpenTelemetry
+import io.opentelemetry.kotlin.OpenTelemetrySdk
 import io.opentelemetry.kotlin.init.OpenTelemetryConfigDsl
-import io.opentelemetry.kotlin.tracing.sampling.composableParentThreshold
-import io.opentelemetry.kotlin.tracing.sampling.composableProbability
-import io.opentelemetry.kotlin.tracing.sampling.composite
 
 /**
- * Initializes the OpenTelemetry SDK.
+ * Initializes the OpenTelemetry SDK. Telemetry is exported to [url] via OTLP/HTTP.
  */
 @OptIn(ExperimentalApi::class)
-fun initializeOtelSdk(): OpenTelemetry {
+fun initializeOtelSdk(url: String = AppConfig.url): OpenTelemetrySdk {
     val config: OpenTelemetryConfigDsl.() -> Unit = {
+        serviceName = AppConfig.SERVICE_NAME
         tracerProvider {
-            sampler {
-                // Sample 10% of root spans; propagate the parent's sampling threshold for child spans.
-                composite {
-                    composableParentThreshold(
-                        root = composableProbability(0.1)
-                    )
-                }
-            }
-            export { createSpanProcessor(AppConfig.url).also { AppConfig.spanProcessor = it } }
+            export { createSpanProcessor(url) }
         }
         loggerProvider {
-            export { createLogRecordProcessor(AppConfig.url).also { AppConfig.logRecordProcessor = it } }
+            export { createLogRecordProcessor(url) }
         }
     }
     return createPlatformOpenTelemetry(AppConfig.sdkMode, config)

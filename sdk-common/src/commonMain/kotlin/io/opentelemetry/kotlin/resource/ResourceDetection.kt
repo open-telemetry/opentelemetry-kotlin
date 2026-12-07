@@ -3,6 +3,7 @@ package io.opentelemetry.kotlin.resource
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.factory.ResourceFactory
 
@@ -18,16 +19,24 @@ public fun List<ResourceDetector>.detectResource(
     factory: ResourceFactory,
     errorHandler: SdkErrorHandler,
 ): Resource {
-    reportDuplicateNames(errorHandler)
+    val namedDetectors = mapNotNull { detector ->
+        errorHandler.guardOrDefault(null, "Failed to read resource detector name, skipping detector") {
+            detector.name to detector
+        }
+    }
+    namedDetectors.reportDuplicateNames(errorHandler)
 
-    return fold(factory.empty) { detected, detector ->
+    return namedDetectors.fold(factory.empty) { detected, (name, detector) ->
         try {
-            detected.merge(with(detector) { factory.detect() })
+            val detectedResource = with(detector) { factory.detect() }
+            val merged = detected.merge(detectedResource)
+            reportSchemaUrlConflict(detected, detectedResource, detector.name, errorHandler)
+            merged
         } catch (exc: Throwable) {
             errorHandler.reportError(
                 SdkError.UserCodeError(
                     exc,
-                    "Resource detector '${detector.name}' failed",
+                    "Resource detector '$name' failed",
                     SdkErrorSeverity.ERROR,
                 )
             )
@@ -41,8 +50,8 @@ public fun List<ResourceDetector>.detectResource(
  * unambiguously in configuration. Duplicates are reported but not rejected - every detector still
  * runs.
  */
-private fun List<ResourceDetector>.reportDuplicateNames(errorHandler: SdkErrorHandler) {
-    groupBy(ResourceDetector::name)
+private fun List<Pair<String, ResourceDetector>>.reportDuplicateNames(errorHandler: SdkErrorHandler) {
+    groupBy { (name, _) -> name }
         .filterValues { it.size > 1 }
         .keys
         .forEach { name ->
@@ -54,4 +63,36 @@ private fun List<ResourceDetector>.reportDuplicateNames(errorHandler: SdkErrorHa
                 )
             )
         }
+}
+
+/**
+ * Reports an error when combining detectors with different non-empty schema URLs.
+ * The spec requires this to be an error condition.
+ *
+ * https://opentelemetry.io/docs/specs/otel/resource/sdk/#resource-detector
+ */
+private fun reportSchemaUrlConflict(
+    detected: Resource,
+    newResource: Resource,
+    detectorName: String,
+    errorHandler: SdkErrorHandler,
+) {
+    val detectedSchema = detected.schemaUrl
+    val newSchema = newResource.schemaUrl
+
+    // Treat empty strings as absent (no schema URL)
+    val detectedSchemaEffective = detectedSchema?.takeIf { it.isNotEmpty() }
+    val newSchemaEffective = newSchema?.takeIf { it.isNotEmpty() }
+
+    // Only report conflict if both are non-empty and different
+    if (detectedSchemaEffective != null && newSchemaEffective != null && detectedSchemaEffective != newSchemaEffective) {
+        errorHandler.reportError(
+            SdkError.ApiMisuse(
+                "ResourceDetector",
+                "Resource detector '$detectorName' has conflicting schema URL: " +
+                    "'$newSchemaEffective' does not match detected resource schema URL '$detectedSchemaEffective'",
+                SdkErrorSeverity.ERROR,
+            )
+        )
+    }
 }

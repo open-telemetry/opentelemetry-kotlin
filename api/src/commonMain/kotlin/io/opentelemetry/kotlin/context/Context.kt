@@ -4,6 +4,7 @@ import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.ThreadSafe
 import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.tracing.Span
+import io.opentelemetry.kotlin.tracing.SpanContext
 
 /**
  * Immutable propagation mechanism that carries values across concerns.
@@ -33,9 +34,12 @@ public interface Context {
     public fun <T> get(key: ContextKey<T>): T?
 
     /**
-     * Sets the supplied context as the current implicit context. A [Scope] object
-     * is returned; when the [Scope] is closed the previous implicit context
-     * will be restored.
+     * Sets the supplied context as the current context through the installed
+     * [CurrentContextStorage]. A [Scope] object is returned; when the [Scope] is closed the
+     * previous context will be restored.
+     *
+     * If no [CurrentContextStorage] is installed this is a no-op, and the returned [Scope] does
+     * nothing when detached.
      *
      * Neglecting to close the [Scope] once the 'execution unit' of the context
      * has finished is considered a programming error that will leak resources.
@@ -54,12 +58,21 @@ public interface Context {
     public fun storeSpan(span: Span): Context
 
     /**
-     * Returns the [Span] stored in this [Context], or an invalid [Span] if none is present.
+     * Returns a new [Context] derived from this one with a non-recording [Span] that wraps
+     * [spanContext].
+     *
+     * https://opentelemetry.io/docs/specs/otel/trace/api/#wrapping-a-spancontext-in-a-span
+     */
+    @ThreadSafe
+    public fun storeSpanContext(spanContext: SpanContext): Context
+
+    /**
+     * The [Span] stored in this [Context], or an invalid [Span] if none is present.
      *
      * https://opentelemetry.io/docs/specs/otel/trace/api/#context-interaction
      */
     @ThreadSafe
-    public fun extractSpan(): Span
+    public val span: Span
 
     /**
      * Returns a new [Context] derived from this one with [baggage] stored under a pre-defined key.
@@ -70,12 +83,12 @@ public interface Context {
     public fun storeBaggage(baggage: Baggage): Context
 
     /**
-     * Returns the [Baggage] stored in this [Context], or an empty [Baggage] if none is present.
+     * The [Baggage] stored in this [Context], or an empty [Baggage] if none is present.
      *
      * https://opentelemetry.io/docs/specs/otel/baggage/api/#context-interaction
      */
     @ThreadSafe
-    public fun extractBaggage(): Baggage
+    public val baggage: Baggage
 
     /**
      * Returns a new [Context] derived from this one with all baggage entries removed.

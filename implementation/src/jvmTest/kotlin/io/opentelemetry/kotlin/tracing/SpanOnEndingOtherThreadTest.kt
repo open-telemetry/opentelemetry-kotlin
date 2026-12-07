@@ -4,10 +4,7 @@ import io.opentelemetry.kotlin.InstrumentationScopeInfoImpl
 import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.export.MutableShutdownState
-import io.opentelemetry.kotlin.factory.FakeContextFactory
 import io.opentelemetry.kotlin.factory.FakeIdGenerator
-import io.opentelemetry.kotlin.factory.FakeSpanContextFactory
-import io.opentelemetry.kotlin.factory.FakeTraceFlagsFactory
 import io.opentelemetry.kotlin.resource.FakeResource
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import java.util.concurrent.CountDownLatch
@@ -31,7 +28,7 @@ internal class SpanOnEndingOtherThreadTest {
         with(processor.endCalls.single()) {
             assertEquals("test", name)
             assertEquals(mapOf("key" to "value"), attributes)
-            assertTrue(hasEnded)
+            assertTrue(isEnded)
         }
     }
 
@@ -114,16 +111,13 @@ internal class SpanOnEndingOtherThreadTest {
 
         with(processor.endCalls.single()) {
             assertEquals("test", name)
-            assertTrue(hasEnded)
+            assertTrue(isEnded)
         }
     }
 
     private fun tracer(processor: FakeSpanProcessor): TracerImpl = TracerImpl(
         clock = FakeClock(),
         processor = processor,
-        contextFactory = FakeContextFactory(),
-        spanContextFactory = FakeSpanContextFactory(),
-        traceFlagsFactory = FakeTraceFlagsFactory(),
         scope = InstrumentationScopeInfoImpl("key", null, null, emptyMap()),
         resource = FakeResource(),
         spanLimitConfig = fakeSpanLimitsConfig,

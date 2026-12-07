@@ -6,7 +6,7 @@ import io.opentelemetry.kotlin.resource.FakeResource
 import io.opentelemetry.kotlin.resource.Resource
 import io.opentelemetry.kotlin.tracing.FakeTraceFlags
 import io.opentelemetry.kotlin.tracing.TraceState
-import io.opentelemetry.proto.common.v1.InstrumentationScope
+import io.opentelemetry.kotlin.proto.common.v1.InstrumentationScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -23,6 +23,18 @@ class CommonProtobufConversionTest {
         assertEquals(0, protobuf.attributes.size)
         assertEquals("name", protobuf.name)
         assertEquals("", protobuf.version)
+        assertEquals(0, protobuf.dropped_attributes_count)
+    }
+
+    @Test
+    fun testInstrumentationScopeDroppedAttributesCountConversion() {
+        val obj = FakeInstrumentationScopeInfo(
+            attributes = mapOf("foo" to "bar"),
+            droppedAttributesCount = 2,
+        )
+        val protobuf = obj.toProtobuf()
+        assertEquals(1, protobuf.attributes.size)
+        assertEquals(2, protobuf.dropped_attributes_count)
     }
 
     @Test
@@ -75,6 +87,17 @@ class CommonProtobufConversionTest {
         assertEquals("1.0.0", scope.version)
         assertEquals("https://schema.url", scope.schemaUrl)
         assertEquals(0, scope.attributes.size)
+        assertEquals(0, scope.droppedAttributesCount)
+    }
+
+    @Test
+    fun testInstrumentationScopeDeserialization_droppedAttributesCount() {
+        val proto = InstrumentationScope(
+            name = "test-scope",
+            dropped_attributes_count = 3,
+        )
+        val scope = proto.toInstrumentationScopeInfo(null)
+        assertEquals(3, scope.droppedAttributesCount)
     }
 
     @Test
@@ -102,7 +125,7 @@ class CommonProtobufConversionTest {
 
     @Test
     fun testResourceDeserialization() {
-        val proto = io.opentelemetry.proto.resource.v1.Resource(
+        val proto = io.opentelemetry.kotlin.proto.resource.v1.Resource(
             attributes = emptyList()
         )
         val resource = proto.toResource()
@@ -111,7 +134,7 @@ class CommonProtobufConversionTest {
 
     @Test
     fun testResourceDeserialization_usesSchemaUrl() {
-        val proto = io.opentelemetry.proto.resource.v1.Resource(
+        val proto = io.opentelemetry.kotlin.proto.resource.v1.Resource(
             attributes = emptyList()
         )
         val resource = proto.toResource("https://example.com/schema")
@@ -120,7 +143,7 @@ class CommonProtobufConversionTest {
 
     @Test
     fun testResourceDeserialization_emptySchemaUrlIsNull() {
-        val proto = io.opentelemetry.proto.resource.v1.Resource(
+        val proto = io.opentelemetry.kotlin.proto.resource.v1.Resource(
             attributes = emptyList()
         )
         val resource = proto.toResource("")
@@ -170,7 +193,7 @@ class CommonProtobufConversionTest {
 
     @Test
     fun testDeserializedSpanContext_valid() {
-        val context = DeserializedSpanContext(
+        val context = deserializedSpanContext(
             traceIdBytes = "12345678901234567890123456789012".hexToByteArray(),
             spanIdBytes = "1234567890123456".hexToByteArray(),
             flags = 1
@@ -184,7 +207,7 @@ class CommonProtobufConversionTest {
 
     @Test
     fun testDeserializedSpanContext_invalid() {
-        val context = DeserializedSpanContext(
+        val context = deserializedSpanContext(
             traceIdBytes = "00000000000000000000000000000000".hexToByteArray(),
             spanIdBytes = "0000000000000000".hexToByteArray()
         )
@@ -193,7 +216,7 @@ class CommonProtobufConversionTest {
 
     @Test
     fun testDeserializedSpanContext_remote() {
-        val context = DeserializedSpanContext(
+        val context = deserializedSpanContext(
             traceIdBytes = "12345678901234567890123456789012".hexToByteArray(),
             spanIdBytes = "1234567890123456".hexToByteArray(),
             flags = 1,
@@ -205,7 +228,7 @@ class CommonProtobufConversionTest {
 
     @Test
     fun testDeserializedSpanContext_withTraceState() {
-        val context = DeserializedSpanContext(
+        val context = deserializedSpanContext(
             traceIdBytes = "12345678901234567890123456789012".hexToByteArray(),
             spanIdBytes = "1234567890123456".hexToByteArray(),
             traceStateString = "key1=value1,key2=value2"
@@ -217,7 +240,7 @@ class CommonProtobufConversionTest {
 
     @Test
     fun testDeserializedSpanContext_emptyTraceState() {
-        val context = DeserializedSpanContext(
+        val context = deserializedSpanContext(
             traceIdBytes = "12345678901234567890123456789012".hexToByteArray(),
             spanIdBytes = "1234567890123456".hexToByteArray(),
             traceStateString = ""
@@ -227,7 +250,7 @@ class CommonProtobufConversionTest {
 
     @Test
     fun testDeserializedSpanContext_malformedTraceState() {
-        val context = DeserializedSpanContext(
+        val context = deserializedSpanContext(
             traceIdBytes = "12345678901234567890123456789012".hexToByteArray(),
             spanIdBytes = "1234567890123456".hexToByteArray(),
             traceStateString = "foo=bar,nokey,baz=qux"
@@ -237,7 +260,7 @@ class CommonProtobufConversionTest {
 
     @Test
     fun testDeserializedSpanContext_traceStateWithTrailingSeparator() {
-        val context = DeserializedSpanContext(
+        val context = deserializedSpanContext(
             traceIdBytes = "12345678901234567890123456789012".hexToByteArray(),
             spanIdBytes = "1234567890123456".hexToByteArray(),
             traceStateString = "foo=bar,"
@@ -247,7 +270,7 @@ class CommonProtobufConversionTest {
 
     @Test
     fun testDeserializedSpanContext_traceStateOfOnlySeparators() {
-        val context = DeserializedSpanContext(
+        val context = deserializedSpanContext(
             traceIdBytes = "12345678901234567890123456789012".hexToByteArray(),
             spanIdBytes = "1234567890123456".hexToByteArray(),
             traceStateString = ",,,"
@@ -257,7 +280,7 @@ class CommonProtobufConversionTest {
 
     @Test
     fun testDeserializedTraceFlags_sampled() {
-        val context = DeserializedSpanContext(
+        val context = deserializedSpanContext(
             traceIdBytes = "12345678901234567890123456789012".hexToByteArray(),
             spanIdBytes = "1234567890123456".hexToByteArray(),
             flags = 0x01
@@ -268,7 +291,7 @@ class CommonProtobufConversionTest {
 
     @Test
     fun testDeserializedTraceFlags_random() {
-        val context = DeserializedSpanContext(
+        val context = deserializedSpanContext(
             traceIdBytes = "12345678901234567890123456789012".hexToByteArray(),
             spanIdBytes = "1234567890123456".hexToByteArray(),
             flags = 0x02
@@ -279,7 +302,7 @@ class CommonProtobufConversionTest {
 
     @Test
     fun testDeserializedTraceFlags_sampledAndRandom() {
-        val context = DeserializedSpanContext(
+        val context = deserializedSpanContext(
             traceIdBytes = "12345678901234567890123456789012".hexToByteArray(),
             spanIdBytes = "1234567890123456".hexToByteArray(),
             flags = 0x03
@@ -292,14 +315,16 @@ class CommonProtobufConversionTest {
     fun testDeserializedTraceState_put() {
         val state = deserializedTraceState("foo=bar")
         val next = state.put("baz", "qux")
-        assertEquals(mapOf("foo" to "bar", "baz" to "qux"), next.asMap())
+        assertEquals(listOf("baz" to "qux", "foo" to "bar"), next.asMap().toList())
         assertEquals(mapOf("foo" to "bar"), state.asMap())
     }
 
     @Test
     fun testDeserializedTraceState_putOverwritesExistingKey() {
-        val state = deserializedTraceState("foo=bar")
-        assertEquals(mapOf("foo" to "baz"), state.put("foo", "baz").asMap())
+        val state = deserializedTraceState("foo=bar,baz=qux,other=value")
+        val next = state.put("baz", "updated")
+        assertEquals(listOf("baz" to "updated", "foo" to "bar", "other" to "value"), next.asMap().toList())
+        assertEquals("foo=bar,baz=qux,other=value", state.toW3CString())
     }
 
     @Test
@@ -332,9 +357,9 @@ class CommonProtobufConversionTest {
         val header = (0 until MAX_TRACE_STATE_ENTRIES).joinToString(",") { "key$it=value$it" }
         val state = deserializedTraceState(header)
 
-        val next = state.put("key0", "updated")
+        val next = state.put("key31", "updated")
         assertEquals(MAX_TRACE_STATE_ENTRIES, next.asMap().size)
-        assertEquals("updated", next.get("key0"))
+        assertEquals("key31" to "updated", next.asMap().toList().first())
     }
 
     @Test
@@ -357,12 +382,12 @@ class CommonProtobufConversionTest {
     @Test
     fun testDeserializedTraceState_putThenEncode() {
         val state = deserializedTraceState("foo=bar").put("baz", "qux")
-        assertEquals("foo=bar,baz=qux", state.toW3CString())
+        assertEquals("baz=qux,foo=bar", state.toW3CString())
     }
 
     @Test
     fun testTraceStateToW3CString() {
-        val context = DeserializedSpanContext(
+        val context = deserializedSpanContext(
             traceIdBytes = "12345678901234567890123456789012".hexToByteArray(),
             spanIdBytes = "1234567890123456".hexToByteArray(),
             traceStateString = "foo=bar,baz=qux"
@@ -373,13 +398,13 @@ class CommonProtobufConversionTest {
     }
 
     private fun deserializedResource(): Resource {
-        val proto = io.opentelemetry.proto.resource.v1.Resource(
+        val proto = io.opentelemetry.kotlin.proto.resource.v1.Resource(
             attributes = mapOf<String, Any>("existing" to "value").createKeyValues()
         )
         return proto.toResource()
     }
 
-    private fun deserializedTraceState(header: String): TraceState = DeserializedSpanContext(
+    private fun deserializedTraceState(header: String): TraceState = deserializedSpanContext(
         traceIdBytes = "12345678901234567890123456789012".hexToByteArray(),
         spanIdBytes = "1234567890123456".hexToByteArray(),
         traceStateString = header,
