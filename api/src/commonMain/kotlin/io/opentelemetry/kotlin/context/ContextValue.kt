@@ -5,7 +5,6 @@ import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.baggage.createBaggage
 import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanContext
-import io.opentelemetry.kotlin.tracing.createInvalidSpanContext
 import io.opentelemetry.kotlin.tracing.createNonRecordingSpan
 
 @OptIn(ExperimentalApi::class)
@@ -18,7 +17,7 @@ private val SPAN_KEY: ContextKey<Span> = ContextKey.create("otel-kotlin-span")
 private val EMPTY_BAGGAGE: Baggage = createBaggage()
 
 @OptIn(ExperimentalApi::class)
-private val INVALID_SPAN: Span = createNonRecordingSpan(createInvalidSpanContext())
+private val INVALID_SPAN: Span = createNonRecordingSpan(SpanContext.invalid)
 
 /**
  * Immutable [Context] backed by a map. Equality is by reference.

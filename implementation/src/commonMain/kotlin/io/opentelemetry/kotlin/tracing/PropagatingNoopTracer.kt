@@ -11,7 +11,7 @@ internal class PropagatingNoopTracer(
 ) : Tracer {
 
     private val root = rootContext()
-    private val invalidSpanContext = createInvalidSpanContext()
+    private val invalidSpanContext = SpanContext.invalid
     private val invalidSpan = createNonRecordingSpan(invalidSpanContext)
 
     override fun enabled(): Boolean = false

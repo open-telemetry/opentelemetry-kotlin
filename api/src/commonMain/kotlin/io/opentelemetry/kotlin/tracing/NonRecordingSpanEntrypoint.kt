@@ -16,5 +16,5 @@ import io.opentelemetry.kotlin.ExperimentalApi
 @ExperimentalApi
 public fun createNonRecordingSpan(
     spanContext: SpanContext,
-    parent: SpanContext = createInvalidSpanContext(),
+    parent: SpanContext = SpanContext.invalid,
 ): Span = NonRecordingSpan(parent, spanContext)
