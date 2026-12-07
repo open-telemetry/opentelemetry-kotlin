@@ -21,6 +21,7 @@ internal class PropagatingNoopTracer(
         parentContext: Context?,
         spanKind: SpanKind,
         startTimestamp: Long,
+        spanType: String?,
         action: (SpanCreationAction.() -> Unit)?
     ): Span =
         sdkErrorHandler.sdkGuardOrDefault(invalidSpan, "Tracer.startSpan failed") {

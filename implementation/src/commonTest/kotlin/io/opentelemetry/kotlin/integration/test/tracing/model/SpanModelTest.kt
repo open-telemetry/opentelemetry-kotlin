@@ -21,6 +21,7 @@ internal class SpanModelTest {
             null,
             "span",
             SpanKind.INTERNAL,
+            null,
             0L,
             FakeInstrumentationScopeInfo(),
             FakeResource(),
