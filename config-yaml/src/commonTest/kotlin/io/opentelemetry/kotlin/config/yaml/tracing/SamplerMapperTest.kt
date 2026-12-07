@@ -3,11 +3,18 @@ package io.opentelemetry.kotlin.config.yaml.tracing
 import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
 import io.opentelemetry.kotlin.config.schema.model.AlwaysOffSampler
 import io.opentelemetry.kotlin.config.schema.model.AlwaysOnSampler
+import io.opentelemetry.kotlin.config.schema.model.AlwaysRecordSampler
+import io.opentelemetry.kotlin.config.schema.model.ExperimentalComposableSampler
+import io.opentelemetry.kotlin.config.schema.model.ExperimentalJaegerRemoteSampler
+import io.opentelemetry.kotlin.config.schema.model.ExperimentalProbabilitySampler
 import io.opentelemetry.kotlin.config.schema.model.ParentBasedSampler
 import io.opentelemetry.kotlin.config.schema.model.Sampler
+import io.opentelemetry.kotlin.config.schema.model.TraceIdRatioBasedSampler
+import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 internal class SamplerMapperTest {
 
@@ -93,6 +100,107 @@ internal class SamplerMapperTest {
                 alwaysOn = AlwaysOnSampler()
             ).toBehavior()
         )
+    }
+
+    @Test
+    fun mapsTraceIdRatioBased() {
+        val handler = FakeSdkErrorHandler()
+        assertEquals(
+            SamplerBehavior.Probability(0.25),
+            Sampler(traceIdRatioBased = TraceIdRatioBasedSampler(ratio = 0.25)).toBehavior(handler),
+        )
+        assertTrue(handler.errors.isEmpty())
+    }
+
+    @Test
+    fun mapsProbabilityDevelopment() {
+        assertEquals(
+            SamplerBehavior.Probability(0.5),
+            Sampler(probabilityDevelopment = ExperimentalProbabilitySampler(ratio = 0.5)).toBehavior(),
+        )
+    }
+
+    @Test
+    fun omittedRatioDefaultsToOne() {
+        assertEquals(
+            SamplerBehavior.Probability(1.0),
+            Sampler(traceIdRatioBased = TraceIdRatioBasedSampler()).toBehavior(),
+        )
+        assertEquals(
+            SamplerBehavior.Probability(1.0),
+            Sampler(probabilityDevelopment = ExperimentalProbabilitySampler()).toBehavior(),
+        )
+    }
+
+    @Test
+    fun mapsRatioBoundaries() {
+        assertEquals(
+            SamplerBehavior.Probability(0.0),
+            Sampler(traceIdRatioBased = TraceIdRatioBasedSampler(ratio = 0.0)).toBehavior(),
+        )
+        assertEquals(
+            SamplerBehavior.Probability(1.0),
+            Sampler(traceIdRatioBased = TraceIdRatioBasedSampler(ratio = 1.0)).toBehavior(),
+        )
+    }
+
+    @Test
+    fun mapsRatioAsParentBasedRoot() {
+        val schema = Sampler(
+            parentBased = ParentBasedSampler(
+                root = Sampler(traceIdRatioBased = TraceIdRatioBasedSampler(ratio = 0.1)),
+            )
+        )
+        assertEquals(
+            SamplerBehavior.ParentBased(root = SamplerBehavior.Probability(0.1)),
+            schema.toBehavior(),
+        )
+    }
+
+    @Test
+    fun leavesOutOfRangeRatioUnsetAndReports() {
+        listOf(-0.1, 1.5, Double.NaN).forEach { ratio ->
+            val handler = FakeSdkErrorHandler()
+            assertNull(Sampler(traceIdRatioBased = TraceIdRatioBasedSampler(ratio = ratio)).toBehavior(handler))
+            assertEquals("tracer_provider.sampler", handler.apiMisuses.single().api)
+        }
+    }
+
+    @Test
+    fun leavesUnsupportedSamplersUnsetAndReports() {
+        val alwaysOn = Sampler(alwaysOn = AlwaysOnSampler())
+        listOf(
+            Sampler(alwaysRecord = AlwaysRecordSampler(root = alwaysOn)),
+            Sampler(compositeDevelopment = ExperimentalComposableSampler()),
+            Sampler(
+                jaegerRemoteDevelopment = ExperimentalJaegerRemoteSampler(
+                    endpoint = "http://localhost:14250",
+                    initialSampler = alwaysOn,
+                )
+            ),
+        ).forEach { sampler ->
+            val handler = FakeSdkErrorHandler()
+            assertNull(sampler.toBehavior(handler))
+            assertEquals("tracer_provider.sampler", handler.apiMisuses.single().api)
+        }
+    }
+
+    @Test
+    fun supportedAndUnsupportedSamplerTogetherIsUnset() {
+        val handler = FakeSdkErrorHandler()
+        val sampler = Sampler(
+            alwaysOn = AlwaysOnSampler(),
+            compositeDevelopment = ExperimentalComposableSampler(),
+        )
+        assertNull(sampler.toBehavior(handler))
+        assertEquals(1, handler.apiMisuses.size)
+    }
+
+    @Test
+    fun multipleSamplersReport() {
+        val handler = FakeSdkErrorHandler()
+        Sampler(alwaysOff = AlwaysOffSampler(), alwaysOn = AlwaysOnSampler()).toBehavior(handler)
+        assertEquals(1, handler.apiMisuses.size)
     }
 
     /**
