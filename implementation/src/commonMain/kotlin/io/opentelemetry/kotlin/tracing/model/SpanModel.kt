@@ -170,6 +170,7 @@ internal class SpanModel(
                     }
                 }
             }
+
             val toExport = lock.write {
                 state = State.ENDED
                 // take a snapshot so that processors retain plain data rather than this
@@ -179,6 +180,7 @@ internal class SpanModel(
                     endProcessor to toSpanData()
                 }
             }
+
             if (toExport != null) {
                 val (endProcessor, snapshot) = toExport
                 sdkErrorHandler.guard {
