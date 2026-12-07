@@ -1,5 +1,6 @@
 package io.opentelemetry.kotlin
 
+import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -7,104 +8,33 @@ import kotlin.test.assertTrue
 internal class ClockImplTest {
 
     @Test
-    fun `anchored clock preserves sub-millisecond elapsed precision`() {
-        val wallMillis = 1_700_000_000_000L
-        var monoNanos = 1_000_000_000L
-        val clock = AnchoredClock(
-            wallClockMillis = { wallMillis },
-            monoClockNanos = { monoNanos },
-        )
-        val anchor = clock.getNanos()
-        assertEquals(wallMillis * 1_000_000L, anchor)
-
-        // Advance monotonic time by a known sub-millisecond duration.
-        monoNanos += 123_456L
-        assertEquals(anchor + 123_456L, clock.getNanos())
+    fun `epoch nanos combine epoch second and nano fields`() {
+        // 2023-11-14T22:13:20Z plus 123456789 ns
+        val instant = Instant.ofEpochSecond(1_700_000_000L, 123_456_789L)
+        assertEquals(1_700_000_000L * 1_000_000_000L + 123_456_789L, instantToEpochNanos(instant))
     }
 
     @Test
-    fun `anchored clock accepts timestamps exactly on a millisecond boundary`() {
-        val wallMillis = 1_700_000_000_000L
-        var monoNanos = 5_000_000_000L
-        val clock = AnchoredClock(
-            wallClockMillis = { wallMillis },
-            monoClockNanos = { monoNanos },
-        )
-
-        // Exactly 1 ms of elapsed monotonic time lands on a millisecond boundary.
-        monoNanos += 1_000_000L
-        val timestamp = clock.getNanos()
-        assertEquals(0L, timestamp % 1_000_000)
-        assertEquals((wallMillis + 1) * 1_000_000L, timestamp)
-    }
-
-    @Test
-    fun `anchored clock is stable when monotonic time does not advance`() {
-        val wallMillis = 1_700_000_000_000L
-        val monoNanos = 42L
-        val clock = AnchoredClock(
-            wallClockMillis = { wallMillis },
-            monoClockNanos = { monoNanos },
-        )
-
-        val first = clock.getNanos()
-        val second = clock.getNanos()
-        assertEquals(first, second)
-        assertEquals(wallMillis * 1_000_000L, first)
-    }
-
-    @Test
-    fun `anchored clock ignores wall-clock changes after initialization`() {
-        var wallMillis = 1_700_000_000_000L
-        var monoNanos = 1_000_000_000L
-        val clock = AnchoredClock(
-            wallClockMillis = { wallMillis },
-            monoClockNanos = { monoNanos },
-        )
-
-        monoNanos += 500_000_000L // 500 ms elapsed
-        wallMillis += 60_000L // wall clock jumps forward a minute
+    fun `epoch nanos handle zero and max nano components`() {
+        assertEquals(0L, instantToEpochNanos(Instant.EPOCH))
         assertEquals(
-            1_700_000_000_000L * 1_000_000L + 500_000_000L,
-            clock.getNanos(),
+            1_700_000_000L * 1_000_000_000L + 999_999_999L,
+            instantToEpochNanos(Instant.ofEpochSecond(1_700_000_000L, 999_999_999L)),
         )
     }
 
     @Test
-    fun `anchored clock refreshes anchor after overflow threshold`() {
-        var wallMillis = 1_700_000_000_000L
-        var monoNanos = 0L
-        val clock = AnchoredClock(
-            wallClockMillis = { wallMillis },
-            monoClockNanos = { monoNanos },
-        )
-
-        // Simulate ~100 years of monotonic elapsed time to trigger the refresh.
-        monoNanos = 3_155_760_000_000_000_001L
-        wallMillis = 1_800_000_000_000L // wall clock has also advanced
-        assertEquals(1_800_000_000_000L * 1_000_000L, clock.getNanos())
-
-        // After refresh, elapsed resumes from the new anchor.
-        monoNanos += 7L
-        assertEquals(1_800_000_000_000L * 1_000_000L + 7L, clock.getNanos())
+    fun `epoch nanos carry sub-second component correctly`() {
+        // 500 ms into the second must land in the nanosecond digits, not the seconds.
+        val instant = Instant.ofEpochSecond(1_700_000_001L, 500_000_000L)
+        val nanos = instantToEpochNanos(instant)
+        assertEquals(500_000_000L, nanos % 1_000_000_000L)
+        assertEquals(1_700_000_001L, nanos / 1_000_000_000L)
     }
 
     @Test
-    fun `getCurrentTimeNanos should handle multiple rapid calls`() {
-        val iterations = 100
-        var previousTime = 0L
-
-        repeat(iterations) {
-            val currentTime = getCurrentTimeNanos()
-            assertTrue(currentTime >= previousTime)
-            previousTime = currentTime
-        }
-    }
-
-    @Test
-    fun `getCurrentTimeNanos returns reasonable current time`() {
+    fun `getCurrentTimeNanos returns reasonable current UTC time`() {
         val timestamp = getCurrentTimeNanos()
-        // Convert to seconds for comparison
         val timestampInSeconds = timestamp / 1_000_000_000L
 
         // Should be sometime after 2020 (timestamp > Jan 1, 2020)
@@ -114,5 +44,16 @@ internal class ClockImplTest {
         // Should be before year 2100 (timestamp < Jan 1, 2100)
         val jan2100 = 4102444800L // Jan 1, 2100 in seconds
         assertTrue(timestampInSeconds < jan2100)
+    }
+
+    @Test
+    fun `getCurrentTimeNanos reflects wall clock without monotonic anchoring`() {
+        // Two calls may return equal or even slightly earlier values if the system
+        // clock is adjusted; only sanity-check magnitude, not monotonicity.
+        val first = getCurrentTimeNanos()
+        val second = getCurrentTimeNanos()
+        assertTrue(first > 0L)
+        assertTrue(second > 0L)
+        assertTrue(kotlin.math.abs(second - first) < 60_000_000_000L) // within a minute
     }
 }
