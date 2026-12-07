@@ -48,6 +48,7 @@ public enum class OtlpMetricTemporalityPreference {
             CUMULATIVE -> AggregationTemporality.CUMULATIVE
             DELTA, LOW_MEMORY -> when (instrumentKind) {
                 InstrumentKind.HISTOGRAM -> AggregationTemporality.DELTA
+                InstrumentKind.UP_DOWN_COUNTER -> AggregationTemporality.CUMULATIVE
             }
         }
 }
