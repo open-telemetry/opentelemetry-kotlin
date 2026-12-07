@@ -1,6 +1,5 @@
 package io.opentelemetry.kotlin.tracing
 
-import io.opentelemetry.kotlin.aliases.OtelJavaContext
 import io.opentelemetry.kotlin.aliases.OtelJavaIdGenerator
 import io.opentelemetry.kotlin.aliases.OtelJavaSpan
 import io.opentelemetry.kotlin.aliases.OtelJavaSpanContext
@@ -47,7 +46,7 @@ internal class SpanExtTest {
         )
         val span = SpanAdapter(
             OtelJavaSpan.wrap(spanContext),
-            OtelJavaContext.root(),
+            createInvalidSpanContext(),
             SpanKind.INTERNAL,
             NoopSdkErrorHandler,
         )

@@ -65,7 +65,7 @@ internal class TracerAdapter(
 
         return SpanAdapter(
             impl = builder.startSpan(),
-            parentCtx = parentCtx,
+            parent = OtelJavaSpan.fromContext(parentCtx).spanContext.toOtelKotlinSpanContext(),
             spanKind = spanKind,
             sdkErrorHandler = sdkErrorHandler,
         )

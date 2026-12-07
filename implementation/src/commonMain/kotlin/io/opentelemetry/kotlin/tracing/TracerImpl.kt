@@ -18,8 +18,6 @@ import io.opentelemetry.kotlin.init.config.SpanLimitConfig
 import io.opentelemetry.kotlin.propagation.utils.isValidTraceIdBytes
 import io.opentelemetry.kotlin.resource.Resource
 import io.opentelemetry.kotlin.tracing.export.SpanProcessor
-import io.opentelemetry.kotlin.tracing.model.CreatedSpan
-import io.opentelemetry.kotlin.tracing.model.ReadWriteSpanImpl
 import io.opentelemetry.kotlin.tracing.model.SpanCreationCollector
 import io.opentelemetry.kotlin.tracing.model.SpanModel
 import io.opentelemetry.kotlin.tracing.sampling.AlwaysOnSampler
@@ -143,9 +141,9 @@ internal class TracerImpl(
             spanModel.copyAttributes(userCode { result.attributes.typedAttributesOrConvert() })
             sdkErrorHandler.guard {
                 processor?.takeIf(SpanProcessor::isStartRequired)
-                    ?.onStart(ReadWriteSpanImpl(spanModel), ctx)
+                    ?.onStart(spanModel.readWriteSpan, ctx)
             }
-            CreatedSpan(spanModel)
+            spanModel.createdSpan
         }
 
     private fun calculateSpanContext(

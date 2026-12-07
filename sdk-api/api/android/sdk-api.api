@@ -447,8 +447,13 @@ public final class io/opentelemetry/kotlin/tracing/export/SpanProcessor$DefaultI
 }
 
 public abstract interface class io/opentelemetry/kotlin/tracing/model/ReadWriteSpan : io/opentelemetry/kotlin/tracing/Span, io/opentelemetry/kotlin/tracing/model/ReadableSpan {
+	public abstract fun getCreatedSpan ()Lio/opentelemetry/kotlin/tracing/Span;
 	public abstract fun getSpanContext ()Lio/opentelemetry/kotlin/tracing/SpanContext;
 	public abstract fun setSpanContext (Lio/opentelemetry/kotlin/tracing/SpanContext;)V
+}
+
+public final class io/opentelemetry/kotlin/tracing/model/ReadWriteSpan$DefaultImpls {
+	public static fun getCreatedSpan (Lio/opentelemetry/kotlin/tracing/model/ReadWriteSpan;)Lio/opentelemetry/kotlin/tracing/Span;
 }
 
 public abstract interface class io/opentelemetry/kotlin/tracing/model/ReadableSpan : io/opentelemetry/kotlin/tracing/data/SpanData {
