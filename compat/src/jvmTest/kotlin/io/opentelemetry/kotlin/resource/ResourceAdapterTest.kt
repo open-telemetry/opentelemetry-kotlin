@@ -166,4 +166,22 @@ internal class ResourceAdapterTest {
         assertEquals(42.0, merged.attributes["double"])
         assertEquals(listOf(1.0, 2.0), merged.attributes["doubleList"])
     }
+
+    @Test
+    fun testEmptyKeysAreDropped() {
+        val base = ResourceAdapter(OtelJavaResource.builder().put("key", "value").build())
+        val mutated = base.asNewResource {
+            attributes[""] = "ignored"
+        }
+        assertEquals(mapOf("key" to "value"), mutated.attributes)
+
+        val other = ResourceImplForTest(mapOf("" to "ignored", "other" to "kept"))
+        assertEquals(mapOf("key" to "value", "other" to "kept"), base.merge(other).attributes)
+    }
+
+    private class ResourceImplForTest(override val attributes: Map<String, Any>) : Resource {
+        override val schemaUrl: String? = null
+        override fun asNewResource(action: MutableResource.() -> Unit): Resource = this
+        override fun merge(other: Resource): Resource = this
+    }
 }
