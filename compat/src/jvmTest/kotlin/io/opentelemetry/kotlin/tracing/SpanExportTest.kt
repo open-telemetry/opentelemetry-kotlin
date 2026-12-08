@@ -590,7 +590,7 @@ internal class SpanExportTest {
     fun `test non-recording span has no attributes`() = runTest {
         val span = SpanAdapter(
             OtelJavaSpan.getInvalid(),
-            null,
+            SpanContext.invalid,
             SpanKind.INTERNAL,
             NoopSdkErrorHandler,
         )

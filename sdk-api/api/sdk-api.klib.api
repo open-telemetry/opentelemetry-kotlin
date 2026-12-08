@@ -450,6 +450,9 @@ abstract interface io.opentelemetry.kotlin.tracing.export/SpanProcessor : io.ope
 }
 
 abstract interface io.opentelemetry.kotlin.tracing.model/ReadWriteSpan : io.opentelemetry.kotlin.tracing.model/ReadableSpan, io.opentelemetry.kotlin.tracing/Span { // io.opentelemetry.kotlin.tracing.model/ReadWriteSpan|null[0]
+    open val createdSpan // io.opentelemetry.kotlin.tracing.model/ReadWriteSpan.createdSpan|{}createdSpan[0]
+        open fun <get-createdSpan>(): io.opentelemetry.kotlin.tracing/Span // io.opentelemetry.kotlin.tracing.model/ReadWriteSpan.createdSpan.<get-createdSpan>|<get-createdSpan>(){}[0]
+
     abstract var spanContext // io.opentelemetry.kotlin.tracing.model/ReadWriteSpan.spanContext|{}spanContext[0]
         abstract fun <get-spanContext>(): io.opentelemetry.kotlin.tracing/SpanContext // io.opentelemetry.kotlin.tracing.model/ReadWriteSpan.spanContext.<get-spanContext>|<get-spanContext>(){}[0]
         abstract fun <set-spanContext>(io.opentelemetry.kotlin.tracing/SpanContext) // io.opentelemetry.kotlin.tracing.model/ReadWriteSpan.spanContext.<set-spanContext>|<set-spanContext>(io.opentelemetry.kotlin.tracing.SpanContext){}[0]
