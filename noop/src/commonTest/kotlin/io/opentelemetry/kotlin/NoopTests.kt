@@ -23,7 +23,6 @@ import io.opentelemetry.kotlin.tracing.NoopSpan
 import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.SpanKind
-import io.opentelemetry.kotlin.tracing.createNonRecordingSpan
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -119,7 +118,7 @@ internal class NoopTests {
     @Test
     fun testNoopTracerReturnsNonRecordingParentDirectly() {
         val tracer = NoopOpenTelemetry.tracerProvider.getTracer("test-tracer")
-        val parentSpan = createNonRecordingSpan(FakeSpanContext.VALID)
+        val parentSpan = Span.nonRecording(FakeSpanContext.VALID)
         val span = tracer.startSpan("span", parentContext = Context.root().storeSpan(parentSpan))
         assertSame(parentSpan, span)
     }

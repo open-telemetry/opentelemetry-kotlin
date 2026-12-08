@@ -12,10 +12,10 @@ import io.opentelemetry.kotlin.factory.hexToByteArray
 import io.opentelemetry.kotlin.init.SamplerConfigImpl
 import io.opentelemetry.kotlin.resource.FakeResource
 import io.opentelemetry.kotlin.tracing.FakeTraceState
+import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.SpanKind
 import io.opentelemetry.kotlin.tracing.TracerImpl
-import io.opentelemetry.kotlin.tracing.createNonRecordingSpan
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import io.opentelemetry.kotlin.tracing.fakeSpanLimitsConfig
 import kotlin.test.Test
@@ -49,7 +49,7 @@ internal class BuiltInSamplersTest {
             isSampled = sampled
             this.isRemote = isRemote
         }
-        val parentSpan = createNonRecordingSpan(parentSpanContext)
+        val parentSpan = Span.nonRecording(parentSpanContext)
         return Context.root().storeSpan(parentSpan)
     }
 

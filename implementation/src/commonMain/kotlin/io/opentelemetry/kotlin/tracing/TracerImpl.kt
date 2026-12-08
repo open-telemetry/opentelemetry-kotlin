@@ -41,7 +41,7 @@ internal class TracerImpl(
     private val propagatingNoopTracer = PropagatingNoopTracer(sdkErrorHandler)
     private val root = Context.root()
     private val invalidSpanContext = SpanContext.invalid
-    private val invalidSpan = createNonRecordingSpan(invalidSpanContext)
+    private val invalidSpan = Span.nonRecording(invalidSpanContext)
     private val invalidSpanType = ReportOnce()
 
     override fun enabled(): Boolean =
@@ -83,7 +83,7 @@ internal class TracerImpl(
                         severity = SdkErrorSeverity.WARNING,
                     )
                 )
-                return@sdkGuardOrDefault createNonRecordingSpan(parentSpanContext)
+                return@sdkGuardOrDefault Span.nonRecording(parentSpanContext)
             }
 
             // only inherit parent trace ID if it matches the format
@@ -129,7 +129,7 @@ internal class TracerImpl(
             )
 
             if (decision == SamplingResult.Decision.DROP) {
-                return@sdkGuardOrDefault createNonRecordingSpan(spanContext, parent = parentSpanContext)
+                return@sdkGuardOrDefault Span.nonRecording(spanContext, parent = parentSpanContext)
             }
 
             val spanModel = SpanModel(

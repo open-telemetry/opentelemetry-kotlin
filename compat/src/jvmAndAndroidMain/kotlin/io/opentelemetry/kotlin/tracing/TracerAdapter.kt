@@ -19,7 +19,7 @@ internal class TracerAdapter(
 ) : Tracer {
 
     private val invalidSpan: Span by lazy {
-        createNonRecordingSpan(SpanContext.invalid)
+        Span.nonRecording(SpanContext.invalid)
     }
 
     override fun enabled(): Boolean =
@@ -74,6 +74,6 @@ internal class TracerAdapter(
     private fun fallbackSpan(parentCtx: OtelJavaContext): Span =
         sdkErrorHandler.sdkGuardOrDefault(invalidSpan) {
             val parent = OtelJavaSpan.fromContext(parentCtx).spanContext.toOtelKotlinSpanContext()
-            createNonRecordingSpan(parent, parent = parent)
+            Span.nonRecording(parent, parent = parent)
         }
 }

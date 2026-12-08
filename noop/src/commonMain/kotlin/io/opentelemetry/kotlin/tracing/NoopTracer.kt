@@ -28,7 +28,7 @@ internal object NoopTracer : Tracer {
         when {
             !parentSpanContext.isValid -> NoopSpan
             !parentSpan.isRecording() -> parentSpan
-            else -> createNonRecordingSpan(parentSpanContext)
+            else -> Span.nonRecording(parentSpanContext)
         }
     }.getOrDefault(NoopSpan)
 }

@@ -8,8 +8,8 @@ import io.opentelemetry.kotlin.aliases.OtelJavaSpanContext
 import io.opentelemetry.kotlin.aliases.OtelJavaTraceFlags
 import io.opentelemetry.kotlin.aliases.OtelJavaTraceState
 import io.opentelemetry.kotlin.baggage.Baggage
+import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanContext
-import io.opentelemetry.kotlin.tracing.createNonRecordingSpan
 import io.opentelemetry.kotlin.tracing.model.OtelJavaSpanAdapter
 import org.junit.Test
 import kotlin.test.AfterTest
@@ -35,7 +35,7 @@ internal class OtelJavaContextAdapterTest {
         uninstallContextStorage(storage)
     }
 
-    private val kotlinSpan = createNonRecordingSpan(
+    private val kotlinSpan = Span.nonRecording(
         SpanContext.create("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331"),
     )
 
