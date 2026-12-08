@@ -27,8 +27,11 @@ public const val DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT: Int = 64
  * One open container on the transformation stack. Children are visited by index and the rebuilt
  * container is assembled incrementally, so no recursion is needed.
  */
-private class Frame(keys: List<String>?, values: List<AnyValue>) {
-    val keys: List<String>? = keys
+private class Frame(
+    val source: AnyValue,
+    val keys: List<String>?,
+    values: List<AnyValue>,
+) {
     val values: List<AnyValue> = values.toList()
     val rebuiltList = ArrayList<AnyValue>()
     val rebuiltMap = LinkedHashMap<String, AnyValue>()
@@ -51,7 +54,7 @@ private class Frame(keys: List<String>?, values: List<AnyValue>) {
 
 private fun AnyValue.transformAll(maxDepth: Int, sanitize: (AnyValue) -> AnyValue): AnyValue {
     val frames = ArrayDeque<Frame>()
-    val path = ArrayDeque<AnyValue>()
+    val activePath = identitySet<AnyValue>()
     var current: AnyValue = this
 
     while (true) {
@@ -59,7 +62,7 @@ private fun AnyValue.transformAll(maxDepth: Int, sanitize: (AnyValue) -> AnyValu
         var descend: AnyValue? = null
         when (current) {
             is AnyValue.ListValue -> when {
-                path.any { it === current } || (maxDepth >= 0 && path.size >= maxDepth) -> {
+                current in activePath || (maxDepth >= 0 && activePath.size >= maxDepth) -> {
                     value = AnyValue.NullValue
                 }
                 else -> {
@@ -71,15 +74,15 @@ private fun AnyValue.transformAll(maxDepth: Int, sanitize: (AnyValue) -> AnyValu
                             value = AnyValue.ListValue(emptyList())
                         }
                         else -> {
-                            frames.addLast(Frame(keys = null, values = children))
-                            path.addLast(current)
+                            frames.addLast(Frame(source = current, keys = null, values = children))
+                            activePath.add(current)
                             descend = children.first()
                         }
                     }
                 }
             }
             is AnyValue.MapValue -> when {
-                path.any { it === current } || (maxDepth >= 0 && path.size >= maxDepth) -> {
+                current in activePath || (maxDepth >= 0 && activePath.size >= maxDepth) -> {
                     value = AnyValue.NullValue
                 }
                 else -> {
@@ -89,8 +92,8 @@ private fun AnyValue.transformAll(maxDepth: Int, sanitize: (AnyValue) -> AnyValu
                             value = AnyValue.MapValue(emptyMap())
                         }
                         else -> {
-                            frames.addLast(Frame(entries.map { it.key }, entries.map { it.value }))
-                            path.addLast(current)
+                            frames.addLast(Frame(source = current, keys = entries.map { it.key }, values = entries.map { it.value }))
+                            activePath.add(current)
                             descend = entries.first().value
                         }
                     }
@@ -121,7 +124,7 @@ private fun AnyValue.transformAll(maxDepth: Int, sanitize: (AnyValue) -> AnyValu
                     }
                     else -> {
                         frames.removeLast()
-                        path.removeLast()
+                        activePath.remove(frame.source)
                         finalValue = frame.build()
                     }
                 }
