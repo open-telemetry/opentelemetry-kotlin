@@ -5,10 +5,8 @@ import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.ContextKey
 import io.opentelemetry.kotlin.error.reportApiUserCodeError
 
-@OptIn(ExperimentalApi::class)
 internal fun emptyBaggage(): Baggage = BaggageImpl.EMPTY
 
-@OptIn(ExperimentalApi::class)
 internal fun createBaggageImpl(action: (BaggageCreationAction.() -> Unit)?): Baggage {
     if (action == null) {
         return BaggageImpl.EMPTY
@@ -23,7 +21,6 @@ internal fun createBaggageImpl(action: (BaggageCreationAction.() -> Unit)?): Bag
     return builder.build()
 }
 
-@OptIn(ExperimentalApi::class)
 private class BaggageCreationActionImpl : BaggageCreationAction {
 
     private var baggage: Baggage = BaggageImpl.EMPTY
@@ -39,7 +36,6 @@ private class BaggageCreationActionImpl : BaggageCreationAction {
     fun build(): Baggage = baggage
 }
 
-@OptIn(ExperimentalApi::class)
 private val BAGGAGE_KEY: ContextKey<Baggage> = ContextKey.create("otel-kotlin-baggage")
 
 @OptIn(ExperimentalApi::class)
