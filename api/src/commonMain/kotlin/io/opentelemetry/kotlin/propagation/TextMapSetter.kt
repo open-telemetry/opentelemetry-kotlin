@@ -17,4 +17,13 @@ public fun interface TextMapSetter<in C> {
      * Values must consist only of US-ASCII characters valid for HTTP headers.
      */
     public fun set(carrier: C, key: String, value: String)
+
+    public companion object {
+
+        /**
+         * A shared, stateless setter for mutable single-value maps.
+         * Keys are stored as supplied, using the map's own key equality for replacement.
+         */
+        public val forStringMap: TextMapSetter<MutableMap<String, String>> = MutableMapTextMapSetter
+    }
 }

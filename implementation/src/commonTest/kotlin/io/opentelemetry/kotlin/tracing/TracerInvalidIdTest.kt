@@ -137,7 +137,7 @@ internal class TracerInvalidIdTest {
     }
 
     private fun remoteParent(): SpanContext =
-        createSpanContext("12345678901234567890123456789012", "1234567890123456") {
+        SpanContext.create("12345678901234567890123456789012", "1234567890123456") {
             isSampled = true
             isRemote = true
         }

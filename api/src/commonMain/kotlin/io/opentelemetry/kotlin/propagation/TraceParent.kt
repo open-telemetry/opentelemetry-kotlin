@@ -4,8 +4,8 @@ import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.propagation.utils.SPAN_ID_HEX_LENGTH
 import io.opentelemetry.kotlin.propagation.utils.TRACE_ID_HEX_LENGTH
 import io.opentelemetry.kotlin.propagation.utils.isValidLowercaseHex
+import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.TraceFlags
-import io.opentelemetry.kotlin.tracing.createSpanContext
 
 /**
  * Implementation of a W3C `traceparent` header.
@@ -95,7 +95,7 @@ internal class TraceParent private constructor(
             )
         }
 
-        private fun decodeFlags(byte: Int): TraceFlags = createSpanContext(ByteArray(0), ByteArray(0)) {
+        private fun decodeFlags(byte: Int): TraceFlags = SpanContext.create(ByteArray(0), ByteArray(0)) {
             isSampled = (byte and FLAG_SAMPLED) != 0
             isRandom = (byte and FLAG_RANDOM) != 0
         }.traceFlags

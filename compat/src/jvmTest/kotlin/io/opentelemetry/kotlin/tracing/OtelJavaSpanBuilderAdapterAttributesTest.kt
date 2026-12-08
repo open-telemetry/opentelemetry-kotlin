@@ -53,6 +53,7 @@ internal class OtelJavaSpanBuilderAdapterAttributesTest {
             parentContext: Context?,
             spanKind: SpanKind,
             startTimestamp: Long,
+            spanType: String?,
             action: (SpanCreationAction.() -> Unit)?
         ): Span {
             val creation = object : SpanCreationAction, AttributesMutator by span, SpanLinkCreator by span {}

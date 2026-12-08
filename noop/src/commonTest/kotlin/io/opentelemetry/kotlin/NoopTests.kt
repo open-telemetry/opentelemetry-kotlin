@@ -23,8 +23,8 @@ import io.opentelemetry.kotlin.tracing.FakeSpan
 import io.opentelemetry.kotlin.tracing.FakeSpanContext
 import io.opentelemetry.kotlin.tracing.NoopSpan
 import io.opentelemetry.kotlin.tracing.Span
+import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.SpanKind
-import io.opentelemetry.kotlin.tracing.createInvalidSpanContext
 import io.opentelemetry.kotlin.tracing.createNonRecordingSpan
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -283,8 +283,8 @@ internal class NoopTests {
         val span = NoopOpenTelemetry.tracerProvider.getTracer("tracer").startSpan("span")
         assertTrue(span is NoopSpan)
         assertFalse(span.isRecording())
-        assertSame(createInvalidSpanContext(), span.spanContext)
-        assertSame(createInvalidSpanContext(), span.parent)
+        assertSame(SpanContext.invalid, span.spanContext)
+        assertSame(SpanContext.invalid, span.parent)
         verifySpanOperationsAreNoop(span)
         span.setByteArrayAttribute("bytes", byteArrayOf(1))
         span.setName("name")

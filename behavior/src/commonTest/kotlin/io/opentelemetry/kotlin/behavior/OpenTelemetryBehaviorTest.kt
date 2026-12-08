@@ -24,6 +24,7 @@ internal class OpenTelemetryBehaviorTest {
         assertNull(behavior.entities)
         assertNull(behavior.resource)
         assertNull(behavior.attributeLimits)
+        assertNull(behavior.propagator)
         assertNull(behavior.tracerProvider)
         assertNull(behavior.loggerProvider)
         assertNull(behavior.meterProvider)
@@ -85,6 +86,7 @@ internal class OpenTelemetryBehaviorTest {
             entities = "entities",
             resource = ResourceBehavior(attributes = mapOf("a" to 1L)),
             attributeLimits = AttributeLimitsBehavior(attributeCountLimit = 1),
+            propagator = PropagatorBehavior.Composite(listOf(PropagatorType.TRACE_CONTEXT)),
             loggerProvider = LoggerProviderBehavior(logRecordLimits = LogRecordLimitsBehavior(attributeCountLimit = 1)),
             tracerProvider = TracerProviderBehavior(spanLimits = SpanLimitsBehavior(linkCountLimit = 3)),
         )
@@ -109,6 +111,7 @@ internal class OpenTelemetryBehaviorTest {
             entities = "entities",
             resource = ResourceBehavior(attributes = mapOf("a" to 1L)),
             attributeLimits = AttributeLimitsBehavior(attributeCountLimit = 1),
+            propagator = PropagatorBehavior.Composite(listOf(PropagatorType.TRACE_CONTEXT)),
             loggerProvider = LoggerProviderBehavior(logRecordLimits = LogRecordLimitsBehavior(attributeCountLimit = 1)),
             tracerProvider = TracerProviderBehavior(spanLimits = SpanLimitsBehavior(linkCountLimit = 3)),
         )

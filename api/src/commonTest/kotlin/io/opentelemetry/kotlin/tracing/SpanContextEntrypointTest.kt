@@ -33,11 +33,12 @@ internal class SpanContextEntrypointTest {
 
     @Test
     fun testInvalidSpanContext() {
-        val spanContext = createInvalidSpanContext()
-        assertSame(spanContext, createInvalidSpanContext())
+        val spanContext = SpanContext.invalid
+        assertSame(spanContext, SpanContext.invalid)
         assertEquals(invalidTraceId, spanContext.traceId)
         assertEquals(invalidSpanId, spanContext.spanId)
         assertFalse(spanContext.traceFlags.isSampled)
+        assertFalse(spanContext.isSampled)
         assertFalse(spanContext.traceFlags.isRandom)
         assertTrue(spanContext.traceState.asMap().isEmpty())
         assertFalse(spanContext.isValid)
@@ -45,26 +46,49 @@ internal class SpanContextEntrypointTest {
     }
 
     @Test
+    fun testTraceStateInfixTo() {
+        val spanContext = SpanContext.create(traceId, spanId) {
+            traceState {
+                "vendor" to "abc"
+                "other" to "x"
+                "INVALID" to "ignored"
+                put("vendor", "replaced")
+            }
+        }
+        assertEquals(mapOf("vendor" to "replaced", "other" to "x"), spanContext.traceState.asMap())
+        assertEquals(listOf("vendor", "other"), spanContext.traceState.asMap().keys.toList())
+    }
+
+    @Test
+    fun testIsSampledMatchesTraceFlags() {
+        listOf(true, false).forEach { sampled ->
+            val spanContext = SpanContext.create(traceId, spanId) { isSampled = sampled }
+            assertEquals(sampled, spanContext.isSampled)
+            assertEquals(spanContext.traceFlags.isSampled, spanContext.isSampled)
+        }
+    }
+
+    @Test
     fun `invalid IDs without an action return the shared invalid SpanContext`() {
-        assertSame(createInvalidSpanContext(), createSpanContext(invalidTraceId, spanId = "zz"))
+        assertSame(SpanContext.invalid, SpanContext.create(invalidTraceId, spanId = "zz"))
     }
 
     @Test
     fun testDefaults() {
-        val spanContext = createSpanContext(traceId, spanId)
+        val spanContext = SpanContext.create(traceId, spanId)
         assertEquals(traceId, spanContext.traceId)
         assertEquals(spanId, spanContext.spanId)
-        assertEquals(createInvalidSpanContext().traceFlags, spanContext.traceFlags)
-        assertSame(createInvalidSpanContext().traceState, spanContext.traceState)
+        assertEquals(SpanContext.invalid.traceFlags, spanContext.traceFlags)
+        assertSame(SpanContext.invalid.traceState, spanContext.traceState)
         assertTrue(spanContext.isValid)
         assertFalse(spanContext.isRemote)
     }
 
     @Test
     fun testAllZeroIdsAreInvalid() {
-        assertFalse(createSpanContext(invalidTraceId, spanId).isValid)
-        assertFalse(createSpanContext(traceId, invalidSpanId).isValid)
-        assertFalse(createSpanContext(ByteArray(16), ByteArray(8)).isValid)
+        assertFalse(SpanContext.create(invalidTraceId, spanId).isValid)
+        assertFalse(SpanContext.create(traceId, invalidSpanId).isValid)
+        assertFalse(SpanContext.create(ByteArray(16), ByteArray(8)).isValid)
     }
 
     @Test
@@ -74,7 +98,7 @@ internal class SpanContextEntrypointTest {
             "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz" to "gggggggggggggggg",
             "invalid" to "bad",
         ).forEach { (traceId, spanId) ->
-            val spanContext = createSpanContext(traceId, spanId)
+            val spanContext = SpanContext.create(traceId, spanId)
             assertEquals(invalidTraceId, spanContext.traceId)
             assertEquals(invalidSpanId, spanContext.spanId)
             assertFalse(spanContext.isValid)
@@ -83,14 +107,14 @@ internal class SpanContextEntrypointTest {
 
     @Test
     fun testInvalidTraceIdDoesNotAffectSpanId() {
-        val spanContext = createSpanContext("bad", spanId)
+        val spanContext = SpanContext.create("bad", spanId)
         assertEquals(invalidTraceId, spanContext.traceId)
         assertEquals(spanId, spanContext.spanId)
     }
 
     @Test
     fun testWrongLengthBytesAreReplacedWithZeros() {
-        val spanContext = createSpanContext(ByteArray(4) { 1 }, ByteArray(0))
+        val spanContext = SpanContext.create(ByteArray(4) { 1 }, ByteArray(0))
         assertEquals(invalidTraceId, spanContext.traceId)
         assertEquals(invalidSpanId, spanContext.spanId)
         assertEquals(16, spanContext.traceIdBytes.size)
@@ -102,7 +126,7 @@ internal class SpanContextEntrypointTest {
     fun testUppercaseHexIsAccepted() {
         val traceId = "ABCDEF1234567890ABCDEF1234567890"
         val spanId = "ABCDEF1234567890"
-        val spanContext = createSpanContext(traceId, spanId)
+        val spanContext = SpanContext.create(traceId, spanId)
         assertEquals(traceId.lowercase(), spanContext.traceId)
         assertEquals(spanId.lowercase(), spanContext.spanId)
         assertTrue(spanContext.isValid)
@@ -112,14 +136,14 @@ internal class SpanContextEntrypointTest {
     fun testBytesOverload() {
         val traceIdBytes = ByteArray(16) { 1 }
         val spanIdBytes = ByteArray(8) { 2 }
-        val spanContext = createSpanContext(traceIdBytes, spanIdBytes) {
+        val spanContext = SpanContext.create(traceIdBytes, spanIdBytes) {
             isRemote = true
         }
         assertEquals("01".repeat(16), spanContext.traceId)
         assertEquals("02".repeat(8), spanContext.spanId)
         assertTrue(spanContext.isValid)
         assertTrue(spanContext.isRemote)
-        assertEquals(createSpanContext("01".repeat(16), "02".repeat(8)) { isRemote = true }, spanContext)
+        assertEquals(SpanContext.create("01".repeat(16), "02".repeat(8)) { isRemote = true }, spanContext)
     }
 
     @Test
@@ -130,7 +154,7 @@ internal class SpanContextEntrypointTest {
             Pair(false, true),
             Pair(true, true),
         ).forEach { (sampled, random) ->
-            val flags = createSpanContext(traceId, spanId) {
+            val flags = SpanContext.create(traceId, spanId) {
                 isSampled = sampled
                 isRandom = random
             }.traceFlags
@@ -138,7 +162,7 @@ internal class SpanContextEntrypointTest {
             assertEquals(random, flags.isRandom)
             assertSame(
                 flags,
-                createSpanContext(traceId, spanId) {
+                SpanContext.create(traceId, spanId) {
                     isSampled = sampled
                     isRandom = random
                 }.traceFlags
@@ -148,7 +172,7 @@ internal class SpanContextEntrypointTest {
 
     @Test
     fun testPropertiesPreservedWithInvalidIds() {
-        val spanContext = createSpanContext("invalid", "bad") {
+        val spanContext = SpanContext.create("invalid", "bad") {
             isSampled = true
             traceState { put("key", "value") }
         }
@@ -159,7 +183,7 @@ internal class SpanContextEntrypointTest {
 
     @Test
     fun testTraceStatePreservesInsertionOrder() {
-        val traceState = createSpanContext(traceId, spanId) {
+        val traceState = SpanContext.create(traceId, spanId) {
             traceState {
                 put("key1", "value1")
                 put("key2", "value2")
@@ -171,7 +195,7 @@ internal class SpanContextEntrypointTest {
 
     @Test
     fun testTraceStateDuplicateKeyReplacesValueInPlace() {
-        val traceState = createSpanContext(traceId, spanId) {
+        val traceState = SpanContext.create(traceId, spanId) {
             traceState {
                 put("key1", "value1")
                 put("key2", "value2")
@@ -183,7 +207,7 @@ internal class SpanContextEntrypointTest {
 
     @Test
     fun testTraceStateDropsInvalidEntries() {
-        val traceState = createSpanContext(traceId, spanId) {
+        val traceState = SpanContext.create(traceId, spanId) {
             traceState {
                 put("VENDOR", "value")
                 put("key", "value ")
@@ -195,7 +219,7 @@ internal class SpanContextEntrypointTest {
 
     @Test
     fun testTraceStateDropsEntriesOverLimit() {
-        val traceState = createSpanContext(traceId, spanId) {
+        val traceState = SpanContext.create(traceId, spanId) {
             traceState {
                 for (i in 1..33) {
                     put("key$i", "value$i")
@@ -208,7 +232,7 @@ internal class SpanContextEntrypointTest {
 
     @Test
     fun testTraceStateLastCallWins() {
-        val traceState = createSpanContext(traceId, spanId) {
+        val traceState = SpanContext.create(traceId, spanId) {
             traceState { put("key1", "value1") }
             traceState { put("key2", "value2") }
         }.traceState
@@ -217,36 +241,36 @@ internal class SpanContextEntrypointTest {
 
     @Test
     fun testEmptyTraceStateIsShared() {
-        val spanContext = createSpanContext(traceId, spanId) {
+        val spanContext = SpanContext.create(traceId, spanId) {
             traceState { }
         }
-        assertSame(createInvalidSpanContext().traceState, spanContext.traceState)
+        assertSame(SpanContext.invalid.traceState, spanContext.traceState)
     }
 
     @Test
     fun testThrowingActionReturnsInvalidSpanContext() {
         val exc = IllegalStateException("boom")
-        val spanContext = createSpanContext(traceId, spanId) {
+        val spanContext = SpanContext.create(traceId, spanId) {
             isSampled = true
             throw exc
         }
-        assertSame(createInvalidSpanContext(), spanContext)
+        assertSame(SpanContext.invalid, spanContext)
         errorHandler.assertSingleUserCodeError(exc)
     }
 
     @Test
     fun testThrowingTraceStateActionReturnsInvalidSpanContext() {
         val exc = IllegalStateException("boom")
-        val spanContext = createSpanContext(traceId, spanId) {
+        val spanContext = SpanContext.create(traceId, spanId) {
             traceState { throw exc }
         }
-        assertSame(createInvalidSpanContext(), spanContext)
+        assertSame(SpanContext.invalid, spanContext)
         errorHandler.assertSingleUserCodeError(exc)
     }
 
     @Test
     fun testValidActionReportsNothing() {
-        createSpanContext(traceId, spanId) { isSampled = true }
+        SpanContext.create(traceId, spanId) { isSampled = true }
         assertEquals(emptyList(), errorHandler.errors)
     }
 }
