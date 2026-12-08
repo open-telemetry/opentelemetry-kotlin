@@ -96,6 +96,7 @@ internal class TelemetryExporterTest {
             OtlpResponse.ResponseTooLarge(503),
             OtlpResponse.PartialSuccess(1, null),
             OtlpResponse.EncodingFailed,
+            OtlpResponse.RequestTooLarge,
         ).forEach { response ->
             var attempts = 0
             val exporter = initTelemetryExporter {
