@@ -1,7 +1,6 @@
 package io.opentelemetry.kotlin.resource
 
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.ThreadSafe
 
 /**
@@ -9,7 +8,6 @@ import io.opentelemetry.kotlin.ThreadSafe
  *
  * https://opentelemetry.io/docs/specs/otel/resource/data-model/
  */
-@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 @ThreadSafe
 public interface MutableResource {

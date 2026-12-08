@@ -3,7 +3,6 @@ package io.opentelemetry.kotlin
 /**
  * Metadata that uniquely identifies the source of telemetry.
  */
-@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 public interface InstrumentationScopeInfo {
 

@@ -1,7 +1,6 @@
 package io.opentelemetry.kotlin.context
 
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanContext
@@ -24,7 +23,7 @@ private val INVALID_SPAN: Span = Span.nonRecording(SpanContext.invalid)
  * [attach] dispatches to the storage that [storageSource] supplies. Derived contexts share the
  * same [storageSource] instance.
  */
-@OptIn(ExperimentalApi::class, ImplementationRestricted::class)
+@OptIn(ExperimentalApi::class)
 internal class ContextValue(
     private val storageSource: CurrentContextStorageSource,
     private val values: Map<ContextKey<*>, Any?> = emptyMap(),

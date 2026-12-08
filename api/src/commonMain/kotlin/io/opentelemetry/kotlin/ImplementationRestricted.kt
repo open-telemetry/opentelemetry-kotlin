@@ -1,8 +1,8 @@
 package io.opentelemetry.kotlin
 
 /**
- * Marks interfaces that opentelemetry-kotlin implements but that are not intended to be implemented elsewhere,
- * such as DSL receivers and the data types the SDK produces.
+ * Marks DSL receiver interfaces that opentelemetry-kotlin implements but that are not intended to be implemented
+ * elsewhere.
  *
  * Calling members on these interfaces is fully supported. Implementing them requires opting in, because new members
  * may be added to them in any release, which would break third-party implementations.

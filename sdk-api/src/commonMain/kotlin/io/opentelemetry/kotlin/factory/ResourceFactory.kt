@@ -1,7 +1,6 @@
 package io.opentelemetry.kotlin.factory
 
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.resource.Entity
 import io.opentelemetry.kotlin.resource.EntityAttributesMutator
@@ -12,7 +11,6 @@ import io.opentelemetry.kotlin.resource.Resource
  *
  * See https://opentelemetry.io/docs/specs/otel/resource/
  */
-@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 public interface ResourceFactory {
 

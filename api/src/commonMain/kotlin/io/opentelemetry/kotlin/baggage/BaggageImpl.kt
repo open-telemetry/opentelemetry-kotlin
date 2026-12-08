@@ -2,12 +2,11 @@ package io.opentelemetry.kotlin.baggage
 
 import io.opentelemetry.kotlin.AtomicBoolean
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.reportError
 
-@OptIn(ExperimentalApi::class, ImplementationRestricted::class)
+@OptIn(ExperimentalApi::class)
 internal class BaggageImpl private constructor(
     private val entries: Map<String, BaggageEntry>,
 ) : Baggage {

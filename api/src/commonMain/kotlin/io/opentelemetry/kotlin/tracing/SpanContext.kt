@@ -1,7 +1,6 @@
 package io.opentelemetry.kotlin.tracing
 
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.ThreadSafe
 
 /**
@@ -17,7 +16,6 @@ import io.opentelemetry.kotlin.ThreadSafe
  * The trace ID and span ID formats are defined by the W3C Trace Context specification:
  * https://www.w3.org/TR/trace-context/#trace-id and https://www.w3.org/TR/trace-context/#parent-id
  */
-@SubclassOptInRequired(ImplementationRestricted::class)
 @ThreadSafe
 @ExperimentalApi
 public interface SpanContext {

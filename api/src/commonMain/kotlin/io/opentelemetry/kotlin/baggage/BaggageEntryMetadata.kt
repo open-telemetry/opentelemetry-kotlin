@@ -1,7 +1,6 @@
 package io.opentelemetry.kotlin.baggage
 
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.ImplementationRestricted
 
 /**
  * Opaque metadata associated with a [BaggageEntry].
@@ -12,7 +11,6 @@ import io.opentelemetry.kotlin.ImplementationRestricted
  *
  * https://opentelemetry.io/docs/specs/otel/baggage/api/#baggageentrymetadata
  */
-@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 public interface BaggageEntryMetadata {
 

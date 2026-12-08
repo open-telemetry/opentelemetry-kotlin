@@ -1,6 +1,5 @@
 package io.opentelemetry.kotlin.tracing
 
-import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.ThreadSafe
 
 /**
@@ -9,7 +8,6 @@ import io.opentelemetry.kotlin.ThreadSafe
  *
  * https://opentelemetry.io/docs/specs/otel/trace/api/#tracestate
  */
-@SubclassOptInRequired(ImplementationRestricted::class)
 @ThreadSafe
 public interface TraceState {
 

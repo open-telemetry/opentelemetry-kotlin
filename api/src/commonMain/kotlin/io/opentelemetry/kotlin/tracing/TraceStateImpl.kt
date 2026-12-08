@@ -1,10 +1,9 @@
 package io.opentelemetry.kotlin.tracing
 
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.propagation.utils.W3CTraceStateValidator
 
-@OptIn(ExperimentalApi::class, ImplementationRestricted::class)
+@OptIn(ExperimentalApi::class)
 internal class TraceStateImpl(
     private val data: LinkedHashMap<String, String>
 ) : TraceState {

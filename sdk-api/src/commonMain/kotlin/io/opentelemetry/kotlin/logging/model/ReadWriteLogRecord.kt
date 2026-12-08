@@ -1,7 +1,6 @@
 package io.opentelemetry.kotlin.logging.model
 
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.attributes.AttributeContainer
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.logging.SeverityNumber
@@ -12,7 +11,6 @@ import io.opentelemetry.kotlin.tracing.SpanContext
  *
  * https://opentelemetry.io/docs/specs/otel/logs/sdk/#readablelogrecord
  */
-@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 public interface ReadWriteLogRecord : ReadableLogRecord, AttributesMutator, AttributeContainer {
 

@@ -11,7 +11,6 @@ import io.opentelemetry.kotlin.export.TelemetryCloseable
  * This interface extends [TelemetryCloseable] which allows the owner of the SDK instance
  * to flush and shutdown the SDK.
  */
-@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 public interface OpenTelemetrySdk : OpenTelemetry, TelemetryCloseable {
 
