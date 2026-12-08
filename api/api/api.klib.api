@@ -139,6 +139,13 @@ abstract interface io.opentelemetry.kotlin.baggage/Baggage { // io.opentelemetry
     abstract fun getValue(kotlin/String): kotlin/String? // io.opentelemetry.kotlin.baggage/Baggage.getValue|getValue(kotlin.String){}[0]
     abstract fun put(kotlin/String, kotlin/String, kotlin/String = ...): io.opentelemetry.kotlin.baggage/Baggage // io.opentelemetry.kotlin.baggage/Baggage.put|put(kotlin.String;kotlin.String;kotlin.String){}[0]
     abstract fun remove(kotlin/String): io.opentelemetry.kotlin.baggage/Baggage // io.opentelemetry.kotlin.baggage/Baggage.remove|remove(kotlin.String){}[0]
+
+    final object Companion { // io.opentelemetry.kotlin.baggage/Baggage.Companion|null[0]
+        final val empty // io.opentelemetry.kotlin.baggage/Baggage.Companion.empty|{}empty[0]
+            final fun <get-empty>(): io.opentelemetry.kotlin.baggage/Baggage // io.opentelemetry.kotlin.baggage/Baggage.Companion.empty.<get-empty>|<get-empty>(){}[0]
+
+        final fun create(kotlin/Function1<io.opentelemetry.kotlin.baggage/BaggageCreationAction, kotlin/Unit>? = ...): io.opentelemetry.kotlin.baggage/Baggage // io.opentelemetry.kotlin.baggage/Baggage.Companion.create|create(kotlin.Function1<io.opentelemetry.kotlin.baggage.BaggageCreationAction,kotlin.Unit>?){}[0]
+    }
 }
 
 abstract interface io.opentelemetry.kotlin.baggage/BaggageCreationAction { // io.opentelemetry.kotlin.baggage/BaggageCreationAction|null[0]
@@ -504,7 +511,6 @@ sealed class io.opentelemetry.kotlin.tracing/StatusData { // io.opentelemetry.ko
     final object Unset : io.opentelemetry.kotlin.tracing/StatusData // io.opentelemetry.kotlin.tracing/StatusData.Unset|null[0]
 }
 
-final fun io.opentelemetry.kotlin.baggage/createBaggage(kotlin/Function1<io.opentelemetry.kotlin.baggage/BaggageCreationAction, kotlin/Unit>? = ...): io.opentelemetry.kotlin.baggage/Baggage // io.opentelemetry.kotlin.baggage/createBaggage|createBaggage(kotlin.Function1<io.opentelemetry.kotlin.baggage.BaggageCreationAction,kotlin.Unit>?){}[0]
 final fun io.opentelemetry.kotlin.context/currentContext(): io.opentelemetry.kotlin.context/Context // io.opentelemetry.kotlin.context/currentContext|currentContext(){}[0]
 final fun io.opentelemetry.kotlin.context/installContextStorage(io.opentelemetry.kotlin.context/CurrentContextStorage): kotlin/Boolean // io.opentelemetry.kotlin.context/installContextStorage|installContextStorage(io.opentelemetry.kotlin.context.CurrentContextStorage){}[0]
 final fun io.opentelemetry.kotlin.context/rootContext(): io.opentelemetry.kotlin.context/Context // io.opentelemetry.kotlin.context/rootContext|rootContext(){}[0]

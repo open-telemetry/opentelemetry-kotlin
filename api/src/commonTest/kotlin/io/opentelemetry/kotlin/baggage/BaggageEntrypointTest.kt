@@ -26,19 +26,26 @@ internal class BaggageEntrypointTest {
 
     @Test
     fun `omitting the action returns the shared empty Baggage`() {
-        assertSame(BaggageImpl.EMPTY, createBaggage())
-        assertEquals(emptyMap(), createBaggage().asMap())
+        assertSame(Baggage.empty, Baggage.create())
+        assertEquals(emptyMap(), Baggage.create().asMap())
+    }
+
+    @Test
+    fun `empty is the same instance on each access`() {
+        assertSame(BaggageImpl.EMPTY, Baggage.empty)
+        assertSame(Baggage.empty, Baggage.empty)
+        assertEquals(emptyMap(), Baggage.empty.asMap())
     }
 
     @Test
     fun `empty action returns the shared empty Baggage`() {
-        assertSame(BaggageImpl.EMPTY, createBaggage { })
+        assertSame(BaggageImpl.EMPTY, Baggage.create { })
     }
 
     @Test
     fun `throwing action returns the shared empty Baggage`() {
         val exc = IllegalStateException("boom")
-        val baggage = createBaggage {
+        val baggage = Baggage.create {
             put("user", "alice")
             throw exc
         }
@@ -48,13 +55,13 @@ internal class BaggageEntrypointTest {
 
     @Test
     fun `valid action reports nothing`() {
-        createBaggage { put("user", "alice") }
+        Baggage.create { put("user", "alice") }
         assertEquals(emptyList(), errorHandler.errors)
     }
 
     @Test
     fun `creates functional Baggage without an OpenTelemetry instance`() {
-        val baggage = createBaggage {
+        val baggage = Baggage.create {
             put("user", "alice", "propagation=public")
             put("region", "eu")
             remove("region")
@@ -66,7 +73,7 @@ internal class BaggageEntrypointTest {
 
     @Test
     fun `put adds entries`() {
-        val baggage = createBaggage {
+        val baggage = Baggage.create {
             put("user", "alice")
             put("region", "eu")
         }
@@ -77,7 +84,7 @@ internal class BaggageEntrypointTest {
 
     @Test
     fun `put without metadata uses empty metadata`() {
-        val baggage = createBaggage {
+        val baggage = Baggage.create {
             put("foo", "bar")
         }
         assertEquals("", baggage.asMap()["foo"]?.metadata?.value)
@@ -85,7 +92,7 @@ internal class BaggageEntrypointTest {
 
     @Test
     fun `put replaces existing entry`() {
-        val baggage = createBaggage {
+        val baggage = Baggage.create {
             put("k", "old")
             put("k", "new")
         }
@@ -95,7 +102,7 @@ internal class BaggageEntrypointTest {
 
     @Test
     fun `remove of absent key is a no-op`() {
-        val baggage = createBaggage {
+        val baggage = Baggage.create {
             put("k", "v")
             remove("missing")
         }
@@ -104,7 +111,7 @@ internal class BaggageEntrypointTest {
 
     @Test
     fun `put accepts any string for key and value`() {
-        val baggage = createBaggage {
+        val baggage = Baggage.create {
             put("ok", "v")
             put("bad key", "line1\nline2")
             put("", "v")
@@ -121,7 +128,7 @@ internal class BaggageEntrypointTest {
 
     @Test
     fun `put silently drops new entry beyond MAX_ENTRIES`() {
-        val baggage = createBaggage {
+        val baggage = Baggage.create {
             repeat(BaggageImpl.MAX_ENTRIES) { idx -> put("k$idx", "v") }
             put("kExtra", "v")
         }
@@ -131,7 +138,7 @@ internal class BaggageEntrypointTest {
 
     @Test
     fun `put replaces existing key when at MAX_ENTRIES cap`() {
-        val baggage = createBaggage {
+        val baggage = Baggage.create {
             repeat(BaggageImpl.MAX_ENTRIES) { idx -> put("k$idx", "v") }
             put("k0", "new")
         }

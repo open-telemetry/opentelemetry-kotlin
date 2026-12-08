@@ -72,7 +72,7 @@ internal class BaggageImplTest {
 
     @Test
     fun `put without metadata clears existing metadata`() {
-        val original = createBaggage().put("foo", "bar", "myMeta")
+        val original = Baggage.empty.put("foo", "bar", "myMeta")
         val updated = original.put("foo", "baz")
         assertEquals("baz", updated.getValue("foo"))
         assertEquals("", updated.asMap()["foo"]?.metadata?.value)

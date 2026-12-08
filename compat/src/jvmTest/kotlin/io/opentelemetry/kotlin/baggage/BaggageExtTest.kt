@@ -13,7 +13,7 @@ internal class BaggageExtTest {
 
     @Test
     fun `kotlin baggage is copied entry-by-entry`() {
-        val baggage = createBaggage {
+        val baggage = Baggage.create {
             put("user", "alice")
             put("region", "eu", "meta")
         }
@@ -62,7 +62,7 @@ internal class BaggageExtTest {
 
     @Test
     fun `empty java baggage converts to the shared empty baggage`() {
-        assertSame(createBaggage(), OtelJavaBaggage.empty().toOtelKotlinBaggage())
+        assertSame(Baggage.empty, OtelJavaBaggage.empty().toOtelKotlinBaggage())
     }
 
     @Test

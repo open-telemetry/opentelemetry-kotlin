@@ -96,10 +96,17 @@ public abstract interface class io/opentelemetry/kotlin/attributes/AttributesMut
 }
 
 public abstract interface class io/opentelemetry/kotlin/baggage/Baggage {
+	public static final field Companion Lio/opentelemetry/kotlin/baggage/Baggage$Companion;
 	public abstract fun asMap ()Ljava/util/Map;
 	public abstract fun getValue (Ljava/lang/String;)Ljava/lang/String;
 	public abstract fun put (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lio/opentelemetry/kotlin/baggage/Baggage;
 	public abstract fun remove (Ljava/lang/String;)Lio/opentelemetry/kotlin/baggage/Baggage;
+}
+
+public final class io/opentelemetry/kotlin/baggage/Baggage$Companion {
+	public final fun create (Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/kotlin/baggage/Baggage;
+	public static synthetic fun create$default (Lio/opentelemetry/kotlin/baggage/Baggage$Companion;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/opentelemetry/kotlin/baggage/Baggage;
+	public final fun getEmpty ()Lio/opentelemetry/kotlin/baggage/Baggage;
 }
 
 public final class io/opentelemetry/kotlin/baggage/Baggage$DefaultImpls {
@@ -122,11 +129,6 @@ public abstract interface class io/opentelemetry/kotlin/baggage/BaggageEntry {
 
 public abstract interface class io/opentelemetry/kotlin/baggage/BaggageEntryMetadata {
 	public abstract fun getValue ()Ljava/lang/String;
-}
-
-public final class io/opentelemetry/kotlin/baggage/BaggageEntrypointKt {
-	public static final fun createBaggage (Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/kotlin/baggage/Baggage;
-	public static synthetic fun createBaggage$default (Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/opentelemetry/kotlin/baggage/Baggage;
 }
 
 public abstract interface class io/opentelemetry/kotlin/config/ConfigProperties {

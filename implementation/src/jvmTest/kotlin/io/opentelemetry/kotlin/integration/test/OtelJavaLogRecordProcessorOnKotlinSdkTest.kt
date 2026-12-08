@@ -10,7 +10,7 @@ import io.opentelemetry.kotlin.aliases.OtelJavaLogRecordProcessor
 import io.opentelemetry.kotlin.aliases.OtelJavaReadWriteLogRecord
 import io.opentelemetry.kotlin.aliases.OtelJavaSeverity
 import io.opentelemetry.kotlin.aliases.OtelJavaSpan
-import io.opentelemetry.kotlin.baggage.createBaggage
+import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.currentContext
 import io.opentelemetry.kotlin.export.OperationResultCode
@@ -178,7 +178,7 @@ internal class OtelJavaLogRecordProcessorOnKotlinSdkTest {
         val span = harness.tracer.startSpan("span")
         val ctx = currentContext()
             .storeSpan(span)
-            .storeBaggage(createBaggage { put("key", "value") })
+            .storeBaggage(Baggage.create { put("key", "value") })
         val scope = ctx.attach()
         try {
             harness.logger.emit(body = "my_log")
