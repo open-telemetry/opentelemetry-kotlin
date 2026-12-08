@@ -10,7 +10,7 @@ internal class CompatB3PropagatorApiTest {
 
     @Test
     fun `b3 single round-trips a sampled span`() {
-        val propagator = createB3Propagator(B3Format.SINGLE)
+        val propagator = TextMapPropagator.b3(B3Format.SINGLE)
         val traceId = "0af7651916cd43dd8448eb211c80319c"
         val spanId = "b7ad6b7169203331"
         val incoming = mapOf("b3" to "$traceId-$spanId-1")
@@ -22,7 +22,7 @@ internal class CompatB3PropagatorApiTest {
 
     @Test
     fun `b3 multi round-trips a sampled span`() {
-        val propagator = createB3Propagator(B3Format.MULTI)
+        val propagator = TextMapPropagator.b3(B3Format.MULTI)
         val traceId = "0af7651916cd43dd8448eb211c80319c"
         val spanId = "b7ad6b7169203331"
         val incoming = mapOf(
@@ -40,7 +40,7 @@ internal class CompatB3PropagatorApiTest {
 
     @Test
     fun `b3 debug flag round-trips through a compat context`() {
-        val propagator = createB3Propagator(B3Format.SINGLE)
+        val propagator = TextMapPropagator.b3(B3Format.SINGLE)
         val incoming = mapOf("b3" to "0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-d")
         val extracted = propagator.extract(Context.root(), incoming, FakeTextMapGetter)
         val outgoing = mutableMapOf<String, String>()

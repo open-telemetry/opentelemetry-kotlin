@@ -52,7 +52,7 @@ fun initConfiguredTelemetry(): OpenTelemetrySdk = createOpenTelemetry {
     serviceName = "checkout-service"
     resource { setStringAttribute("deployment.environment.name", "production") }
     attributeLimits { attributeCountLimit = 64 }
-    propagator { createW3CTraceContextPropagator() }
+    propagator { TextMapPropagator.w3cTraceContext }
 
     // Applies to one signal
     tracerProvider {
@@ -485,7 +485,9 @@ The SDK supports the following part of the format so far:
 - `file_format`, `disabled` and `log_level`.
 - `resource`, with `attributes`, `attributes_list` and `schema_url`.
 - `attribute_limits`, and `limits` on `tracer_provider` and `logger_provider`.
-- `tracer_provider.sampler`, with `always_on`, `always_off` and `parent_based`.
+- `tracer_provider.sampler`, with `always_on`, `always_off`, `parent_based`, `trace_id_ratio_based`
+  and `probability/development`. Both ratio samplers use the SDK's `probability(ratio)` sampler.
+  Other samplers are ignored, and reported to the error handler.
 - `processors` on `tracer_provider` and `logger_provider`, with `simple` and `batch` processors.
 
 YAML file configuration is currently in active development.

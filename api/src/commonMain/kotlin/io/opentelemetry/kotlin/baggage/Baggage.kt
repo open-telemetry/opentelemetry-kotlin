@@ -8,6 +8,8 @@ import io.opentelemetry.kotlin.ThreadSafe
  *
  * All mutating operations return a new [Baggage] instance, leaving the original unchanged.
  *
+ * Use [Baggage.create] to create a [Baggage], or [Baggage.empty] for the empty [Baggage].
+ *
  * https://opentelemetry.io/docs/specs/otel/baggage/api/
  */
 @ExperimentalApi
@@ -39,4 +41,33 @@ public interface Baggage {
      * If [name] is not present the same [Baggage] instance is returned.
      */
     public fun remove(name: String): Baggage
+
+    public companion object {
+
+        /**
+         * The empty [Baggage], which contains no entries.
+         *
+         * This does not require an [io.opentelemetry.kotlin.OpenTelemetry] instance: the Baggage
+         * API is fully functional in the absence of an installed SDK.
+         *
+         * https://opentelemetry.io/docs/specs/otel/baggage/api/
+         */
+        @ExperimentalApi
+        public val empty: Baggage
+            get() = emptyBaggage()
+
+        /**
+         * Creates a [Baggage] by configuring entries inside the [action] DSL block. Omitting
+         * [action] returns [empty]. If [action] throws, [empty] is returned and the exception is
+         * reported.
+         *
+         * This does not require an [io.opentelemetry.kotlin.OpenTelemetry] instance: the Baggage
+         * API is fully functional in the absence of an installed SDK.
+         *
+         * https://opentelemetry.io/docs/specs/otel/baggage/api/
+         */
+        @ExperimentalApi
+        public fun create(action: (BaggageCreationAction.() -> Unit)? = null): Baggage =
+            createBaggageImpl(action)
+    }
 }

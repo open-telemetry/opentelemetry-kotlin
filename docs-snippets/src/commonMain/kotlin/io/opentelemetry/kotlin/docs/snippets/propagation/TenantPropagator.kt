@@ -7,9 +7,6 @@ import io.opentelemetry.kotlin.createOpenTelemetry
 import io.opentelemetry.kotlin.propagation.TextMapGetter
 import io.opentelemetry.kotlin.propagation.TextMapPropagator
 import io.opentelemetry.kotlin.propagation.TextMapSetter
-import io.opentelemetry.kotlin.propagation.createCompositePropagator
-import io.opentelemetry.kotlin.propagation.createW3CBaggagePropagator
-import io.opentelemetry.kotlin.propagation.createW3CTraceContextPropagator
 
 // region propagation-custom-propagator
 // Carries a tenant ID between services in an "x-tenant-id" header.
@@ -38,9 +35,9 @@ object TenantPropagator : TextMapPropagator {
 fun createSdkWithTenantPropagator(): OpenTelemetry = createOpenTelemetry {
     propagator {
         // A composite also stops an exception thrown by one propagator from reaching your app.
-        createCompositePropagator(
-            createW3CTraceContextPropagator(),
-            createW3CBaggagePropagator(),
+        TextMapPropagator.composite(
+            TextMapPropagator.w3cTraceContext,
+            TextMapPropagator.w3cBaggage,
             TenantPropagator,
         )
     }

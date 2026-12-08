@@ -1,6 +1,6 @@
 package io.opentelemetry.kotlin.behavior
 
-import io.opentelemetry.kotlin.propagation.createNoopPropagator
+import io.opentelemetry.kotlin.propagation.TextMapPropagator
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
@@ -24,13 +24,13 @@ internal class PropagatorBehaviorTest {
     @Test
     fun higherCustomReplacesLowerComposite() {
         val lower = PropagatorBehavior.Composite(listOf(PropagatorType.TRACE_CONTEXT))
-        val higher = PropagatorBehavior.Custom { createNoopPropagator() }
+        val higher = PropagatorBehavior.Custom { TextMapPropagator.noop }
         assertSame(higher, lower.mergeWith(higher))
     }
 
     @Test
     fun higherCompositeReplacesLowerCustom() {
-        val lower = PropagatorBehavior.Custom { createNoopPropagator() }
+        val lower = PropagatorBehavior.Custom { TextMapPropagator.noop }
         val higher = PropagatorBehavior.Composite(listOf(PropagatorType.BAGGAGE))
         assertEquals(higher, lower.mergeWith(higher))
     }

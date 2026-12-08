@@ -19,6 +19,7 @@ import io.opentelemetry.kotlin.error.sdkGuardOrDefault
 import io.opentelemetry.kotlin.error.userCode
 import io.opentelemetry.kotlin.init.config.SpanLimitConfig
 import io.opentelemetry.kotlin.resource.Resource
+import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.SpanCreationAction
 import io.opentelemetry.kotlin.tracing.SpanDataImpl
@@ -59,7 +60,24 @@ internal class SpanModel(
         ENDED
     }
 
+    /**
+     * The instance returned to the caller by the span creation API. Exposed to processors via
+     * [ReadWriteSpan.createdSpan] so they can obtain the same instance, as the spec requires.
+     */
+    override val createdSpan: Span = CreatedSpan(this)
+
     private val lock = ReentrantReadWriteLock()
+
+    private var readWriteSpanImpl: ReadWriteSpan? = null
+
+    /**
+     * The view passed to processors in `onStart` and `onEnding`, so they see the same object in
+     * each callback.
+     */
+    internal val readWriteSpan: ReadWriteSpan
+        get() = lock.write {
+            readWriteSpanImpl ?: ReadWriteSpanImpl(this).also { readWriteSpanImpl = it }
+        }
     private val endingSpan = lazy { ThreadLocal<SpanModel>() }
 
     private var state: State = State.STARTED
@@ -165,7 +183,7 @@ internal class SpanModel(
                     val previousEndingSpan = callbackSpan.get()
                     callbackSpan.set(this)
                     try {
-                        endingProcessor.onEnding(ReadWriteSpanImpl(this))
+                        endingProcessor.onEnding(readWriteSpan)
                     } finally {
                         callbackSpan.set(previousEndingSpan)
                     }

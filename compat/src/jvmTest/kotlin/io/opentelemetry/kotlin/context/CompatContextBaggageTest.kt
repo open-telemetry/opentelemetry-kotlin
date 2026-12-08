@@ -2,10 +2,10 @@ package io.opentelemetry.kotlin.context
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.aliases.OtelJavaBaggage
+import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.baggage.FakeBaggage
 import io.opentelemetry.kotlin.baggage.FakeBaggageEntry
 import io.opentelemetry.kotlin.baggage.FakeBaggageEntryMetadata
-import io.opentelemetry.kotlin.baggage.createBaggage
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -21,7 +21,7 @@ internal class CompatContextBaggageTest {
 
     @Test
     fun `storeBaggage then baggage round-trips entries`() {
-        val baggage = createBaggage {
+        val baggage = Baggage.create {
             put("user", "alice")
             put("region", "eu")
         }
@@ -34,7 +34,7 @@ internal class CompatContextBaggageTest {
 
     @Test
     fun `clearBaggage on populated context yields empty baggage`() {
-        val baggage = createBaggage { put("user", "alice") }
+        val baggage = Baggage.create { put("user", "alice") }
         val cleared = Context.root().storeBaggage(baggage).clearBaggage()
 
         assertTrue(cleared.baggage.asMap().isEmpty())
@@ -43,7 +43,7 @@ internal class CompatContextBaggageTest {
 
     @Test
     fun `kotlin storeBaggage interops with otel-java fromContext`() {
-        val baggage = createBaggage { put("user", "alice") }
+        val baggage = Baggage.create { put("user", "alice") }
         val stored = Context.root().storeBaggage(baggage)
 
         val javaBaggage = OtelJavaBaggage.fromContext(stored.toOtelJavaContext())

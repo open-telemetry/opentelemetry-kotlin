@@ -7,7 +7,7 @@ import io.opentelemetry.kotlin.aliases.OtelJavaContextKey
 import io.opentelemetry.kotlin.aliases.OtelJavaOpenTelemetrySdk
 import io.opentelemetry.kotlin.aliases.OtelJavaSdkTracerProvider
 import io.opentelemetry.kotlin.aliases.OtelJavaSpan
-import io.opentelemetry.kotlin.baggage.createBaggage
+import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.createCompatOpenTelemetry
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.framework.SdkTracker
@@ -115,7 +115,7 @@ internal class CompatCurrentContextIntegrationTest {
 
     @Test
     fun `kotlin baggage is visible to java`() {
-        val baggage = createBaggage { put("key", "value") }
+        val baggage = Baggage.create { put("key", "value") }
         val scope = Context.current().storeBaggage(baggage).attach()
         try {
             assertEquals("value", OtelJavaBaggage.current().getEntryValue("key"))

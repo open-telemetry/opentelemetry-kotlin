@@ -12,7 +12,7 @@ import io.opentelemetry.kotlin.aliases.OtelJavaSpanData
 import io.opentelemetry.kotlin.aliases.OtelJavaSpanExporter
 import io.opentelemetry.kotlin.aliases.OtelJavaSpanKind
 import io.opentelemetry.kotlin.aliases.OtelJavaStatusCode
-import io.opentelemetry.kotlin.baggage.createBaggage
+import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.toOtelJavaApi
@@ -107,7 +107,7 @@ internal class OtelJavaSpanProcessorOnKotlinSdkTest {
         val parent = harness.tracer.startSpan("parent")
         val parentContext = Context.root()
             .storeSpan(parent)
-            .storeBaggage(createBaggage { put("key", "value") })
+            .storeBaggage(Baggage.create { put("key", "value") })
         harness.tracer.startSpan("child", parentContext = parentContext).end()
         parent.end()
 

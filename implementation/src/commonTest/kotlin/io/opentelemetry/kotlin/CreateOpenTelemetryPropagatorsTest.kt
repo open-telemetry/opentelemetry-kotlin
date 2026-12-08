@@ -8,7 +8,6 @@ import io.opentelemetry.kotlin.propagation.FakeTextMapPropagator
 import io.opentelemetry.kotlin.propagation.TextMapGetter
 import io.opentelemetry.kotlin.propagation.TextMapPropagator
 import io.opentelemetry.kotlin.propagation.TextMapSetter
-import io.opentelemetry.kotlin.propagation.createNoopPropagator
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -25,7 +24,7 @@ internal class CreateOpenTelemetryPropagatorsTest {
 
     @Test
     fun `noop propagator is used when the DSL configures nothing`() {
-        assertSame(createNoopPropagator(), createOpenTelemetry().also(sdks::track).propagator)
+        assertSame(TextMapPropagator.noop, createOpenTelemetry().also(sdks::track).propagator)
     }
 
     @Test

@@ -3,7 +3,6 @@ package io.opentelemetry.kotlin.propagation
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.baggage.BaggageEntry
-import io.opentelemetry.kotlin.baggage.createBaggage
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.propagation.utils.isValidBaggageKey
 import io.opentelemetry.kotlin.propagation.utils.percentDecodeBaggageValue
@@ -113,7 +112,7 @@ internal object W3CBaggagePropagator : TextMapPropagator {
 
     private fun decode(header: String): Baggage? {
         val budget = HeaderBudget(MAX_HEADER_BYTES)
-        val baggage = createBaggage {
+        val baggage = Baggage.create {
             for (rawElement in header.split(ENTRY_DELIMITER)) {
                 val parsed = parseElementIfFits(rawElement, budget) ?: continue
                 put(parsed.key, parsed.value, parsed.metadata)

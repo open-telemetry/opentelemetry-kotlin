@@ -14,12 +14,12 @@ internal class BaggageContextStorageTest {
 
     @Test
     fun `baggage on root returns empty baggage`() {
-        assertSame(createBaggage(), Context.root().baggage)
+        assertSame(Baggage.empty, Context.root().baggage)
     }
 
     @Test
     fun `storeBaggage then baggage round-trips entries`() {
-        val baggage = createBaggage().put("user", "alice").put("region", "eu")
+        val baggage = Baggage.empty.put("user", "alice").put("region", "eu")
         val stored = Context.root().storeBaggage(baggage)
 
         val extracted = stored.baggage
@@ -30,27 +30,27 @@ internal class BaggageContextStorageTest {
 
     @Test
     fun `clearBaggage on populated context yields empty baggage`() {
-        val populated = Context.root().storeBaggage(createBaggage().put("user", "alice"))
+        val populated = Context.root().storeBaggage(Baggage.empty.put("user", "alice"))
 
         val cleared = populated.clearBaggage()
 
-        assertSame(createBaggage(), cleared.baggage)
+        assertSame(Baggage.empty, cleared.baggage)
         assertNull(cleared.baggage.getValue("user"))
     }
 
     @Test
     fun `storing baggage does not mutate original context`() {
         val root = Context.root()
-        val derived = root.storeBaggage(createBaggage().put("user", "alice"))
+        val derived = root.storeBaggage(Baggage.empty.put("user", "alice"))
 
         assertNotSame(root, derived)
-        assertSame(createBaggage(), root.baggage)
+        assertSame(Baggage.empty, root.baggage)
         assertEquals("alice", derived.baggage.getValue("user"))
     }
 
     @Test
     fun `clearBaggage does not mutate original context`() {
-        val populated = Context.root().storeBaggage(createBaggage().put("user", "alice"))
+        val populated = Context.root().storeBaggage(Baggage.empty.put("user", "alice"))
 
         val cleared = populated.clearBaggage()
 

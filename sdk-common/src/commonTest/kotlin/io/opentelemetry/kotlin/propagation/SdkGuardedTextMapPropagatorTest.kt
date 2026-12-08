@@ -62,7 +62,7 @@ internal class SdkGuardedTextMapPropagatorTest {
 
     @Test
     fun `noop and already guarded propagators are not wrapped again`() {
-        assertSame(createNoopPropagator(), createNoopPropagator().guarded(handler))
+        assertSame(TextMapPropagator.noop, TextMapPropagator.noop.guarded(handler))
         val guarded = FakeTextMapPropagator().guarded(handler)
         assertIs<SdkGuardedTextMapPropagator>(guarded)
         assertSame(guarded, guarded.guarded(handler))

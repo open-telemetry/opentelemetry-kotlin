@@ -23,7 +23,7 @@ internal class GuardedB3PropagatorTest {
         }
     }
 
-    private val propagators = B3Format.entries.map(::createB3Propagator)
+    private val propagators = B3Format.entries.map { TextMapPropagator.b3(it) }
 
     @BeforeTest
     fun setUp() {
