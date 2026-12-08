@@ -31,52 +31,21 @@ private val INVALID_SPAN_CONTEXT: SpanContext = SpanContextImpl(
     traceState = TraceStateImpl.EMPTY,
 )
 
-/**
- * Returns the invalid [SpanContext], which has all-zero IDs.
- *
- * This does not require an [io.opentelemetry.kotlin.OpenTelemetry] instance.
- *
- * https://opentelemetry.io/docs/specs/otel/trace/api/#spancontext
- */
-@ExperimentalApi
-public fun createInvalidSpanContext(): SpanContext = INVALID_SPAN_CONTEXT
+@OptIn(ExperimentalApi::class)
+internal fun invalidSpanContext(): SpanContext = INVALID_SPAN_CONTEXT
 
-/**
- * Creates a [SpanContext] from hex-encoded IDs. Optional properties are configured inside the
- * [action] DSL block.
- *
- * An ID that is not valid hex of the correct length, or that is all zeros, is replaced with
- * all zeros, which makes the [SpanContext] invalid. If [action] throws, the invalid [SpanContext]
- * is returned.
- *
- * This does not require an [io.opentelemetry.kotlin.OpenTelemetry] instance.
- *
- * https://opentelemetry.io/docs/specs/otel/trace/api/#spancontext
- */
-@ExperimentalApi
-public fun createSpanContext(
+@OptIn(ExperimentalApi::class)
+internal fun createSpanContextImpl(
     traceId: String,
     spanId: String,
-    action: (SpanContextCreationAction.() -> Unit)? = null,
-): SpanContext = createSpanContext(traceId.decodeHexOrEmpty(), spanId.decodeHexOrEmpty(), action)
+    action: (SpanContextCreationAction.() -> Unit)?,
+): SpanContext = createSpanContextImpl(traceId.decodeHexOrEmpty(), spanId.decodeHexOrEmpty(), action)
 
-/**
- * Creates a [SpanContext] from ID bytes. Optional properties are configured inside the
- * [action] DSL block.
- *
- * An ID that is not the correct length, or that is all zeros, is replaced with all zeros, which
- * makes the [SpanContext] invalid. If [action] throws, the invalid [SpanContext] is returned and
- * the exception is reported.
- *
- * This does not require an [io.opentelemetry.kotlin.OpenTelemetry] instance.
- *
- * https://opentelemetry.io/docs/specs/otel/trace/api/#spancontext
- */
-@ExperimentalApi
-public fun createSpanContext(
+@OptIn(ExperimentalApi::class)
+internal fun createSpanContextImpl(
     traceIdBytes: ByteArray,
     spanIdBytes: ByteArray,
-    action: (SpanContextCreationAction.() -> Unit)? = null,
+    action: (SpanContextCreationAction.() -> Unit)?,
 ): SpanContext {
     val validTraceId = traceIdBytes.takeIf { it.isValidTraceIdBytes() } ?: INVALID_TRACE_ID_BYTES
     val validSpanId = spanIdBytes.takeIf { it.isValidSpanIdBytes() } ?: INVALID_SPAN_ID_BYTES
@@ -96,7 +65,7 @@ public fun createSpanContext(
     try {
         builder.action()
     } catch (e: Throwable) {
-        reportApiUserCodeError(e, "createSpanContext action threw")
+        reportApiUserCodeError(e, "SpanContext.create action threw")
         return INVALID_SPAN_CONTEXT
     }
     return SpanContextImpl(
@@ -142,6 +111,10 @@ private class TraceStateCreationActionImpl : TraceStateCreationAction {
         if (W3CTraceStateValidator.canPut(entries, key, value)) {
             entries[key] = value
         }
+    }
+
+    override fun String.to(value: String) {
+        put(this, value)
     }
 
     fun build(): TraceState = if (entries.isEmpty()) {

@@ -1,7 +1,7 @@
 package io.opentelemetry.kotlin.docs.snippets.propagation
 
 import io.opentelemetry.kotlin.OpenTelemetry
-import io.opentelemetry.kotlin.context.currentContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.runWithContext
 import io.opentelemetry.kotlin.tracing.SpanKind
 
@@ -10,7 +10,7 @@ fun handleRequest(otel: OpenTelemetry, request: IncomingRequest) {
     val tracer = otel.tracerProvider.getTracer("http-server")
 
     // 1. Rebuild the caller's context from the request headers.
-    val remoteCtx = otel.propagator.extract(currentContext(), request, IncomingRequestGetter)
+    val remoteCtx = otel.propagator.extract(Context.current(), request, IncomingRequestGetter)
 
     // 2. Start a SERVER span whose parent is the caller's span.
     val span =
@@ -18,7 +18,7 @@ fun handleRequest(otel: OpenTelemetry, request: IncomingRequest) {
 
     // 3. Make the span, plus any baggage the caller sent, current while handling the request.
     remoteCtx.storeSpan(span).runWithContext {
-        val tier = currentContext().baggage.getValue("user.tier")
+        val tier = Context.current().baggage.getValue("user.tier")
         println("handling request for a $tier user")
     }
     span.end()

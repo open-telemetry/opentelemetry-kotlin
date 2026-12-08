@@ -41,7 +41,7 @@ internal class CrossThreadDetachReportingTest {
         val first = thread {
             runCatching {
                 repeat(ITERATIONS) {
-                    val scope = rootContext().storeSpan(FakeSpan()).attach()
+                    val scope = Context.root().storeSpan(FakeSpan()).attach()
                     step()
                     step()
                     scope.detach()
@@ -53,7 +53,7 @@ internal class CrossThreadDetachReportingTest {
             runCatching {
                 repeat(ITERATIONS) {
                     step()
-                    val scope = rootContext().storeSpan(FakeSpan()).attach()
+                    val scope = Context.root().storeSpan(FakeSpan()).attach()
                     step()
                     step()
                     scope.detach()

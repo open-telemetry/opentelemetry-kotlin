@@ -4,7 +4,6 @@ import io.opentelemetry.kotlin.aliases.OtelJavaContext
 import io.opentelemetry.kotlin.aliases.OtelJavaSpan
 import io.opentelemetry.kotlin.aliases.OtelJavaTracer
 import io.opentelemetry.kotlin.context.Context
-import io.opentelemetry.kotlin.context.currentContext
 import io.opentelemetry.kotlin.context.toOtelJavaContext
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.sdkGuardOrDefault
@@ -20,7 +19,7 @@ internal class TracerAdapter(
 ) : Tracer {
 
     private val invalidSpan: Span by lazy {
-        createNonRecordingSpan(createInvalidSpanContext())
+        Span.nonRecording(SpanContext.invalid)
     }
 
     override fun enabled(): Boolean =
@@ -33,10 +32,11 @@ internal class TracerAdapter(
         parentContext: Context?,
         spanKind: SpanKind,
         startTimestamp: Long,
+        spanType: String?,
         action: (SpanCreationAction.() -> Unit)?
     ): Span {
         val parentCtx = sdkErrorHandler.sdkGuardOrDefault(null, "Tracer.startSpan failed") {
-            (parentContext ?: currentContext()).toOtelJavaContext()
+            (parentContext ?: Context.current()).toOtelJavaContext()
         } ?: return invalidSpan
 
         return sdkErrorHandler.sdkGuardOrDefault(null, "Tracer.startSpan failed") {
@@ -65,7 +65,7 @@ internal class TracerAdapter(
 
         return SpanAdapter(
             impl = builder.startSpan(),
-            parentCtx = parentCtx,
+            parent = OtelJavaSpan.fromContext(parentCtx).spanContext.toOtelKotlinSpanContext(),
             spanKind = spanKind,
             sdkErrorHandler = sdkErrorHandler,
         )
@@ -74,6 +74,6 @@ internal class TracerAdapter(
     private fun fallbackSpan(parentCtx: OtelJavaContext): Span =
         sdkErrorHandler.sdkGuardOrDefault(invalidSpan) {
             val parent = OtelJavaSpan.fromContext(parentCtx).spanContext.toOtelKotlinSpanContext()
-            createNonRecordingSpan(parent, parent = parent)
+            Span.nonRecording(parent, parent = parent)
         }
 }

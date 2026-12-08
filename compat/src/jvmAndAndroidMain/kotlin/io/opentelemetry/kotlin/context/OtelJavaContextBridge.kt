@@ -14,8 +14,7 @@ import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.tracing.Span
-import io.opentelemetry.kotlin.tracing.createInvalidSpanContext
-import io.opentelemetry.kotlin.tracing.createNonRecordingSpan
+import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.ext.asOtelJavaSpan
 import io.opentelemetry.kotlin.tracing.model.OtelJavaSpanAdapter
 import io.opentelemetry.kotlin.tracing.toOtelKotlinSpanContext
@@ -61,7 +60,7 @@ internal object OtelJavaContextBridge {
     )
 
     private val KOTLIN_CONTEXT: OtelJavaContextKey<Any> = OtelJavaContextKey.named("otel-kotlin-context")
-    private val JAVA_ORIGIN: ContextKey<Any> = createContextKey("otel-java-origin")
+    private val JAVA_ORIGIN: ContextKey<Any> = ContextKey.create("otel-java-origin")
 
     private val cache = WeakIdentityCache<OtelJavaContext, Context>()
 
@@ -117,14 +116,14 @@ internal object OtelJavaContextBridge {
             try {
                 overlayOnRoot(java)
             } catch (ignored: Throwable) {
-                rootContext()
+                Context.root()
             }
         }
         return cache.getOrPut(java, context)
     }
 
     private fun overlayOnRoot(java: OtelJavaContext): Context =
-        overlay(java, Mirror(rootContext(), null, null))
+        overlay(java, Mirror(Context.root(), null, null))
 
     /**
      * Applies the span and baggage Java changed since [mirror] was built, and records [java] as
@@ -171,8 +170,8 @@ internal object OtelJavaContextBridge {
 
     private fun OtelJavaSpan?.toKotlinSpan(): Span = when (this) {
         is OtelJavaSpanAdapter -> span
-        null -> createNonRecordingSpan(createInvalidSpanContext())
-        else -> createNonRecordingSpan(spanContext.toOtelKotlinSpanContext())
+        null -> Span.nonRecording(SpanContext.invalid)
+        else -> Span.nonRecording(spanContext.toOtelKotlinSpanContext())
     }
 
     private fun report(e: Throwable, message: String) {

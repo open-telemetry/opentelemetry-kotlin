@@ -3,23 +3,20 @@ package io.opentelemetry.kotlin.context
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.baggage.Baggage
-import io.opentelemetry.kotlin.baggage.createBaggage
 import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanContext
-import io.opentelemetry.kotlin.tracing.createInvalidSpanContext
-import io.opentelemetry.kotlin.tracing.createNonRecordingSpan
 
 @OptIn(ExperimentalApi::class)
-private val BAGGAGE_KEY: ContextKey<Baggage> = createContextKey("otel-kotlin-baggage")
+private val BAGGAGE_KEY: ContextKey<Baggage> = ContextKey.create("otel-kotlin-baggage")
 
 @OptIn(ExperimentalApi::class)
-private val SPAN_KEY: ContextKey<Span> = createContextKey("otel-kotlin-span")
+private val SPAN_KEY: ContextKey<Span> = ContextKey.create("otel-kotlin-span")
 
 @OptIn(ExperimentalApi::class)
-private val EMPTY_BAGGAGE: Baggage = createBaggage()
+private val EMPTY_BAGGAGE: Baggage = Baggage.empty
 
 @OptIn(ExperimentalApi::class)
-private val INVALID_SPAN: Span = createNonRecordingSpan(createInvalidSpanContext())
+private val INVALID_SPAN: Span = Span.nonRecording(SpanContext.invalid)
 
 /**
  * Immutable [Context] backed by a map. Equality is by reference.
@@ -44,7 +41,7 @@ internal class ContextValue(
     override fun storeSpan(span: Span): Context = set(SPAN_KEY, span)
 
     override fun storeSpanContext(spanContext: SpanContext): Context =
-        storeSpan(createNonRecordingSpan(spanContext))
+        storeSpan(Span.nonRecording(spanContext))
 
     override val span: Span
         get() = get(SPAN_KEY) ?: INVALID_SPAN

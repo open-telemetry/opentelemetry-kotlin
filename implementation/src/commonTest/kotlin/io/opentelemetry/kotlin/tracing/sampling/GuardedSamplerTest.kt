@@ -3,7 +3,6 @@ package io.opentelemetry.kotlin.tracing.sampling
 import io.opentelemetry.kotlin.attributes.AttributeContainer
 import io.opentelemetry.kotlin.attributes.EmptyAttributeContainer
 import io.opentelemetry.kotlin.context.Context
-import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.init.config.DefaultSampler
@@ -91,7 +90,7 @@ internal class GuardedSamplerTest {
     }
 
     private fun Sampler.sample(): SamplingResult =
-        shouldSample(rootContext(), ByteArray(16) { 1 }, "span", SpanKind.INTERNAL, EmptyAttributeContainer, emptyList())
+        shouldSample(Context.root(), ByteArray(16) { 1 }, "span", SpanKind.INTERNAL, EmptyAttributeContainer, emptyList())
 
     private class TestResult(
         private val decisionFn: () -> Decision = { Decision.RECORD_AND_SAMPLE },

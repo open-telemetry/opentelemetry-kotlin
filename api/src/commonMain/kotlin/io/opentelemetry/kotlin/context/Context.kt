@@ -7,6 +7,9 @@ import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanContext
 
+@OptIn(ExperimentalApi::class)
+private val ROOT_CONTEXT: Context = ContextValue(ProcessWideContextStorageSlot)
+
 /**
  * Immutable propagation mechanism that carries values across concerns.
  *
@@ -24,7 +27,6 @@ public interface Context {
      *
      * This function returns a new immutable [Context] that contains the key-value pair.
      */
-    @ThreadSafe
     public fun <T> set(key: ContextKey<T>, value: T?): Context
 
     /**
@@ -32,7 +34,6 @@ public interface Context {
      *
      * [T] represents the type of the value that is stored in the context.
      */
-    @ThreadSafe
     public fun <T> get(key: ContextKey<T>): T?
 
     /**
@@ -48,7 +49,6 @@ public interface Context {
      *
      * https://opentelemetry.io/docs/specs/otel/context/#attach-context
      */
-    @ThreadSafe
     public fun attach(): Scope
 
     /**
@@ -56,7 +56,6 @@ public interface Context {
      *
      * https://opentelemetry.io/docs/specs/otel/trace/api/#context-interaction
      */
-    @ThreadSafe
     public fun storeSpan(span: Span): Context
 
     /**
@@ -65,7 +64,6 @@ public interface Context {
      *
      * https://opentelemetry.io/docs/specs/otel/trace/api/#wrapping-a-spancontext-in-a-span
      */
-    @ThreadSafe
     public fun storeSpanContext(spanContext: SpanContext): Context
 
     /**
@@ -73,7 +71,6 @@ public interface Context {
      *
      * https://opentelemetry.io/docs/specs/otel/trace/api/#context-interaction
      */
-    @ThreadSafe
     public val span: Span
 
     /**
@@ -81,7 +78,6 @@ public interface Context {
      *
      * https://opentelemetry.io/docs/specs/otel/baggage/api/#context-interaction
      */
-    @ThreadSafe
     public fun storeBaggage(baggage: Baggage): Context
 
     /**
@@ -89,7 +85,6 @@ public interface Context {
      *
      * https://opentelemetry.io/docs/specs/otel/baggage/api/#context-interaction
      */
-    @ThreadSafe
     public val baggage: Baggage
 
     /**
@@ -97,6 +92,30 @@ public interface Context {
      *
      * https://opentelemetry.io/docs/specs/otel/baggage/api/#context-interaction
      */
-    @ThreadSafe
     public fun clearBaggage(): Context
+
+    public companion object {
+
+        /**
+         * Returns the root [Context], which holds no values. The same instance is returned on every call.
+         *
+         * Calling [Context.attach] on the root context, or on any context derived from it, is a no-op
+         * until a [CurrentContextStorage] is installed.
+         *
+         * This does not require an [io.opentelemetry.kotlin.OpenTelemetry] instance.
+         *
+         * https://opentelemetry.io/docs/specs/otel/context/
+         */
+        public fun root(): Context = ROOT_CONTEXT
+
+        /**
+         * Returns the current [Context] from the installed [CurrentContextStorage], or [root]
+         * if none is installed.
+         *
+         * This does not require an [io.opentelemetry.kotlin.OpenTelemetry] instance.
+         *
+         * https://opentelemetry.io/docs/specs/otel/context/#get-current-context
+         */
+        public fun current(): Context = ProcessWideContextStorageSlot.installed()?.current() ?: ROOT_CONTEXT
+    }
 }

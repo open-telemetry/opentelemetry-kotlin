@@ -19,7 +19,6 @@ public interface TracerProvider {
      * The name must document the instrumentation scope: https://opentelemetry.io/docs/specs/otel/glossary/#instrumentation-scope
      */
     @OptIn(ExperimentalApi::class)
-    @ThreadSafe
     public fun getTracer(
         name: String,
         version: String? = null,

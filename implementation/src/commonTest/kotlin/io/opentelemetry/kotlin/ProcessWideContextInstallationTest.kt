@@ -1,10 +1,9 @@
 package io.opentelemetry.kotlin
 
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.CurrentContextStorage
 import io.opentelemetry.kotlin.context.createSingleSlotCurrentContextStorage
-import io.opentelemetry.kotlin.context.currentContext
 import io.opentelemetry.kotlin.context.installContextStorage
-import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.context.uninstallContextStorage
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkError
@@ -36,14 +35,14 @@ internal class ProcessWideContextInstallationTest {
     @Test
     fun testCurrentContextReflectsAttachAfterInit() {
         createOpenTelemetry().also(sdks::track)
-        val ctx = rootContext().storeSpan(FakeSpan())
+        val ctx = Context.root().storeSpan(FakeSpan())
         val scope = ctx.attach()
         try {
-            assertSame(ctx, currentContext())
+            assertSame(ctx, Context.current())
         } finally {
             scope.detach()
         }
-        assertSame(rootContext(), currentContext())
+        assertSame(Context.root(), Context.current())
     }
 
     @Test
@@ -51,11 +50,11 @@ internal class ProcessWideContextInstallationTest {
         val otel = createOpenTelemetry().also(sdks::track)
         val tracer = otel.tracerProvider.getTracer("test")
         val parent = tracer.startSpan("parent")
-        val scope = rootContext().storeSpan(parent).attach()
+        val scope = Context.root().storeSpan(parent).attach()
         try {
             val child = tracer.startSpan("child")
             assertEquals(parent.spanContext.traceId, child.spanContext.traceId)
-            assertSame(parent, currentContext().span)
+            assertSame(parent, Context.current().span)
         } finally {
             scope.detach()
         }
@@ -75,7 +74,7 @@ internal class ProcessWideContextInstallationTest {
         assertEquals(SdkErrorSeverity.WARNING, error.severity)
 
         val parent = second.tracerProvider.getTracer("test").startSpan("parent")
-        val scope = rootContext().storeSpan(parent).attach()
+        val scope = Context.root().storeSpan(parent).attach()
         try {
             val child = first.tracerProvider.getTracer("test").startSpan("child")
             assertEquals(parent.spanContext.traceId, child.spanContext.traceId)
@@ -111,7 +110,7 @@ internal class ProcessWideContextInstallationTest {
 
         val errorHandler = FakeSdkErrorHandler()
         val otel = createOpenTelemetry { errorHandler(errorHandler) }.also(sdks::track)
-        val ctx = rootContext().storeSpan(FakeSpan())
+        val ctx = Context.root().storeSpan(FakeSpan())
         val scope = ctx.attach()
         try {
             assertSame(ctx, storage.current())
@@ -128,8 +127,8 @@ internal class ProcessWideContextInstallationTest {
     fun testOutOfOrderDetachReachesOwningSdkHandler() {
         val errorHandler = FakeSdkErrorHandler()
         val otel = createOpenTelemetry { errorHandler(errorHandler) }.also(sdks::track)
-        val outer = rootContext().storeSpan(FakeSpan()).attach()
-        val inner = currentContext().storeSpan(FakeSpan()).attach()
+        val outer = Context.root().storeSpan(FakeSpan()).attach()
+        val inner = Context.current().storeSpan(FakeSpan()).attach()
 
         outer.detach()
         inner.detach()

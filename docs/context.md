@@ -48,10 +48,10 @@ it using **keys**:
 
 ```kotlin context-first-look
 // A key names a value and fixes its type. Create it once and reuse it.
-private val REQUEST_ID: ContextKey<String> = createContextKey("request.id")
+private val REQUEST_ID: ContextKey<String> = ContextKey.create("request.id")
 
 fun contextFirstLook() {
-    val root = rootContext() // the empty context
+    val root = Context.root() // the empty context
     val withId = root.set(REQUEST_ID, "req-42") // a new context. root is untouched.
 
     println(root.get(REQUEST_ID)) // null
@@ -59,9 +59,9 @@ fun contextFirstLook() {
 }
 ```
 
-The functions used here (`rootContext()`, `createContextKey()`) are top-level functions in
-`io.opentelemetry.kotlin.context`. They don't need an `OpenTelemetry` instance and can be called by
-instrumentation at any time.
+The functions used here (`Context.root()` and `ContextKey.create()`) live on the `Context` and
+`ContextKey` companion objects in `io.opentelemetry.kotlin.context`. They don't need an
+`OpenTelemetry` instance and can be called by instrumentation at any time.
 
 ### Contexts are immutable
 
@@ -69,11 +69,11 @@ A context never changes after it's created. `set()` returns a **new** context th
 everything from the old one plus the new value:
 
 ```kotlin context-immutability
-private val TENANT: ContextKey<String> = createContextKey("tenant")
-private val ATTEMPT: ContextKey<Int> = createContextKey("attempt")
+private val TENANT: ContextKey<String> = ContextKey.create("tenant")
+private val ATTEMPT: ContextKey<Int> = ContextKey.create("attempt")
 
 fun contextImmutability() {
-    val base = rootContext().set(TENANT, "acme")
+    val base = Context.root().set(TENANT, "acme")
 
     // set() always returns a new context, so calls can be chained.
     val first = base.set(ATTEMPT, 1)
@@ -93,19 +93,19 @@ fun contextImmutability() {
 
 A `ContextKey<T>` identifies a value and fixes its type, so `get()` returns a `T?` without casts.
 
-Keys are compared **by identity**, not by name. Every call to `createContextKey()` creates a
+Keys are compared **by identity**, not by name. Every call to `ContextKey.create()` creates a
 different key, even if you pass the same name:
 
 ```kotlin context-key-identity
 // Do: declare each key once, as a shared constant.
-private val FEATURE_ENABLED: ContextKey<Boolean> = createContextKey("feature.enabled")
+private val FEATURE_ENABLED: ContextKey<Boolean> = ContextKey.create("feature.enabled")
 
 fun contextKeyIdentity() {
-    val ctx = rootContext().set(FEATURE_ENABLED, true)
+    val ctx = Context.root().set(FEATURE_ENABLED, true)
     println(ctx.get(FEATURE_ENABLED)) // true
 
     // Don't: a second key with the same name is a different key.
-    val lookalike: ContextKey<Boolean> = createContextKey("feature.enabled")
+    val lookalike: ContextKey<Boolean> = ContextKey.create("feature.enabled")
     println(ctx.get(lookalike)) // null
 }
 ```
@@ -125,9 +125,9 @@ OpenTelemetry provides syntactic sugar to store `Span` and `Baggage` values in a
 ```kotlin context-span-and-baggage
 fun spanAndBaggage(otel: OpenTelemetry) {
     val span = otel.tracerProvider.getTracer("checkout").startSpan("checkout")
-    val baggage = createBaggage { put("user.tier", "gold") }
+    val baggage = Baggage.create { put("user.tier", "gold") }
 
-    val ctx = rootContext()
+    val ctx = Context.root()
         .storeSpan(span)
         .storeBaggage(baggage)
 
@@ -135,7 +135,7 @@ fun spanAndBaggage(otel: OpenTelemetry) {
     println(ctx.baggage.getValue("user.tier")) // gold
 
     // If nothing is stored you get a safe placeholder, never null.
-    val empty = rootContext()
+    val empty = Context.root()
     println(empty.span.spanContext.isValid) // false: an invalid, non-recording span
     println(empty.baggage.asMap()) // {}: empty baggage
 
@@ -156,11 +156,11 @@ span. This is mostly used for spans that originate from another process/machine.
 
 Baggage is a set of name/value string pairs that you want to travel with a request. Typical examples
 are a user tier, an experiment group or a tenant ID. Baggage is immutable and be created with
-`createBaggage {}`:
+`Baggage.create {}`:
 
 ```kotlin context-baggage
 fun baggageBasics() {
-    val baggage = createBaggage {
+    val baggage = Baggage.create {
         put("user.id", "u-123")
         put("region", "eu-west-1", metadata = "owner=payments")
     }
@@ -188,7 +188,7 @@ value.
 ### What "current" means
 
 To have tracers and loggers use a context automatically, you make it the **current context**.
-At any moment there is exactly one current context, and `currentContext()` returns it.
+At any moment there is exactly one current context, and `Context.current()` returns it.
 
 When you don't pass a parent explicitly:
 
@@ -202,10 +202,10 @@ If no current context exists the root context is returned instead.
 `runWithContext` makes a context current while a block runs, then restores the previous context:
 
 ```kotlin context-current
-private val ORDER_ID: ContextKey<String> = createContextKey("order.id")
+private val ORDER_ID: ContextKey<String> = ContextKey.create("order.id")
 
 fun handleOrder(orderId: String) {
-    val ctx = currentContext().set(ORDER_ID, orderId)
+    val ctx = Context.current().set(ORDER_ID, orderId)
 
     ctx.runWithContext {
         chargeCard() // no extra parameter needed
@@ -214,7 +214,7 @@ fun handleOrder(orderId: String) {
 }
 
 private fun chargeCard() {
-    val orderId = currentContext().get(ORDER_ID)
+    val orderId = Context.current().get(ORDER_ID)
     println("charging card for order $orderId")
 }
 ```
@@ -233,10 +233,10 @@ current, and every span started inside the block becomes its child:
 ```kotlin context-nesting
 fun nesting(tracer: Tracer) {
     val parent = tracer.startSpan("parent")
-    currentContext().storeSpan(parent).runWithContext {
-        // startSpan() reads currentContext(), so "child" is a child of "parent".
+    Context.current().storeSpan(parent).runWithContext {
+        // startSpan() reads Context.current(), so "child" is a child of "parent".
         val child = tracer.startSpan("child")
-        currentContext().storeSpan(child).runWithContext {
+        Context.current().storeSpan(child).runWithContext {
             tracer.startSpan("grandchild").end() // a child of "child"
         }
         child.end()
@@ -261,7 +261,7 @@ class ScreenLoadTracker(private val tracer: Tracer) {
     fun onLoadStarted() {
         val newSpan = tracer.startSpan("screen-load")
         span = newSpan
-        scope = currentContext().storeSpan(newSpan).attach()
+        scope = Context.current().storeSpan(newSpan).attach()
     }
 
     fun onLoadFinished() {
@@ -295,7 +295,7 @@ accept an explicit context parameter which overrides the current context:
 fun explicitParent(otel: OpenTelemetry, parentSpan: Span) {
     val tracer = otel.tracerProvider.getTracer("example")
     val logger = otel.loggerProvider.getLogger("example")
-    val ctx = rootContext().storeSpan(parentSpan)
+    val ctx = Context.root().storeSpan(parentSpan)
 
     // The span's parent is parentSpan, whatever the current context is.
     tracer.startSpan("child", parentContext = ctx).end()
@@ -304,7 +304,7 @@ fun explicitParent(otel: OpenTelemetry, parentSpan: Span) {
     logger.emit(body = "child finished", context = ctx)
 
     // Passing the root context starts a brand new trace.
-    tracer.startSpan("unrelated-work", parentContext = rootContext()).end()
+    tracer.startSpan("unrelated-work", parentContext = Context.root()).end()
 }
 ```
 
@@ -315,10 +315,10 @@ The same applies to `Logger.enabled(context = ...)`.
 ### Context storage
 
 `CurrentContextStorage` is responsible for tracking what the current context is. It acts as one
-storage for the whole process, and every call to `currentContext()`, `attach()` and `runWithContext`
+storage for the whole process, and every call to `Context.current()`, `attach()` and `runWithContext`
 goes through it.
 
-Until a storage is installed, `currentContext()` returns the root context and `attach()` does
+Until a storage is installed, `Context.current()` returns the root context and `attach()` does
 nothing. This means instrumentation is safe to call before `CurrentContextStorage` has been set.
 
 ### Choosing a storage
@@ -371,7 +371,7 @@ Here is an example of using the current context with thread-local storage:
 ```kotlin context-executor
 fun runInBackground(executor: Executor, tracer: Tracer) {
     // Read the context on the calling thread...
-    val ctx = currentContext()
+    val ctx = Context.current()
 
     executor.execute {
         // ...and make it current on the worker thread.
@@ -395,7 +395,7 @@ the thread's previous context every time it suspends.
 // createOpenTelemetry { context { storage { createThreadLocalCurrentContextStorage() } } }
 suspend fun loadProfile(tracer: Tracer) {
     val span = tracer.startSpan("load-profile")
-    val ctx = currentContext().storeSpan(span)
+    val ctx = Context.current().storeSpan(span)
 
     withContext(Dispatchers.IO + ctx.asCoroutineContextElement()) {
         delay(100) // suspend, then resume, possibly on another thread
@@ -488,13 +488,13 @@ fun pitfalls(tracer: Tracer) {
     val span = tracer.startSpan("work")
 
     // Don't: storeSpan() returns a new context. On its own it doesn't make anything current.
-    // currentContext().storeSpan(span)
+    // Context.current().storeSpan(span)
 
     // Don't: attach() without detach() leaves the span current after the work has finished.
-    // currentContext().storeSpan(span).attach()
+    // Context.current().storeSpan(span).attach()
 
     // Do: make the span current for exactly as long as the work runs.
-    currentContext().storeSpan(span).runWithContext {
+    Context.current().storeSpan(span).runWithContext {
         doWork()
     }
     span.end()

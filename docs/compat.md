@@ -83,7 +83,7 @@ respects any `ContextStorage` wrappers that are installed, e.g. by the Java agen
 `toOtelJavaApi()` without this storage, a warning is reported to the SDK's error handler.
 
 Without the storage, don't read or set the opentelemetry-java current context through the APIs
-above. They use a separate store that the Kotlin SDK never sees. Use `currentContext()` and
+above. They use a separate store that the Kotlin SDK never sees. Use `Context.current()` and
 `Context.attach()` instead, or call `makeCurrent()` on a span obtained from the Java API.
 
 ## Context
@@ -94,9 +94,9 @@ their parent or their trace and span IDs.
 There's one `CurrentContextStorage` per process (see the [context guide](context.md)).
 `createCompatOpenTelemetry()` and `toOtelKotlinApi()` install a storage that keeps the current
 context in whichever `ContextStorage` is configured on opentelemetry-java, which is thread-local by
-default. `currentContext()`, `Context.attach()` and the Java `Context.current()`/`makeCurrent()`
-then all read and write the same current context, so you can use the Kotlin and Java Context APIs
-interchangeably.
+default. The Kotlin `Context.current()` and `Context.attach()`, and the Java
+`Context.current()`/`makeCurrent()`, then all read and write the same current context, so you can
+use the Kotlin and Java Context APIs interchangeably.
 
 - Configuration supplied to `createCompatOpenTelemetry()` with `context { ... }` is ignored and
   reported as a warning to the `SdkErrorHandler`. To customize storage, configure

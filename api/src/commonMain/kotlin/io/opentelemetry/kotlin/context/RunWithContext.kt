@@ -8,17 +8,6 @@ package io.opentelemetry.kotlin.context
 import io.opentelemetry.kotlin.ExperimentalApi
 
 /**
- * Returns the current [Context] from the installed [CurrentContextStorage], or [rootContext]
- * if none is installed.
- *
- * This does not require an [io.opentelemetry.kotlin.OpenTelemetry] instance.
- *
- * https://opentelemetry.io/docs/specs/otel/context/#get-current-context
- */
-@ExperimentalApi
-public fun currentContext(): Context = ProcessWideContextStorageSlot.installed()?.current() ?: rootContext()
-
-/**
  * Makes this [Context] current while [block] runs, then restores the previous context, even if
  * [block] throws.
  *

@@ -151,7 +151,7 @@ the new span starts a new trace:
 ```kotlin tracing-nesting
 fun placeOrder(tracer: Tracer) {
     val order = tracer.startSpan("place-order")
-    val ctx = currentContext().storeSpan(order)
+    val ctx = Context.current().storeSpan(order)
 
     // Spans started while "place-order" is in the current context are its children.
     ctx.runWithContext {
@@ -180,6 +180,28 @@ fun callPaymentService(tracer: Tracer) {
     span.end()
 }
 ```
+
+### Span type
+
+`spanType` is optional. It names the semantic convention the span follows, e.g. `http.client.request`.
+It has lower cardinality than the span name. `spanKind` says how the span relates to other services,
+while `spanType` says what kind of operation it is. You can only set it when the span starts:
+
+```kotlin tracing-span-type
+fun fetchUser(tracer: Tracer) {
+    // The span follows the semantic conventions for an HTTP client request.
+    val span = tracer.startSpan(
+        "GET",
+        spanKind = SpanKind.CLIENT,
+        spanType = "http.client.request",
+    )
+    span.end()
+}
+```
+
+A span type must start with a letter, be at most 255 characters long, and contain only ASCII letters,
+digits, `_` and `.`. Span type is still in development in the OpenTelemetry specification. The compat SDK
+ignores it because opentelemetry-java does not support it.
 
 ### Links
 

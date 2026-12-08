@@ -1,15 +1,14 @@
 package io.opentelemetry.kotlin.docs.snippets.context
 
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.ContextKey
-import io.opentelemetry.kotlin.context.createContextKey
-import io.opentelemetry.kotlin.context.currentContext
 import io.opentelemetry.kotlin.context.runWithContext
 
 // region context-current
-private val ORDER_ID: ContextKey<String> = createContextKey("order.id")
+private val ORDER_ID: ContextKey<String> = ContextKey.create("order.id")
 
 fun handleOrder(orderId: String) {
-    val ctx = currentContext().set(ORDER_ID, orderId)
+    val ctx = Context.current().set(ORDER_ID, orderId)
 
     ctx.runWithContext {
         chargeCard() // no extra parameter needed
@@ -18,7 +17,7 @@ fun handleOrder(orderId: String) {
 }
 
 private fun chargeCard() {
-    val orderId = currentContext().get(ORDER_ID)
+    val orderId = Context.current().get(ORDER_ID)
     println("charging card for order $orderId")
 }
 // end-region

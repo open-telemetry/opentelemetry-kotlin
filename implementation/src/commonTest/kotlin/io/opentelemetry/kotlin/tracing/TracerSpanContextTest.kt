@@ -2,9 +2,9 @@ package io.opentelemetry.kotlin.tracing
 
 import io.opentelemetry.kotlin.InstrumentationScopeInfoImpl
 import io.opentelemetry.kotlin.clock.FakeClock
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.createSingleSlotCurrentContextStorage
 import io.opentelemetry.kotlin.context.installContextStorage
-import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.context.uninstallContextStorage
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.export.MutableShutdownState
@@ -64,7 +64,7 @@ internal class TracerSpanContextTest {
 
     @Test
     fun testExplicitParentContextOfInvalidSpan() {
-        val parentCtx = rootContext().storeSpanContext(createInvalidSpanContext())
+        val parentCtx = Context.root().storeSpanContext(SpanContext.invalid)
         val span = tracer.startSpan(
             "test",
             parentContext = parentCtx,
@@ -78,7 +78,7 @@ internal class TracerSpanContextTest {
     @Test
     fun testExplicitParentContextOfValidSpan() {
         val parentSpan = tracer.startSpan("parent")
-        val parentCtx = rootContext().storeSpan(parentSpan)
+        val parentCtx = Context.root().storeSpan(parentSpan)
         val span = tracer.startSpan(
             "test",
             parentContext = parentCtx,
@@ -94,7 +94,7 @@ internal class TracerSpanContextTest {
     @Test
     fun testCurrentContext() {
         val span = tracer.startSpan("span")
-        val ctx = rootContext().storeSpan(span)
+        val ctx = Context.root().storeSpan(span)
         val scope = ctx.attach()
 
         val first = tracer.startSpan("first")
@@ -106,14 +106,14 @@ internal class TracerSpanContextTest {
         second.end()
 
         assertSame(span.spanContext, first.toReadableSpan().parent)
-        assertSame(createInvalidSpanContext(), second.toReadableSpan().parent)
+        assertSame(SpanContext.invalid, second.toReadableSpan().parent)
     }
 
     private fun assertValidSpanContext(spanContext: SpanContext) {
         assertTrue(spanContext.isValid)
         assertFalse(spanContext.isRemote)
-        assertNotEquals(createInvalidSpanContext().traceId, spanContext.traceId)
-        assertNotEquals(createInvalidSpanContext().spanId, spanContext.spanId)
+        assertNotEquals(SpanContext.invalid.traceId, spanContext.traceId)
+        assertNotEquals(SpanContext.invalid.spanId, spanContext.spanId)
         assertEquals(16, spanContext.traceIdBytes.size)
         assertEquals(8, spanContext.spanIdBytes.size)
         assertEquals(emptyMap(), spanContext.traceState.asMap())

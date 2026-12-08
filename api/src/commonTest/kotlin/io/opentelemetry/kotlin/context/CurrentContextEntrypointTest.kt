@@ -26,7 +26,7 @@ internal class CurrentContextEntrypointTest {
         private var slot: Context? = null
         var detachCount = 0
 
-        override fun current(): Context = slot ?: rootContext()
+        override fun current(): Context = slot ?: Context.root()
 
         override fun attach(context: Context): Scope {
             val previous = slot
@@ -41,7 +41,7 @@ internal class CurrentContextEntrypointTest {
         }
     }
 
-    private val key = createContextKey<String>("key")
+    private val key = ContextKey.create<String>("key")
     private val installed = mutableListOf<CurrentContextStorage>()
     private var errorHandler: RecordingSdkErrorHandler? = null
 
@@ -61,18 +61,18 @@ internal class CurrentContextEntrypointTest {
 
     @Test
     fun testNoStorageInstalled() {
-        assertSame(rootContext(), currentContext())
-        val ctx = rootContext().set(key, "value")
+        assertSame(Context.root(), Context.current())
+        val ctx = Context.root().set(key, "value")
         val scope = ctx.attach()
         assertSame(UnattachedScope, scope)
-        assertSame(rootContext(), currentContext())
+        assertSame(Context.root(), Context.current())
         assertTrue(scope.detach())
     }
 
     @Test
     fun testRunWithContextWithoutStorageStillRunsBlock() {
-        val result = rootContext().set(key, "value").runWithContext {
-            assertSame(rootContext(), currentContext())
+        val result = Context.root().set(key, "value").runWithContext {
+            assertSame(Context.root(), Context.current())
             42
         }
         assertEquals(42, result)
@@ -82,35 +82,35 @@ internal class CurrentContextEntrypointTest {
     fun testAttachAndDetach() {
         assertTrue(install())
 
-        val ctx = rootContext().set(key, "value")
+        val ctx = Context.root().set(key, "value")
         val scope = ctx.attach()
-        assertSame(ctx, currentContext())
+        assertSame(ctx, Context.current())
         assertTrue(scope.detach())
-        assertSame(rootContext(), currentContext())
+        assertSame(Context.root(), Context.current())
     }
 
     @Test
     fun testRunWithContext() {
         install()
 
-        val ctx = rootContext().set(key, "value")
+        val ctx = Context.root().set(key, "value")
         val result = ctx.runWithContext {
-            assertSame(ctx, currentContext())
+            assertSame(ctx, Context.current())
             "done"
         }
         assertEquals("done", result)
-        assertSame(rootContext(), currentContext())
+        assertSame(Context.root(), Context.current())
     }
 
     @Test
     fun testRunWithContextRestoresWhenBlockThrows() {
         install()
 
-        val ctx = rootContext().set(key, "value")
+        val ctx = Context.root().set(key, "value")
         assertFailsWith<IllegalStateException> {
             ctx.runWithContext { error("boom") }
         }
-        assertSame(rootContext(), currentContext())
+        assertSame(Context.root(), Context.current())
     }
 
     @Test
@@ -119,7 +119,7 @@ internal class CurrentContextEntrypointTest {
         assertTrue(install(first))
         assertFalse(install())
 
-        val ctx = rootContext().set(key, "value")
+        val ctx = Context.root().set(key, "value")
         ctx.attach()
         assertSame(ctx, first.current())
     }
@@ -133,7 +133,7 @@ internal class CurrentContextEntrypointTest {
         assertFalse(uninstallContextStorage(assertIs<CurrentContextStorage>(ProcessWideContextStorageSlot.installed())))
         assertTrue(uninstallContextStorage(storage))
         assertNull(ProcessWideContextStorageSlot.installed())
-        assertSame(rootContext(), currentContext())
+        assertSame(Context.root(), Context.current())
         assertFalse(uninstallContextStorage(storage))
     }
 
@@ -144,7 +144,7 @@ internal class CurrentContextEntrypointTest {
         assertIs<MisuseReportingCurrentContextStorage>(ProcessWideContextStorageSlot.installed())
         assertNotSame(storage, ProcessWideContextStorageSlot.installed())
 
-        val scope = rootContext().set(key, "value").attach()
+        val scope = Context.root().set(key, "value").attach()
         assertTrue(scope.detach())
         assertFalse(scope.detach())
         assertEquals(1, storage.detachCount)
@@ -156,8 +156,8 @@ internal class CurrentContextEntrypointTest {
         handler.install()
         install()
 
-        val outer = rootContext().set(key, "outer").attach()
-        val inner = rootContext().set(key, "inner").attach()
+        val outer = Context.root().set(key, "outer").attach()
+        val inner = Context.root().set(key, "inner").attach()
         outer.detach()
 
         val error = assertIs<SdkError.ApiMisuse>(handler.errors.single())

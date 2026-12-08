@@ -1,15 +1,14 @@
 package io.opentelemetry.kotlin.docs.snippets.context
 
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.ContextKey
-import io.opentelemetry.kotlin.context.createContextKey
-import io.opentelemetry.kotlin.context.rootContext
 
 // region context-immutability
-private val TENANT: ContextKey<String> = createContextKey("tenant")
-private val ATTEMPT: ContextKey<Int> = createContextKey("attempt")
+private val TENANT: ContextKey<String> = ContextKey.create("tenant")
+private val ATTEMPT: ContextKey<Int> = ContextKey.create("attempt")
 
 fun contextImmutability() {
-    val base = rootContext().set(TENANT, "acme")
+    val base = Context.root().set(TENANT, "acme")
 
     // set() always returns a new context, so calls can be chained.
     val first = base.set(ATTEMPT, 1)

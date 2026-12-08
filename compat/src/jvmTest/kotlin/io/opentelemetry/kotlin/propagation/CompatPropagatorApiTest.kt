@@ -3,8 +3,6 @@ package io.opentelemetry.kotlin.propagation
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.ContextKey
-import io.opentelemetry.kotlin.context.createContextKey
-import io.opentelemetry.kotlin.context.rootContext
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -14,12 +12,12 @@ internal class CompatPropagatorApiTest {
 
     @Test
     fun `composite of zero propagators returns a working noop`() {
-        val key: ContextKey<String> = createContextKey("k")
-        val composite = createCompositePropagator()
+        val key: ContextKey<String> = ContextKey.create("k")
+        val composite = TextMapPropagator.composite()
         assertTrue(composite.fields().isEmpty())
 
         val carrier = mutableMapOf<String, String>()
-        val seeded = rootContext().set(key, "value")
+        val seeded = Context.root().set(key, "value")
         composite.inject(seeded, carrier, FakeTextMapSetter)
         assertTrue(carrier.isEmpty())
 
@@ -30,14 +28,14 @@ internal class CompatPropagatorApiTest {
     @Test
     fun `composite of single Kotlin propagator round-trips through Java`() {
         val recording = RecordingPropagator(listOf("foo"))
-        val composite = createCompositePropagator(recording)
+        val composite = TextMapPropagator.composite(recording)
 
         val carrier = mutableMapOf<String, String>()
-        composite.inject(rootContext(), carrier, FakeTextMapSetter)
+        composite.inject(Context.root(), carrier, FakeTextMapSetter)
         assertTrue(recording.injectCalled)
         assertEquals(mapOf("foo" to "set-by-foo"), carrier)
 
-        composite.extract(rootContext(), carrier, FakeTextMapGetter)
+        composite.extract(Context.root(), carrier, FakeTextMapGetter)
         assertTrue(recording.extractCalled)
     }
 
@@ -45,10 +43,10 @@ internal class CompatPropagatorApiTest {
     fun `composite invokes inject on all delegates in order`() {
         val a = RecordingPropagator(listOf("a"))
         val b = RecordingPropagator(listOf("b"))
-        val composite = createCompositePropagator(a, b)
+        val composite = TextMapPropagator.composite(a, b)
 
         val carrier = linkedMapOf<String, String>()
-        composite.inject(rootContext(), carrier, FakeTextMapSetter)
+        composite.inject(Context.root(), carrier, FakeTextMapSetter)
 
         assertEquals(listOf("a", "b"), carrier.keys.toList())
         assertTrue(a.injectCalled)
@@ -57,14 +55,14 @@ internal class CompatPropagatorApiTest {
 
     @Test
     fun `composite threads context through extract delegates left-to-right`() {
-        val keyA: ContextKey<String> = createContextKey("a")
-        val keyB: ContextKey<String> = createContextKey("b")
-        val composite = createCompositePropagator(
+        val keyA: ContextKey<String> = ContextKey.create("a")
+        val keyB: ContextKey<String> = ContextKey.create("b")
+        val composite = TextMapPropagator.composite(
             ContextWritingPropagator(keyA, "alpha"),
             ContextWritingPropagator(keyB, "beta"),
         )
 
-        val result = composite.extract(rootContext(), emptyMap(), FakeTextMapGetter)
+        val result = composite.extract(Context.root(), emptyMap(), FakeTextMapGetter)
 
         assertEquals("alpha", result.get(keyA))
         assertEquals("beta", result.get(keyB))
@@ -72,24 +70,24 @@ internal class CompatPropagatorApiTest {
 
     @Test
     fun `w3cBaggage declares the baggage field`() {
-        val propagator = createW3CBaggagePropagator()
+        val propagator = TextMapPropagator.w3cBaggage
         assertEquals(listOf("baggage"), propagator.fields().toList())
     }
 
     @Test
     fun `w3cTraceContext declares the traceparent and tracestate fields`() {
-        val propagator = createW3CTraceContextPropagator()
+        val propagator = TextMapPropagator.w3cTraceContext
         assertEquals(listOf("traceparent", "tracestate"), propagator.fields().toList())
     }
 
     @Test
     fun `w3cTraceContext round-trips a traceparent header through inject and extract`() {
-        val propagator = createW3CTraceContextPropagator()
+        val propagator = TextMapPropagator.w3cTraceContext
         val incoming = mapOf(
             "traceparent" to "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
             "tracestate" to "vendor=value",
         )
-        val extracted = propagator.extract(rootContext(), incoming, FakeTextMapGetter)
+        val extracted = propagator.extract(Context.root(), incoming, FakeTextMapGetter)
 
         val outgoing = mutableMapOf<String, String>()
         propagator.inject(extracted, outgoing, FakeTextMapSetter)

@@ -7,9 +7,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertSame
 
 @OptIn(ExperimentalApi::class)
-internal class NonRecordingSpanEntrypointTest {
+internal class SpanNonRecordingTest {
 
-    private val spanContext = createSpanContext(
+    private val spanContext = SpanContext.create(
         traceId = "0af7651916cd43dd8448eb211c80319c",
         spanId = "b7ad6b7169203331",
     ) {
@@ -19,19 +19,19 @@ internal class NonRecordingSpanEntrypointTest {
 
     @Test
     fun testWrapsSpanContext() {
-        val span = createNonRecordingSpan(spanContext)
+        val span = Span.nonRecording(spanContext)
         assertSame(spanContext, span.spanContext)
-        assertSame(createInvalidSpanContext(), span.parent)
+        assertSame(SpanContext.invalid, span.parent)
         assertFalse(span.isRecording())
     }
 
     @Test
     fun testWrapsSpanContextWithParent() {
-        val parent = createSpanContext(
+        val parent = SpanContext.create(
             traceId = "0af7651916cd43dd8448eb211c80319c",
             spanId = "00f067aa0ba902b7",
         )
-        val span = createNonRecordingSpan(spanContext, parent = parent)
+        val span = Span.nonRecording(spanContext, parent = parent)
         assertSame(spanContext, span.spanContext)
         assertSame(parent, span.parent)
         assertFalse(span.isRecording())
@@ -39,7 +39,7 @@ internal class NonRecordingSpanEntrypointTest {
 
     @Test
     fun testMutatorsAreNoops() {
-        val span = createNonRecordingSpan(spanContext)
+        val span = Span.nonRecording(spanContext)
         span.setName("name")
         span.setStatus(StatusData.Error("error"))
         span.setStringAttribute("string", "value")
@@ -53,7 +53,7 @@ internal class NonRecordingSpanEntrypointTest {
         span.setByteArrayAttribute("bytes", byteArrayOf(1, 2))
         span.setAnyValueAttribute("any", AnyValue.StringValue("value"))
         span.addEvent("test")
-        span.addLink(createInvalidSpanContext())
+        span.addLink(SpanContext.invalid)
         span.end()
         span.end(5)
 

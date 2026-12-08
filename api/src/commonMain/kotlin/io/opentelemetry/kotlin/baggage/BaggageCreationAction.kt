@@ -7,8 +7,8 @@ import io.opentelemetry.kotlin.OpenTelemetryDsl
 /**
  * DSL receiver for assembling a [Baggage] instance.
  *
- * Obtained via [createBaggage]; callers configure entries using [put] and [remove] inside the
- * DSL block. The resulting [Baggage] is returned by [createBaggage] once the block completes.
+ * Obtained via [Baggage.create]; callers configure entries using [put] and [remove] inside the
+ * DSL block. The resulting [Baggage] is returned by [Baggage.create] once the block completes.
  *
  * https://opentelemetry.io/docs/specs/otel/baggage/api/#baggage-builder
  */

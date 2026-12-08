@@ -55,7 +55,7 @@ adapters:
 - A `TextMapGetter<C>` reads keys and values from a carrier of type `C`.
 
 For `Map<String, String>` carriers, the API provides ready-made adapters via
-`createMutableMapTextMapSetter()` and `createMapTextMapGetter()`.
+`TextMapSetter.forStringMap` and `TextMapGetter.forStringMap`.
 
 ### A first round trip
 
@@ -65,9 +65,9 @@ in detail.
 ```kotlin propagation-configure-sdk
 fun createSdkWithPropagators(): OpenTelemetry = createOpenTelemetry {
     propagator {
-        createCompositePropagator(
-            createW3CTraceContextPropagator(), // traceparent + tracestate headers
-            createW3CBaggagePropagator(), // baggage header
+        TextMapPropagator.composite(
+            TextMapPropagator.w3cTraceContext, // traceparent + tracestate headers
+            TextMapPropagator.w3cBaggage, // baggage header
         )
     }
 }
@@ -83,17 +83,17 @@ fun firstRoundTrip(otel: OpenTelemetry) {
     // Sender: write the context into a carrier. Here the carrier is a map of headers.
     val headers = mutableMapOf<String, String>()
     otel.propagator.inject(
-        context = currentContext().storeSpan(span),
+        context = Context.current().storeSpan(span),
         carrier = headers,
-        setter = createMutableMapTextMapSetter(),
+        setter = TextMapSetter.forStringMap,
     )
     println(headers) // {traceparent=00-<trace-id>-<span-id>-03}
 
     // Receiver: read the context back out of the carrier.
     val received = otel.propagator.extract(
-        context = rootContext(),
+        context = Context.root(),
         carrier = headers,
-        getter = createMapTextMapGetter(),
+        getter = TextMapGetter.forStringMap,
     )
     val remoteParent = received.span.spanContext
     println(remoteParent.traceId == span.spanContext.traceId) // true
@@ -142,18 +142,18 @@ application's lifecycle.
 
 ### Built-in propagators
 
-| Function                            | Module          | Headers                                                |
+| Propagator                          | Module          | Headers                                                |
 |-------------------------------------|-----------------|--------------------------------------------------------|
-| `createW3CTraceContextPropagator()` | `api`           | `traceparent`, `tracestate`                            |
-| `createW3CBaggagePropagator()`      | `api`           | `baggage`                                              |
-| `createB3Propagator(format)`        | `propagator-b3` | `b3`, or `X-B3-TraceId`, `X-B3-SpanId`, `X-B3-Sampled` |
-| `createNoopPropagator()`            | `api`           | none                                                   |
+| `TextMapPropagator.w3cTraceContext` | `api`           | `traceparent`, `tracestate`                            |
+| `TextMapPropagator.w3cBaggage`      | `api`           | `baggage`                                              |
+| `TextMapPropagator.b3(format)`      | `propagator-b3` | `b3`, or `X-B3-TraceId`, `X-B3-SpanId`, `X-B3-Sampled` |
+| `TextMapPropagator.noop`            | `api`           | none                                                   |
 
 ```kotlin propagation-built-ins
 fun builtInPropagators() {
-    val traceContext = createW3CTraceContextPropagator()
-    val baggage = createW3CBaggagePropagator()
-    val noop = createNoopPropagator()
+    val traceContext = TextMapPropagator.w3cTraceContext
+    val baggage = TextMapPropagator.w3cBaggage
+    val noop = TextMapPropagator.noop
 
     // fields() lists the headers each propagator reads and writes.
     println(traceContext.fields()) // [traceparent, tracestate]
@@ -163,7 +163,7 @@ fun builtInPropagators() {
 ```
 
 The SDK has a single propagator, so to use more than one, combine them with
-`createCompositePropagator()`, which calls each propagator in order.
+`TextMapPropagator.composite()`, which calls each propagator in order.
 
 ### Getting the propagator
 
@@ -249,7 +249,7 @@ fun sendRequest(otel: OpenTelemetry, request: OutgoingRequest) {
 
     // 1. Start a CLIENT span for the outgoing call.
     val span = tracer.startSpan("GET", spanKind = SpanKind.CLIENT)
-    val ctx = currentContext().storeSpan(span)
+    val ctx = Context.current().storeSpan(span)
 
     ctx.runWithContext {
         // 2. Inject the context that holds the CLIENT span, so the server becomes its child.
@@ -274,7 +274,7 @@ fun handleRequest(otel: OpenTelemetry, request: IncomingRequest) {
     val tracer = otel.tracerProvider.getTracer("http-server")
 
     // 1. Rebuild the caller's context from the request headers.
-    val remoteCtx = otel.propagator.extract(currentContext(), request, IncomingRequestGetter)
+    val remoteCtx = otel.propagator.extract(Context.current(), request, IncomingRequestGetter)
 
     // 2. Start a SERVER span whose parent is the caller's span.
     val span =
@@ -282,7 +282,7 @@ fun handleRequest(otel: OpenTelemetry, request: IncomingRequest) {
 
     // 3. Make the span, plus any baggage the caller sent, current while handling the request.
     remoteCtx.storeSpan(span).runWithContext {
-        val tier = currentContext().baggage.getValue("user.tier")
+        val tier = Context.current().baggage.getValue("user.tier")
         println("handling request for a $tier user")
     }
     span.end()
@@ -297,8 +297,8 @@ the W3C Baggage propagator:
 ```kotlin propagation-baggage
 fun sendWithBaggage(otel: OpenTelemetry, request: OutgoingRequest) {
     // Add to the baggage that is already current rather than replacing it.
-    val baggage = currentContext().baggage.put("user.tier", "gold")
-    val ctx = currentContext().storeBaggage(baggage)
+    val baggage = Context.current().baggage.put("user.tier", "gold")
+    val ctx = Context.current().storeBaggage(baggage)
 
     otel.propagator.inject(ctx, request, outgoingRequestSetter)
     println(request.headers()["baggage"]) // user.tier=gold
@@ -307,26 +307,29 @@ fun sendWithBaggage(otel: OpenTelemetry, request: OutgoingRequest) {
 
 ### Remote parents
 
-You can build a `SpanContext` yourself with `createSpanContext()` and store it with `storeSpanContext()`:
+You can build a `SpanContext` yourself with `SpanContext.create()` and store it with `storeSpanContext()`:
 
 ```kotlin propagation-remote-parent
 // traceId and spanId are hex strings, e.g. read from a message in a custom format.
 fun processMessage(tracer: Tracer, traceId: String, spanId: String) {
-    val remoteParent = createSpanContext(traceId, spanId) {
+    val remoteParent = SpanContext.create(traceId, spanId) {
         isRemote = true
         isSampled = true
     }
     // Invalid IDs give an invalid SpanContext, and the span below starts a new trace.
     println(remoteParent.isValid)
 
-    val parentCtx = rootContext().storeSpanContext(remoteParent)
+    val parentCtx = Context.root().storeSpanContext(remoteParent)
     tracer.startSpan("process-message", parentContext = parentCtx, spanKind = SpanKind.CONSUMER)
         .end()
 }
 ```
 
-`createSpanContext()` never throws. If an ID isn't valid hex of the right length, or is all zeros,
-you get an invalid span context, and spans that use it as a parent start a new trace.
+A trace ID is 32 lowercase hex characters and a span ID is 16, as defined by
+[W3C Trace Context](https://www.w3.org/TR/trace-context/#traceparent-header-field-values).
+`SpanContext.create()` never throws. If an ID isn't valid hex of the right length, or is all zeros,
+you get an invalid span context (the same as `SpanContext.invalid`), and spans that use it as a
+parent start a new trace.
 
 ## Part 4: Advanced
 
@@ -341,7 +344,7 @@ object TenantPropagator : TextMapPropagator {
     private const val HEADER = "x-tenant-id"
     private val FIELDS = listOf(HEADER)
 
-    val TENANT_ID: ContextKey<String> = createContextKey("tenant.id")
+    val TENANT_ID: ContextKey<String> = ContextKey.create("tenant.id")
 
     override fun fields(): Collection<String> = FIELDS
 
@@ -362,9 +365,9 @@ object TenantPropagator : TextMapPropagator {
 fun createSdkWithTenantPropagator(): OpenTelemetry = createOpenTelemetry {
     propagator {
         // A composite also stops an exception thrown by one propagator from reaching your app.
-        createCompositePropagator(
-            createW3CTraceContextPropagator(),
-            createW3CBaggagePropagator(),
+        TextMapPropagator.composite(
+            TextMapPropagator.w3cTraceContext,
+            TextMapPropagator.w3cBaggage,
             TenantPropagator,
         )
     }
@@ -390,7 +393,7 @@ for example when retrying a request, and need to clear values from the previous 
 fun retryRequest(otel: OpenTelemetry, headers: MutableMap<String, String>) {
     // Remove the previous attempt's propagation headers before reusing the carrier.
     otel.propagator.fields().forEach { headers.remove(it) }
-    otel.propagator.inject(currentContext(), headers, createMutableMapTextMapSetter())
+    otel.propagator.inject(Context.current(), headers, TextMapSetter.forStringMap)
 }
 ```
 
@@ -409,6 +412,6 @@ fun injectWithJavaPropagators(javaSdk: JavaOpenTelemetry) {
 
     // otel.propagator delegates to javaSdk.propagators.textMapPropagator.
     val headers = mutableMapOf<String, String>()
-    otel.propagator.inject(currentContext(), headers, createMutableMapTextMapSetter())
+    otel.propagator.inject(Context.current(), headers, TextMapSetter.forStringMap)
 }
 ```

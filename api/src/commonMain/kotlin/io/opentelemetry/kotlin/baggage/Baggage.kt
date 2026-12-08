@@ -9,6 +9,8 @@ import io.opentelemetry.kotlin.ThreadSafe
  *
  * All mutating operations return a new [Baggage] instance, leaving the original unchanged.
  *
+ * Use [Baggage.create] to create a [Baggage], or [Baggage.empty] for the empty [Baggage].
+ *
  * https://opentelemetry.io/docs/specs/otel/baggage/api/
  */
 @SubclassOptInRequired(ImplementationRestricted::class)
@@ -19,13 +21,11 @@ public interface Baggage {
     /**
      * Returns the value associated with [name], or null if [name] is not present.
      */
-    @ThreadSafe
     public fun getValue(name: String): String?
 
     /**
      * Returns all baggage entries as an immutable map keyed by entry name.
      */
-    @ThreadSafe
     public fun asMap(): Map<String, BaggageEntry>
 
     /**
@@ -35,7 +35,6 @@ public interface Baggage {
      * indicates no metadata. If an entry for [name] already exists its value and metadata are
      * replaced.
      */
-    @ThreadSafe
     public fun put(name: String, value: String, metadata: String = ""): Baggage
 
     /**
@@ -43,6 +42,34 @@ public interface Baggage {
      *
      * If [name] is not present the same [Baggage] instance is returned.
      */
-    @ThreadSafe
     public fun remove(name: String): Baggage
+
+    public companion object {
+
+        /**
+         * The empty [Baggage], which contains no entries.
+         *
+         * This does not require an [io.opentelemetry.kotlin.OpenTelemetry] instance: the Baggage
+         * API is fully functional in the absence of an installed SDK.
+         *
+         * https://opentelemetry.io/docs/specs/otel/baggage/api/
+         */
+        @ExperimentalApi
+        public val empty: Baggage
+            get() = emptyBaggage()
+
+        /**
+         * Creates a [Baggage] by configuring entries inside the [action] DSL block. Omitting
+         * [action] returns [empty]. If [action] throws, [empty] is returned and the exception is
+         * reported.
+         *
+         * This does not require an [io.opentelemetry.kotlin.OpenTelemetry] instance: the Baggage
+         * API is fully functional in the absence of an installed SDK.
+         *
+         * https://opentelemetry.io/docs/specs/otel/baggage/api/
+         */
+        @ExperimentalApi
+        public fun create(action: (BaggageCreationAction.() -> Unit)? = null): Baggage =
+            createBaggageImpl(action)
+    }
 }

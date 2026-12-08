@@ -3,7 +3,7 @@ package io.opentelemetry.kotlin.propagation
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.propagation.utils.W3CTraceStateCodec
-import io.opentelemetry.kotlin.tracing.createSpanContext
+import io.opentelemetry.kotlin.tracing.SpanContext
 
 /**
  * W3C Trace Context HTTP header propagator.
@@ -32,11 +32,11 @@ internal object W3CTraceContextPropagator : TextMapPropagator {
             traceFlags = spanContext.traceFlags,
         )?.let {
             setter.set(carrier, TRACEPARENT, it.encode())
-        }
 
-        val tracestate = TraceStateMarshaller(spanContext.traceState).encode()
-        if (tracestate.isNotEmpty()) {
-            setter.set(carrier, TRACESTATE, tracestate)
+            val tracestate = TraceStateMarshaller(spanContext.traceState).encode()
+            if (tracestate.isNotEmpty()) {
+                setter.set(carrier, TRACESTATE, tracestate)
+            }
         }
     }
 
@@ -45,7 +45,7 @@ internal object W3CTraceContextPropagator : TextMapPropagator {
         val parsed = TraceParent.decode(rawTraceparent) ?: return context
         val rawTracestate = getter.getAll(carrier, TRACESTATE).joinToString(",")
 
-        val spanContext = createSpanContext(parsed.traceId, parsed.spanId) {
+        val spanContext = SpanContext.create(parsed.traceId, parsed.spanId) {
             isSampled = parsed.traceFlags.isSampled
             isRandom = parsed.traceFlags.isRandom
             isRemote = true

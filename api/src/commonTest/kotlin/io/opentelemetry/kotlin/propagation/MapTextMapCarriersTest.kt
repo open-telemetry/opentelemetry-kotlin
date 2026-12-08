@@ -1,8 +1,8 @@
 package io.opentelemetry.kotlin.propagation
 
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.context.rootContext
-import io.opentelemetry.kotlin.tracing.createSpanContext
+import io.opentelemetry.kotlin.context.Context
+import io.opentelemetry.kotlin.tracing.SpanContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -14,7 +14,7 @@ internal class MapTextMapCarriersTest {
 
     @Test
     fun getterSupportsHttpHeaderCasingAndAllKeys() {
-        val getter = createMapTextMapGetter()
+        val getter = TextMapGetter.forStringMap
         val carrier = linkedMapOf("TraceParent" to "first", "traceparent" to "second", "Baggage" to "")
 
         assertEquals(carrier.keys, getter.keys(carrier))
@@ -27,7 +27,7 @@ internal class MapTextMapCarriersTest {
 
     @Test
     fun setterSupportsNarrowerCarrierTypesAndReplacesValues() {
-        val setter: TextMapSetter<HashMap<String, String>> = createMutableMapTextMapSetter()
+        val setter: TextMapSetter<HashMap<String, String>> = TextMapSetter.forStringMap
         val carrier = hashMapOf("traceparent" to "old", "other" to "preserved")
 
         setter.set(carrier, "traceparent", "new")
@@ -38,9 +38,9 @@ internal class MapTextMapCarriersTest {
 
     @Test
     fun carriersAreSharedAndDoNotRetainCarrierState() {
-        assertSame(createMapTextMapGetter(), createMapTextMapGetter())
-        assertSame(createMutableMapTextMapSetter(), createMutableMapTextMapSetter())
-        val getter = createMapTextMapGetter()
+        assertSame(TextMapGetter.forStringMap, TextMapGetter.forStringMap)
+        assertSame(TextMapSetter.forStringMap, TextMapSetter.forStringMap)
+        val getter = TextMapGetter.forStringMap
         assertEquals("first", getter.get(mapOf("key" to "first"), "key"))
         assertEquals("second", getter.get(mapOf("key" to "second"), "key"))
         assertNull(getter.get(emptyMap(), "key"))
@@ -48,14 +48,14 @@ internal class MapTextMapCarriersTest {
 
     @Test
     fun traceContextRoundTripsThroughMapCarriers() {
-        val spanContext = createSpanContext("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331")
-        val context = rootContext().storeSpanContext(spanContext)
+        val spanContext = SpanContext.create("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331")
+        val context = Context.root().storeSpanContext(spanContext)
         val carrier = mutableMapOf<String, String>()
-        val propagator = createW3CTraceContextPropagator()
+        val propagator = TextMapPropagator.w3cTraceContext
 
-        propagator.inject(context, carrier, createMutableMapTextMapSetter())
+        propagator.inject(context, carrier, TextMapSetter.forStringMap)
         val headers = carrier.mapKeys { (key, _) -> key.uppercase() }
-        val extracted = propagator.extract(rootContext(), headers, createMapTextMapGetter())
+        val extracted = propagator.extract(Context.root(), headers, TextMapGetter.forStringMap)
 
         val extractedSpanContext = extracted.span.spanContext
         assertEquals(spanContext.traceId, extractedSpanContext.traceId)

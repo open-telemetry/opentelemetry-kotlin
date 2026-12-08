@@ -14,29 +14,29 @@ internal class ContextEqualityTest {
 
     @AfterTest
     fun tearDown() = sdks.shutdownAll()
-    private val key = createContextKey<String>("key")
+    private val key = ContextKey.create<String>("key")
 
     @Test
     fun `root and current are equal across calls`() {
-        assertEquals(rootContext(), rootContext())
-        assertEquals(rootContext().hashCode(), rootContext().hashCode())
-        assertEquals(rootContext(), currentContext())
+        assertEquals(Context.root(), Context.root())
+        assertEquals(Context.root().hashCode(), Context.root().hashCode())
+        assertEquals(Context.root(), Context.current())
 
-        val ctx = rootContext().set(key, "value")
+        val ctx = Context.root().set(key, "value")
         val scope = ctx.attach()
-        assertEquals(ctx, currentContext())
-        assertEquals(currentContext(), currentContext())
+        assertEquals(ctx, Context.current())
+        assertEquals(Context.current(), Context.current())
         scope.detach()
     }
 
     @Test
     fun `contexts derived separately are not equal`() {
-        assertNotEquals(rootContext().set(key, "value"), rootContext().set(key, "value"))
+        assertNotEquals(Context.root().set(key, "value"), Context.root().set(key, "value"))
     }
 
     @Test
     fun `java adapter equality follows wrapped kotlin context`() {
-        val ctx = rootContext().set(key, "value")
+        val ctx = Context.root().set(key, "value")
         assertEquals(OtelJavaContextAdapter(ctx), OtelJavaContextAdapter(ctx))
         assertEquals(OtelJavaContextAdapter(ctx).hashCode(), OtelJavaContextAdapter(ctx).hashCode())
 

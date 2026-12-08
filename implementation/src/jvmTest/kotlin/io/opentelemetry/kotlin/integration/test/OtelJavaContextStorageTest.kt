@@ -4,11 +4,10 @@ import io.opentelemetry.kotlin.aliases.OtelJavaBaggage
 import io.opentelemetry.kotlin.aliases.OtelJavaContext
 import io.opentelemetry.kotlin.aliases.OtelJavaOpenTelemetry
 import io.opentelemetry.kotlin.aliases.OtelJavaSpan
-import io.opentelemetry.kotlin.baggage.createBaggage
-import io.opentelemetry.kotlin.context.createContextKey
+import io.opentelemetry.kotlin.baggage.Baggage
+import io.opentelemetry.kotlin.context.Context
+import io.opentelemetry.kotlin.context.ContextKey
 import io.opentelemetry.kotlin.context.createOtelJavaCurrentContextStorage
-import io.opentelemetry.kotlin.context.currentContext
-import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.toOtelJavaApi
 import kotlinx.coroutines.test.runTest
@@ -57,15 +56,15 @@ internal class OtelJavaContextStorageTest {
 
     @Test
     fun testCurrentIsRootByDefault() {
-        assertSame(rootContext(), currentContext())
+        assertSame(Context.root(), Context.current())
     }
 
     @Test
     fun testKotlinAttachVisibleToJavaStaticApis() {
         val span = harness.tracer.startSpan("kotlin_span")
-        val ctx = currentContext()
+        val ctx = Context.current()
             .storeSpan(span)
-            .storeBaggage(createBaggage { put("key", "value") })
+            .storeBaggage(Baggage.create { put("key", "value") })
         val scope = ctx.attach()
         try {
             assertEquals(span.spanContext.spanId, OtelJavaSpan.current().spanContext.spanId)
@@ -81,7 +80,7 @@ internal class OtelJavaContextStorageTest {
     fun testJavaMakeCurrentParentsKotlinSpan() = runTest {
         val javaSpan = javaApi.tracerProvider.get("tracer").spanBuilder("java_span").startSpan()
         OtelJavaContext.current().with(javaSpan).makeCurrent().use {
-            assertEquals(javaSpan.spanContext.spanId, currentContext().span.spanContext.spanId)
+            assertEquals(javaSpan.spanContext.spanId, Context.current().span.spanContext.spanId)
             harness.tracer.startSpan("kotlin_span").end()
         }
         javaSpan.end()
@@ -94,13 +93,13 @@ internal class OtelJavaContextStorageTest {
 
     @Test
     fun testJavaDerivedFromKotlinAttach() = runTest {
-        val key = createContextKey<String>("key")
+        val key = ContextKey.create<String>("key")
         val outer = harness.tracer.startSpan("outer")
         val javaSpan = javaApi.tracerProvider.get("tracer").spanBuilder("java_span").startSpan()
-        val scope = currentContext().set(key, "value").storeSpan(outer).attach()
+        val scope = Context.current().set(key, "value").storeSpan(outer).attach()
         try {
             OtelJavaContext.current().with(javaSpan).makeCurrent().use {
-                val current = currentContext()
+                val current = Context.current()
                 assertEquals("value", current.get(key))
                 assertEquals(javaSpan.spanContext.spanId, current.span.spanContext.spanId)
                 assertTrue(current.set(key, "inner").attach().detach())
@@ -122,17 +121,17 @@ internal class OtelJavaContextStorageTest {
     @Test
     fun testJavaBaggageVisibleToKotlin() {
         OtelJavaBaggage.builder().put("key", "value").build().makeCurrent().use {
-            assertEquals("value", currentContext().baggage.asMap()["key"]?.value)
+            assertEquals("value", Context.current().baggage.asMap()["key"]?.value)
         }
-        assertSame(rootContext(), currentContext())
+        assertSame(Context.root(), Context.current())
     }
 
     @Test
     fun testNestedScopesRestoreInOrder() {
         val outer = harness.tracer.startSpan("outer")
         val inner = harness.tracer.startSpan("inner")
-        val outerScope = rootContext().storeSpan(outer).attach()
-        val innerScope = currentContext().storeSpan(inner).attach()
+        val outerScope = Context.root().storeSpan(outer).attach()
+        val innerScope = Context.current().storeSpan(inner).attach()
 
         assertEquals(inner.spanContext.spanId, OtelJavaSpan.current().spanContext.spanId)
         assertTrue(innerScope.detach())
@@ -144,17 +143,17 @@ internal class OtelJavaContextStorageTest {
 
     @Test
     fun testOutOfOrderDetachReportsMisuse() {
-        val outer = rootContext().storeSpan(harness.tracer.startSpan("outer"))
+        val outer = Context.root().storeSpan(harness.tracer.startSpan("outer"))
         val outerScope = outer.attach()
-        val inner = currentContext().storeSpan(harness.tracer.startSpan("inner"))
+        val inner = Context.current().storeSpan(harness.tracer.startSpan("inner"))
         val innerScope = inner.attach()
 
         assertFalse(outerScope.detach())
         assertEquals("Scope.detach", errorHandler.apiMisuses.single().api)
-        assertSame(inner, currentContext())
+        assertSame(inner, Context.current())
 
         assertTrue(innerScope.detach())
-        assertSame(outer, currentContext())
+        assertSame(outer, Context.current())
         OtelJavaContext.root().makeCurrent()
     }
 }

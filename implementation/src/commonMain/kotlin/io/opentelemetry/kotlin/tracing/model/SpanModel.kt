@@ -8,14 +8,18 @@ import io.opentelemetry.kotlin.ThreadLocal
 import io.opentelemetry.kotlin.attributes.AnyValue
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.attributes.AttributesMutator
+import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.guard
 import io.opentelemetry.kotlin.error.guardOrDefault
+import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.error.sdkGuard
 import io.opentelemetry.kotlin.error.sdkGuardOrDefault
 import io.opentelemetry.kotlin.error.userCode
 import io.opentelemetry.kotlin.init.config.SpanLimitConfig
 import io.opentelemetry.kotlin.resource.Resource
+import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.SpanCreationAction
 import io.opentelemetry.kotlin.tracing.SpanDataImpl
@@ -37,6 +41,7 @@ internal class SpanModel(
     private val processor: SpanProcessor?,
     name: String,
     override val spanKind: SpanKind,
+    override val spanType: String?,
     override val startTimestamp: Long,
     override val instrumentationScopeInfo: InstrumentationScopeInfo,
     override val resource: Resource,
@@ -55,7 +60,24 @@ internal class SpanModel(
         ENDED
     }
 
+    /**
+     * The instance returned to the caller by the span creation API. Exposed to processors via
+     * [ReadWriteSpan.createdSpan] so they can obtain the same instance, as the spec requires.
+     */
+    override val createdSpan: Span = CreatedSpan(this)
+
     private val lock = ReentrantReadWriteLock()
+
+    private var readWriteSpanImpl: ReadWriteSpan? = null
+
+    /**
+     * The view passed to processors in `onStart` and `onEnding`, so they see the same object in
+     * each callback.
+     */
+    internal val readWriteSpan: ReadWriteSpan
+        get() = lock.write {
+            readWriteSpanImpl ?: ReadWriteSpanImpl(this).also { readWriteSpanImpl = it }
+        }
     private val endingSpan = lazy { ThreadLocal<SpanModel>() }
 
     private var state: State = State.STARTED
@@ -98,6 +120,16 @@ internal class SpanModel(
     }
 
     override fun setName(name: String) {
+        if (name.isBlank()) {
+            sdkErrorHandler.reportError(
+                SdkError.ApiMisuse(
+                    api = "Span.setName",
+                    message = "Span name must be non-empty",
+                    severity = SdkErrorSeverity.WARNING,
+                )
+            )
+            return
+        }
         mutate("Span.setName failed") {
             nameImpl = name
         }
@@ -151,12 +183,13 @@ internal class SpanModel(
                     val previousEndingSpan = callbackSpan.get()
                     callbackSpan.set(this)
                     try {
-                        endingProcessor.onEnding(ReadWriteSpanImpl(this))
+                        endingProcessor.onEnding(readWriteSpan)
                     } finally {
                         callbackSpan.set(previousEndingSpan)
                     }
                 }
             }
+
             val toExport = lock.write {
                 state = State.ENDED
                 // take a snapshot so that processors retain plain data rather than this
@@ -166,6 +199,7 @@ internal class SpanModel(
                     endProcessor to toSpanData()
                 }
             }
+
             if (toExport != null) {
                 val (endProcessor, snapshot) = toExport
                 sdkErrorHandler.guard {
@@ -301,6 +335,7 @@ internal class SpanModel(
             parent,
             spanContextImpl,
             spanKind,
+            spanType,
             startTimestamp,
             endTimestampImpl,
             attrs.attributes,

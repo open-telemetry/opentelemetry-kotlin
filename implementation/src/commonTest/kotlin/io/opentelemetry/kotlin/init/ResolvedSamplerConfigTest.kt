@@ -2,7 +2,7 @@ package io.opentelemetry.kotlin.init
 
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.config.envar.reader.EnvVarReader
-import io.opentelemetry.kotlin.context.rootContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
@@ -53,7 +53,7 @@ internal class ResolvedSamplerConfigTest {
     }
 
     private fun Sampler.shouldSampleRoot(): Decision = shouldSample(
-        context = rootContext(),
+        context = Context.root(),
         traceIdBytes = ZERO_TRACE_ID,
         name = "root",
         spanKind = SpanKind.INTERNAL,
