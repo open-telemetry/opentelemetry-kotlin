@@ -7,6 +7,7 @@ import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
 import io.opentelemetry.kotlin.config.dsl.ExportConfigDslImpl
 import io.opentelemetry.kotlin.config.dsl.ResourceConfigDslImpl
 import io.opentelemetry.kotlin.config.dsl.tracing.SpanLimitsConfigDslImpl
+import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
@@ -18,6 +19,7 @@ import io.opentelemetry.kotlin.tracing.TracerConfigImpl
 import io.opentelemetry.kotlin.tracing.TracerConfigurator
 import io.opentelemetry.kotlin.tracing.export.SpanProcessor
 import io.opentelemetry.kotlin.tracing.export.batchSpanProcessor
+import io.opentelemetry.kotlin.tracing.export.compositeSpanProcessor
 import io.opentelemetry.kotlin.tracing.export.simpleSpanProcessor
 import io.opentelemetry.kotlin.tracing.export.stdoutSpanExporter
 import io.opentelemetry.kotlin.tracing.sampling.Sampler
@@ -64,13 +66,23 @@ internal class TracerProviderConfigImpl(
         tracerConfigurator = configurator
     }
 
+    @Suppress("SpreadOperator")
     fun generateTracingConfig(
         base: Resource,
-        processorBehavior: SpanProcessorBehavior? = null,
+        processorBehaviors: List<SpanProcessorBehavior> = emptyList(),
     ): TracingConfig {
         val action = samplerAction ?: { parentBased(root = alwaysOn()) }
+
+        val resolvedProcessor = processor ?: run {
+            val processors = processorBehaviors.mapNotNull { processorFromBehavior(it) }
+
+            val errorHandler = if (processors.isEmpty()) { NoopSdkErrorHandler } else { sdkErrorHandler }
+            ExportConfigDslImpl(clock, errorHandler)
+                .compositeSpanProcessor(*processors.toTypedArray())
+        }
+
         return TracingConfig(
-            processor = processor ?: processorFromBehavior(processorBehavior),
+            processor = resolvedProcessor,
             resource = base.merge(resourceConfig.toBehavior().toResource()),
             sdkErrorHandler = sdkErrorHandler,
             samplerFactory = { SamplerConfigImpl(sdkErrorHandler).action() },

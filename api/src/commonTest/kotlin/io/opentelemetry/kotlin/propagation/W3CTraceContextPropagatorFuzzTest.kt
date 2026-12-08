@@ -6,8 +6,8 @@ import io.kotest.property.arbitrary.boolean
 import io.kotest.property.arbitrary.filter
 import io.kotest.property.checkAll
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.context.rootContext
-import io.opentelemetry.kotlin.tracing.createSpanContext
+import io.opentelemetry.kotlin.context.Context
+import io.opentelemetry.kotlin.tracing.SpanContext
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -15,7 +15,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Property-based fuzz tests for [createW3CTraceContextPropagator] using Kotest's
+ * Property-based fuzz tests for [TextMapPropagator.w3cTraceContext] using Kotest's
  * [io.kotest.property.Arb] generators with [checkAll]. Runs across every KMP target
  * (JVM, Android host, iOS, JS). Kotest's seed reporting + automatic shrinking surface
  * a minimal failing input on regression.
@@ -23,7 +23,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalApi::class)
 internal class W3CTraceContextPropagatorFuzzTest {
 
-    private val propagator = createW3CTraceContextPropagator()
+    private val propagator = TextMapPropagator.w3cTraceContext
 
     private val headerArb = arbitrary { rs ->
         val len = rs.random.nextInt(0, MAX_HEADER_LEN + 1)
@@ -73,7 +73,7 @@ internal class W3CTraceContextPropagatorFuzzTest {
 
     @Test
     fun `extract does not throw for arbitrary header inputs`() = runTest {
-        val root = rootContext()
+        val root = Context.root()
         checkAll(ITERATIONS, headerArb, headerArb, Arb.boolean(), Arb.boolean()) { tp, ts, hasTp, hasTs ->
             val carrier = buildMap {
                 if (hasTp) {
@@ -105,19 +105,19 @@ internal class W3CTraceContextPropagatorFuzzTest {
             Arb.boolean(),
             traceStateEntriesArb,
         ) { traceId, spanId, isSampled, isRandom, entries ->
-            val original = createSpanContext(traceId, spanId) {
+            val original = SpanContext.create(traceId, spanId) {
                 this.isSampled = isSampled
                 this.isRandom = isRandom
                 traceState {
                     entries.forEach { (k, v) -> put(k, v) }
                 }
             }
-            val context = rootContext().storeSpanContext(original)
+            val context = Context.root().storeSpanContext(original)
 
             val carrier = mutableMapOf<String, String>()
             propagator.inject(context, carrier, FakeTextMapSetter)
 
-            val extracted = propagator.extract(rootContext(), carrier, FakeTextMapGetter)
+            val extracted = propagator.extract(Context.root(), carrier, FakeTextMapGetter)
             val sc = extracted.span.spanContext
 
             assertEquals(traceId, sc.traceId)

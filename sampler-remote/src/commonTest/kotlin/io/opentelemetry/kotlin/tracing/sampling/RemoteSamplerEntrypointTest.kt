@@ -1,7 +1,7 @@
 package io.opentelemetry.kotlin.tracing.sampling
 
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.context.rootContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.createOpenTelemetry
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
@@ -38,8 +38,8 @@ internal class RemoteSamplerEntrypointTest {
         }
         try {
             val tracer = sdk.tracerProvider.getTracer("test")
-            val sampled = tracer.startSpan("/sampled", parentContext = rootContext())
-            val dropped = tracer.startSpan("/other", parentContext = rootContext())
+            val sampled = tracer.startSpan("/sampled", parentContext = Context.root())
+            val dropped = tracer.startSpan("/other", parentContext = Context.root())
             sampled.end()
             dropped.end()
 

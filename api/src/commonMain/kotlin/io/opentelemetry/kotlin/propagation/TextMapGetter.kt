@@ -28,4 +28,14 @@ public interface TextMapGetter<C> {
      * or an empty list if absent.
      */
     public fun getAll(carrier: C, key: String): List<String>
+
+    public companion object {
+
+        /**
+         * A shared, stateless getter for single-value maps, with case-insensitive key lookup.
+         * When keys differ only in case, [TextMapGetter.get] returns the first matching value
+         * and [TextMapGetter.getAll] returns all matching values in iteration order.
+         */
+        public val forStringMap: TextMapGetter<Map<String, String>> = MapTextMapGetter
+    }
 }

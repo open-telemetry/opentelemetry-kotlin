@@ -4,7 +4,7 @@ import io.opentelemetry.kotlin.aliases.OtelJavaContext
 import io.opentelemetry.kotlin.aliases.OtelJavaLogRecordBuilder
 import io.opentelemetry.kotlin.aliases.OtelJavaLogger
 import io.opentelemetry.kotlin.aliases.OtelJavaSeverity
-import io.opentelemetry.kotlin.context.currentContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.toOtelKotlinContext
 
 internal class OtelJavaLoggerAdapter(
@@ -22,7 +22,7 @@ internal class OtelJavaLoggerAdapter(
 
     override fun isEnabled(severity: OtelJavaSeverity): Boolean =
         impl.enabled(
-            context = currentContext(),
+            context = Context.current(),
             severityNumber = severity.toOtelKotlinSeverityNumber(),
         )
 }

@@ -16,4 +16,11 @@ public interface TraceStateCreationAction {
      * the maximum number of entries, are ignored.
      */
     public fun put(key: String, value: String)
+
+    /**
+     * Adds an entry, equivalent to calling [put]: `"vendor" to "value"`.
+     *
+     * Inside this DSL block, `to` adds an entry instead of creating a [Pair].
+     */
+    public infix fun String.to(value: String)
 }

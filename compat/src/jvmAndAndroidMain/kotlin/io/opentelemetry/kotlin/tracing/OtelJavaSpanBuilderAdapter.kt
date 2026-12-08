@@ -9,8 +9,7 @@ import io.opentelemetry.kotlin.aliases.OtelJavaSpanBuilder
 import io.opentelemetry.kotlin.aliases.OtelJavaSpanContext
 import io.opentelemetry.kotlin.aliases.OtelJavaSpanKind
 import io.opentelemetry.kotlin.attributes.setOtelJavaAttributes
-import io.opentelemetry.kotlin.context.currentContext
-import io.opentelemetry.kotlin.context.rootContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.toOtelKotlinContext
 import io.opentelemetry.kotlin.tracing.ext.toOtelKotlinSpanKind
 import io.opentelemetry.kotlin.tracing.model.OtelJavaSpanAdapter
@@ -102,8 +101,8 @@ internal class OtelJavaSpanBuilderAdapter(
 
     override fun startSpan(): OtelJavaSpan {
         val parentContext = when {
-            noParent -> rootContext()
-            else -> parent?.toOtelKotlinContext() ?: currentContext()
+            noParent -> Context.root()
+            else -> parent?.toOtelKotlinContext() ?: Context.current()
         }
         val span = tracer.startSpan(
             name = spanName,

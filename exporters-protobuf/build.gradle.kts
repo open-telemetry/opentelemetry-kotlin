@@ -13,7 +13,7 @@ plugins {
 
 // The release version of https://github.com/open-telemetry/opentelemetry-proto used to generate
 // classes from protobuf definitions
-val otelProtoVersion = "1.8.0"
+val otelProtoVersion = "1.12.0"
 val otelProtoRepoZip =
     "https://github.com/open-telemetry/opentelemetry-proto/archive/v${otelProtoVersion}.zip"
 val protoResultDir = layout.buildDirectory.dir("proto")

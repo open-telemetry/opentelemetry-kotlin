@@ -2,13 +2,13 @@ package io.opentelemetry.kotlin.tracing
 
 import io.opentelemetry.kotlin.InstrumentationScopeInfoImpl
 import io.opentelemetry.kotlin.clock.FakeClock
-import io.opentelemetry.kotlin.context.rootContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.export.MutableShutdownState
 import io.opentelemetry.kotlin.factory.IdGenerator
 import io.opentelemetry.kotlin.factory.IdGeneratorImpl
 import io.opentelemetry.kotlin.propagation.FakeTextMapSetter
-import io.opentelemetry.kotlin.propagation.createW3CTraceContextPropagator
+import io.opentelemetry.kotlin.propagation.TextMapPropagator
 import io.opentelemetry.kotlin.resource.FakeResource
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import io.opentelemetry.kotlin.tracing.sampling.AlwaysOnSampler
@@ -58,10 +58,10 @@ internal class TracerRandomTraceIdFlagTest {
     @Test
     fun testRandomFlagIsPropagatedInTraceParentHeader() {
         val idGenerator = IdGeneratorImpl()
-        val propagator = createW3CTraceContextPropagator()
+        val propagator = TextMapPropagator.w3cTraceContext
         val span = buildTracer(idGenerator).startSpan("test")
         val carrier = mutableMapOf<String, String>()
-        propagator.inject(rootContext().storeSpan(span), carrier, FakeTextMapSetter)
+        propagator.inject(Context.root().storeSpan(span), carrier, FakeTextMapSetter)
 
         val spanContext = span.spanContext
         assertEquals("00-${spanContext.traceId}-${spanContext.spanId}-03", carrier["traceparent"])
@@ -82,12 +82,12 @@ internal class TracerRandomTraceIdFlagTest {
     }
 
     private fun startChildOfRemoteParent(idGenerator: IdGenerator, parentIsRandom: Boolean): Span {
-        val parent = createSpanContext("12345678901234567890123456789012", "1234567890123456") {
+        val parent = SpanContext.create("12345678901234567890123456789012", "1234567890123456") {
             isSampled = true
             isRandom = parentIsRandom
             isRemote = true
         }
-        val parentContext = rootContext().storeSpanContext(parent)
+        val parentContext = Context.root().storeSpanContext(parent)
         return buildTracer(idGenerator).startSpan("test", parentContext = parentContext)
     }
 

@@ -17,4 +17,4 @@ final enum class io.opentelemetry.kotlin.propagation/B3Format : kotlin/Enum<io.o
     final fun values(): kotlin/Array<io.opentelemetry.kotlin.propagation/B3Format> // io.opentelemetry.kotlin.propagation/B3Format.values|values#static(){}[0]
 }
 
-final fun io.opentelemetry.kotlin.propagation/createB3Propagator(io.opentelemetry.kotlin.propagation/B3Format = ...): io.opentelemetry.kotlin.propagation/TextMapPropagator // io.opentelemetry.kotlin.propagation/createB3Propagator|createB3Propagator(io.opentelemetry.kotlin.propagation.B3Format){}[0]
+final fun (io.opentelemetry.kotlin.propagation/TextMapPropagator.Companion).io.opentelemetry.kotlin.propagation/b3(io.opentelemetry.kotlin.propagation/B3Format = ...): io.opentelemetry.kotlin.propagation/TextMapPropagator // io.opentelemetry.kotlin.propagation/b3|b3@io.opentelemetry.kotlin.propagation.TextMapPropagator.Companion(io.opentelemetry.kotlin.propagation.B3Format){}[0]

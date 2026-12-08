@@ -98,14 +98,14 @@ internal class SpanContextImplTest {
 
     @Test
     fun testInvalidContextCannotBeCorrupted() {
-        createInvalidSpanContext().traceIdBytes.fill(1)
-        createInvalidSpanContext().spanIdBytes.fill(1)
+        SpanContext.invalid.traceIdBytes.fill(1)
+        SpanContext.invalid.spanIdBytes.fill(1)
 
-        val other = createSpanContext(ByteArray(16), ByteArray(8))
+        val other = SpanContext.create(ByteArray(16), ByteArray(8))
         assertFalse(other.isValid)
         assertContentEquals(ByteArray(16), other.traceIdBytes)
         assertContentEquals(ByteArray(8), other.spanIdBytes)
-        assertEquals(createInvalidSpanContext(), other)
+        assertEquals(SpanContext.invalid, other)
     }
 
     private fun create(

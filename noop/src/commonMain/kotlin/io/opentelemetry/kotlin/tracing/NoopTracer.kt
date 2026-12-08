@@ -2,7 +2,6 @@ package io.opentelemetry.kotlin.tracing
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.context.Context
-import io.opentelemetry.kotlin.context.currentContext
 
 @OptIn(ExperimentalApi::class)
 internal object NoopTracer : Tracer {
@@ -21,9 +20,10 @@ internal object NoopTracer : Tracer {
         parentContext: Context?,
         spanKind: SpanKind,
         startTimestamp: Long,
+        spanType: String?,
         action: (SpanCreationAction.() -> Unit)?
     ): Span = runCatching {
-        val parentSpan = (parentContext ?: currentContext()).span
+        val parentSpan = (parentContext ?: Context.current()).span
         val parentSpanContext = parentSpan.spanContext
         when {
             !parentSpanContext.isValid -> NoopSpan

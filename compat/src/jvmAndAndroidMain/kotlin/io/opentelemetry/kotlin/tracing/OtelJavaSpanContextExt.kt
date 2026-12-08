@@ -13,7 +13,7 @@ private const val RANDOM_BIT = 0b10
 @ExperimentalApi
 public fun OtelJavaSpanContext.toOtelKotlinSpanContext(): SpanContext {
     val flags = traceFlags.asByte().toInt()
-    return createSpanContext(traceId, spanId) {
+    return SpanContext.create(traceId, spanId) {
         isSampled = (flags and SAMPLED_BIT) != 0
         isRandom = (flags and RANDOM_BIT) != 0
         isRemote = this@toOtelKotlinSpanContext.isRemote

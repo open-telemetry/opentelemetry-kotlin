@@ -1,7 +1,7 @@
 package io.opentelemetry.kotlin.docs.snippets.context
 
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.Scope
-import io.opentelemetry.kotlin.context.currentContext
 import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.Tracer
 
@@ -14,7 +14,7 @@ class ScreenLoadTracker(private val tracer: Tracer) {
     fun onLoadStarted() {
         val newSpan = tracer.startSpan("screen-load")
         span = newSpan
-        scope = currentContext().storeSpan(newSpan).attach()
+        scope = Context.current().storeSpan(newSpan).attach()
     }
 
     fun onLoadFinished() {

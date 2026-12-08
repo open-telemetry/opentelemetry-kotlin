@@ -149,6 +149,7 @@ internal class SpanMutatorErrorHandlingTest {
         processor = processor,
         name = "span",
         spanKind = SpanKind.INTERNAL,
+        spanType = null,
         startTimestamp = 0L,
         instrumentationScopeInfo = FakeInstrumentationScopeInfo(),
         resource = FakeResource(),

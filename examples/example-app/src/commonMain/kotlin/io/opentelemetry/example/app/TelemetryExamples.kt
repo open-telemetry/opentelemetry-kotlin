@@ -3,7 +3,9 @@
 package io.opentelemetry.example.app
 
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.context.currentContext
+import io.opentelemetry.kotlin.context.Context
+import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.logging.Logger
 import io.opentelemetry.kotlin.logging.SeverityNumber
 import io.opentelemetry.kotlin.semconv.DbAttributes
@@ -13,20 +15,25 @@ import io.opentelemetry.kotlin.semconv.HttpAttributes
 import io.opentelemetry.kotlin.semconv.IncubatingApi
 import io.opentelemetry.kotlin.semconv.UrlAttributes
 import io.opentelemetry.kotlin.semconv.UserAttributes
-import io.opentelemetry.kotlin.tracing.Tracer
 import io.opentelemetry.kotlin.tracing.SpanKind
+import io.opentelemetry.kotlin.tracing.Tracer
 
 /**
  * Runs platform-independent examples demonstrating how to use opentelemetry-kotlin's API.
- * Telemetry is exported to [url] via OTLP/HTTP.
+ * Telemetry is exported to [url] via OTLP/HTTP, and the SDK reports its own errors to
+ * [sdkErrorHandler] (or to the platform log if it is null).
  */
-suspend fun runAllExamples(platform: String, url: String = AppConfig.url) {
+suspend fun runAllExamples(
+    platform: String,
+    url: String = AppConfig.url,
+    sdkErrorHandler: SdkErrorHandler? = null,
+): ExampleRunResult {
     println("=== OpenTelemetry Kotlin Example ($platform) ===")
     println()
     println("Telemetry will be exported to: $url")
     println()
 
-    val otel = initializeOtelSdk(url)
+    val otel = initializeOtelSdk(url, sdkErrorHandler)
     val tracer = otel.tracerProvider.getTracer(AppConfig.APP_NAME)
     val logger = otel.loggerProvider.getLogger(AppConfig.APP_NAME)
 
@@ -37,9 +44,26 @@ suspend fun runAllExamples(platform: String, url: String = AppConfig.url) {
     demonstrateComplexLogging(logger)
 
     // flush all pending telemetry before terminating
-    otel.forceFlush()
+    val result = ExampleRunResult(forceFlush = otel.forceFlush(), shutdown = otel.shutdown())
+    println(result)
+    return result
+}
 
-    otel.shutdown()
+/**
+ * Results of flushing and shutting down the SDK at the end of [runAllExamples].
+ */
+data class ExampleRunResult(val forceFlush: OperationResultCode, val shutdown: OperationResultCode) {
+
+    val succeeded: Boolean
+        get() = forceFlush == OperationResultCode.Success && shutdown == OperationResultCode.Success
+
+    override fun toString(): String = "forceFlush: ${forceFlush.describe()}, shutdown: ${shutdown.describe()}"
+
+    private fun OperationResultCode.describe(): String = when (this) {
+        OperationResultCode.Success -> "success"
+        OperationResultCode.Timeout -> "timeout"
+        is OperationResultCode.Failure -> "failure"
+    }
 }
 
 /**
@@ -89,7 +113,7 @@ private fun demonstrateSpanNesting(tracer: Tracer) {
         SpanKind.INTERNAL,
         0
     ) { setStringAttribute("operation.type", "database-transaction") }
-    val parentContext = currentContext().storeSpan(parentSpan)
+    val parentContext = Context.current().storeSpan(parentSpan)
 
     // Create first child span (database query)
     val childSpan1 =

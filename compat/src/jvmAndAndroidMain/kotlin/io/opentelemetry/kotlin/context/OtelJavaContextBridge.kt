@@ -14,7 +14,7 @@ import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.tracing.Span
-import io.opentelemetry.kotlin.tracing.createInvalidSpanContext
+import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.createNonRecordingSpan
 import io.opentelemetry.kotlin.tracing.ext.asOtelJavaSpan
 import io.opentelemetry.kotlin.tracing.model.OtelJavaSpanAdapter
@@ -117,14 +117,14 @@ internal object OtelJavaContextBridge {
             try {
                 overlayOnRoot(java)
             } catch (ignored: Throwable) {
-                rootContext()
+                Context.root()
             }
         }
         return cache.getOrPut(java, context)
     }
 
     private fun overlayOnRoot(java: OtelJavaContext): Context =
-        overlay(java, Mirror(rootContext(), null, null))
+        overlay(java, Mirror(Context.root(), null, null))
 
     /**
      * Applies the span and baggage Java changed since [mirror] was built, and records [java] as
@@ -171,7 +171,7 @@ internal object OtelJavaContextBridge {
 
     private fun OtelJavaSpan?.toKotlinSpan(): Span = when (this) {
         is OtelJavaSpanAdapter -> span
-        null -> createNonRecordingSpan(createInvalidSpanContext())
+        null -> createNonRecordingSpan(SpanContext.invalid)
         else -> createNonRecordingSpan(spanContext.toOtelKotlinSpanContext())
     }
 

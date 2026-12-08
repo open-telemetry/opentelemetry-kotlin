@@ -1,0 +1,94 @@
+name: Update opentelemetry-proto
+
+on:
+  schedule:
+    # nightly at 04:43 UTC
+    - cron: "43 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  update-otel-proto:
+    permissions:
+      contents: write
+      pull-requests: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # zizmor: ignore[artipacked]: credentials are required by the update branch push below
+          persist-credentials: true
+
+      - name: Check for new opentelemetry-proto version
+        id: check-version
+        run: |
+          latest=$(gh api repos/open-telemetry/opentelemetry-proto/releases/latest --jq '.tag_name' | sed 's/^v//')
+          current=$(grep 'val otelProtoVersion' exporters-protobuf/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
+          branch="otelbot/update-otel-proto-to-${latest}"
+          existing_pr=$(gh pr list --head "$branch" --state all --json number --jq '.[0].number // empty')
+
+          echo "Latest opentelemetry-proto version: $latest"
+          echo "Current opentelemetry-proto version: $current"
+
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+
+          if [[ "$latest" == "$current" ]]; then
+            echo "Already up to date, nothing to do."
+            echo "update-needed=false" >> "$GITHUB_OUTPUT"
+          elif [[ -n "$existing_pr" ]]; then
+            echo "PR #${existing_pr} already covers ${latest}, nothing to do."
+            echo "update-needed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "New version available: $latest"
+            echo "update-needed=true" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # The proto definitions are downloaded and compiled by Wire at build time, so only the
+      # version needs bumping. CI on the resulting PR verifies the generated code still compiles.
+      - name: Update opentelemetry-proto version in build file
+        if: steps.check-version.outputs.update-needed == 'true'
+        env:
+          LATEST: ${{ steps.check-version.outputs.latest }}
+        run: |
+          sed -Ei "s/(val otelProtoVersion = \").*\"/\1${LATEST}\"/" exporters-protobuf/build.gradle.kts
+          if git diff --quiet exporters-protobuf/build.gradle.kts; then
+            echo "::error::Failed to update otelProtoVersion in exporters-protobuf/build.gradle.kts"
+            exit 1
+          fi
+
+      - name: Use CLA approved github bot
+        if: steps.check-version.outputs.update-needed == 'true'
+        run: .github/scripts/use-cla-approved-github-bot.sh
+
+      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        if: steps.check-version.outputs.update-needed == 'true'
+        id: otelbot-token
+        with:
+          client-id: ${{ vars.OTELBOT_CLIENT_ID }}
+          private-key: ${{ secrets.OTELBOT_PRIVATE_KEY }}
+          permission-pull-requests: write
+
+      - name: Create pull request
+        if: steps.check-version.outputs.update-needed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.otelbot-token.outputs.token }}
+          LATEST: ${{ steps.check-version.outputs.latest }}
+          CURRENT: ${{ steps.check-version.outputs.current }}
+          BRANCH: ${{ steps.check-version.outputs.branch }}
+        run: |
+          message="Update opentelemetry-proto to v${LATEST}"
+
+          git checkout -b "$BRANCH"
+          git add exporters-protobuf/build.gradle.kts
+          git commit -m "$message"
+          git push --set-upstream origin "$BRANCH"
+          gh pr create --title "$message" \
+                       --body "Updates opentelemetry-proto from \`${CURRENT}\` to \`v${LATEST}\`." \
+                       --base main

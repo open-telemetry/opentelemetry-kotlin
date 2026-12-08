@@ -8,14 +8,11 @@ import io.opentelemetry.kotlin.aliases.OtelJavaSpanContext
 import io.opentelemetry.kotlin.aliases.OtelJavaTraceFlags
 import io.opentelemetry.kotlin.aliases.OtelJavaTraceState
 import io.opentelemetry.kotlin.baggage.Baggage
-import io.opentelemetry.kotlin.baggage.createBaggage
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.setProcessSdkErrorHandler
 import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanContext
-import io.opentelemetry.kotlin.tracing.createInvalidSpanContext
 import io.opentelemetry.kotlin.tracing.createNonRecordingSpan
-import io.opentelemetry.kotlin.tracing.createSpanContext
 import io.opentelemetry.kotlin.tracing.model.OtelJavaSpanAdapter
 import org.junit.After
 import org.junit.Before
@@ -33,7 +30,7 @@ private const val JAVA_SPAN_ID = "00f067aa0ba902b7"
 
 internal class OtelJavaCurrentContextStorageTest {
 
-    private val root = rootContext()
+    private val root = Context.root()
     private val storage = createOtelJavaCurrentContextStorage()
     private val key = ContextKey.create<String>("kotlin-key")
     private val javaKey = OtelJavaContextKey.named<String>("java-key")
@@ -42,7 +39,7 @@ internal class OtelJavaCurrentContextStorageTest {
     private val javaSpan = OtelJavaSpan.wrap(
         OtelJavaSpanContext.create(TRACE_ID, JAVA_SPAN_ID, OtelJavaTraceFlags.getSampled(), OtelJavaTraceState.getDefault())
     )
-    private val alice = createBaggage { put("user", "alice") }
+    private val alice = Baggage.create { put("user", "alice") }
     private val errors = FakeSdkErrorHandler()
 
     @Before
@@ -109,7 +106,7 @@ internal class OtelJavaCurrentContextStorageTest {
                     assertEquals("alice", OtelJavaBaggage.current().getEntryValue("user"))
                     assertEquals("java", OtelJavaContext.current().get(javaKey))
                 }
-                storage.attach(current.storeSpan(createNonRecordingSpan(createInvalidSpanContext()))).use {
+                storage.attach(current.storeSpan(createNonRecordingSpan(SpanContext.invalid))).use {
                     assertFalse(OtelJavaSpan.current().spanContext.isValid)
                 }
             }
@@ -216,9 +213,9 @@ internal class OtelJavaCurrentContextStorageTest {
         assertEquals(3, errors.userCodeErrors.size)
     }
 
-    private fun span(spanId: String) = createNonRecordingSpan(createSpanContext(TRACE_ID, spanId))
+    private fun span(spanId: String) = createNonRecordingSpan(SpanContext.create(TRACE_ID, spanId))
 
-    private fun OtelJavaSpanContext.toKotlin() = createSpanContext(traceId, spanId)
+    private fun OtelJavaSpanContext.toKotlin() = SpanContext.create(traceId, spanId)
 
     private inline fun <T> Scope.use(block: () -> T): T = try {
         block()
@@ -253,8 +250,8 @@ internal class OtelJavaCurrentContextStorageTest {
         private companion object {
             val SPAN = ContextKey.create<Span>("span")
             val BAGGAGE = ContextKey.create<Baggage>("baggage")
-            val INVALID_SPAN = createNonRecordingSpan(createInvalidSpanContext())
-            val EMPTY_BAGGAGE = createBaggage()
+            val INVALID_SPAN = createNonRecordingSpan(SpanContext.invalid)
+            val EMPTY_BAGGAGE = Baggage.empty
         }
     }
 }

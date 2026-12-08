@@ -2,16 +2,14 @@ package io.opentelemetry.kotlin.docs.snippets.propagation
 
 import io.opentelemetry.kotlin.OpenTelemetry
 import io.opentelemetry.kotlin.createOpenTelemetry
-import io.opentelemetry.kotlin.propagation.createCompositePropagator
-import io.opentelemetry.kotlin.propagation.createW3CBaggagePropagator
-import io.opentelemetry.kotlin.propagation.createW3CTraceContextPropagator
+import io.opentelemetry.kotlin.propagation.TextMapPropagator
 
 // region propagation-configure-sdk
 fun createSdkWithPropagators(): OpenTelemetry = createOpenTelemetry {
     propagator {
-        createCompositePropagator(
-            createW3CTraceContextPropagator(), // traceparent + tracestate headers
-            createW3CBaggagePropagator(), // baggage header
+        TextMapPropagator.composite(
+            TextMapPropagator.w3cTraceContext, // traceparent + tracestate headers
+            TextMapPropagator.w3cBaggage, // baggage header
         )
     }
 }

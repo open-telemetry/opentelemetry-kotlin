@@ -1,8 +1,8 @@
 package io.opentelemetry.kotlin.propagation
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.TraceFlags
-import io.opentelemetry.kotlin.tracing.createSpanContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -300,7 +300,7 @@ internal class TraceParentTest {
     }
 
     private fun traceFlags(isSampled: Boolean, isRandom: Boolean): TraceFlags =
-        createSpanContext(ByteArray(0), ByteArray(0)) {
+        SpanContext.create(ByteArray(0), ByteArray(0)) {
             this.isSampled = isSampled
             this.isRandom = isRandom
         }.traceFlags

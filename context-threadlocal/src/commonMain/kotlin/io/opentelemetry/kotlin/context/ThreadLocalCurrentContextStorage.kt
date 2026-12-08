@@ -35,5 +35,5 @@ internal class ThreadLocalCurrentContextStorage : CurrentContextStorage {
         }
     }
 
-    override fun current(): Context = current.get() ?: rootContext()
+    override fun current(): Context = current.get() ?: Context.root()
 }

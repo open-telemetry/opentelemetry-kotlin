@@ -6,7 +6,7 @@ import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.util.AttributeKey
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.OpenTelemetry
-import io.opentelemetry.kotlin.context.currentContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.tracing.SpanKind
 
 // Keep in sync with OtlpClient.kt
@@ -29,7 +29,7 @@ public fun openTelemetryKtorClientPlugin(openTelemetry: OpenTelemetry): ClientPl
             ) {
                 val span = tracer.startSpan(
                     name = request.method.value,
-                    parentContext = currentContext(),
+                    parentContext = Context.current(),
                     spanKind = SpanKind.CLIENT,
                 )
                 try {
