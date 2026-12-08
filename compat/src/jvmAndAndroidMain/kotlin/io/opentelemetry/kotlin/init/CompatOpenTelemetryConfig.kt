@@ -11,6 +11,7 @@ import io.opentelemetry.kotlin.attributes.setAttributeMap
 import io.opentelemetry.kotlin.behavior.BehaviorSupplier
 import io.opentelemetry.kotlin.behavior.IdGeneratorBehavior
 import io.opentelemetry.kotlin.behavior.OpenTelemetryBehavior
+import io.opentelemetry.kotlin.behavior.PropagatorBehavior
 import io.opentelemetry.kotlin.behavior.ResourceBehavior
 import io.opentelemetry.kotlin.behavior.SeverityLevel
 import io.opentelemetry.kotlin.behavior.toMinimumSdkErrorSeverity
@@ -27,12 +28,11 @@ import io.opentelemetry.kotlin.error.PlatformSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
-import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.factory.IdGenerator
 import io.opentelemetry.kotlin.logging.SeverityNumber
 import io.opentelemetry.kotlin.propagation.TextMapPropagator
 import io.opentelemetry.kotlin.propagation.TextMapPropagatorAdapter
-import io.opentelemetry.kotlin.propagation.guarded
+import io.opentelemetry.kotlin.propagation.toTextMapPropagator
 import io.opentelemetry.kotlin.semconv.ServiceAttributes
 import kotlin.concurrent.Volatile
 
@@ -80,7 +80,7 @@ internal class CompatOpenTelemetryConfig : OpenTelemetryConfigDsl, BehaviorSuppl
     internal val meterProviderConfig = CompatMeterProviderConfig(sdkErrorHandler)
     private val globalAttributeLimits = AttributeLimitsConfigDslImpl()
 
-    @Volatile private var propagatorSupplier: (() -> TextMapPropagator)? = null
+    @Volatile private var propagatorBehavior: PropagatorBehavior? = null
 
     @Volatile private var idGeneratorBehavior: IdGeneratorBehavior? = null
 
@@ -147,21 +147,18 @@ internal class CompatOpenTelemetryConfig : OpenTelemetryConfigDsl, BehaviorSuppl
     }
 
     override fun propagator(action: () -> TextMapPropagator) {
-        propagatorSupplier = action
+        propagatorBehavior = PropagatorBehavior.Custom(action)
     }
 
     /**
-     * Invokes the supplier configured via [propagator], falling back to a noop propagator if none
-     * was configured or the supplier throws. The returned propagator reports failures in user code
-     * to [sdkErrorHandler] instead of throwing.
+     * Creates the propagator described by [behavior]. Falls back to opentelemetry-java's noop
+     * propagator when none is configured.
      */
-    internal fun createPropagator(): TextMapPropagator {
-        val noop = TextMapPropagatorAdapter(OtelJavaTextMapPropagator.noop())
-        val supplier = propagatorSupplier ?: return noop
-        return sdkErrorHandler.guardOrDefault(noop, "Failed to create TextMapPropagator, using noop") {
-            supplier().guarded(sdkErrorHandler)
-        }
-    }
+    internal fun createPropagator(behavior: PropagatorBehavior?): TextMapPropagator =
+        behavior.toTextMapPropagator(
+            sdkErrorHandler = sdkErrorHandler,
+            noop = TextMapPropagatorAdapter(OtelJavaTextMapPropagator.noop()),
+        )
 
     override fun idGenerator(action: () -> IdGenerator) {
         idGeneratorBehavior = IdGeneratorBehavior.Custom(action)
@@ -209,6 +206,7 @@ internal class CompatOpenTelemetryConfig : OpenTelemetryConfigDsl, BehaviorSuppl
             attributes = globalResourceAttrs.attributes.takeUnless { it.isEmpty() },
         ),
         attributeLimits = globalAttributeLimits.toBehavior(),
+        propagator = propagatorBehavior,
         tracerProvider = tracerProviderConfig.toBehavior().copy(idGenerator = idGeneratorBehavior),
         loggerProvider = loggerProviderConfig.toBehavior(),
     )

@@ -22,6 +22,7 @@ import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
 import io.opentelemetry.kotlin.propagation.FakeTextMapPropagator
 import io.opentelemetry.kotlin.propagation.SdkGuardedTextMapPropagator
 import io.opentelemetry.kotlin.propagation.TextMapPropagator
+import io.opentelemetry.kotlin.propagation.toTextMapPropagator
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -34,6 +35,9 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 internal class OpenTelemetryConfigImplTest {
+
+    private fun OpenTelemetryConfigImpl.createPropagator(): TextMapPropagator =
+        toBehavior().propagator.toTextMapPropagator(sdkErrorHandler)
 
     @Test
     fun testShutdownTimeoutValidation() {
