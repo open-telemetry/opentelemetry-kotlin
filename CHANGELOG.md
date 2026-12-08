@@ -10,6 +10,11 @@
   are exported asynchronously, so call `harness.awaitSpans(count)` before asserting on them. The module
   no longer depends on `compat`, `java-typealiases` or opentelemetry-java, and targets JVM 11.
   ([#1764](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1764))
+- The resource attribute recording the SDK mode is renamed from `telemetry.sdk.mode` to `sdk.mode`,
+  and `TELEMETRY_SDK_MODE` becomes `SDK_MODE`. `telemetry.*` is reserved for semantic conventions,
+  so a custom attribute there would collide with a future convention. `TELEMETRY_SDK_MODE` is kept
+  as a deprecated alias with the same value, so only the name changes.
+  ([#1822](https://github.com/open-telemetry/opentelemetry-kotlin/issues/1822))
 
 ### Fixes
 

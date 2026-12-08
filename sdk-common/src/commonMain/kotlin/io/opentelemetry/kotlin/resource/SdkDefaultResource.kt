@@ -26,8 +26,19 @@ internal fun defaultServiceName(executableName: String?): String =
 
 /**
  * Resource attribute key recording which [SdkMode] produced the telemetry.
+ *
+ * Uses the `sdk.` namespace rather than `telemetry.sdk.`: semantic conventions own `telemetry.*`,
+ * so a custom attribute there would collide with a future convention. See the attribute naming
+ * spec: https://opentelemetry.io/docs/specs/semconv/general/naming/
  */
-public const val TELEMETRY_SDK_MODE: String = "telemetry.sdk.mode"
+public const val SDK_MODE: String = "sdk.mode"
+
+/**
+ * Deprecated. Use [SDK_MODE] instead. The value is unchanged, so a reader matching the old key
+ * still works; only the name is wrong.
+ */
+@Deprecated("Renamed to `SDK_MODE`: `telemetry.*` is reserved for semantic conventions.")
+public const val TELEMETRY_SDK_MODE: String = SDK_MODE
 
 /**
  * The mode the SDK is running in.
@@ -55,5 +66,5 @@ public fun ResourceFactory.sdkDefaultResource(mode: SdkMode): Resource = create(
     setStringAttribute(TelemetryAttributes.TELEMETRY_SDK_NAME, "opentelemetry")
     setStringAttribute(TelemetryAttributes.TELEMETRY_SDK_LANGUAGE, "kotlin")
     setStringAttribute(TelemetryAttributes.TELEMETRY_SDK_VERSION, SdkBuildKonfig.SDK_VERSION)
-    setStringAttribute(TELEMETRY_SDK_MODE, mode.attributeValue)
+    setStringAttribute(SDK_MODE, mode.attributeValue)
 }
