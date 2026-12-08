@@ -4,7 +4,7 @@ import io.opentelemetry.kotlin.OpenTelemetrySdk
 import io.opentelemetry.kotlin.createOpenTelemetry
 import io.opentelemetry.kotlin.logging.export.batchLogRecordProcessor
 import io.opentelemetry.kotlin.logging.export.otlpHttpLogRecordExporter
-import io.opentelemetry.kotlin.propagation.createW3CTraceContextPropagator
+import io.opentelemetry.kotlin.propagation.TextMapPropagator
 import io.opentelemetry.kotlin.tracing.export.batchSpanProcessor
 import io.opentelemetry.kotlin.tracing.export.otlpHttpSpanExporter
 
@@ -14,7 +14,7 @@ fun initConfiguredTelemetry(): OpenTelemetrySdk = createOpenTelemetry {
     serviceName = "checkout-service"
     resource { setStringAttribute("deployment.environment.name", "production") }
     attributeLimits { attributeCountLimit = 64 }
-    propagator { createW3CTraceContextPropagator() }
+    propagator { TextMapPropagator.w3cTraceContext }
 
     // Applies to one signal
     tracerProvider {

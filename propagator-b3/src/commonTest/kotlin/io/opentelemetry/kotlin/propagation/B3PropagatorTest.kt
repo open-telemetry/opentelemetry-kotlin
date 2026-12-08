@@ -14,21 +14,21 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalApi::class)
 internal class B3PropagatorTest {
 
-    private val singlePropagator = createB3Propagator(B3Format.SINGLE)
-    private val multiPropagator = createB3Propagator(B3Format.MULTI)
+    private val singlePropagator = TextMapPropagator.b3(B3Format.SINGLE)
+    private val multiPropagator = TextMapPropagator.b3(B3Format.MULTI)
 
     private val traceId = "0af7651916cd43dd8448eb211c80319c"
     private val spanId = "b7ad6b7169203331"
 
     @Test
-    fun `createB3Propagator defaults to single format`() {
-        assertSame(singlePropagator, createB3Propagator())
+    fun `b3 defaults to single format`() {
+        assertSame(singlePropagator, TextMapPropagator.b3())
     }
 
     @Test
-    fun `createB3Propagator returns a shared instance per format`() {
-        assertSame(singlePropagator, createB3Propagator(B3Format.SINGLE))
-        assertSame(multiPropagator, createB3Propagator(B3Format.MULTI))
+    fun `b3 returns a shared instance per format`() {
+        assertSame(singlePropagator, TextMapPropagator.b3(B3Format.SINGLE))
+        assertSame(multiPropagator, TextMapPropagator.b3(B3Format.MULTI))
     }
 
     @Test

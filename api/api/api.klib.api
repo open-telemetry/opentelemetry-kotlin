@@ -300,6 +300,17 @@ abstract interface io.opentelemetry.kotlin.propagation/TextMapPropagator { // io
     abstract fun <#A1: kotlin/Any?> extract(io.opentelemetry.kotlin.context/Context, #A1, io.opentelemetry.kotlin.propagation/TextMapGetter<#A1>): io.opentelemetry.kotlin.context/Context // io.opentelemetry.kotlin.propagation/TextMapPropagator.extract|extract(io.opentelemetry.kotlin.context.Context;0:0;io.opentelemetry.kotlin.propagation.TextMapGetter<0:0>){0§<kotlin.Any?>}[0]
     abstract fun <#A1: kotlin/Any?> inject(io.opentelemetry.kotlin.context/Context, #A1, io.opentelemetry.kotlin.propagation/TextMapSetter<#A1>) // io.opentelemetry.kotlin.propagation/TextMapPropagator.inject|inject(io.opentelemetry.kotlin.context.Context;0:0;io.opentelemetry.kotlin.propagation.TextMapSetter<0:0>){0§<kotlin.Any?>}[0]
     abstract fun fields(): kotlin.collections/Collection<kotlin/String> // io.opentelemetry.kotlin.propagation/TextMapPropagator.fields|fields(){}[0]
+
+    final object Companion { // io.opentelemetry.kotlin.propagation/TextMapPropagator.Companion|null[0]
+        final val noop // io.opentelemetry.kotlin.propagation/TextMapPropagator.Companion.noop|{}noop[0]
+            final fun <get-noop>(): io.opentelemetry.kotlin.propagation/TextMapPropagator // io.opentelemetry.kotlin.propagation/TextMapPropagator.Companion.noop.<get-noop>|<get-noop>(){}[0]
+        final val w3cBaggage // io.opentelemetry.kotlin.propagation/TextMapPropagator.Companion.w3cBaggage|{}w3cBaggage[0]
+            final fun <get-w3cBaggage>(): io.opentelemetry.kotlin.propagation/TextMapPropagator // io.opentelemetry.kotlin.propagation/TextMapPropagator.Companion.w3cBaggage.<get-w3cBaggage>|<get-w3cBaggage>(){}[0]
+        final val w3cTraceContext // io.opentelemetry.kotlin.propagation/TextMapPropagator.Companion.w3cTraceContext|{}w3cTraceContext[0]
+            final fun <get-w3cTraceContext>(): io.opentelemetry.kotlin.propagation/TextMapPropagator // io.opentelemetry.kotlin.propagation/TextMapPropagator.Companion.w3cTraceContext.<get-w3cTraceContext>|<get-w3cTraceContext>(){}[0]
+
+        final fun composite(kotlin/Array<out io.opentelemetry.kotlin.propagation/TextMapPropagator>...): io.opentelemetry.kotlin.propagation/TextMapPropagator // io.opentelemetry.kotlin.propagation/TextMapPropagator.Companion.composite|composite(kotlin.Array<out|io.opentelemetry.kotlin.propagation.TextMapPropagator>...){}[0]
+    }
 }
 
 abstract interface io.opentelemetry.kotlin.tracing/Span : io.opentelemetry.kotlin.attributes/AttributesMutator, io.opentelemetry.kotlin.tracing/SpanEventCreator, io.opentelemetry.kotlin.tracing/SpanLinkCreator { // io.opentelemetry.kotlin.tracing/Span|null[0]
@@ -515,9 +526,5 @@ final fun io.opentelemetry.kotlin.context/currentContext(): io.opentelemetry.kot
 final fun io.opentelemetry.kotlin.context/installContextStorage(io.opentelemetry.kotlin.context/CurrentContextStorage): kotlin/Boolean // io.opentelemetry.kotlin.context/installContextStorage|installContextStorage(io.opentelemetry.kotlin.context.CurrentContextStorage){}[0]
 final fun io.opentelemetry.kotlin.context/rootContext(): io.opentelemetry.kotlin.context/Context // io.opentelemetry.kotlin.context/rootContext|rootContext(){}[0]
 final fun io.opentelemetry.kotlin.context/uninstallContextStorage(io.opentelemetry.kotlin.context/CurrentContextStorage): kotlin/Boolean // io.opentelemetry.kotlin.context/uninstallContextStorage|uninstallContextStorage(io.opentelemetry.kotlin.context.CurrentContextStorage){}[0]
-final fun io.opentelemetry.kotlin.propagation/createCompositePropagator(kotlin/Array<out io.opentelemetry.kotlin.propagation/TextMapPropagator>...): io.opentelemetry.kotlin.propagation/TextMapPropagator // io.opentelemetry.kotlin.propagation/createCompositePropagator|createCompositePropagator(kotlin.Array<out|io.opentelemetry.kotlin.propagation.TextMapPropagator>...){}[0]
-final fun io.opentelemetry.kotlin.propagation/createNoopPropagator(): io.opentelemetry.kotlin.propagation/TextMapPropagator // io.opentelemetry.kotlin.propagation/createNoopPropagator|createNoopPropagator(){}[0]
-final fun io.opentelemetry.kotlin.propagation/createW3CBaggagePropagator(): io.opentelemetry.kotlin.propagation/TextMapPropagator // io.opentelemetry.kotlin.propagation/createW3CBaggagePropagator|createW3CBaggagePropagator(){}[0]
-final fun io.opentelemetry.kotlin.propagation/createW3CTraceContextPropagator(): io.opentelemetry.kotlin.propagation/TextMapPropagator // io.opentelemetry.kotlin.propagation/createW3CTraceContextPropagator|createW3CTraceContextPropagator(){}[0]
 final fun io.opentelemetry.kotlin.tracing/createNonRecordingSpan(io.opentelemetry.kotlin.tracing/SpanContext, io.opentelemetry.kotlin.tracing/SpanContext = ...): io.opentelemetry.kotlin.tracing/Span // io.opentelemetry.kotlin.tracing/createNonRecordingSpan|createNonRecordingSpan(io.opentelemetry.kotlin.tracing.SpanContext;io.opentelemetry.kotlin.tracing.SpanContext){}[0]
 final inline fun <#A: kotlin/Any?> (io.opentelemetry.kotlin.context/Context).io.opentelemetry.kotlin.context/runWithContext(kotlin/Function0<#A>): #A // io.opentelemetry.kotlin.context/runWithContext|runWithContext@io.opentelemetry.kotlin.context.Context(kotlin.Function0<0:0>){0§<kotlin.Any?>}[0]

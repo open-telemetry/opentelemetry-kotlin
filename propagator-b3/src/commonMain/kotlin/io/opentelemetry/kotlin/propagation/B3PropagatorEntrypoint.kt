@@ -11,7 +11,7 @@ import io.opentelemetry.kotlin.ExperimentalApi
  * https://github.com/openzipkin/b3-propagation
  */
 @ExperimentalApi
-public fun createB3Propagator(format: B3Format = B3Format.SINGLE): TextMapPropagator = when (format) {
+public fun TextMapPropagator.Companion.b3(format: B3Format = B3Format.SINGLE): TextMapPropagator = when (format) {
     B3Format.SINGLE -> GUARDED_B3_SINGLE
     B3Format.MULTI -> GUARDED_B3_MULTI
 }
