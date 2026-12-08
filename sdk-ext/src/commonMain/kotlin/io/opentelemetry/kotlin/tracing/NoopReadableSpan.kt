@@ -17,6 +17,7 @@ internal object NoopReadableSpan : ReadableSpan {
     override val parent: SpanContext = SpanContext.invalid
     override val spanContext: SpanContext = SpanContext.invalid
     override val spanKind: SpanKind = SpanKind.INTERNAL
+    override val spanType: String? = null
     override val startTimestamp: Long = 0
     override val endTimestamp: Long? = null
     override val events: List<SpanEventData> = emptyList()

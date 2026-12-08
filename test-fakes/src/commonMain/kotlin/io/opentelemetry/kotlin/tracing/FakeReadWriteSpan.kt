@@ -28,6 +28,7 @@ class FakeReadWriteSpan private constructor(
     override val instrumentationScopeInfo: InstrumentationScopeInfo,
     override val isEnded: Boolean,
     override val droppedAttributesCount: Int,
+    override val spanType: String?,
 ) : ReadWriteSpan, AttributesMutator by attrs {
 
     constructor(
@@ -46,7 +47,8 @@ class FakeReadWriteSpan private constructor(
         resource: Resource = FakeResource(),
         instrumentationScopeInfo: InstrumentationScopeInfo = FakeInstrumentationScopeInfo(),
         isEnded: Boolean = false,
-        droppedAttributesCount: Int = 0
+        droppedAttributesCount: Int = 0,
+        spanType: String? = null,
     ) : this(
         name,
         status,
@@ -63,7 +65,8 @@ class FakeReadWriteSpan private constructor(
         resource,
         instrumentationScopeInfo,
         isEnded,
-        droppedAttributesCount
+        droppedAttributesCount,
+        spanType,
     )
 
     override val attributes: Map<String, Any> get() = attrs.attributes

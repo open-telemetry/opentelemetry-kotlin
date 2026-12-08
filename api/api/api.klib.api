@@ -382,7 +382,7 @@ abstract interface io.opentelemetry.kotlin.tracing/TraceStateCreationAction { //
 
 abstract interface io.opentelemetry.kotlin.tracing/Tracer { // io.opentelemetry.kotlin.tracing/Tracer|null[0]
     abstract fun enabled(): kotlin/Boolean // io.opentelemetry.kotlin.tracing/Tracer.enabled|enabled(){}[0]
-    abstract fun startSpan(kotlin/String, io.opentelemetry.kotlin.context/Context? = ..., io.opentelemetry.kotlin.tracing/SpanKind = ..., kotlin/Long = ..., kotlin/Function1<io.opentelemetry.kotlin.tracing/SpanCreationAction, kotlin/Unit>? = ...): io.opentelemetry.kotlin.tracing/Span // io.opentelemetry.kotlin.tracing/Tracer.startSpan|startSpan(kotlin.String;io.opentelemetry.kotlin.context.Context?;io.opentelemetry.kotlin.tracing.SpanKind;kotlin.Long;kotlin.Function1<io.opentelemetry.kotlin.tracing.SpanCreationAction,kotlin.Unit>?){}[0]
+    abstract fun startSpan(kotlin/String, io.opentelemetry.kotlin.context/Context? = ..., io.opentelemetry.kotlin.tracing/SpanKind = ..., kotlin/Long = ..., kotlin/String? = ..., kotlin/Function1<io.opentelemetry.kotlin.tracing/SpanCreationAction, kotlin/Unit>? = ...): io.opentelemetry.kotlin.tracing/Span // io.opentelemetry.kotlin.tracing/Tracer.startSpan|startSpan(kotlin.String;io.opentelemetry.kotlin.context.Context?;io.opentelemetry.kotlin.tracing.SpanKind;kotlin.Long;kotlin.String?;kotlin.Function1<io.opentelemetry.kotlin.tracing.SpanCreationAction,kotlin.Unit>?){}[0]
 }
 
 abstract interface io.opentelemetry.kotlin.tracing/TracerProvider { // io.opentelemetry.kotlin.tracing/TracerProvider|null[0]

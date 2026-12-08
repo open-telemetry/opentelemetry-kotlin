@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.tracing
 
 import io.opentelemetry.kotlin.Clock
 import io.opentelemetry.kotlin.InstrumentationScopeInfo
+import io.opentelemetry.kotlin.ReportOnce
 import io.opentelemetry.kotlin.attributes.EmptyAttributeContainer
 import io.opentelemetry.kotlin.attributes.copyAttributes
 import io.opentelemetry.kotlin.attributes.typedAttributesOrConvert
@@ -45,6 +46,7 @@ internal class TracerImpl(
     private val root = rootContext()
     private val invalidSpanContext = SpanContext.invalid
     private val invalidSpan = createNonRecordingSpan(invalidSpanContext)
+    private val invalidSpanType = ReportOnce()
 
     override fun enabled(): Boolean =
         sdkErrorHandler.sdkGuardOrDefault(false, "Tracer.enabled failed") {
@@ -56,6 +58,7 @@ internal class TracerImpl(
         parentContext: Context?,
         spanKind: SpanKind,
         startTimestamp: Long,
+        spanType: String?,
         action: (SpanCreationAction.() -> Unit)?
     ): Span =
         sdkErrorHandler.sdkGuardOrDefault(invalidSpan, "Tracer.startSpan failed") {
@@ -65,6 +68,7 @@ internal class TracerImpl(
                     parentContext = parentContext,
                     spanKind = spanKind,
                     startTimestamp = startTimestamp,
+                    spanType = spanType,
                     action = action,
                 )
             }
@@ -99,6 +103,7 @@ internal class TracerImpl(
                 else -> userCode { idGenerator.generatesRandomTraceIds }
             }
             val spanIdBytes = userCode { idGenerator.generateSpanIdBytes() }
+            val validSpanType = validateSpanType(spanType)
 
             val collector = action?.let { block ->
                 SpanCreationCollector(spanLimitConfig, sdkErrorHandler).also {
@@ -136,6 +141,7 @@ internal class TracerImpl(
                 processor = processor,
                 name = name,
                 spanKind = spanKind,
+                spanType = validSpanType,
                 startTimestamp = when {
                     startTimestamp > 0 -> startTimestamp
                     else -> userCode { clock.now() }
@@ -159,6 +165,35 @@ internal class TracerImpl(
             CreatedSpan(spanModel)
         }
 
+    /**
+     * Returns [spanType] if it matches the
+     * [span type syntax](https://opentelemetry.io/docs/specs/otel/trace/api/#span-type-syntax), or null
+     * otherwise. An empty value means no span type. An invalid value is reported the first time only,
+     * and the span is created as if no span type had been provided.
+     */
+    private fun validateSpanType(spanType: String?): String? {
+        if (spanType.isNullOrEmpty()) {
+            return null
+        }
+        if (SPAN_TYPE.matches(spanType)) {
+            return spanType
+        }
+        if (invalidSpanType.tryAcquire()) {
+            sdkErrorHandler.reportError(
+                SdkError.ApiMisuse(
+                    api = "Tracer.startSpan",
+                    message = "Span type '${spanType.take(MAX_REPORTED_SPAN_TYPE_CHARS)}' from tracer " +
+                        "'${scope.name}' is invalid; creating the span without a span type. " +
+                        "Span types must be 1-$MAX_SPAN_TYPE_CHARS ASCII characters, start with a letter, " +
+                        "and contain only ASCII letters, digits, '_', and '.'. " +
+                        "Later invalid span types from this tracer are not reported.",
+                    severity = SdkErrorSeverity.WARNING,
+                )
+            )
+        }
+        return null
+    }
+
     private fun calculateSpanContext(
         traceIdBytes: ByteArray,
         spanIdBytes: ByteArray,
@@ -177,5 +212,11 @@ internal class TracerImpl(
                 }
             }
         }
+    }
+
+    private companion object {
+        const val MAX_SPAN_TYPE_CHARS = 255
+        const val MAX_REPORTED_SPAN_TYPE_CHARS = 64
+        val SPAN_TYPE = Regex("^[A-Za-z][A-Za-z0-9_.]{0,254}$")
     }
 }

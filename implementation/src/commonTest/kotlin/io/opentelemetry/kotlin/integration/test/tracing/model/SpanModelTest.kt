@@ -31,6 +31,7 @@ internal class SpanModelTest {
             processor,
             "span",
             SpanKind.INTERNAL,
+            null,
             0L,
             FakeInstrumentationScopeInfo(),
             FakeResource(),
