@@ -17,6 +17,7 @@ class SpanDataImpl(
     override val parent: SpanContext,
     override val spanContext: SpanContext,
     override val spanKind: SpanKind,
+    override val spanType: String?,
     override val startTimestamp: Long,
     override val endTimestamp: Long?,
     override val attributes: Map<String, Any>,

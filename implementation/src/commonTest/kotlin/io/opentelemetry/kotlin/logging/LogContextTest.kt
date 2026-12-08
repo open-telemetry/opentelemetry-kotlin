@@ -11,8 +11,8 @@ import io.opentelemetry.kotlin.export.MutableShutdownState
 import io.opentelemetry.kotlin.factory.FakeIdGenerator
 import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
 import io.opentelemetry.kotlin.resource.FakeResource
+import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.TracerImpl
-import io.opentelemetry.kotlin.tracing.createInvalidSpanContext
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import io.opentelemetry.kotlin.tracing.fakeLogRecordLimitsConfig
 import io.opentelemetry.kotlin.tracing.fakeSpanLimitsConfig
@@ -67,7 +67,7 @@ internal class LogContextTest {
     fun testDefaultContext() {
         logger.emit()
         val log = processor.logs.single()
-        assertSame(createInvalidSpanContext(), log.spanContext)
+        assertSame(SpanContext.invalid, log.spanContext)
     }
 
     @Test
@@ -94,6 +94,6 @@ internal class LogContextTest {
 
         assertEquals(2, processor.logs.size)
         assertSame(span.spanContext, processor.logs[0].spanContext)
-        assertSame(createInvalidSpanContext(), processor.logs[1].spanContext)
+        assertSame(SpanContext.invalid, processor.logs[1].spanContext)
     }
 }

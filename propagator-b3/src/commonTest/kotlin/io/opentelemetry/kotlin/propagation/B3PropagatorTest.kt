@@ -2,7 +2,7 @@ package io.opentelemetry.kotlin.propagation
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.context.Context
-import io.opentelemetry.kotlin.tracing.createSpanContext
+import io.opentelemetry.kotlin.tracing.SpanContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -62,7 +62,7 @@ internal class B3PropagatorTest {
 
         multiPropagator.fields().forEach(carrier::remove)
         multiPropagator.inject(
-            Context.root().storeSpanContext(createSpanContext(traceId, spanId) { isSampled = true }),
+            Context.root().storeSpanContext(SpanContext.create(traceId, spanId) { isSampled = true }),
             carrier,
             FakeTextMapSetter,
         )
@@ -355,13 +355,13 @@ internal class B3PropagatorTest {
     }
 
     private fun injectSingle(sampled: Boolean): MutableMap<String, String> {
-        val spanContext = createSpanContext(traceId, spanId) { isSampled = sampled }
+        val spanContext = SpanContext.create(traceId, spanId) { isSampled = sampled }
         val ctx = Context.root().storeSpanContext(spanContext)
         return mutableMapOf<String, String>().also { singlePropagator.inject(ctx, it, FakeTextMapSetter) }
     }
 
     private fun injectMulti(sampled: Boolean): MutableMap<String, String> {
-        val spanContext = createSpanContext(traceId, spanId) { isSampled = sampled }
+        val spanContext = SpanContext.create(traceId, spanId) { isSampled = sampled }
         val ctx = Context.root().storeSpanContext(spanContext)
         return mutableMapOf<String, String>().also { multiPropagator.inject(ctx, it, FakeTextMapSetter) }
     }

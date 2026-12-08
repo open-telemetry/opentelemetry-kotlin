@@ -5,8 +5,6 @@ import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.propagation.utils.W3CTraceStateCodec
 import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.TraceState
-import io.opentelemetry.kotlin.tracing.createInvalidSpanContext
-import io.opentelemetry.kotlin.tracing.createSpanContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -21,7 +19,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalApi::class)
 internal class W3CTraceContextPropagatorTest {
 
-    private val emptyTraceState = createInvalidSpanContext().traceState
+    private val emptyTraceState = SpanContext.invalid.traceState
 
     private val propagator = createW3CTraceContextPropagator()
 
@@ -43,7 +41,7 @@ internal class W3CTraceContextPropagatorTest {
     @Test
     fun `inject does nothing when current span is invalid`() {
         val carrier = mutableMapOf<String, String>()
-        val context = Context.root().storeSpanContext(createInvalidSpanContext())
+        val context = Context.root().storeSpanContext(SpanContext.invalid)
         propagator.inject(context, carrier, MapTextMapSetter)
         assertTrue(carrier.isEmpty())
     }
@@ -322,7 +320,7 @@ internal class W3CTraceContextPropagatorTest {
         isSampled: Boolean = true,
         isRandom: Boolean = false,
         traceState: TraceState = emptyTraceState,
-    ): SpanContext = createSpanContext(traceId, spanId) {
+    ): SpanContext = SpanContext.create(traceId, spanId) {
         this.isSampled = isSampled
         this.isRandom = isRandom
         traceState {

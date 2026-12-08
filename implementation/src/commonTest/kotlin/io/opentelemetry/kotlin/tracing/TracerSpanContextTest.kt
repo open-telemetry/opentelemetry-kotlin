@@ -64,7 +64,7 @@ internal class TracerSpanContextTest {
 
     @Test
     fun testExplicitParentContextOfInvalidSpan() {
-        val parentCtx = Context.root().storeSpanContext(createInvalidSpanContext())
+        val parentCtx = Context.root().storeSpanContext(SpanContext.invalid)
         val span = tracer.startSpan(
             "test",
             parentContext = parentCtx,
@@ -106,14 +106,14 @@ internal class TracerSpanContextTest {
         second.end()
 
         assertSame(span.spanContext, first.toReadableSpan().parent)
-        assertSame(createInvalidSpanContext(), second.toReadableSpan().parent)
+        assertSame(SpanContext.invalid, second.toReadableSpan().parent)
     }
 
     private fun assertValidSpanContext(spanContext: SpanContext) {
         assertTrue(spanContext.isValid)
         assertFalse(spanContext.isRemote)
-        assertNotEquals(createInvalidSpanContext().traceId, spanContext.traceId)
-        assertNotEquals(createInvalidSpanContext().spanId, spanContext.spanId)
+        assertNotEquals(SpanContext.invalid.traceId, spanContext.traceId)
+        assertNotEquals(SpanContext.invalid.spanId, spanContext.spanId)
         assertEquals(16, spanContext.traceIdBytes.size)
         assertEquals(8, spanContext.spanIdBytes.size)
         assertEquals(emptyMap(), spanContext.traceState.asMap())

@@ -63,7 +63,7 @@ internal class TracerExportTest {
 
     @Test
     fun testAttributesExport() = runTest {
-        val span = harness.tracer.startSpan("test", null, SpanKind.INTERNAL, 0, {
+        val span = harness.tracer.startSpan("test", null, SpanKind.INTERNAL, 0, action = {
             setStringAttribute("foo", "bar")
             setBooleanAttribute("experiment_enabled", true)
         })

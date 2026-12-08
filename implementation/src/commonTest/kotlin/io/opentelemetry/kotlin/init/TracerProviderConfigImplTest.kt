@@ -10,8 +10,9 @@ import io.opentelemetry.kotlin.behavior.tracing.SpanExporterBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
 import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.context.Context
-import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkError
+import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.factory.ResourceFactoryImpl
 import io.opentelemetry.kotlin.factory.hexToByteArray
 import io.opentelemetry.kotlin.resource.SdkMode
@@ -20,9 +21,9 @@ import io.opentelemetry.kotlin.sdkDefaultAttributes
 import io.opentelemetry.kotlin.sdkDefaultSchemaUrl
 import io.opentelemetry.kotlin.semconv.ServiceAttributes
 import io.opentelemetry.kotlin.semconv.TelemetryAttributes
+import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.SpanKind
 import io.opentelemetry.kotlin.tracing.createNonRecordingSpan
-import io.opentelemetry.kotlin.tracing.createSpanContext
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import io.opentelemetry.kotlin.tracing.export.compositeSpanProcessor
 import io.opentelemetry.kotlin.tracing.sampling.FakeSampler
@@ -34,7 +35,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
-import kotlin.test.assertNull
+import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 
 internal class TracerProviderConfigImplTest {
@@ -100,15 +101,51 @@ internal class TracerProviderConfigImplTest {
     @Test
     fun testDefaultTracingConfig() {
         val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).generateTracingConfig(base)
-        assertNull(cfg.processor)
+        assertEquals("NoopSpanProcessor", cfg.processor?.let { it::class.simpleName })
         assertEquals(sdkDefaultAttributes, cfg.resource.attributes)
         assertEquals(sdkDefaultSchemaUrl, cfg.resource.schemaUrl)
     }
 
     @Test
+    fun testTracingConfigInstallsMultipleProcessors() {
+        val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).generateTracingConfig(
+            base,
+            listOf(
+                SpanProcessorBehavior(
+                    simple = SimpleSpanProcessorBehavior(
+                        exporter = SpanExporterBehavior(
+                            console = ConsoleExporterBehavior(),
+                        ),
+                    )
+                ),
+                SpanProcessorBehavior(
+                    batch = BatchSpanProcessorBehavior(
+                        exporter = SpanExporterBehavior(
+                            console = ConsoleExporterBehavior(),
+                        ),
+                    )
+                )
+            )
+        )
+        assertEquals("CompositeSpanProcessor", cfg.processor?.let { it::class.simpleName })
+    }
+
+    @Test
+    fun testTracingConfigWithEmptyProcessorEmitsNoError() {
+        var errorCount = 0
+        class ErrorHandler : SdkErrorHandler {
+            override fun onError(error: SdkError) {
+                errorCount++
+            }
+        }
+        TracerProviderConfigImpl(clock, ErrorHandler()).generateTracingConfig(base)
+        assertEquals(0, errorCount)
+    }
+
+    @Test
     fun testConsoleBehaviorInstallsProcessor() {
         assertEquals(
-            "SimpleSpanProcessor",
+            "CompositeSpanProcessor",
             processorClassName(
                 SpanProcessorBehavior(
                     simple = SimpleSpanProcessorBehavior(
@@ -122,7 +159,7 @@ internal class TracerProviderConfigImplTest {
     @Test
     fun testSimpleBehaviorInstallsSimpleProcessor() {
         assertEquals(
-            "SimpleSpanProcessor",
+            "CompositeSpanProcessor",
             processorClassName(
                 SpanProcessorBehavior(
                     simple = SimpleSpanProcessorBehavior(
@@ -136,7 +173,7 @@ internal class TracerProviderConfigImplTest {
     @Test
     fun testBatchBehaviorInstallsBatchProcessor() {
         assertEquals(
-            "BatchSpanProcessorImpl",
+            "CompositeSpanProcessor",
             processorClassName(
                 SpanProcessorBehavior(
                     batch = BatchSpanProcessorBehavior(
@@ -151,7 +188,7 @@ internal class TracerProviderConfigImplTest {
     @Test
     fun testExplicitSimpleWinsOverBatch() {
         assertEquals(
-            "SimpleSpanProcessor",
+            "CompositeSpanProcessor",
             processorClassName(
                 SpanProcessorBehavior(
                     simple = SimpleSpanProcessorBehavior(
@@ -168,11 +205,22 @@ internal class TracerProviderConfigImplTest {
 
     @Test
     fun testSimpleWithoutConsoleInstallsNothing() {
-        val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).generateTracingConfig(
-            base,
-            SpanProcessorBehavior(simple = SimpleSpanProcessorBehavior()),
+        assertEquals(
+            "NoopSpanProcessor",
+            processorClassName(SpanProcessorBehavior(simple = SimpleSpanProcessorBehavior()))
         )
-        assertNull(cfg.processor)
+    }
+
+    @Test
+    fun testDslExportWithMultipleProcessors() {
+        val dslProcessor = FakeSpanProcessor()
+        val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).apply {
+            export { compositeSpanProcessor(dslProcessor, dslProcessor) }
+        }.generateTracingConfig(
+            base,
+        )
+        assertNotSame(dslProcessor, cfg.processor)
+        assertEquals("CompositeSpanProcessor", cfg.processor?.let { it::class.simpleName })
     }
 
     @Test
@@ -182,11 +230,13 @@ internal class TracerProviderConfigImplTest {
             export { dslProcessor }
         }.generateTracingConfig(
             base,
-            SpanProcessorBehavior(
-                simple = SimpleSpanProcessorBehavior(
-                    exporter = SpanExporterBehavior(
-                        console = ConsoleExporterBehavior(),
-                    ),
+            listOf(
+                SpanProcessorBehavior(
+                    simple = SimpleSpanProcessorBehavior(
+                        exporter = SpanExporterBehavior(
+                            console = ConsoleExporterBehavior(),
+                        ),
+                    )
                 )
             ),
         )
@@ -216,29 +266,6 @@ internal class TracerProviderConfigImplTest {
         assertNotNull(cfg.processor)
         assertEquals(schemaUrl, cfg.resource.schemaUrl)
         assertEquals(sdkDefaultAttributes + mapOf("key" to "value"), cfg.resource.attributes)
-    }
-
-    @Test
-    fun testDoubleExportConfigKeepsFirst() {
-        val first = FakeSpanProcessor()
-        val second = FakeSpanProcessor()
-        val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).apply {
-            export { first }
-            export { second }
-        }.generateTracingConfig(base)
-        assertSame(first, cfg.processor)
-    }
-
-    @Test
-    fun testDoubleExportReportsApiMisuse() {
-        val handler = FakeSdkErrorHandler()
-        TracerProviderConfigImpl(clock, handler).apply {
-            export { FakeSpanProcessor() }
-            export { FakeSpanProcessor() }
-        }.generateTracingConfig(base)
-        assertEquals(1, handler.apiMisuses.size)
-        assertEquals("TracerProviderConfigDsl.export", handler.apiMisuses.single().api)
-        assertEquals("export() should only be called once.", handler.apiMisuses.single().message)
     }
 
     @Test
@@ -306,7 +333,7 @@ internal class TracerProviderConfigImplTest {
 
     private fun processorClassName(behavior: SpanProcessorBehavior): String? =
         TracerProviderConfigImpl(clock, NoopSdkErrorHandler)
-            .generateTracingConfig(base, behavior)
+            .generateTracingConfig(base, listOf(behavior))
             .processor
             ?.let { it::class.simpleName }
 
@@ -317,7 +344,7 @@ internal class TracerProviderConfigImplTest {
         ).generateTracingConfig(base).samplerFactory()
 
     private fun contextWithParent(sampled: Boolean, isRemote: Boolean): Context {
-        val parentSpanContext = createSpanContext("12345678901234567890123456789012", "1234567890123456") {
+        val parentSpanContext = SpanContext.create("12345678901234567890123456789012", "1234567890123456") {
             isSampled = sampled
             this.isRemote = isRemote
         }

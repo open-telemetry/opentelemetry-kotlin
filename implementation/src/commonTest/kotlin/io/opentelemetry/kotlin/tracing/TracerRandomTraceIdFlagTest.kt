@@ -82,7 +82,7 @@ internal class TracerRandomTraceIdFlagTest {
     }
 
     private fun startChildOfRemoteParent(idGenerator: IdGenerator, parentIsRandom: Boolean): Span {
-        val parent = createSpanContext("12345678901234567890123456789012", "1234567890123456") {
+        val parent = SpanContext.create("12345678901234567890123456789012", "1234567890123456") {
             isSampled = true
             isRandom = parentIsRandom
             isRemote = true

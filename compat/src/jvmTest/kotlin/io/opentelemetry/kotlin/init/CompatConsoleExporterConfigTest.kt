@@ -103,10 +103,12 @@ internal class CompatConsoleExporterConfigTest {
         val dslProcessor = FakeSpanProcessor()
         val provider = CompatTracerProviderConfig(clock, NoopSdkErrorHandler).apply {
             export { dslProcessor }
-            applyResolvedProcessor(
-                SpanProcessorBehavior(
-                    simple = SimpleSpanProcessorBehavior(
-                        exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()),
+            applyResolvedProcessors(
+                listOf(
+                    SpanProcessorBehavior(
+                        simple = SimpleSpanProcessorBehavior(
+                            exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()),
+                        )
                     )
                 )
             )
@@ -134,7 +136,7 @@ internal class CompatConsoleExporterConfigTest {
 
     private fun provider(behavior: SpanProcessorBehavior): TracerProviderAdapter =
         CompatTracerProviderConfig(clock, NoopSdkErrorHandler).apply {
-            applyResolvedProcessor(behavior)
+            applyResolvedProcessors(listOf(behavior))
         }.build(clock, idGenerator, spanLimits = noSpanLimits) as TracerProviderAdapter
 
     private fun captureJul(loggerName: String, block: () -> Unit): List<String> {

@@ -9,7 +9,7 @@ internal class PropagatingNoopTracer(
 ) : Tracer {
 
     private val root = Context.root()
-    private val invalidSpanContext = createInvalidSpanContext()
+    private val invalidSpanContext = SpanContext.invalid
     private val invalidSpan = createNonRecordingSpan(invalidSpanContext)
 
     override fun enabled(): Boolean = false
@@ -19,6 +19,7 @@ internal class PropagatingNoopTracer(
         parentContext: Context?,
         spanKind: SpanKind,
         startTimestamp: Long,
+        spanType: String?,
         action: (SpanCreationAction.() -> Unit)?
     ): Span =
         sdkErrorHandler.sdkGuardOrDefault(invalidSpan, "Tracer.startSpan failed") {

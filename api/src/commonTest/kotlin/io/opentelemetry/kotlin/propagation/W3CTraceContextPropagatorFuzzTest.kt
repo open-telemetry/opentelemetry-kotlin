@@ -7,7 +7,7 @@ import io.kotest.property.arbitrary.filter
 import io.kotest.property.checkAll
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.context.Context
-import io.opentelemetry.kotlin.tracing.createSpanContext
+import io.opentelemetry.kotlin.tracing.SpanContext
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -105,7 +105,7 @@ internal class W3CTraceContextPropagatorFuzzTest {
             Arb.boolean(),
             traceStateEntriesArb,
         ) { traceId, spanId, isSampled, isRandom, entries ->
-            val original = createSpanContext(traceId, spanId) {
+            val original = SpanContext.create(traceId, spanId) {
                 this.isSampled = isSampled
                 this.isRandom = isRandom
                 traceState {

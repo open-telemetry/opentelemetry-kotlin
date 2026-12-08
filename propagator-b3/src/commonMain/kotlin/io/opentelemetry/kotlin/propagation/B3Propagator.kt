@@ -7,7 +7,6 @@ import io.opentelemetry.kotlin.propagation.utils.TRACE_ID_HEX_LENGTH
 import io.opentelemetry.kotlin.propagation.utils.isAllZerosHex
 import io.opentelemetry.kotlin.propagation.utils.isValidHex
 import io.opentelemetry.kotlin.tracing.SpanContext
-import io.opentelemetry.kotlin.tracing.createSpanContext
 
 /**
  * B3 trace context propagator supporting both single-header and multi-header formats.
@@ -119,7 +118,7 @@ internal class B3Propagator private constructor(
         sampled: String?,
         traceId: String,
         rawSpanId: String
-    ): SpanContext = createSpanContext(traceId, rawSpanId) {
+    ): SpanContext = SpanContext.create(traceId, rawSpanId) {
         isSampled = debug || isSampledValue(sampled)
         isRemote = true
     }

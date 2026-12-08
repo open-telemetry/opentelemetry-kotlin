@@ -37,6 +37,7 @@ internal class OtelJavaSpanBuilderAdapterTimestampTest {
             parentContext: Context?,
             spanKind: SpanKind,
             startTimestamp: Long,
+            spanType: String?,
             action: (SpanCreationAction.() -> Unit)?
         ): Span {
             this.startTimestamp = startTimestamp

@@ -19,7 +19,7 @@ internal class TracerAdapter(
 ) : Tracer {
 
     private val invalidSpan: Span by lazy {
-        createNonRecordingSpan(createInvalidSpanContext())
+        createNonRecordingSpan(SpanContext.invalid)
     }
 
     override fun enabled(): Boolean =
@@ -32,6 +32,7 @@ internal class TracerAdapter(
         parentContext: Context?,
         spanKind: SpanKind,
         startTimestamp: Long,
+        spanType: String?,
         action: (SpanCreationAction.() -> Unit)?
     ): Span {
         val parentCtx = sdkErrorHandler.sdkGuardOrDefault(null, "Tracer.startSpan failed") {
