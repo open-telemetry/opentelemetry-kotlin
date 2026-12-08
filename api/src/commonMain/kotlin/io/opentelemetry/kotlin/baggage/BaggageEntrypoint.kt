@@ -1,12 +1,9 @@
 package io.opentelemetry.kotlin.baggage
 
-import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.error.reportApiUserCodeError
 
-@OptIn(ExperimentalApi::class)
 internal fun emptyBaggage(): Baggage = BaggageImpl.EMPTY
 
-@OptIn(ExperimentalApi::class)
 internal fun createBaggageImpl(action: (BaggageCreationAction.() -> Unit)?): Baggage {
     if (action == null) {
         return BaggageImpl.EMPTY
@@ -21,7 +18,6 @@ internal fun createBaggageImpl(action: (BaggageCreationAction.() -> Unit)?): Bag
     return builder.build()
 }
 
-@OptIn(ExperimentalApi::class)
 private class BaggageCreationActionImpl : BaggageCreationAction {
 
     private var baggage: Baggage = BaggageImpl.EMPTY

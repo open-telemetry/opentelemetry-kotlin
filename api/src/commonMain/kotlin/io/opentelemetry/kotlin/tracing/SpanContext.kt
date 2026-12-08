@@ -1,6 +1,5 @@
 package io.opentelemetry.kotlin.tracing
 
-import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.ThreadSafe
 
 /**
@@ -17,7 +16,6 @@ import io.opentelemetry.kotlin.ThreadSafe
  * https://www.w3.org/TR/trace-context/#trace-id and https://www.w3.org/TR/trace-context/#parent-id
  */
 @ThreadSafe
-@ExperimentalApi
 public interface SpanContext {
 
     /**
@@ -76,7 +74,6 @@ public interface SpanContext {
          *
          * https://opentelemetry.io/docs/specs/otel/trace/api/#spancontext
          */
-        @ExperimentalApi
         public val invalid: SpanContext
             get() = invalidSpanContext()
 
@@ -97,7 +94,6 @@ public interface SpanContext {
          *
          * https://opentelemetry.io/docs/specs/otel/trace/api/#spancontext
          */
-        @ExperimentalApi
         public fun create(
             traceId: String,
             spanId: String,
@@ -121,7 +117,6 @@ public interface SpanContext {
          *
          * https://opentelemetry.io/docs/specs/otel/trace/api/#spancontext
          */
-        @ExperimentalApi
         public fun create(
             traceIdBytes: ByteArray,
             spanIdBytes: ByteArray,

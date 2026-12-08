@@ -1,12 +1,10 @@
 package io.opentelemetry.kotlin.tracing
 
-import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.OpenTelemetryDsl
 
 /**
  * Configures the entries of a [TraceState].
  */
-@ExperimentalApi
 @OpenTelemetryDsl
 public interface TraceStateCreationAction {
 

@@ -38,6 +38,5 @@ internal class GuardedTextMapPropagator(
     }
 }
 
-@OptIn(ExperimentalApi::class)
 internal fun TextMapPropagator.guarded(): TextMapPropagator =
     this as? GuardedTextMapPropagator ?: GuardedTextMapPropagator(this)

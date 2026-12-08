@@ -5,13 +5,11 @@ import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanContext
 
-@OptIn(ExperimentalApi::class)
 private val BAGGAGE_KEY: ContextKey<Baggage> = ContextKey.create("otel-kotlin-baggage")
 
 @OptIn(ExperimentalApi::class)
 private val SPAN_KEY: ContextKey<Span> = ContextKey.create("otel-kotlin-span")
 
-@OptIn(ExperimentalApi::class)
 private val EMPTY_BAGGAGE: Baggage = Baggage.empty
 
 @OptIn(ExperimentalApi::class)

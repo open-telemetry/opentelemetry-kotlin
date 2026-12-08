@@ -1,7 +1,5 @@
 package io.opentelemetry.kotlin.propagation
 
-import io.opentelemetry.kotlin.ExperimentalApi
-
 /**
  * Writes propagated fields into a carrier.
  *
@@ -9,7 +7,6 @@ import io.opentelemetry.kotlin.ExperimentalApi
  *
  * https://opentelemetry.io/docs/specs/otel/context/api-propagators/#textmap-propagator
  */
-@ExperimentalApi
 public fun interface TextMapSetter<in C> {
 
     /**
