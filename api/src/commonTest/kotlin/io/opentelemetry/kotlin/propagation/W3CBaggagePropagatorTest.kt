@@ -321,7 +321,7 @@ internal class W3CBaggagePropagatorTest {
     fun `extract combines multiple baggage headers`() {
         val carrier = mapOf("baggage" to listOf("a=1", "b=2,c=3"))
         val ctx = propagator.extract(root(), carrier, MultiValueMapTextMapGetter)
-        val baggage = ctx.baggage
+        val baggage = Baggage.fromContext(ctx)
         assertEquals("1", baggage.getValue("a"))
         assertEquals("2", baggage.getValue("b"))
         assertEquals("3", baggage.getValue("c"))
@@ -331,8 +331,7 @@ internal class W3CBaggagePropagatorTest {
     @Test
     fun `extract reads a single baggage header via getAll`() {
         val carrier = mapOf("baggage" to listOf("k=v"))
-        val baggage = propagator.extract(root(), carrier, MultiValueMapTextMapGetter)
-            .baggage
+        val baggage = Baggage.fromContext(propagator.extract(root(), carrier, MultiValueMapTextMapGetter))
         assertEquals("v", baggage.getValue("k"))
         assertEquals(1, baggage.asMap().size)
     }
@@ -352,7 +351,7 @@ internal class W3CBaggagePropagatorTest {
         val carrier = injectInto(original)
 
         val ctx = root()
-        val extracted = propagator.extract(ctx, carrier, MapTextMapGetter).baggage
+        val extracted = Baggage.fromContext(propagator.extract(ctx, carrier, MapTextMapGetter))
         assertEquals("alice", extracted.getValue("user.id"))
         assertEquals("propagation=public", extracted.asMap()["user.id"]?.metadata?.value)
         assertEquals("café 1!2@3", extracted.getValue("session"))
@@ -360,7 +359,7 @@ internal class W3CBaggagePropagatorTest {
 
     private fun injectInto(baggage: Baggage): MutableMap<String, String> {
         val carrier = mutableMapOf<String, String>()
-        val ctx: Context = root().storeBaggage(baggage)
+        val ctx: Context = Baggage.storeInContext(root(), baggage)
         propagator.inject(ctx, carrier, MapTextMapSetter)
         return carrier
     }
@@ -371,7 +370,7 @@ internal class W3CBaggagePropagatorTest {
             mapOf("baggage" to header),
             MapTextMapGetter,
         )
-        return ctx.baggage
+        return Baggage.fromContext(ctx)
     }
 
     private fun root(): Context = FakeBaggageContext()

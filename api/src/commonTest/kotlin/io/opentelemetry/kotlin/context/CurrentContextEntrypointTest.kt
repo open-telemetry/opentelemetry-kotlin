@@ -6,6 +6,7 @@
 package io.opentelemetry.kotlin.context
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.error.RecordingSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkError
 import kotlin.test.AfterTest
@@ -111,6 +112,25 @@ internal class CurrentContextEntrypointTest {
             ctx.runWithContext { error("boom") }
         }
         assertSame(Context.root(), Context.current())
+    }
+
+    @Test
+    fun testCurrentBaggageWithoutStorageIsEmpty() {
+        val baggage = Baggage.create { put("user", "alice") }
+        Baggage.storeInContext(Context.root(), baggage).runWithContext {
+            assertSame(Baggage.empty, Baggage.current())
+        }
+    }
+
+    @Test
+    fun testCurrentBaggage() {
+        install()
+
+        val baggage = Baggage.create { put("user", "alice") }
+        Baggage.storeInContext(Context.root(), baggage).runWithContext {
+            assertSame(baggage, Baggage.current())
+        }
+        assertSame(Baggage.empty, Baggage.current())
     }
 
     @Test

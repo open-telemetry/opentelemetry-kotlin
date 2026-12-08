@@ -175,9 +175,7 @@ internal class OtelJavaLogRecordProcessorOnKotlinSdkTest {
         val processor = RecordingOtelJavaLogRecordProcessor()
         harness.config.logRecordProcessors.add(processor.toOtelKotlinLogRecordProcessor())
         val span = harness.tracer.startSpan("span")
-        val ctx = Context.current()
-            .storeSpan(span)
-            .storeBaggage(Baggage.create { put("key", "value") })
+        val ctx = Baggage.storeInContext(Context.current().storeSpan(span), Baggage.create { put("key", "value") })
         val scope = ctx.attach()
         try {
             harness.logger.emit(body = "my_log")
