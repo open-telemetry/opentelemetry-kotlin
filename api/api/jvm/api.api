@@ -96,10 +96,17 @@ public abstract interface class io/opentelemetry/kotlin/attributes/AttributesMut
 }
 
 public abstract interface class io/opentelemetry/kotlin/baggage/Baggage {
+	public static final field Companion Lio/opentelemetry/kotlin/baggage/Baggage$Companion;
 	public abstract fun asMap ()Ljava/util/Map;
 	public abstract fun getValue (Ljava/lang/String;)Ljava/lang/String;
 	public abstract fun put (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lio/opentelemetry/kotlin/baggage/Baggage;
 	public abstract fun remove (Ljava/lang/String;)Lio/opentelemetry/kotlin/baggage/Baggage;
+}
+
+public final class io/opentelemetry/kotlin/baggage/Baggage$Companion {
+	public final fun create (Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/kotlin/baggage/Baggage;
+	public static synthetic fun create$default (Lio/opentelemetry/kotlin/baggage/Baggage$Companion;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/opentelemetry/kotlin/baggage/Baggage;
+	public final fun getEmpty ()Lio/opentelemetry/kotlin/baggage/Baggage;
 }
 
 public final class io/opentelemetry/kotlin/baggage/Baggage$DefaultImpls {
@@ -122,11 +129,6 @@ public abstract interface class io/opentelemetry/kotlin/baggage/BaggageEntry {
 
 public abstract interface class io/opentelemetry/kotlin/baggage/BaggageEntryMetadata {
 	public abstract fun getValue ()Ljava/lang/String;
-}
-
-public final class io/opentelemetry/kotlin/baggage/BaggageEntrypointKt {
-	public static final fun createBaggage (Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/kotlin/baggage/Baggage;
-	public static synthetic fun createBaggage$default (Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/opentelemetry/kotlin/baggage/Baggage;
 }
 
 public abstract interface class io/opentelemetry/kotlin/config/ConfigProperties {
@@ -380,13 +382,6 @@ public abstract interface class io/opentelemetry/kotlin/metrics/SynchronousInstr
 	public abstract fun enabled ()Z
 }
 
-public final class io/opentelemetry/kotlin/propagation/PropagatorEntrypointsKt {
-	public static final fun createCompositePropagator ([Lio/opentelemetry/kotlin/propagation/TextMapPropagator;)Lio/opentelemetry/kotlin/propagation/TextMapPropagator;
-	public static final fun createNoopPropagator ()Lio/opentelemetry/kotlin/propagation/TextMapPropagator;
-	public static final fun createW3CBaggagePropagator ()Lio/opentelemetry/kotlin/propagation/TextMapPropagator;
-	public static final fun createW3CTraceContextPropagator ()Lio/opentelemetry/kotlin/propagation/TextMapPropagator;
-}
-
 public abstract interface class io/opentelemetry/kotlin/propagation/TextMapGetter {
 	public static final field Companion Lio/opentelemetry/kotlin/propagation/TextMapGetter$Companion;
 	public abstract fun get (Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/String;
@@ -399,9 +394,17 @@ public final class io/opentelemetry/kotlin/propagation/TextMapGetter$Companion {
 }
 
 public abstract interface class io/opentelemetry/kotlin/propagation/TextMapPropagator {
+	public static final field Companion Lio/opentelemetry/kotlin/propagation/TextMapPropagator$Companion;
 	public abstract fun extract (Lio/opentelemetry/kotlin/context/Context;Ljava/lang/Object;Lio/opentelemetry/kotlin/propagation/TextMapGetter;)Lio/opentelemetry/kotlin/context/Context;
 	public abstract fun fields ()Ljava/util/Collection;
 	public abstract fun inject (Lio/opentelemetry/kotlin/context/Context;Ljava/lang/Object;Lio/opentelemetry/kotlin/propagation/TextMapSetter;)V
+}
+
+public final class io/opentelemetry/kotlin/propagation/TextMapPropagator$Companion {
+	public final fun composite ([Lio/opentelemetry/kotlin/propagation/TextMapPropagator;)Lio/opentelemetry/kotlin/propagation/TextMapPropagator;
+	public final fun getNoop ()Lio/opentelemetry/kotlin/propagation/TextMapPropagator;
+	public final fun getW3cBaggage ()Lio/opentelemetry/kotlin/propagation/TextMapPropagator;
+	public final fun getW3cTraceContext ()Lio/opentelemetry/kotlin/propagation/TextMapPropagator;
 }
 
 public abstract interface class io/opentelemetry/kotlin/propagation/TextMapSetter {

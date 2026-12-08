@@ -8,7 +8,6 @@ import io.opentelemetry.kotlin.aliases.OtelJavaSpanContext
 import io.opentelemetry.kotlin.aliases.OtelJavaTraceFlags
 import io.opentelemetry.kotlin.aliases.OtelJavaTraceState
 import io.opentelemetry.kotlin.baggage.Baggage
-import io.opentelemetry.kotlin.baggage.createBaggage
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.setProcessSdkErrorHandler
 import io.opentelemetry.kotlin.tracing.Span
@@ -39,7 +38,7 @@ internal class OtelJavaCurrentContextStorageTest {
     private val javaSpan = OtelJavaSpan.wrap(
         OtelJavaSpanContext.create(TRACE_ID, JAVA_SPAN_ID, OtelJavaTraceFlags.getSampled(), OtelJavaTraceState.getDefault())
     )
-    private val alice = createBaggage { put("user", "alice") }
+    private val alice = Baggage.create { put("user", "alice") }
     private val errors = FakeSdkErrorHandler()
 
     @Before
@@ -251,7 +250,7 @@ internal class OtelJavaCurrentContextStorageTest {
             val SPAN = ContextKey.create<Span>("span")
             val BAGGAGE = ContextKey.create<Baggage>("baggage")
             val INVALID_SPAN = Span.nonRecording(SpanContext.invalid)
-            val EMPTY_BAGGAGE = createBaggage()
+            val EMPTY_BAGGAGE = Baggage.empty
         }
     }
 }

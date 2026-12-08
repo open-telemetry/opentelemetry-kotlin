@@ -51,7 +51,7 @@ internal class MapTextMapCarriersTest {
         val spanContext = SpanContext.create("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331")
         val context = rootContext().storeSpanContext(spanContext)
         val carrier = mutableMapOf<String, String>()
-        val propagator = createW3CTraceContextPropagator()
+        val propagator = TextMapPropagator.w3cTraceContext
 
         propagator.inject(context, carrier, TextMapSetter.forStringMap)
         val headers = carrier.mapKeys { (key, _) -> key.uppercase() }

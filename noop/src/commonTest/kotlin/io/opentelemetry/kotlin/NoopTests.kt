@@ -17,11 +17,8 @@ import io.opentelemetry.kotlin.metrics.NoopObservableLongMeasurement
 import io.opentelemetry.kotlin.metrics.ObservableDoubleMeasurement
 import io.opentelemetry.kotlin.metrics.ObservableLongMeasurement
 import io.opentelemetry.kotlin.propagation.TextMapGetter
+import io.opentelemetry.kotlin.propagation.TextMapPropagator
 import io.opentelemetry.kotlin.propagation.TextMapSetter
-import io.opentelemetry.kotlin.propagation.createCompositePropagator
-import io.opentelemetry.kotlin.propagation.createNoopPropagator
-import io.opentelemetry.kotlin.propagation.createW3CBaggagePropagator
-import io.opentelemetry.kotlin.propagation.createW3CTraceContextPropagator
 import io.opentelemetry.kotlin.tracing.FakeSpan
 import io.opentelemetry.kotlin.tracing.FakeSpanContext
 import io.opentelemetry.kotlin.tracing.NoopSpan
@@ -260,9 +257,9 @@ internal class NoopTests {
 
     @Test
     fun testPropagatorsRoundTripThroughNoopRootContext() {
-        val propagator = createCompositePropagator(
-            createW3CTraceContextPropagator(),
-            createW3CBaggagePropagator(),
+        val propagator = TextMapPropagator.composite(
+            TextMapPropagator.w3cTraceContext,
+            TextMapPropagator.w3cBaggage,
         )
         val traceparent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
         val carrier = mapOf("traceparent" to traceparent, "baggage" to "key=value")
@@ -295,13 +292,13 @@ internal class NoopTests {
 
     @Test
     fun testNoopTextMapPropagator() {
-        assertEquals(emptyList(), createNoopPropagator().fields())
+        assertEquals(emptyList(), TextMapPropagator.noop.fields())
 
         val ctx = rootContext()
         val carrier = mutableMapOf("key" to "value")
 
         // inject is a no-op — setter must never be called
-        createNoopPropagator().inject(ctx, carrier, TextMapSetter { _, _, _ -> error("setter should not be called") })
+        TextMapPropagator.noop.inject(ctx, carrier, TextMapSetter { _, _, _ -> error("setter should not be called") })
         assertEquals(mapOf("key" to "value"), carrier)
 
         // extract returns the original context unchanged
@@ -311,12 +308,12 @@ internal class NoopTests {
             override fun getAll(carrier: MutableMap<String, String>, key: String): List<String> =
                 carrier[key]?.let { listOf(it) } ?: emptyList()
         }
-        assertSame(ctx, createNoopPropagator().extract(ctx, carrier, getter))
+        assertSame(ctx, TextMapPropagator.noop.extract(ctx, carrier, getter))
     }
 
     @Test
     fun testNoopOpenTelemetryPropagator() {
-        assertSame(createNoopPropagator(), NoopOpenTelemetry.propagator)
+        assertSame(TextMapPropagator.noop, NoopOpenTelemetry.propagator)
     }
 
     @Test

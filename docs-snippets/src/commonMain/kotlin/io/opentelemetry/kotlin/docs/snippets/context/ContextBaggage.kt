@@ -1,10 +1,10 @@
 package io.opentelemetry.kotlin.docs.snippets.context
 
-import io.opentelemetry.kotlin.baggage.createBaggage
+import io.opentelemetry.kotlin.baggage.Baggage
 
 // region context-baggage
 fun baggageBasics() {
-    val baggage = createBaggage {
+    val baggage = Baggage.create {
         put("user.id", "u-123")
         put("region", "eu-west-1", metadata = "owner=payments")
     }

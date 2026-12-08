@@ -25,7 +25,7 @@ public fun Baggage.toOtelJavaBaggage(): OtelJavaBaggage {
  */
 @OptIn(ExperimentalApi::class)
 @ExperimentalApi
-public fun OtelJavaBaggage.toOtelKotlinBaggage(): Baggage = createBaggage {
+public fun OtelJavaBaggage.toOtelKotlinBaggage(): Baggage = Baggage.create {
     forEach { name, entry ->
         put(name, entry.value, entry.metadata.value)
     }

@@ -41,6 +41,6 @@ public class SdkGuardedTextMapPropagator(
  */
 @OptIn(ExperimentalApi::class)
 public fun TextMapPropagator.guarded(sdkErrorHandler: SdkErrorHandler): TextMapPropagator = when {
-    this === createNoopPropagator() || this is SdkGuardedTextMapPropagator -> this
+    this === TextMapPropagator.noop || this is SdkGuardedTextMapPropagator -> this
     else -> SdkGuardedTextMapPropagator(this, sdkErrorHandler)
 }

@@ -4,7 +4,7 @@ import io.opentelemetry.kotlin.aliases.OtelJavaBaggage
 import io.opentelemetry.kotlin.aliases.OtelJavaContext
 import io.opentelemetry.kotlin.aliases.OtelJavaOpenTelemetry
 import io.opentelemetry.kotlin.aliases.OtelJavaSpan
-import io.opentelemetry.kotlin.baggage.createBaggage
+import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.context.ContextKey
 import io.opentelemetry.kotlin.context.createOtelJavaCurrentContextStorage
 import io.opentelemetry.kotlin.context.currentContext
@@ -65,7 +65,7 @@ internal class OtelJavaContextStorageTest {
         val span = harness.tracer.startSpan("kotlin_span")
         val ctx = currentContext()
             .storeSpan(span)
-            .storeBaggage(createBaggage { put("key", "value") })
+            .storeBaggage(Baggage.create { put("key", "value") })
         val scope = ctx.attach()
         try {
             assertEquals(span.spanContext.spanId, OtelJavaSpan.current().spanContext.spanId)

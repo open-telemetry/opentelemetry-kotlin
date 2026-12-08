@@ -26,7 +26,7 @@ import java.util.concurrent.TimeUnit
 
 internal class SpanAdapter(
     val impl: OtelJavaSpan,
-    parentCtx: OtelJavaContext?,
+    override val parent: SpanContext,
     val spanKind: SpanKind,
     private val sdkErrorHandler: SdkErrorHandler,
 ) : Span,
@@ -34,10 +34,6 @@ internal class SpanAdapter(
     SpanCreationAction,
     OtelJavaImplicitContextKeyed,
     AttributesMutator by OtelJavaAttributesMutator(impl.attributeSink(), sdkErrorHandler, "Span") {
-
-    override val parent: SpanContext =
-        parentCtx?.let { OtelJavaSpan.fromContext(it) }?.spanContext?.toOtelKotlinSpanContext()
-            ?: SpanContext.invalid
 
     override val spanContext: SpanContext = impl.spanContext.toOtelKotlinSpanContext()
 
@@ -107,4 +103,13 @@ internal class SpanAdapter(
         sdkErrorHandler.sdkGuardOrDefault(OtelJavaScope.noop(), "Span.makeCurrent failed") {
             impl.makeCurrent()
         }
+
+    /**
+     * Adapters wrapping the same opentelemetry-java span instance are equal. This makes a processor's
+     * [ReadWriteSpan.createdSpan] equal to the adapter the tracer returned, which is only created after
+     * opentelemetry-java has called onStart.
+     */
+    override fun equals(other: Any?): Boolean = other is SpanAdapter && other.impl === impl
+
+    override fun hashCode(): Int = System.identityHashCode(impl)
 }
