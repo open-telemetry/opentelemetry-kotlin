@@ -24,6 +24,11 @@ public final class io/opentelemetry/kotlin/metrics/export/CoreMetricExporterApiK
 	public static final fun compositeMetricExporter (Lio/opentelemetry/kotlin/init/ExportConfigDsl;[Lio/opentelemetry/kotlin/metrics/export/MetricExporter;)Lio/opentelemetry/kotlin/metrics/export/MetricExporter;
 }
 
+public final class io/opentelemetry/kotlin/tracing/export/BehaviorMappingKt {
+	public static final fun toSpanExporterBehaviorOrNull (Lio/opentelemetry/kotlin/tracing/export/SpanExporter;)Lio/opentelemetry/kotlin/behavior/tracing/SpanExporterBehavior;
+	public static final fun toSpanProcessorBehaviors (Lio/opentelemetry/kotlin/tracing/export/SpanProcessor;)Ljava/util/List;
+}
+
 public final class io/opentelemetry/kotlin/tracing/export/CoreSpanExporterApiKt {
 	public static final fun batchSpanProcessor-MHpS38I (Lio/opentelemetry/kotlin/init/ExportConfigDsl;Lio/opentelemetry/kotlin/tracing/export/SpanExporter;IJJI)Lio/opentelemetry/kotlin/tracing/export/SpanProcessor;
 	public static synthetic fun batchSpanProcessor-MHpS38I$default (Lio/opentelemetry/kotlin/init/ExportConfigDsl;Lio/opentelemetry/kotlin/tracing/export/SpanExporter;IJJIILjava/lang/Object;)Lio/opentelemetry/kotlin/tracing/export/SpanProcessor;
