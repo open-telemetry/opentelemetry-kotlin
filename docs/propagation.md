@@ -55,7 +55,7 @@ adapters:
 - A `TextMapGetter<C>` reads keys and values from a carrier of type `C`.
 
 For `Map<String, String>` carriers, the API provides ready-made adapters via
-`createMutableMapTextMapSetter()` and `createMapTextMapGetter()`.
+`TextMapSetter.forStringMap` and `TextMapGetter.forStringMap`.
 
 ### A first round trip
 
@@ -85,7 +85,7 @@ fun firstRoundTrip(otel: OpenTelemetry) {
     otel.propagator.inject(
         context = currentContext().storeSpan(span),
         carrier = headers,
-        setter = createMutableMapTextMapSetter(),
+        setter = TextMapSetter.forStringMap,
     )
     println(headers) // {traceparent=00-<trace-id>-<span-id>-03}
 
@@ -93,7 +93,7 @@ fun firstRoundTrip(otel: OpenTelemetry) {
     val received = otel.propagator.extract(
         context = rootContext(),
         carrier = headers,
-        getter = createMapTextMapGetter(),
+        getter = TextMapGetter.forStringMap,
     )
     val remoteParent = received.span.spanContext
     println(remoteParent.traceId == span.spanContext.traceId) // true
@@ -393,7 +393,7 @@ for example when retrying a request, and need to clear values from the previous 
 fun retryRequest(otel: OpenTelemetry, headers: MutableMap<String, String>) {
     // Remove the previous attempt's propagation headers before reusing the carrier.
     otel.propagator.fields().forEach { headers.remove(it) }
-    otel.propagator.inject(currentContext(), headers, createMutableMapTextMapSetter())
+    otel.propagator.inject(currentContext(), headers, TextMapSetter.forStringMap)
 }
 ```
 
@@ -412,6 +412,6 @@ fun injectWithJavaPropagators(javaSdk: JavaOpenTelemetry) {
 
     // otel.propagator delegates to javaSdk.propagators.textMapPropagator.
     val headers = mutableMapOf<String, String>()
-    otel.propagator.inject(currentContext(), headers, createMutableMapTextMapSetter())
+    otel.propagator.inject(currentContext(), headers, TextMapSetter.forStringMap)
 }
 ```
