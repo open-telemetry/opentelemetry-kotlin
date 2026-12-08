@@ -2,7 +2,7 @@ package io.opentelemetry.kotlin.tracing
 
 import io.opentelemetry.kotlin.InstrumentationScopeInfoImpl
 import io.opentelemetry.kotlin.clock.FakeClock
-import io.opentelemetry.kotlin.context.rootContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.export.MutableShutdownState
 import io.opentelemetry.kotlin.factory.IdGenerator
@@ -54,7 +54,7 @@ internal class TracerInvalidSpanNameTest {
     fun testBlankNameKeepsParentSpanContext() {
         val tracer = createTracer()
         val parent = tracer.startSpan("parent")
-        val ctx = rootContext().storeSpan(parent)
+        val ctx = Context.root().storeSpan(parent)
         val span = tracer.startSpan("  ", parentContext = ctx)
         assertFalse(span.isRecording())
         assertEquals(parent.spanContext, span.spanContext)

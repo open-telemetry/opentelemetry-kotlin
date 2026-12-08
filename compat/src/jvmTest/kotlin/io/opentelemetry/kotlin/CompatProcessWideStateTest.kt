@@ -6,12 +6,11 @@ import io.opentelemetry.kotlin.aliases.OtelJavaOpenTelemetrySdk
 import io.opentelemetry.kotlin.aliases.OtelJavaSdkTracerProvider
 import io.opentelemetry.kotlin.behavior.OpenTelemetryBehavior
 import io.opentelemetry.kotlin.config.DeclarativeBehaviorReader
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.ContextKey
 import io.opentelemetry.kotlin.context.CurrentContextStorage
 import io.opentelemetry.kotlin.context.OtelJavaCurrentContextStorage
-import io.opentelemetry.kotlin.context.currentContext
 import io.opentelemetry.kotlin.context.installContextStorage
-import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.context.uninstallContextStorage
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkError
@@ -45,7 +44,7 @@ internal class CompatProcessWideStateTest {
     fun `root-derived context attached from kotlin parents a java span`() {
         val otel = createCompatOpenTelemetry().also(sdks::track)
         val parent = otel.tracerProvider.getTracer("kotlin").startSpan("parent")
-        val scope = rootContext().storeSpan(parent).attach()
+        val scope = Context.root().storeSpan(parent).attach()
         val child = try {
             otel.toOtelJavaApi().tracerProvider.get("java").spanBuilder("child").startSpan()
         } finally {
@@ -74,10 +73,10 @@ internal class CompatProcessWideStateTest {
             .build()
         javaSdk.toOtelKotlinApi().also(sdks::track)
         val key = ContextKey.create<String>("key")
-        val ctx = rootContext().set(key, "value")
+        val ctx = Context.root().set(key, "value")
         val scope = ctx.attach()
         try {
-            assertSame(ctx, currentContext())
+            assertSame(ctx, Context.current())
             assertNotSame(OtelJavaContext.root(), OtelJavaContext.current())
         } finally {
             scope.detach()

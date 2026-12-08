@@ -2,7 +2,7 @@ package io.opentelemetry.kotlin.tracing
 
 import io.opentelemetry.kotlin.InstrumentationScopeInfoImpl
 import io.opentelemetry.kotlin.clock.FakeClock
-import io.opentelemetry.kotlin.context.rootContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.export.MutableShutdownState
 import io.opentelemetry.kotlin.factory.IdGenerator
@@ -61,7 +61,7 @@ internal class TracerRandomTraceIdFlagTest {
         val propagator = TextMapPropagator.w3cTraceContext
         val span = buildTracer(idGenerator).startSpan("test")
         val carrier = mutableMapOf<String, String>()
-        propagator.inject(rootContext().storeSpan(span), carrier, FakeTextMapSetter)
+        propagator.inject(Context.root().storeSpan(span), carrier, FakeTextMapSetter)
 
         val spanContext = span.spanContext
         assertEquals("00-${spanContext.traceId}-${spanContext.spanId}-03", carrier["traceparent"])
@@ -87,7 +87,7 @@ internal class TracerRandomTraceIdFlagTest {
             isRandom = parentIsRandom
             isRemote = true
         }
-        val parentContext = rootContext().storeSpanContext(parent)
+        val parentContext = Context.root().storeSpanContext(parent)
         return buildTracer(idGenerator).startSpan("test", parentContext = parentContext)
     }
 

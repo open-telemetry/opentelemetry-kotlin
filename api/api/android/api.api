@@ -150,6 +150,7 @@ public abstract interface class io/opentelemetry/kotlin/config/ConfigProvider {
 }
 
 public abstract interface class io/opentelemetry/kotlin/context/Context {
+	public static final field Companion Lio/opentelemetry/kotlin/context/Context$Companion;
 	public abstract fun attach ()Lio/opentelemetry/kotlin/context/Scope;
 	public abstract fun clearBaggage ()Lio/opentelemetry/kotlin/context/Context;
 	public abstract fun get (Lio/opentelemetry/kotlin/context/ContextKey;)Ljava/lang/Object;
@@ -159,6 +160,11 @@ public abstract interface class io/opentelemetry/kotlin/context/Context {
 	public abstract fun storeBaggage (Lio/opentelemetry/kotlin/baggage/Baggage;)Lio/opentelemetry/kotlin/context/Context;
 	public abstract fun storeSpan (Lio/opentelemetry/kotlin/tracing/Span;)Lio/opentelemetry/kotlin/context/Context;
 	public abstract fun storeSpanContext (Lio/opentelemetry/kotlin/tracing/SpanContext;)Lio/opentelemetry/kotlin/context/Context;
+}
+
+public final class io/opentelemetry/kotlin/context/Context$Companion {
+	public final fun current ()Lio/opentelemetry/kotlin/context/Context;
+	public final fun root ()Lio/opentelemetry/kotlin/context/Context;
 }
 
 public abstract interface class io/opentelemetry/kotlin/context/ContextKey {
@@ -174,18 +180,13 @@ public final class io/opentelemetry/kotlin/context/ContextStorageEntrypointKt {
 	public static final fun uninstallContextStorage (Lio/opentelemetry/kotlin/context/CurrentContextStorage;)Z
 }
 
-public final class io/opentelemetry/kotlin/context/CurrentContextEntrypointKt {
-	public static final fun currentContext ()Lio/opentelemetry/kotlin/context/Context;
-	public static final fun runWithContext (Lio/opentelemetry/kotlin/context/Context;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
-}
-
 public abstract interface class io/opentelemetry/kotlin/context/CurrentContextStorage {
 	public abstract fun attach (Lio/opentelemetry/kotlin/context/Context;)Lio/opentelemetry/kotlin/context/Scope;
 	public abstract fun current ()Lio/opentelemetry/kotlin/context/Context;
 }
 
-public final class io/opentelemetry/kotlin/context/RootContextEntrypointKt {
-	public static final fun rootContext ()Lio/opentelemetry/kotlin/context/Context;
+public final class io/opentelemetry/kotlin/context/RunWithContextKt {
+	public static final fun runWithContext (Lio/opentelemetry/kotlin/context/Context;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
 }
 
 public abstract interface class io/opentelemetry/kotlin/context/Scope {

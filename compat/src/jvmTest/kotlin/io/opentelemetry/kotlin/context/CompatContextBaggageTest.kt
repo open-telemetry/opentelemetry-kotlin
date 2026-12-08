@@ -16,7 +16,7 @@ internal class CompatContextBaggageTest {
 
     @Test
     fun `baggage on root returns empty baggage`() {
-        assertTrue(rootContext().baggage.asMap().isEmpty())
+        assertTrue(Context.root().baggage.asMap().isEmpty())
     }
 
     @Test
@@ -26,7 +26,7 @@ internal class CompatContextBaggageTest {
             put("region", "eu")
         }
 
-        val extracted = rootContext().storeBaggage(baggage).baggage
+        val extracted = Context.root().storeBaggage(baggage).baggage
 
         assertEquals("alice", extracted.getValue("user"))
         assertEquals("eu", extracted.getValue("region"))
@@ -35,7 +35,7 @@ internal class CompatContextBaggageTest {
     @Test
     fun `clearBaggage on populated context yields empty baggage`() {
         val baggage = Baggage.create { put("user", "alice") }
-        val cleared = rootContext().storeBaggage(baggage).clearBaggage()
+        val cleared = Context.root().storeBaggage(baggage).clearBaggage()
 
         assertTrue(cleared.baggage.asMap().isEmpty())
         assertNull(cleared.baggage.getValue("user"))
@@ -44,7 +44,7 @@ internal class CompatContextBaggageTest {
     @Test
     fun `kotlin storeBaggage interops with otel-java fromContext`() {
         val baggage = Baggage.create { put("user", "alice") }
-        val stored = rootContext().storeBaggage(baggage)
+        val stored = Context.root().storeBaggage(baggage)
 
         val javaBaggage = OtelJavaBaggage.fromContext(stored.toOtelJavaContext())
 
@@ -54,7 +54,7 @@ internal class CompatContextBaggageTest {
     @Test
     fun `otel-java storeInContext interops with kotlin baggage`() {
         val javaBaggage = OtelJavaBaggage.builder().put("user", "alice").build()
-        val javaCtx = javaBaggage.storeInContext(rootContext().toOtelJavaContext())
+        val javaCtx = javaBaggage.storeInContext(Context.root().toOtelJavaContext())
 
         val extracted = javaCtx.toOtelKotlinContext().baggage
 
@@ -64,7 +64,7 @@ internal class CompatContextBaggageTest {
     @Test
     fun `baggage preserves otel-java entries with non-token keys`() {
         val javaBaggage = OtelJavaBaggage.builder().put("bad key", "b").put("good", "g").build()
-        val javaCtx = javaBaggage.storeInContext(rootContext().toOtelJavaContext())
+        val javaCtx = javaBaggage.storeInContext(Context.root().toOtelJavaContext())
 
         val extracted = javaCtx.toOtelKotlinContext().baggage
 
@@ -75,7 +75,7 @@ internal class CompatContextBaggageTest {
     @Test
     fun `modifying extracted baggage writes back all otel-java entries`() {
         val javaBaggage = OtelJavaBaggage.builder().put("bad key", "b").put("good", "g").build()
-        val ctx = javaBaggage.storeInContext(rootContext().toOtelJavaContext()).toOtelKotlinContext()
+        val ctx = javaBaggage.storeInContext(Context.root().toOtelJavaContext()).toOtelKotlinContext()
 
         val updated = ctx.storeBaggage(ctx.baggage.put("user", "alice"))
         val written = OtelJavaBaggage.fromContext(updated.toOtelJavaContext())
@@ -91,7 +91,7 @@ internal class CompatContextBaggageTest {
                 "region" to FakeBaggageEntry("eu", FakeBaggageEntryMetadata("meta")),
             )
         )
-        val extracted = rootContext().storeBaggage(baggage).baggage
+        val extracted = Context.root().storeBaggage(baggage).baggage
         assertEquals("alice", extracted.getValue("user"))
         assertEquals("eu", extracted.getValue("region"))
         assertEquals("", extracted.asMap().getValue("user").metadata.value)
@@ -101,14 +101,14 @@ internal class CompatContextBaggageTest {
     @Test
     fun `storeBaggage of a foreign baggage interops with otel-java fromContext`() {
         val baggage = FakeBaggage(mapOf("user" to FakeBaggageEntry("alice")))
-        val stored = rootContext().storeBaggage(baggage)
+        val stored = Context.root().storeBaggage(baggage)
         val javaBaggage = OtelJavaBaggage.fromContext(stored.toOtelJavaContext())
         assertEquals("alice", javaBaggage.getEntryValue("user"))
     }
 
     @Test
     fun `storeBaggage of an empty foreign baggage yields empty baggage`() {
-        val stored = rootContext().storeBaggage(FakeBaggage())
+        val stored = Context.root().storeBaggage(FakeBaggage())
         assertTrue(stored.baggage.asMap().isEmpty())
     }
 }

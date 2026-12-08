@@ -6,7 +6,7 @@ import io.kotest.property.arbitrary.boolean
 import io.kotest.property.arbitrary.filter
 import io.kotest.property.checkAll
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.context.rootContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.tracing.SpanContext
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -73,7 +73,7 @@ internal class W3CTraceContextPropagatorFuzzTest {
 
     @Test
     fun `extract does not throw for arbitrary header inputs`() = runTest {
-        val root = rootContext()
+        val root = Context.root()
         checkAll(ITERATIONS, headerArb, headerArb, Arb.boolean(), Arb.boolean()) { tp, ts, hasTp, hasTs ->
             val carrier = buildMap {
                 if (hasTp) {
@@ -112,12 +112,12 @@ internal class W3CTraceContextPropagatorFuzzTest {
                     entries.forEach { (k, v) -> put(k, v) }
                 }
             }
-            val context = rootContext().storeSpanContext(original)
+            val context = Context.root().storeSpanContext(original)
 
             val carrier = mutableMapOf<String, String>()
             propagator.inject(context, carrier, FakeTextMapSetter)
 
-            val extracted = propagator.extract(rootContext(), carrier, FakeTextMapGetter)
+            val extracted = propagator.extract(Context.root(), carrier, FakeTextMapGetter)
             val sc = extracted.span.spanContext
 
             assertEquals(traceId, sc.traceId)

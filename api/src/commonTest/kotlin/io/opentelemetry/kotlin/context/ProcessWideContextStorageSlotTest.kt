@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
 internal class ProcessWideContextStorageSlotTest {
 
     private class FakeStorage : CurrentContextStorage {
-        override fun current(): Context = rootContext()
+        override fun current(): Context = Context.root()
         override fun attach(context: Context): Scope = UnattachedScope
     }
 

@@ -1,7 +1,6 @@
 package io.opentelemetry.kotlin
 
 import io.opentelemetry.kotlin.context.Context
-import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.framework.SdkTracker
 import io.opentelemetry.kotlin.propagation.FakeTextMapGetter
@@ -35,7 +34,7 @@ internal class CreateOpenTelemetryPropagatorsTest {
             errorHandler(handler)
             propagator { HostilePropagator }
         }.also(sdks::track).propagator
-        val ctx = rootContext()
+        val ctx = Context.root()
 
         assertTrue(propagator.fields().isEmpty())
         propagator.inject(ctx, mutableMapOf(), HostileSetter)
@@ -58,7 +57,7 @@ internal class CreateOpenTelemetryPropagatorsTest {
             propagator { FakeTextMapPropagator(fields = listOf("a")) }
         }.also(sdks::track).propagator
 
-        propagator.inject(rootContext(), mutableMapOf(), HostileSetter)
+        propagator.inject(Context.root(), mutableMapOf(), HostileSetter)
         assertEquals("TextMapPropagator.inject failed", handler.userCodeErrors.single().message)
     }
 

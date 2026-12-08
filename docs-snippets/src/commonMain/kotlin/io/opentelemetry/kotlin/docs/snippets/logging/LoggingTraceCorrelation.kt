@@ -1,7 +1,7 @@
 package io.opentelemetry.kotlin.docs.snippets.logging
 
 import io.opentelemetry.kotlin.OpenTelemetry
-import io.opentelemetry.kotlin.context.currentContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.runWithContext
 import io.opentelemetry.kotlin.logging.SeverityNumber
 
@@ -10,7 +10,7 @@ fun checkout(otel: OpenTelemetry) {
     val tracer = otel.tracerProvider.getTracer("com.example.checkout")
     val logger = otel.loggerProvider.getLogger("com.example.checkout")
     val span = tracer.startSpan("checkout")
-    val ctx = currentContext().storeSpan(span)
+    val ctx = Context.current().storeSpan(span)
 
     // Logs emitted while the span is current get its trace and span IDs.
     ctx.runWithContext {

@@ -21,7 +21,7 @@ public fun createOtelJavaCurrentContextStorage(): CurrentContextStorage = OtelJa
 @OptIn(ExperimentalApi::class)
 internal class OtelJavaCurrentContextStorage : CurrentContextStorage {
 
-    private val root = rootContext()
+    private val root = Context.root()
 
     override fun attach(context: Context): Scope {
         val java = when {

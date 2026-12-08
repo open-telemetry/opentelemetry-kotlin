@@ -2,7 +2,7 @@ package io.opentelemetry.kotlin.benchmark.fixtures.tracing
 
 import io.opentelemetry.kotlin.OpenTelemetry
 import io.opentelemetry.kotlin.benchmark.fixtures.BenchmarkFixture
-import io.opentelemetry.kotlin.context.rootContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.tracing.SpanKind
 
 class ComplexSpanCreationFixture(
@@ -15,7 +15,7 @@ class ComplexSpanCreationFixture(
     override fun execute() {
         val span = tracer.startSpan(
             "new_span",
-            rootContext(),
+            Context.root(),
             SpanKind.CLIENT,
             0
         ) {

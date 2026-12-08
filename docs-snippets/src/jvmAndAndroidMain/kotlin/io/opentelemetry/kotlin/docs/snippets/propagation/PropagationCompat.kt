@@ -1,6 +1,6 @@
 package io.opentelemetry.kotlin.docs.snippets.propagation
 
-import io.opentelemetry.kotlin.context.currentContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.propagation.TextMapSetter
 import io.opentelemetry.kotlin.toOtelKotlinApi
 import io.opentelemetry.api.OpenTelemetry as JavaOpenTelemetry
@@ -11,6 +11,6 @@ fun injectWithJavaPropagators(javaSdk: JavaOpenTelemetry) {
 
     // otel.propagator delegates to javaSdk.propagators.textMapPropagator.
     val headers = mutableMapOf<String, String>()
-    otel.propagator.inject(currentContext(), headers, TextMapSetter.forStringMap)
+    otel.propagator.inject(Context.current(), headers, TextMapSetter.forStringMap)
 }
 // end-region
