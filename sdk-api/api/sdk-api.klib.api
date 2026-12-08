@@ -412,6 +412,8 @@ abstract interface io.opentelemetry.kotlin.tracing.data/SpanData : io.openteleme
         abstract fun <get-spanContext>(): io.opentelemetry.kotlin.tracing/SpanContext // io.opentelemetry.kotlin.tracing.data/SpanData.spanContext.<get-spanContext>|<get-spanContext>(){}[0]
     abstract val spanKind // io.opentelemetry.kotlin.tracing.data/SpanData.spanKind|{}spanKind[0]
         abstract fun <get-spanKind>(): io.opentelemetry.kotlin.tracing/SpanKind // io.opentelemetry.kotlin.tracing.data/SpanData.spanKind.<get-spanKind>|<get-spanKind>(){}[0]
+    abstract val spanType // io.opentelemetry.kotlin.tracing.data/SpanData.spanType|{}spanType[0]
+        abstract fun <get-spanType>(): kotlin/String? // io.opentelemetry.kotlin.tracing.data/SpanData.spanType.<get-spanType>|<get-spanType>(){}[0]
     abstract val startTimestamp // io.opentelemetry.kotlin.tracing.data/SpanData.startTimestamp|{}startTimestamp[0]
         abstract fun <get-startTimestamp>(): kotlin/Long // io.opentelemetry.kotlin.tracing.data/SpanData.startTimestamp.<get-startTimestamp>|<get-startTimestamp>(){}[0]
     abstract val status // io.opentelemetry.kotlin.tracing.data/SpanData.status|{}status[0]

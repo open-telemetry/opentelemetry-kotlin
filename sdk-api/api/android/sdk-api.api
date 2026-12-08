@@ -411,6 +411,7 @@ public abstract interface class io/opentelemetry/kotlin/tracing/data/SpanData : 
 	public abstract fun getResource ()Lio/opentelemetry/kotlin/resource/Resource;
 	public abstract fun getSpanContext ()Lio/opentelemetry/kotlin/tracing/SpanContext;
 	public abstract fun getSpanKind ()Lio/opentelemetry/kotlin/tracing/SpanKind;
+	public abstract fun getSpanType ()Ljava/lang/String;
 	public abstract fun getStartTimestamp ()J
 	public abstract fun getStatus ()Lio/opentelemetry/kotlin/tracing/StatusData;
 	public abstract fun isEnded ()Z

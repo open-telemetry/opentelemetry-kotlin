@@ -16,7 +16,7 @@ internal class SpanExtTest {
 
     private val generator = OtelJavaIdGenerator.random()
 
-    private val validSpanContext = createSpanContext(generator.generateTraceId(), generator.generateSpanId())
+    private val validSpanContext = SpanContext.create(generator.generateTraceId(), generator.generateSpanId())
 
     @Test
     fun `test store span context valid`() {
@@ -26,14 +26,14 @@ internal class SpanExtTest {
 
     @Test
     fun `test store span context invalid`() {
-        val span = rootContext().storeSpanContext(createInvalidSpanContext()).span
+        val span = rootContext().storeSpanContext(SpanContext.invalid).span
         assertFalse(span.spanContext.isValid)
     }
 
     @Test
     fun `test from context invalid`() {
         val span = rootContext().span
-        assertSpanContextsMatch(createInvalidSpanContext(), span.spanContext)
+        assertSpanContextsMatch(SpanContext.invalid, span.spanContext)
     }
 
     @Test
@@ -46,14 +46,14 @@ internal class SpanExtTest {
         )
         val span = SpanAdapter(
             OtelJavaSpan.wrap(spanContext),
-            createInvalidSpanContext(),
+            SpanContext.invalid,
             SpanKind.INTERNAL,
             NoopSdkErrorHandler,
         )
         val root = rootContext()
         val ctx = root.storeSpan(span)
         val observed = root.span.spanContext
-        assertSpanContextsMatch(createInvalidSpanContext(), observed)
+        assertSpanContextsMatch(SpanContext.invalid, observed)
 
         val retrievedSpan = ctx.span
         assertSpanContextsMatch(spanContext.toOtelKotlinSpanContext(), retrievedSpan.spanContext)
@@ -64,12 +64,12 @@ internal class SpanExtTest {
         val root = rootContext()
         val ctx = root.storeSpanContext(validSpanContext)
         assertSpanContextsMatch(validSpanContext, ctx.span.spanContext)
-        assertSpanContextsMatch(createInvalidSpanContext(), root.span.spanContext)
+        assertSpanContextsMatch(SpanContext.invalid, root.span.spanContext)
     }
 
     @Test
     fun `test store invalid span context`() {
-        val ctx = rootContext().storeSpanContext(createInvalidSpanContext())
-        assertSpanContextsMatch(createInvalidSpanContext(), ctx.span.spanContext)
+        val ctx = rootContext().storeSpanContext(SpanContext.invalid)
+        assertSpanContextsMatch(SpanContext.invalid, ctx.span.spanContext)
     }
 }

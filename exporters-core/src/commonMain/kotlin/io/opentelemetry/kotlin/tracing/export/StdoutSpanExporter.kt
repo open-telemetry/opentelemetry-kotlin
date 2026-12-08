@@ -54,6 +54,11 @@ internal class StdoutSpanExporter(
         append("]")
         appendLine()
 
+        span.spanType?.let {
+            append("  SpanType: ")
+            appendLine(it)
+        }
+
         append("  TraceId: ")
         appendLine(span.spanContext.traceId)
 
