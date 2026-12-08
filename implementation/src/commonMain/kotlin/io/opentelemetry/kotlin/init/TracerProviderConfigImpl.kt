@@ -22,6 +22,7 @@ import io.opentelemetry.kotlin.tracing.export.batchSpanProcessor
 import io.opentelemetry.kotlin.tracing.export.compositeSpanProcessor
 import io.opentelemetry.kotlin.tracing.export.simpleSpanProcessor
 import io.opentelemetry.kotlin.tracing.export.stdoutSpanExporter
+import io.opentelemetry.kotlin.tracing.export.toSpanProcessorBehaviors
 import io.opentelemetry.kotlin.tracing.sampling.Sampler
 import io.opentelemetry.kotlin.tracing.sampling.toSampler
 import kotlin.time.Duration.Companion.milliseconds
@@ -31,7 +32,7 @@ internal class TracerProviderConfigImpl(
     private val sdkErrorHandler: SdkErrorHandler,
     private val resourceConfig: ResourceConfigDslImpl = ResourceConfigDslImpl()
 ) : TracerProviderConfigDsl, ResourceConfigDsl by resourceConfig {
-
+    private val exportConfigDsl = ExportConfigDslImpl(clock, sdkErrorHandler)
     private var processor: SpanProcessor? = null
     private var samplerAction: (SamplerConfigDsl.() -> Sampler)? = null
     private val defaultTracerConfig = TracerConfigImpl(true)
@@ -55,7 +56,7 @@ internal class TracerProviderConfigImpl(
             )
             return
         }
-        processor = ExportConfigDslImpl(clock, sdkErrorHandler).action()
+        processor = exportConfigDsl.action()
     }
 
     override fun sampler(action: SamplerConfigDsl.() -> Sampler) {
@@ -99,7 +100,8 @@ internal class TracerProviderConfigImpl(
 
     fun toBehavior(): TracerProviderBehavior =
         TracerProviderBehavior(
-            spanLimits = spanLimits.toBehavior()
+            spanLimits = spanLimits.toBehavior(),
+            processors = processor?.toSpanProcessorBehaviors() ?: emptyList(),
         )
 
     private fun processorFromBehavior(behavior: SpanProcessorBehavior?): SpanProcessor? {
@@ -109,7 +111,7 @@ internal class TracerProviderConfigImpl(
         if (console == null) {
             return null
         }
-        return ExportConfigDslImpl(clock, sdkErrorHandler).run {
+        return exportConfigDsl.run {
             val exporter = stdoutSpanExporter()
             // An explicit simple processor wins when batch settings were merged from a lower layer.
             if (batch != null && simple == null) {

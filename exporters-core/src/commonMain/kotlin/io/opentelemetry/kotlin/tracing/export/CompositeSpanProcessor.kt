@@ -11,7 +11,7 @@ import io.opentelemetry.kotlin.tracing.model.ReadWriteSpan
 import io.opentelemetry.kotlin.tracing.model.ReadableSpan
 
 internal class CompositeSpanProcessor(
-    private val processors: List<SpanProcessor>,
+    internal val processors: List<SpanProcessor>,
     private val sdkErrorHandler: SdkErrorHandler,
     private val telemetryCloseable: TelemetryCloseable = CompositeTelemetryCloseable(
         processors,

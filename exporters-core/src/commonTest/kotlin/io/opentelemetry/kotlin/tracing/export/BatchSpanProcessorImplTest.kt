@@ -1,6 +1,10 @@
 package io.opentelemetry.kotlin.tracing.export
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
+import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanExporterBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.tracing.FakeReadWriteSpan
@@ -47,6 +51,30 @@ internal class BatchSpanProcessorImplTest {
             maxExportBatchSize = 10,
             sdkErrorHandler = errorHandler,
             dispatcher = dispatcher,
+        )
+    }
+
+    @Test
+    fun testBehaviorField() {
+        val processor = BatchSpanProcessorImpl(
+            exporter = StdoutSpanExporter(sdkErrorHandler = errorHandler),
+            maxQueueSize = 100,
+            scheduleDelay = 1.milliseconds,
+            exportTimeout = 1000.milliseconds,
+            maxExportBatchSize = 10,
+            sdkErrorHandler = errorHandler,
+        )
+        assertEquals(
+            SpanProcessorBehavior(
+                batch = BatchSpanProcessorBehavior(
+                    scheduleDelay = 1,
+                    exportTimeout = 1000,
+                    maxQueueSize = 100,
+                    requestedQueueSize = 10,
+                    exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()),
+                )
+            ),
+            processor.behavior
         )
     }
 

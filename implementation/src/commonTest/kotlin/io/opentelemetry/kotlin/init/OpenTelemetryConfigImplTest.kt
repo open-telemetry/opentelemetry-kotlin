@@ -4,9 +4,14 @@ import io.opentelemetry.kotlin.NoopOpenTelemetry
 import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_LIMIT
 import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_VALUE_LENGTH_LIMIT
 import io.opentelemetry.kotlin.behavior.BehaviorResolverImpl
+import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
 import io.opentelemetry.kotlin.behavior.IdGeneratorBehavior
 import io.opentelemetry.kotlin.behavior.OpenTelemetryBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanExporterBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
 import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
@@ -23,6 +28,8 @@ import io.opentelemetry.kotlin.propagation.FakeTextMapPropagator
 import io.opentelemetry.kotlin.propagation.SdkGuardedTextMapPropagator
 import io.opentelemetry.kotlin.propagation.TextMapPropagator
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
+import io.opentelemetry.kotlin.tracing.export.simpleSpanProcessor
+import io.opentelemetry.kotlin.tracing.export.stdoutSpanExporter
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -157,6 +164,31 @@ internal class OpenTelemetryConfigImplTest {
 
         val idGenerator = SdkConfigFactory(cfg, behavior).idGenerator
         assertContentEquals(custom.generateTraceIdBytes(), idGenerator.generateTraceIdBytes())
+    }
+
+    @Test
+    fun testDslProcessorBehaviorIsPassedThroughTheResolver() {
+        val cfg = OpenTelemetryConfigImpl().apply {
+            tracerProvider {
+                export { simpleSpanProcessor(stdoutSpanExporter()) }
+            }
+        }
+        val behavior = BehaviorResolverImpl().resolve(
+            envars = null,
+            declarativeFile = OpenTelemetryBehavior(),
+            dsl = cfg.toBehavior(),
+        )
+
+        assertEquals(
+            listOf(
+                SpanProcessorBehavior(
+                    simple = SimpleSpanProcessorBehavior(
+                        exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()),
+                    ),
+                ),
+            ),
+            behavior.tracerProvider?.processors,
+        )
     }
 
     @Test
