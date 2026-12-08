@@ -24,7 +24,7 @@ fun OpenTelemetryConfiguration.toBehavior(
     attributeLimits = attributeLimits?.toBehavior(),
     resource = resource?.toBehavior(sdkErrorHandler),
     loggerProvider = loggerProvider?.toBehavior(),
-    tracerProvider = tracerProvider?.toBehavior(),
+    tracerProvider = tracerProvider?.toBehavior(sdkErrorHandler),
 )
 
 @OptIn(ExperimentalApi::class)

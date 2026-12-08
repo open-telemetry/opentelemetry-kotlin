@@ -4,6 +4,10 @@ import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
 import io.opentelemetry.kotlin.config.schema.model.ParentBasedSampler
 import io.opentelemetry.kotlin.config.schema.model.Sampler
+import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkError
+import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
 
 /**
  * The longest chain of nested `parent_based` samplers this mapper will follow.
@@ -19,24 +23,77 @@ internal const val MAX_PARENT_BASED_DEPTH = 10
  * Maps the `tracer_provider.sampler` section of a declarative config file onto the behavior it
  * supplies. Anything the file omits, or sets to a value the spec disallows, is left unset.
  *
+ * `trace_id_ratio_based` and `probability/development` both map onto
+ * [SamplerBehavior.Probability], the same sampler `OTEL_TRACES_SAMPLER=traceidratio` selects.
+ * Samplers this SDK cannot build from a config file, and ratios outside 0..1, are left unset and
+ * reported to [sdkErrorHandler].
+ *
  * If multiple conflicting samplers are configured, this evaluates to unset (`null`). Nesting
  * `parent_based` samplers too deeply does the same: the sampler is left unset as a whole rather
  * than partly honored, so the SDK falls back to its default instead of using a sampler the file
  * never described.
  */
 @OptIn(ExperimentalApi::class)
-fun Sampler.toBehavior(): SamplerBehavior? {
+fun Sampler.toBehavior(sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler): SamplerBehavior? {
     if (nestsDeeperThan(MAX_PARENT_BASED_DEPTH)) {
+        sdkErrorHandler.reportSamplerError(
+            "parent_based samplers are nested more than $MAX_PARENT_BASED_DEPTH levels deep; ignoring sampler"
+        )
         return null
     }
 
-    val mapped = listOfNotNull(
-        alwaysOn?.let { SamplerBehavior.AlwaysOn },
-        alwaysOff?.let { SamplerBehavior.AlwaysOff },
-        parentBased?.toBehavior()
+    val configured = listOfNotNull(
+        alwaysOn?.let { { SamplerBehavior.AlwaysOn } },
+        alwaysOff?.let { { SamplerBehavior.AlwaysOff } },
+        parentBased?.let { { it.toBehavior(sdkErrorHandler) } },
+        traceIdRatioBased?.let { { ratioBehavior(TRACE_ID_RATIO_BASED, it.ratio, sdkErrorHandler) } },
+        probabilityDevelopment?.let { { ratioBehavior(PROBABILITY, it.ratio, sdkErrorHandler) } },
+        alwaysRecord?.let { { unsupported(ALWAYS_RECORD, sdkErrorHandler) } },
+        compositeDevelopment?.let { { unsupported(COMPOSITE, sdkErrorHandler) } },
+        jaegerRemoteDevelopment?.let { { unsupported(JAEGER_REMOTE, sdkErrorHandler) } },
     )
 
-    return mapped.singleOrNull()
+    if (configured.size > 1) {
+        sdkErrorHandler.reportSamplerError("Multiple samplers are configured; ignoring sampler")
+        return null
+    }
+    return configured.singleOrNull()?.invoke()
+}
+
+private const val TRACE_ID_RATIO_BASED = "trace_id_ratio_based"
+private const val PROBABILITY = "probability/development"
+private const val ALWAYS_RECORD = "always_record"
+private const val COMPOSITE = "composite/development"
+private const val JAEGER_REMOTE = "jaeger_remote/development"
+private const val DEFAULT_RATIO = 1.0
+
+@OptIn(ExperimentalApi::class)
+private fun ratioBehavior(
+    key: String,
+    ratio: Double?,
+    sdkErrorHandler: SdkErrorHandler,
+): SamplerBehavior.Probability? {
+    val value = ratio ?: DEFAULT_RATIO
+    if (value in 0.0..1.0) {
+        return SamplerBehavior.Probability(value)
+    }
+    sdkErrorHandler.reportSamplerError("$key ratio must be between 0 and 1, got $value; ignoring sampler")
+    return null
+}
+
+private fun unsupported(key: String, sdkErrorHandler: SdkErrorHandler): Nothing? {
+    sdkErrorHandler.reportSamplerError("$key is not supported in configuration files; ignoring sampler")
+    return null
+}
+
+private fun SdkErrorHandler.reportSamplerError(message: String) {
+    onError(
+        SdkError.ApiMisuse(
+            api = "tracer_provider.sampler",
+            message = message,
+            severity = SdkErrorSeverity.WARNING,
+        )
+    )
 }
 
 /**
@@ -66,11 +123,11 @@ private fun ParentBasedSampler.children(): List<Sampler> = listOfNotNull(
     localParentNotSampled
 )
 
-private fun ParentBasedSampler.toBehavior(): SamplerBehavior.ParentBased =
+private fun ParentBasedSampler.toBehavior(sdkErrorHandler: SdkErrorHandler): SamplerBehavior.ParentBased =
     SamplerBehavior.ParentBased(
-        root = root?.toBehavior(),
-        remoteParentSampled = remoteParentSampled?.toBehavior(),
-        remoteParentNotSampled = remoteParentNotSampled?.toBehavior(),
-        localParentSampled = localParentSampled?.toBehavior(),
-        localParentNotSampled = localParentNotSampled?.toBehavior()
+        root = root?.toBehavior(sdkErrorHandler),
+        remoteParentSampled = remoteParentSampled?.toBehavior(sdkErrorHandler),
+        remoteParentNotSampled = remoteParentNotSampled?.toBehavior(sdkErrorHandler),
+        localParentSampled = localParentSampled?.toBehavior(sdkErrorHandler),
+        localParentNotSampled = localParentNotSampled?.toBehavior(sdkErrorHandler)
     )
