@@ -32,7 +32,7 @@ internal class SpanEventBridgeLogRecordProcessor : LogRecordProcessor {
         eventName: String?,
     ): Boolean = !shutdownState.isShutdown &&
         !eventName.isNullOrEmpty() &&
-        context.span.isRecording()
+        Span.fromContext(context).isRecording()
 
     override suspend fun forceFlush(): OperationResultCode = OperationResultCode.Success
 
@@ -44,7 +44,7 @@ internal class SpanEventBridgeLogRecordProcessor : LogRecordProcessor {
         if (eventName.isNullOrEmpty()) {
             return
         }
-        val span = context.span
+        val span = Span.fromContext(context)
         if (!span.isRecording() || !log.spanContext.identifies(span)) {
             return
         }

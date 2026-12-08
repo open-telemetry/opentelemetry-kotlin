@@ -114,10 +114,10 @@ internal class SpanExportTest {
         val root = Context.root()
 
         val a = harness.tracer.startSpan("a", parentContext = root)
-        val ctxa = root.storeSpan(a)
+        val ctxa = Span.storeInContext(root, a)
 
         val b = harness.tracer.startSpan("b", parentContext = ctxa)
-        val ctxb = ctxa.storeSpan(b)
+        val ctxb = Span.storeInContext(ctxa, b)
 
         val c = harness.tracer.startSpan("c", parentContext = ctxb)
 
@@ -170,7 +170,7 @@ internal class SpanExportTest {
         val parent = DecoratedSpan(harness.tracer.startSpan("decorated_parent"))
         val child = harness.tracer.startSpan(
             name = "decorated_child",
-            parentContext = root.storeSpan(parent)
+            parentContext = Span.storeInContext(root, parent)
         )
 
         parent.end()
@@ -332,7 +332,7 @@ internal class SpanExportTest {
     fun `test trace and span id validation without sanitization`() = runTest {
         val span1 = harness.tracer.startSpan("validation_span_1")
         val span2 = harness.tracer.startSpan("validation_span_2")
-        val ctx = Context.root().storeSpan(span1)
+        val ctx = Span.storeInContext(Context.root(), span1)
         val span3 = harness.tracer.startSpan("validation_span_3", ctx)
 
         span1.end()

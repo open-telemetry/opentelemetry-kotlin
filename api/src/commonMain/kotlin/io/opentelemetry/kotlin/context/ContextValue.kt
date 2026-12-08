@@ -1,14 +1,6 @@
 package io.opentelemetry.kotlin.context
 
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.tracing.Span
-import io.opentelemetry.kotlin.tracing.SpanContext
-
-@OptIn(ExperimentalApi::class)
-private val SPAN_KEY: ContextKey<Span> = ContextKey.create("otel-kotlin-span")
-
-@OptIn(ExperimentalApi::class)
-private val INVALID_SPAN: Span = Span.nonRecording(SpanContext.invalid)
 
 /**
  * Immutable [Context] backed by a map. Equality is by reference.
@@ -29,12 +21,4 @@ internal class ContextValue(
     override fun <T> get(key: ContextKey<T>): T? = values[key] as? T
 
     override fun attach(): Scope = storageSource.installed()?.attach(this) ?: UnattachedScope
-
-    override fun storeSpan(span: Span): Context = set(SPAN_KEY, span)
-
-    override fun storeSpanContext(spanContext: SpanContext): Context =
-        storeSpan(Span.nonRecording(spanContext))
-
-    override val span: Span
-        get() = get(SPAN_KEY) ?: INVALID_SPAN
 }

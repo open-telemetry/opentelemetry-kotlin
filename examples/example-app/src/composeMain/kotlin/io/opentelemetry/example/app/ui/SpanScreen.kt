@@ -231,7 +231,7 @@ private fun startSpan(otel: OpenTelemetry, form: SpanFormState): Pair<Span, Scop
 
     // Set span as current context if requested
     val scope = if (form.setAsCurrentContext) {
-        Context.current().storeSpan(span).attach()
+        Span.storeInContext(Context.current(), span).attach()
     } else {
         null
     }

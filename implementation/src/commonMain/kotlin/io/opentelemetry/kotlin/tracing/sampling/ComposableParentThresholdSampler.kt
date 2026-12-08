@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.tracing.sampling
 
 import io.opentelemetry.kotlin.attributes.AttributeContainer
 import io.opentelemetry.kotlin.context.Context
+import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.SpanKind
 import io.opentelemetry.kotlin.tracing.model.SpanLink
 
@@ -20,7 +21,7 @@ internal class ComposableParentThresholdSampler(private val root: ComposableSamp
         attributes: AttributeContainer,
         links: List<SpanLink>
     ): SamplingIntent {
-        val parent = context.span.spanContext
+        val parent = SpanContext.fromContext(context)
         val parentOt = parent.traceState.get(KnownTraceState.OT)?.let(OtelTraceState::parse)
         // A threshold that disagrees with the parent's sampled flag is erased, and the parent's
         // sampled flag decides instead.

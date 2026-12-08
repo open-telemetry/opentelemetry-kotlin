@@ -34,8 +34,10 @@ internal class GuardedTextMapPropagatorTest {
         TextMapPropagator.composite(TextMapPropagator.w3cTraceContext, TextMapPropagator.w3cBaggage),
     )
 
+    private val spanContext = SpanContext.create("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331")
+
     private val populatedContext: Context = Baggage.storeInContext(
-        Context.root().storeSpanContext(SpanContext.create("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331")),
+        SpanContext.storeInContext(Context.root(), spanContext),
         Baggage.empty.put("user", "alice"),
     )
 
@@ -75,7 +77,7 @@ internal class GuardedTextMapPropagatorTest {
         assertEquals(setOf("traceparent", "baggage"), carrier.keys)
 
         val extracted = composite.extract(Context.root(), carrier, FakeTextMapGetter)
-        assertEquals("b7ad6b7169203331", extracted.span.spanContext.spanId)
+        assertEquals("b7ad6b7169203331", SpanContext.fromContext(extracted).spanId)
         assertEquals("alice", Baggage.fromContext(extracted).getValue("user"))
     }
 

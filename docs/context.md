@@ -116,27 +116,27 @@ see, such as a top-level `val` or a companion object.
 ### Spans and baggage in a context
 
 OpenTelemetry provides syntactic sugar to store `Span` and `Baggage` values in a context object.
-Span operations are members of `Context`, while baggage operations are functions on `Baggage` that
-take the context as an argument:
+These operations are functions on `Span`, `SpanContext` and `Baggage` that take the context as an
+argument:
 
-| Value   | Store                                             | Read                                            | Remove                          |
-|---------|---------------------------------------------------|-------------------------------------------------|---------------------------------|
-| Span    | `ctx.storeSpan(span)`, `ctx.storeSpanContext(sc)` | `ctx.span`                                      |                                 |
-| Baggage | `Baggage.storeInContext(ctx, baggage)`            | `Baggage.fromContext(ctx)`, `Baggage.current()` | `Baggage.clearFromContext(ctx)` |
+| Value   | Store                                                                            | Read                                            | Remove                          |
+|---------|----------------------------------------------------------------------------------|-------------------------------------------------|---------------------------------|
+| Span    | `Span.storeInContext(ctx, span)`, `SpanContext.storeInContext(ctx, spanContext)` | `Span.fromContext(ctx)`, `Span.current()`       |                                 |
+| Baggage | `Baggage.storeInContext(ctx, baggage)`                                           | `Baggage.fromContext(ctx)`, `Baggage.current()` | `Baggage.clearFromContext(ctx)` |
 
 ```kotlin context-span-and-baggage
 fun spanAndBaggage(otel: OpenTelemetry) {
     val span = otel.tracerProvider.getTracer("checkout").startSpan("checkout")
     val baggage = Baggage.create { put("user.tier", "gold") }
 
-    val ctx = Baggage.storeInContext(Context.root().storeSpan(span), baggage)
+    val ctx = Baggage.storeInContext(Span.storeInContext(Context.root(), span), baggage)
 
-    println(ctx.span === span) // true
+    println(Span.fromContext(ctx) === span) // true
     println(Baggage.fromContext(ctx).getValue("user.tier")) // gold
 
     // If nothing is stored you get a safe placeholder, never null.
     val empty = Context.root()
-    println(empty.span.spanContext.isValid) // false: an invalid, non-recording span
+    println(SpanContext.fromContext(empty).isValid) // false: an invalid, non-recording span
     println(Baggage.fromContext(empty).asMap()) // {}: empty baggage
 
     // Baggage.clearFromContext() returns a context without any baggage.
@@ -146,11 +146,11 @@ fun spanAndBaggage(otel: OpenTelemetry) {
 }
 ```
 
-The read operations never return null. If nothing is stored, `span` returns an invalid,
-non-recording span and `Baggage.fromContext` returns empty baggage. `Baggage.current()` is shorthand
-for `Baggage.fromContext(Context.current())`.
+The reads never return null. If nothing is stored, `Span.fromContext()` returns an invalid,
+non-recording span and `Baggage.fromContext()` returns empty baggage. `Span.current()` and
+`Baggage.current()` are shorthand for reading from `Context.current()`.
 
-`storeSpanContext()` wraps a `SpanContext` (just the IDs, without a live span) in a non-recording
+`SpanContext.storeInContext()` wraps a `SpanContext` (just the IDs, without a live span) in a non-recording
 span. This is mostly used for spans that originate from another process/machine.
 
 ### Baggage
@@ -234,10 +234,10 @@ current, and every span started inside the block becomes its child:
 ```kotlin context-nesting
 fun nesting(tracer: Tracer) {
     val parent = tracer.startSpan("parent")
-    Context.current().storeSpan(parent).runWithContext {
+    Span.storeInContext(Context.current(), parent).runWithContext {
         // startSpan() reads Context.current(), so "child" is a child of "parent".
         val child = tracer.startSpan("child")
-        Context.current().storeSpan(child).runWithContext {
+        Span.storeInContext(Context.current(), child).runWithContext {
             tracer.startSpan("grandchild").end() // a child of "child"
         }
         child.end()
@@ -262,7 +262,7 @@ class ScreenLoadTracker(private val tracer: Tracer) {
     fun onLoadStarted() {
         val newSpan = tracer.startSpan("screen-load")
         span = newSpan
-        scope = Context.current().storeSpan(newSpan).attach()
+        scope = Span.storeInContext(Context.current(), newSpan).attach()
     }
 
     fun onLoadFinished() {
@@ -296,7 +296,7 @@ accept an explicit context parameter which overrides the current context:
 fun explicitParent(otel: OpenTelemetry, parentSpan: Span) {
     val tracer = otel.tracerProvider.getTracer("example")
     val logger = otel.loggerProvider.getLogger("example")
-    val ctx = Context.root().storeSpan(parentSpan)
+    val ctx = Span.storeInContext(Context.root(), parentSpan)
 
     // The span's parent is parentSpan, whatever the current context is.
     tracer.startSpan("child", parentContext = ctx).end()
@@ -400,7 +400,7 @@ the thread's previous context every time it suspends.
 // createOpenTelemetry { context { storage { createThreadLocalCurrentContextStorage() } } }
 suspend fun loadProfile(tracer: Tracer) {
     val span = tracer.startSpan("load-profile")
-    val ctx = Context.current().storeSpan(span)
+    val ctx = Span.storeInContext(Context.current(), span)
 
     withContext(Dispatchers.IO + ctx.asCoroutineContextElement()) {
         delay(100) // suspend, then resume, possibly on another thread
@@ -482,7 +482,7 @@ fun bridgeContexts(kotlinContext: Context) {
 
     // ...and turn a Java context back into a Kotlin one, e.g. to use it as a span parent.
     val backToKotlin: Context = javaContext.toOtelKotlinContext()
-    println(backToKotlin.span.spanContext.traceId)
+    println(SpanContext.fromContext(backToKotlin).traceId)
 }
 ```
 
@@ -492,14 +492,14 @@ fun bridgeContexts(kotlinContext: Context) {
 fun pitfalls(tracer: Tracer) {
     val span = tracer.startSpan("work")
 
-    // Don't: storeSpan() returns a new context. On its own it doesn't make anything current.
-    // Context.current().storeSpan(span)
+    // Don't: storeInContext() returns a new context. On its own it doesn't make anything current.
+    // Span.storeInContext(Context.current(), span)
 
     // Don't: attach() without detach() leaves the span current after the work has finished.
-    // Context.current().storeSpan(span).attach()
+    // Span.storeInContext(Context.current(), span).attach()
 
     // Do: make the span current for exactly as long as the work runs.
-    Context.current().storeSpan(span).runWithContext {
+    Span.storeInContext(Context.current(), span).runWithContext {
         doWork()
     }
     span.end()
