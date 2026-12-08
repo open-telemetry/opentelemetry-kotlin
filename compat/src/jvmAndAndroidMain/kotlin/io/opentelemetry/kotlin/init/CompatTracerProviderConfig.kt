@@ -34,6 +34,7 @@ import io.opentelemetry.kotlin.tracing.TracerProvider
 import io.opentelemetry.kotlin.tracing.TracerProviderAdapter
 import io.opentelemetry.kotlin.tracing.export.OtelJavaSpanProcessorAdapter
 import io.opentelemetry.kotlin.tracing.export.SpanProcessor
+import io.opentelemetry.kotlin.tracing.export.toSpanProcessorBehaviors
 import io.opentelemetry.kotlin.tracing.sampling.CompatSamplerConfig
 import io.opentelemetry.kotlin.tracing.sampling.OtelJavaSamplerAdapter
 import io.opentelemetry.kotlin.tracing.sampling.Sampler
@@ -190,6 +191,7 @@ internal class CompatTracerProviderConfig(
 
     fun toBehavior(): TracerProviderBehavior =
         TracerProviderBehavior(
-            spanLimits = spanLimitsDsl.toBehavior()
+            spanLimits = spanLimitsDsl.toBehavior(),
+            processors = processors.flatMap { it.toSpanProcessorBehaviors() },
         )
 }
