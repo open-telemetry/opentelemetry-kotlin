@@ -140,10 +140,10 @@ internal class StdoutMetricExporter(
                 append(point.scale)
             }
         }
-        append(", startTime=")
-        append(point.startTimestamp)
-        append(", timestamp=")
-        appendLine(point.timestamp)
+        append(", startEpochNanos=")
+        append(point.startEpochNanos)
+        append(", epochNanos=")
+        appendLine(point.epochNanos)
         if (point.attributes.isNotEmpty()) {
             append("      attributes=")
             appendLine(point.attributes)

@@ -35,8 +35,8 @@ internal class StdoutMetricExporterTest {
                 points = listOf(
                     FakeLongPoint(
                         value = 42L,
-                        startTimestamp = 1000L,
-                        timestamp = 2000L,
+                        startEpochNanos = 1000L,
+                        epochNanos = 2000L,
                         attributes = mapOf("env" to "prod"),
                     )
                 )
