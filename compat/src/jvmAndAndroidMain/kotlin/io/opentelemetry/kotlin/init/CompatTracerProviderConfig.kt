@@ -57,7 +57,6 @@ internal class CompatTracerProviderConfig(
     private val spanLimitsDsl = SpanLimitsConfigDslImpl()
     private var sampler: Sampler? = null
     private val processors = mutableListOf<SpanProcessor>()
-    private var exportConfigured = false
 
     override var serviceName: String? = null
         set(value) {
@@ -79,7 +78,6 @@ internal class CompatTracerProviderConfig(
     }
 
     override fun export(action: ExportConfigDsl.() -> SpanProcessor) {
-        exportConfigured = true
         val processor = ExportConfigDslImpl(clock, sdkErrorHandler).action()
         processors.add(processor)
     }
@@ -100,25 +98,29 @@ internal class CompatTracerProviderConfig(
             newSamplerDsl.action()
         }
 
-    internal fun applyResolvedProcessor(behavior: SpanProcessorBehavior?) {
-        val simple = behavior?.simple
-        val batch = behavior?.batch
-        val console = batch?.exporter?.console ?: simple?.exporter?.console
-        if (exportConfigured || console == null) {
+    internal fun applyResolvedProcessors(behaviors: List<SpanProcessorBehavior>) {
+        if (processors.isNotEmpty()) {
             return
         }
-        exportConfigured = true
-        val exporter = LoggingSpanExporter.create()
-        // An explicit simple processor wins when batch settings were merged from a lower layer.
-        if (batch != null && simple == null) {
-            val batchBuilder = OtelJavaBatchSpanProcessor.builder(exporter)
-            batch.scheduleDelay?.let { batchBuilder.setScheduleDelay(it, TimeUnit.MILLISECONDS) }
-            batch.exportTimeout?.let { batchBuilder.setExporterTimeout(it, TimeUnit.MILLISECONDS) }
-            batch.maxQueueSize?.let { batchBuilder.setMaxQueueSize(it) }
-            batch.maxExportBatchSize?.let { batchBuilder.setMaxExportBatchSize(it) }
-            builder.addSpanProcessor(batchBuilder.build())
-        } else {
-            builder.addSpanProcessor(OtelJavaSimpleSpanProcessor.create(exporter))
+        for (behavior in behaviors) {
+            val simple = behavior.simple
+            val batch = behavior.batch
+            val console = batch?.exporter?.console ?: simple?.exporter?.console
+            if (console == null) {
+                continue
+            }
+            val exporter = LoggingSpanExporter.create()
+            // An explicit simple processor wins when batch settings were merged from a lower layer.
+            if (batch != null && simple == null) {
+                val batchBuilder = OtelJavaBatchSpanProcessor.builder(exporter)
+                batch.scheduleDelay?.let { batchBuilder.setScheduleDelay(it, TimeUnit.MILLISECONDS) }
+                batch.exportTimeout?.let { batchBuilder.setExporterTimeout(it, TimeUnit.MILLISECONDS) }
+                batch.maxQueueSize?.let { batchBuilder.setMaxQueueSize(it) }
+                batch.maxExportBatchSize?.let { batchBuilder.setMaxExportBatchSize(it) }
+                builder.addSpanProcessor(batchBuilder.build())
+            } else {
+                builder.addSpanProcessor(OtelJavaSimpleSpanProcessor.create(exporter))
+            }
         }
     }
 

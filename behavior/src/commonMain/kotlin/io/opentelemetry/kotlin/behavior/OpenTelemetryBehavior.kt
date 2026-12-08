@@ -51,6 +51,10 @@ data class OpenTelemetryBehavior(
      */
     val attributeLimits: AttributeLimitsBehavior? = null,
     /**
+     * Context propagators.
+     */
+    val propagator: PropagatorBehavior? = null,
+    /**
      * Tracer provider.
      */
     val tracerProvider: TracerProviderBehavior? = null,
@@ -110,6 +114,7 @@ data class OpenTelemetryBehavior(
         entities = higher.entities ?: entities,
         resource = mergeNode(resource, higher.resource),
         attributeLimits = mergeNode(attributeLimits, higher.attributeLimits),
+        propagator = mergeNode(propagator, higher.propagator),
         tracerProvider = mergeNode(tracerProvider, higher.tracerProvider),
         loggerProvider = mergeNode(loggerProvider, higher.loggerProvider),
         meterProvider = mergeNode(meterProvider, higher.meterProvider),

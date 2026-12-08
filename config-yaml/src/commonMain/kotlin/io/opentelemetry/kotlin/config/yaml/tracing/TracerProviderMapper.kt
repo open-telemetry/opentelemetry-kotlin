@@ -13,7 +13,7 @@ import io.opentelemetry.kotlin.error.SdkErrorHandler
 fun TracerProvider.toBehavior(sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler): TracerProviderBehavior {
     val behavior = TracerProviderBehavior(
         spanLimits = limits?.toBehavior(),
-        processor = processors.toBehavior(),
+        processors = processors.toBehavior(),
         sampler = sampler?.toBehavior(sdkErrorHandler),
         idGenerator = idGenerator?.toBehavior(),
     )

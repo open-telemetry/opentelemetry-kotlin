@@ -26,6 +26,9 @@ internal class ReadableSpanAdapter(
     override val parent: SpanContext
     override val spanContext: SpanContext
     override val spanKind: SpanKind
+
+    // opentelemetry-java does not support span types
+    override val spanType: String? = null
     override val startTimestamp: Long
     override val resource: Resource
     override val instrumentationScopeInfo: InstrumentationScopeInfo

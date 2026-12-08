@@ -4,7 +4,7 @@ import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.OpenTelemetryDsl
 
 /**
- * Configures the optional properties of a [SpanContext] created via [createSpanContext].
+ * Configures the optional properties of a [SpanContext] created via [SpanContext.create].
  */
 @ExperimentalApi
 @OpenTelemetryDsl

@@ -1,8 +1,8 @@
 package io.opentelemetry.kotlin.propagation
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.TraceState
-import io.opentelemetry.kotlin.tracing.createInvalidSpanContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -14,7 +14,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalApi::class)
 internal class TraceStateMarshallerTest {
 
-    private val emptyTraceState = createInvalidSpanContext().traceState
+    private val emptyTraceState = SpanContext.invalid.traceState
 
     @Test
     fun `encode produces a single key=value list-member`() {
