@@ -8,7 +8,7 @@ import io.opentelemetry.kotlin.framework.SdkTracker
 import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
 import io.opentelemetry.kotlin.logging.model.ReadWriteLogRecord
 import io.opentelemetry.kotlin.semconv.ExceptionAttributes
-import io.opentelemetry.kotlin.tracing.createSpanContext
+import io.opentelemetry.kotlin.tracing.SpanContext
 import org.junit.Test
 import kotlin.test.AfterTest
 import kotlin.test.assertEquals
@@ -133,7 +133,7 @@ internal class CompatLoggerErrorHandlingTest {
         severityNumber = SeverityNumber.ERROR
         severityText = "ERROR"
         body = "changed"
-        spanContext = createSpanContext("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331")
+        spanContext = SpanContext.create("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331")
         eventName = "event"
     }
 

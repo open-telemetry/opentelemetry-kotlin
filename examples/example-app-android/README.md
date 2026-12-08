@@ -17,6 +17,22 @@ The app exports to `http://10.0.2.2:4318`, which is the emulator's address for t
 Telemetry is batched and flushed when the app goes to the background, so press Home to send it
 immediately.
 
+## Instrumented smoke test
+
+`OtlpExportSmokeTest` runs the shared examples in the `minifiedTest` build type (the R8-minified
+release build plus the test-only code in `src/minifiedTest`) against a stub OTLP server. It checks
+that flush and shutdown succeeded, that the SDK reported no warnings or errors, and that spans and
+logs arrived. This catches missing R8 consumer rules on the paths the examples use: the Kotlin
+implementation, spans and logs, and OTLP/HTTP protobuf export through Ktor, OkHttp, Okio and Wire.
+It can't catch them for other paths (metrics, OTLP/JSON, `:compat`), or for the libraries that
+`proguard-minified-test-rules.pro` keeps whole because the test needs them.
+
+With an emulator running:
+
+```sh
+./gradlew :examples:example-app-android:connectedAndroidTest
+```
+
 ## Physical devices
 
 A physical device can't reach `10.0.2.2`. To use one:

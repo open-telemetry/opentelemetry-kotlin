@@ -199,7 +199,7 @@ internal class SpanExportTest {
 
     @Test
     fun `test invalid span context`() {
-        val invalidContext = createInvalidSpanContext()
+        val invalidContext = SpanContext.invalid
 
         // Test invalid context properties
         assertFalse(invalidContext.isValid)
@@ -460,7 +460,7 @@ internal class SpanExportTest {
         val list = AnyValue.ListValue(listOf(AnyValue.LongValue(1), AnyValue.StringValue("a")))
         val map = AnyValue.MapValue(mapOf("k" to AnyValue.BoolValue(true)))
         val bytes = byteArrayOf(1, 2)
-        val span = harness.tracer.startSpan("span", null, SpanKind.INTERNAL, 0, {
+        val span = harness.tracer.startSpan("span", null, SpanKind.INTERNAL, 0, action = {
             setAnyValueAttribute("start_list", list)
         })
         span.setAnyValueAttribute("map", map)
@@ -492,7 +492,7 @@ internal class SpanExportTest {
         }
         val a = harness.tracer.startSpan("a")
         val b = harness.tracer.startSpan("b")
-        val c = harness.tracer.startSpan("span", null, SpanKind.INTERNAL, 0, {
+        val c = harness.tracer.startSpan("span", null, SpanKind.INTERNAL, 0, action = {
             addMultipleAttrs()
 
             addLink(a.spanContext) {

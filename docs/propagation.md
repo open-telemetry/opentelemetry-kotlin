@@ -55,7 +55,7 @@ adapters:
 - A `TextMapGetter<C>` reads keys and values from a carrier of type `C`.
 
 For `Map<String, String>` carriers, the API provides ready-made adapters via
-`createMutableMapTextMapSetter()` and `createMapTextMapGetter()`.
+`TextMapSetter.forStringMap` and `TextMapGetter.forStringMap`.
 
 ### A first round trip
 
@@ -85,7 +85,7 @@ fun firstRoundTrip(otel: OpenTelemetry) {
     otel.propagator.inject(
         context = currentContext().storeSpan(span),
         carrier = headers,
-        setter = createMutableMapTextMapSetter(),
+        setter = TextMapSetter.forStringMap,
     )
     println(headers) // {traceparent=00-<trace-id>-<span-id>-03}
 
@@ -93,7 +93,7 @@ fun firstRoundTrip(otel: OpenTelemetry) {
     val received = otel.propagator.extract(
         context = rootContext(),
         carrier = headers,
-        getter = createMapTextMapGetter(),
+        getter = TextMapGetter.forStringMap,
     )
     val remoteParent = received.span.spanContext
     println(remoteParent.traceId == span.spanContext.traceId) // true
@@ -307,12 +307,12 @@ fun sendWithBaggage(otel: OpenTelemetry, request: OutgoingRequest) {
 
 ### Remote parents
 
-You can build a `SpanContext` yourself with `createSpanContext()` and store it with `storeSpanContext()`:
+You can build a `SpanContext` yourself with `SpanContext.create()` and store it with `storeSpanContext()`:
 
 ```kotlin propagation-remote-parent
 // traceId and spanId are hex strings, e.g. read from a message in a custom format.
 fun processMessage(tracer: Tracer, traceId: String, spanId: String) {
-    val remoteParent = createSpanContext(traceId, spanId) {
+    val remoteParent = SpanContext.create(traceId, spanId) {
         isRemote = true
         isSampled = true
     }
@@ -325,8 +325,11 @@ fun processMessage(tracer: Tracer, traceId: String, spanId: String) {
 }
 ```
 
-`createSpanContext()` never throws. If an ID isn't valid hex of the right length, or is all zeros,
-you get an invalid span context, and spans that use it as a parent start a new trace.
+A trace ID is 32 lowercase hex characters and a span ID is 16, as defined by
+[W3C Trace Context](https://www.w3.org/TR/trace-context/#traceparent-header-field-values).
+`SpanContext.create()` never throws. If an ID isn't valid hex of the right length, or is all zeros,
+you get an invalid span context (the same as `SpanContext.invalid`), and spans that use it as a
+parent start a new trace.
 
 ## Part 4: Advanced
 
@@ -390,7 +393,7 @@ for example when retrying a request, and need to clear values from the previous 
 fun retryRequest(otel: OpenTelemetry, headers: MutableMap<String, String>) {
     // Remove the previous attempt's propagation headers before reusing the carrier.
     otel.propagator.fields().forEach { headers.remove(it) }
-    otel.propagator.inject(currentContext(), headers, createMutableMapTextMapSetter())
+    otel.propagator.inject(currentContext(), headers, TextMapSetter.forStringMap)
 }
 ```
 
@@ -409,6 +412,6 @@ fun injectWithJavaPropagators(javaSdk: JavaOpenTelemetry) {
 
     // otel.propagator delegates to javaSdk.propagators.textMapPropagator.
     val headers = mutableMapOf<String, String>()
-    otel.propagator.inject(currentContext(), headers, createMutableMapTextMapSetter())
+    otel.propagator.inject(currentContext(), headers, TextMapSetter.forStringMap)
 }
 ```
