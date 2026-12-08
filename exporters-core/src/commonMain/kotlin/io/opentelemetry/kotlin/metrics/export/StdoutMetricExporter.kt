@@ -67,7 +67,9 @@ internal class StdoutMetricExporter(
         }
 
         when (val data = metric.data) {
-            is GaugeData -> appendLine("  Type: Gauge")
+            is GaugeData -> {
+                appendLine("  Type: Gauge")
+            }
             is SumData -> {
                 append("  Type: Sum (monotonic=")
                 append(data.isMonotonic)
