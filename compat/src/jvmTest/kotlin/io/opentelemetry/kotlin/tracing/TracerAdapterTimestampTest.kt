@@ -144,7 +144,7 @@ internal class TracerAdapterTimestampTest {
             .tracerProvider.getTracer("test")
 
         val parent = kotlinTracer.startSpan("parent")
-        val child = kotlinTracer.startSpan("child", parentContext = Context.root().storeSpan(parent))
+        val child = kotlinTracer.startSpan("child", parentContext = Span.storeInContext(Context.root(), parent))
         clock.advance(wall = 1_000, mono = 200)
         child.addEvent("event")
         child.end()

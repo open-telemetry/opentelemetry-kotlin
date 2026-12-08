@@ -349,7 +349,7 @@ internal class TracerProviderConfigImplTest {
             this.isRemote = isRemote
         }
         val parentSpan = Span.nonRecording(parentSpanContext)
-        return Context.root().storeSpan(parentSpan)
+        return Span.storeInContext(Context.root(), parentSpan)
     }
 
     private fun Sampler.decisionFor(context: Context): Decision = shouldSample(

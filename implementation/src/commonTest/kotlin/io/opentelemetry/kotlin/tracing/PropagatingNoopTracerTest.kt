@@ -30,7 +30,7 @@ internal class PropagatingNoopTracerTest {
 
     private val errorHandler = FakeSdkErrorHandler()
     private val tracer = PropagatingNoopTracer(errorHandler)
-    private val contextWithSpan = Context.root().storeSpanContext(FakeSpanContext.VALID)
+    private val contextWithSpan = SpanContext.storeInContext(Context.root(), FakeSpanContext.VALID)
 
     @Test
     fun `tracer is not enabled`() {

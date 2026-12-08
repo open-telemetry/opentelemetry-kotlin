@@ -64,7 +64,7 @@ internal class TracerSpanContextTest {
 
     @Test
     fun testExplicitParentContextOfInvalidSpan() {
-        val parentCtx = Context.root().storeSpanContext(SpanContext.invalid)
+        val parentCtx = SpanContext.storeInContext(Context.root(), SpanContext.invalid)
         val span = tracer.startSpan(
             "test",
             parentContext = parentCtx,
@@ -78,7 +78,7 @@ internal class TracerSpanContextTest {
     @Test
     fun testExplicitParentContextOfValidSpan() {
         val parentSpan = tracer.startSpan("parent")
-        val parentCtx = Context.root().storeSpan(parentSpan)
+        val parentCtx = Span.storeInContext(Context.root(), parentSpan)
         val span = tracer.startSpan(
             "test",
             parentContext = parentCtx,
@@ -94,7 +94,7 @@ internal class TracerSpanContextTest {
     @Test
     fun testCurrentContext() {
         val span = tracer.startSpan("span")
-        val ctx = Context.root().storeSpan(span)
+        val ctx = Span.storeInContext(Context.root(), span)
         val scope = ctx.attach()
 
         val first = tracer.startSpan("first")

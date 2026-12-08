@@ -7,6 +7,7 @@ import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.reportError
+import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.SpanKind
 import io.opentelemetry.kotlin.tracing.model.SpanLink
 import io.opentelemetry.kotlin.tracing.sampling.SamplingResult.Decision
@@ -41,7 +42,7 @@ internal class ProbabilitySampler(
         attributes: AttributeContainer,
         links: List<SpanLink>
     ): SamplingResult {
-        val parentSpanContext = context.span.spanContext
+        val parentSpanContext = SpanContext.fromContext(context)
         val traceState = parentSpanContext.traceState
         val otelTraceState = OtelTraceState.parse(traceState.get(KnownTraceState.OT))
 

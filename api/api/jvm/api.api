@@ -155,11 +155,8 @@ public abstract interface class io/opentelemetry/kotlin/context/Context {
 	public abstract fun clearBaggage ()Lio/opentelemetry/kotlin/context/Context;
 	public abstract fun get (Lio/opentelemetry/kotlin/context/ContextKey;)Ljava/lang/Object;
 	public abstract fun getBaggage ()Lio/opentelemetry/kotlin/baggage/Baggage;
-	public abstract fun getSpan ()Lio/opentelemetry/kotlin/tracing/Span;
 	public abstract fun set (Lio/opentelemetry/kotlin/context/ContextKey;Ljava/lang/Object;)Lio/opentelemetry/kotlin/context/Context;
 	public abstract fun storeBaggage (Lio/opentelemetry/kotlin/baggage/Baggage;)Lio/opentelemetry/kotlin/context/Context;
-	public abstract fun storeSpan (Lio/opentelemetry/kotlin/tracing/Span;)Lio/opentelemetry/kotlin/context/Context;
-	public abstract fun storeSpanContext (Lio/opentelemetry/kotlin/tracing/SpanContext;)Lio/opentelemetry/kotlin/context/Context;
 }
 
 public final class io/opentelemetry/kotlin/context/Context$Companion {
@@ -429,8 +426,11 @@ public abstract interface class io/opentelemetry/kotlin/tracing/Span : io/opente
 }
 
 public final class io/opentelemetry/kotlin/tracing/Span$Companion {
+	public final fun current ()Lio/opentelemetry/kotlin/tracing/Span;
+	public final fun fromContext (Lio/opentelemetry/kotlin/context/Context;)Lio/opentelemetry/kotlin/tracing/Span;
 	public final fun nonRecording (Lio/opentelemetry/kotlin/tracing/SpanContext;Lio/opentelemetry/kotlin/tracing/SpanContext;)Lio/opentelemetry/kotlin/tracing/Span;
 	public static synthetic fun nonRecording$default (Lio/opentelemetry/kotlin/tracing/Span$Companion;Lio/opentelemetry/kotlin/tracing/SpanContext;Lio/opentelemetry/kotlin/tracing/SpanContext;ILjava/lang/Object;)Lio/opentelemetry/kotlin/tracing/Span;
+	public final fun storeInContext (Lio/opentelemetry/kotlin/context/Context;Lio/opentelemetry/kotlin/tracing/Span;)Lio/opentelemetry/kotlin/context/Context;
 }
 
 public abstract interface class io/opentelemetry/kotlin/tracing/SpanContext {
@@ -451,7 +451,10 @@ public final class io/opentelemetry/kotlin/tracing/SpanContext$Companion {
 	public final fun create ([B[BLkotlin/jvm/functions/Function1;)Lio/opentelemetry/kotlin/tracing/SpanContext;
 	public static synthetic fun create$default (Lio/opentelemetry/kotlin/tracing/SpanContext$Companion;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/opentelemetry/kotlin/tracing/SpanContext;
 	public static synthetic fun create$default (Lio/opentelemetry/kotlin/tracing/SpanContext$Companion;[B[BLkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/opentelemetry/kotlin/tracing/SpanContext;
+	public final fun current ()Lio/opentelemetry/kotlin/tracing/SpanContext;
+	public final fun fromContext (Lio/opentelemetry/kotlin/context/Context;)Lio/opentelemetry/kotlin/tracing/SpanContext;
 	public final fun getInvalid ()Lio/opentelemetry/kotlin/tracing/SpanContext;
+	public final fun storeInContext (Lio/opentelemetry/kotlin/context/Context;Lio/opentelemetry/kotlin/tracing/SpanContext;)Lio/opentelemetry/kotlin/context/Context;
 }
 
 public final class io/opentelemetry/kotlin/tracing/SpanContext$DefaultImpls {

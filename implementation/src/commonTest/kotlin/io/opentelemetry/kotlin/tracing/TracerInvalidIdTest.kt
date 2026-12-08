@@ -116,12 +116,11 @@ internal class TracerInvalidIdTest {
 
         val child = tracer.startSpan(
             "child",
-            parentContext = Context.root()
-                .storeSpanContext(remoteParent()),
+            parentContext = SpanContext.storeInContext(Context.root(), remoteParent()),
         )
         val grandchild = tracer.startSpan(
             "grandchild",
-            parentContext = Context.root().storeSpan(child),
+            parentContext = Span.storeInContext(Context.root(), child),
         )
 
         assertFalse(child.spanContext.isRemote)
@@ -144,7 +143,7 @@ internal class TracerInvalidIdTest {
 
     private fun startChildOf(parent: SpanContext, idGenerator: IdGenerator): Span {
         val parentContext =
-            Context.root().storeSpanContext(parent)
+            SpanContext.storeInContext(Context.root(), parent)
         return buildTracer(idGenerator).startSpan("test", parentContext = parentContext)
     }
 

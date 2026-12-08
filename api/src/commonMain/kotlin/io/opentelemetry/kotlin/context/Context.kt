@@ -3,8 +3,6 @@ package io.opentelemetry.kotlin.context
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.ThreadSafe
 import io.opentelemetry.kotlin.baggage.Baggage
-import io.opentelemetry.kotlin.tracing.Span
-import io.opentelemetry.kotlin.tracing.SpanContext
 
 @OptIn(ExperimentalApi::class)
 private val ROOT_CONTEXT: Context = ContextValue(ProcessWideContextStorageSlot)
@@ -48,28 +46,6 @@ public interface Context {
      * https://opentelemetry.io/docs/specs/otel/context/#attach-context
      */
     public fun attach(): Scope
-
-    /**
-     * Returns a new [Context] derived from this one with [span] stored under a pre-defined key.
-     *
-     * https://opentelemetry.io/docs/specs/otel/trace/api/#context-interaction
-     */
-    public fun storeSpan(span: Span): Context
-
-    /**
-     * Returns a new [Context] derived from this one with a non-recording [Span] that wraps
-     * [spanContext].
-     *
-     * https://opentelemetry.io/docs/specs/otel/trace/api/#wrapping-a-spancontext-in-a-span
-     */
-    public fun storeSpanContext(spanContext: SpanContext): Context
-
-    /**
-     * The [Span] stored in this [Context], or an invalid [Span] if none is present.
-     *
-     * https://opentelemetry.io/docs/specs/otel/trace/api/#context-interaction
-     */
-    public val span: Span
 
     /**
      * Returns a new [Context] derived from this one with [baggage] stored under a pre-defined key.

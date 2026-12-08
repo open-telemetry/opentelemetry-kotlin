@@ -104,7 +104,7 @@ internal class OtelJavaSpanAdapter(
         return if ((span is OtelJavaImplicitContextKeyed)) {
             span.makeCurrent()
         } else {
-            val scope = Context.current().storeSpan(span).attach()
+            val scope = Span.storeInContext(Context.current(), span).attach()
             OtelJavaScope { scope.detach() }
         }
     }

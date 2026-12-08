@@ -86,11 +86,11 @@ internal class W3CTraceContextPropagatorFuzzTest {
             val extracted = propagator.extract(root, carrier, FakeTextMapGetter)
             if (extracted != root) {
                 assertTrue(
-                    extracted.span.spanContext.isValid,
+                    SpanContext.fromContext(extracted).isValid,
                     "non-root context with invalid SpanContext from carrier=$carrier",
                 )
             } else {
-                assertFalse(extracted.span.spanContext.isValid)
+                assertFalse(SpanContext.fromContext(extracted).isValid)
             }
         }
     }
@@ -112,13 +112,13 @@ internal class W3CTraceContextPropagatorFuzzTest {
                     entries.forEach { (k, v) -> put(k, v) }
                 }
             }
-            val context = Context.root().storeSpanContext(original)
+            val context = SpanContext.storeInContext(Context.root(), original)
 
             val carrier = mutableMapOf<String, String>()
             propagator.inject(context, carrier, FakeTextMapSetter)
 
             val extracted = propagator.extract(Context.root(), carrier, FakeTextMapGetter)
-            val sc = extracted.span.spanContext
+            val sc = SpanContext.fromContext(extracted)
 
             assertEquals(traceId, sc.traceId)
             assertEquals(spanId, sc.spanId)

@@ -12,6 +12,7 @@ import io.opentelemetry.kotlin.logging.export.batchLogRecordProcessor
 import io.opentelemetry.kotlin.logging.export.inMemoryLogRecordExporter
 import io.opentelemetry.kotlin.resource.deviceResourceDetector
 import io.opentelemetry.kotlin.resource.hostResourceDetector
+import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.export.InMemorySpanExporter
 import io.opentelemetry.kotlin.tracing.export.batchSpanProcessor
 import io.opentelemetry.kotlin.tracing.export.inMemorySpanExporter
@@ -53,7 +54,7 @@ internal class LinuxSdkSmokeTest {
         val key = ContextKey.create<String>("thread-isolation")
         try {
             val parent = tracer.startSpan("parent")
-            val scope = Context.current().storeSpan(parent).set(key, "attached").attach()
+            val scope = Span.storeInContext(Context.current(), parent).set(key, "attached").attach()
             try {
                 assertEquals("attached", Context.current().get(key))
                 val worker = Worker.start()

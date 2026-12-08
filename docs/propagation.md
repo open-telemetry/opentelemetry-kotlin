@@ -83,7 +83,7 @@ fun firstRoundTrip(otel: OpenTelemetry) {
     // Sender: write the context into a carrier. Here the carrier is a map of headers.
     val headers = mutableMapOf<String, String>()
     otel.propagator.inject(
-        context = Context.current().storeSpan(span),
+        context = Span.storeInContext(Context.current(), span),
         carrier = headers,
         setter = TextMapSetter.forStringMap,
     )
@@ -95,7 +95,7 @@ fun firstRoundTrip(otel: OpenTelemetry) {
         carrier = headers,
         getter = TextMapGetter.forStringMap,
     )
-    val remoteParent = received.span.spanContext
+    val remoteParent = SpanContext.fromContext(received)
     println(remoteParent.traceId == span.spanContext.traceId) // true
     println(remoteParent.isRemote) // true
 
@@ -249,7 +249,7 @@ fun sendRequest(otel: OpenTelemetry, request: OutgoingRequest) {
 
     // 1. Start a CLIENT span for the outgoing call.
     val span = tracer.startSpan("GET", spanKind = SpanKind.CLIENT)
-    val ctx = Context.current().storeSpan(span)
+    val ctx = Span.storeInContext(Context.current(), span)
 
     ctx.runWithContext {
         // 2. Inject the context that holds the CLIENT span, so the server becomes its child.
@@ -281,7 +281,7 @@ fun handleRequest(otel: OpenTelemetry, request: IncomingRequest) {
         tracer.startSpan("GET /orders", parentContext = remoteCtx, spanKind = SpanKind.SERVER)
 
     // 3. Make the span, plus any baggage the caller sent, current while handling the request.
-    remoteCtx.storeSpan(span).runWithContext {
+    Span.storeInContext(remoteCtx, span).runWithContext {
         val tier = Context.current().baggage.getValue("user.tier")
         println("handling request for a $tier user")
     }
@@ -307,7 +307,7 @@ fun sendWithBaggage(otel: OpenTelemetry, request: OutgoingRequest) {
 
 ### Remote parents
 
-You can build a `SpanContext` yourself with `SpanContext.create()` and store it with `storeSpanContext()`:
+You can build a `SpanContext` yourself with `SpanContext.create()` and store it with `SpanContext.storeInContext()`:
 
 ```kotlin propagation-remote-parent
 // traceId and spanId are hex strings, e.g. read from a message in a custom format.
@@ -319,7 +319,7 @@ fun processMessage(tracer: Tracer, traceId: String, spanId: String) {
     // Invalid IDs give an invalid SpanContext, and the span below starts a new trace.
     println(remoteParent.isValid)
 
-    val parentCtx = Context.root().storeSpanContext(remoteParent)
+    val parentCtx = SpanContext.storeInContext(Context.root(), remoteParent)
     tracer.startSpan("process-message", parentContext = parentCtx, spanKind = SpanKind.CONSUMER)
         .end()
 }

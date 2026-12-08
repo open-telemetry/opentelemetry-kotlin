@@ -3,6 +3,7 @@ package io.opentelemetry.kotlin.tracing.sampling
 import io.opentelemetry.kotlin.attributes.AttributeContainer
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.export.OperationResultCode
+import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.SpanKind
 import io.opentelemetry.kotlin.tracing.model.SpanLink
 
@@ -32,7 +33,7 @@ internal class ParentBasedSampler(
         attributes: AttributeContainer,
         links: List<SpanLink>,
     ): SamplingResult {
-        val parent = context.span.spanContext
+        val parent = SpanContext.fromContext(context)
         val delegate = when {
             !parent.isValid -> root
             parent.isRemote && parent.traceFlags.isSampled -> remoteParentSampled

@@ -60,8 +60,8 @@ internal class OtelJavaCurrentContextStorageTest {
     @Test
     fun `kotlin attach is visible to java and nested scopes restore in order`() {
         val outerSpan = span("c7ad6b7169203331")
-        val outer = root.set(key, "outer").storeSpan(outerSpan).storeBaggage(alice)
-        val inner = root.set(key, "inner").storeSpan(kotlinSpan)
+        val outer = Span.storeInContext(root.set(key, "outer"), outerSpan).storeBaggage(alice)
+        val inner = Span.storeInContext(root.set(key, "inner"), kotlinSpan)
 
         storage.attach(outer).use {
             storage.attach(inner).use {
@@ -82,10 +82,10 @@ internal class OtelJavaCurrentContextStorageTest {
 
     @Test
     fun `java span over a kotlin context is overlaid and kept until kotlin changes it`() {
-        storage.attach(root.set(key, "value").storeSpan(kotlinSpan)).use {
+        storage.attach(Span.storeInContext(root.set(key, "value"), kotlinSpan)).use {
             OtelJavaContext.current().with(javaKey, "java").with(javaSpan).makeCurrent().use {
                 val current = storage.current()
-                assertEquals(JAVA_SPAN_ID, current.span.spanContext.spanId)
+                assertEquals(JAVA_SPAN_ID, SpanContext.fromContext(current).spanId)
                 assertEquals("value", current.get(key))
                 assertSame(current, storage.current())
 
@@ -96,25 +96,25 @@ internal class OtelJavaCurrentContextStorageTest {
                     assertEquals("changed", storage.current().get(key))
                 }
                 // a different wrapper with the same IDs replaces it (identity, not ID matching)
-                storage.attach(current.storeSpan(Span.nonRecording(javaSpan.spanContext.toKotlin()))).use {
+                storage.attach(Span.storeInContext(current, Span.nonRecording(javaSpan.spanContext.toKotlin()))).use {
                     assertNotSame(javaSpan, OtelJavaSpan.current())
                     assertEquals(JAVA_SPAN_ID, OtelJavaSpan.current().spanContext.spanId)
                 }
-                storage.attach(current.storeSpan(kotlinSpan).storeBaggage(alice)).use {
+                storage.attach(Span.storeInContext(current, kotlinSpan).storeBaggage(alice)).use {
                     assertEquals(kotlinSpan.spanContext.spanId, OtelJavaSpan.current().spanContext.spanId)
                     assertEquals("alice", OtelJavaBaggage.current().getEntryValue("user"))
                     assertEquals("java", OtelJavaContext.current().get(javaKey))
                 }
-                storage.attach(current.storeSpan(Span.nonRecording(SpanContext.invalid))).use {
+                storage.attach(Span.storeInContext(current, Span.nonRecording(SpanContext.invalid))).use {
                     assertFalse(OtelJavaSpan.current().spanContext.isValid)
                 }
             }
             val wrapped = span("d7ad6b7169203331")
             OtelJavaContext.current().with(OtelJavaSpanAdapter(wrapped)).makeCurrent().use {
-                assertSame(wrapped, storage.current().span)
+                assertSame(wrapped, Span.fromContext(storage.current()))
             }
             OtelJavaContext.current().with(OtelJavaSpan.getInvalid()).makeCurrent().use {
-                assertFalse(storage.current().span.spanContext.isValid)
+                assertFalse(Span.fromContext(storage.current()).spanContext.isValid)
                 storage.attach(storage.current().set(key, "changed")).use {
                     assertFalse(OtelJavaSpan.current().spanContext.isValid)
                 }
@@ -165,7 +165,7 @@ internal class OtelJavaCurrentContextStorageTest {
     fun `foreign java contexts keep java keys and are identity-stable`() {
         OtelJavaContext.root().with(javaKey, "java").with(javaSpan).makeCurrent().use {
             val current = storage.current()
-            assertEquals(JAVA_SPAN_ID, current.span.spanContext.spanId)
+            assertEquals(JAVA_SPAN_ID, SpanContext.fromContext(current).spanId)
             assertSame(current, storage.current())
             assertSame(current, OtelJavaContext.current().toOtelKotlinContext())
             assertSame(OtelJavaContext.current(), current.toOtelJavaContext())
@@ -206,7 +206,7 @@ internal class OtelJavaCurrentContextStorageTest {
                 val current = storage.current()
                 assertNull(current.get(key))
                 assertSame(current, storage.current())
-                assertEquals(JAVA_SPAN_ID, current.span.spanContext.spanId)
+                assertEquals(JAVA_SPAN_ID, SpanContext.fromContext(current).spanId)
             }
         }
         assertEquals(3, errors.userCodeErrors.size)
@@ -224,6 +224,7 @@ internal class OtelJavaCurrentContextStorageTest {
 
     /**
      * A Kotlin context that isn't backed by Java, like the SDK's. Methods named in [failOn] throw.
+     * "span" and "storeSpan" fail reads and writes of the span key.
      */
     private class MapContext(
         private val values: Map<ContextKey<*>, Any?> = emptyMap(),
@@ -231,26 +232,34 @@ internal class OtelJavaCurrentContextStorageTest {
     ) : Context {
         private fun fail(method: String) = check(method !in failOn) { "$method failed" }
 
-        override fun <T> set(key: ContextKey<T>, value: T?): Context = MapContext(values + (key to value), failOn)
+        override fun <T> set(key: ContextKey<T>, value: T?): Context {
+            if (key.isSpanKey()) {
+                fail("storeSpan")
+            }
+            return MapContext(values + (key to value), failOn)
+        }
 
         @Suppress("UNCHECKED_CAST")
-        override fun <T> get(key: ContextKey<T>): T? = fail("get").let { values[key] as T? }
+        override fun <T> get(key: ContextKey<T>): T? {
+            fail("get")
+            if (key.isSpanKey()) {
+                fail("span")
+            }
+            return values[key] as T?
+        }
+
         override fun attach(): Scope = error("Not used")
-        override fun storeSpan(span: Span): Context = fail("storeSpan").let { set(SPAN, span) }
-        override fun storeSpanContext(spanContext: SpanContext): Context =
-            storeSpan(Span.nonRecording(spanContext))
-        override val span: Span
-            get() = fail("span").let { values[SPAN] as Span? ?: INVALID_SPAN }
         override fun storeBaggage(baggage: Baggage): Context = set(BAGGAGE, baggage)
         override val baggage: Baggage
             get() = values[BAGGAGE] as Baggage? ?: EMPTY_BAGGAGE
         override fun clearBaggage(): Context = set(BAGGAGE, null)
 
         private companion object {
-            val SPAN = ContextKey.create<Span>("span")
             val BAGGAGE = ContextKey.create<Baggage>("baggage")
-            val INVALID_SPAN = Span.nonRecording(SpanContext.invalid)
             val EMPTY_BAGGAGE = Baggage.empty
+
+            // the span key is private to the API, so it is recognised by name
+            fun ContextKey<*>.isSpanKey(): Boolean = toString() == "otel-kotlin-span"
         }
     }
 }

@@ -112,7 +112,7 @@ internal class ContextValueTest {
 
     @Test
     fun testExtractSpanFromRootReturnsInvalid() {
-        val span = Context.root().span
+        val span = Span.fromContext(Context.root())
         assertEquals(SpanContext.invalid, span.spanContext)
         assertFalse(span.isRecording())
     }
@@ -120,35 +120,34 @@ internal class ContextValueTest {
     @Test
     fun testStoreSpanRoundTrip() {
         val span = Span.nonRecording(spanContext)
-        val ctx = Context.root().storeSpan(span)
-        assertSame(span, ctx.span)
+        val ctx = Span.storeInContext(Context.root(), span)
+        assertSame(span, Span.fromContext(ctx))
     }
 
     @Test
     fun testStoreSpanReturnsNewContext() {
         val root = Context.root()
-        val derived = root.storeSpan(Span.nonRecording(spanContext))
+        val derived = Span.storeInContext(root, Span.nonRecording(spanContext))
         assertNotSame(root, derived)
-        assertEquals(SpanContext.invalid, root.span.spanContext)
+        assertEquals(SpanContext.invalid, SpanContext.fromContext(root))
     }
 
     @Test
     fun testStoreSpanContextRoundTrip() {
         val root = Context.root()
-        val ctx = root.storeSpanContext(spanContext)
+        val ctx = SpanContext.storeInContext(root, spanContext)
 
         assertNotSame(root, ctx)
-        assertSame(spanContext, ctx.span.spanContext)
-        assertTrue(ctx.span.spanContext.isRemote)
-        assertFalse(root.span.spanContext.isValid)
+        assertSame(spanContext, SpanContext.fromContext(ctx))
+        assertTrue(SpanContext.fromContext(ctx).isRemote)
+        assertFalse(SpanContext.fromContext(root).isValid)
     }
 
     @Test
     fun testStoreSpanContextInvalidStoresInvalidSpan() {
-        val ctx = Context.root()
-            .storeSpan(Span.nonRecording(spanContext))
-            .storeSpanContext(SpanContext.invalid)
-        assertFalse(ctx.span.spanContext.isValid)
+        val withSpan = Span.storeInContext(Context.root(), Span.nonRecording(spanContext))
+        val ctx = SpanContext.storeInContext(withSpan, SpanContext.invalid)
+        assertFalse(SpanContext.fromContext(ctx).isValid)
     }
 
     @Test

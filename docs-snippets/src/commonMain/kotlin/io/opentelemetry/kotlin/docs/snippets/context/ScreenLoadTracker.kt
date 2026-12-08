@@ -14,7 +14,7 @@ class ScreenLoadTracker(private val tracer: Tracer) {
     fun onLoadStarted() {
         val newSpan = tracer.startSpan("screen-load")
         span = newSpan
-        scope = Context.current().storeSpan(newSpan).attach()
+        scope = Span.storeInContext(Context.current(), newSpan).attach()
     }
 
     fun onLoadFinished() {

@@ -151,7 +151,7 @@ the new span starts a new trace:
 ```kotlin tracing-nesting
 fun placeOrder(tracer: Tracer) {
     val order = tracer.startSpan("place-order")
-    val ctx = Context.current().storeSpan(order)
+    val ctx = Span.storeInContext(Context.current(), order)
 
     // Spans started while "place-order" is in the current context are its children.
     ctx.runWithContext {

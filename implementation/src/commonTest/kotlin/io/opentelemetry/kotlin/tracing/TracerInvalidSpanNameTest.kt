@@ -54,7 +54,7 @@ internal class TracerInvalidSpanNameTest {
     fun testBlankNameKeepsParentSpanContext() {
         val tracer = createTracer()
         val parent = tracer.startSpan("parent")
-        val ctx = Context.root().storeSpan(parent)
+        val ctx = Span.storeInContext(Context.root(), parent)
         val span = tracer.startSpan("  ", parentContext = ctx)
         assertFalse(span.isRecording())
         assertEquals(parent.spanContext, span.spanContext)

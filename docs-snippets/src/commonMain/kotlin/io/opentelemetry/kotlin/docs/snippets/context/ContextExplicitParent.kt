@@ -8,7 +8,7 @@ import io.opentelemetry.kotlin.tracing.Span
 fun explicitParent(otel: OpenTelemetry, parentSpan: Span) {
     val tracer = otel.tracerProvider.getTracer("example")
     val logger = otel.loggerProvider.getLogger("example")
-    val ctx = Context.root().storeSpan(parentSpan)
+    val ctx = Span.storeInContext(Context.root(), parentSpan)
 
     // The span's parent is parentSpan, whatever the current context is.
     tracer.startSpan("child", parentContext = ctx).end()

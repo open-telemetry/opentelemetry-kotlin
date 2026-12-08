@@ -27,7 +27,7 @@ internal class B3Propagator private constructor(
     }
 
     override fun <T> inject(context: Context, carrier: T, setter: TextMapSetter<T>) {
-        val spanContext = context.span.spanContext
+        val spanContext = SpanContext.fromContext(context)
         if (!spanContext.isValid) { return }
         val debug = context.isB3Debug()
         when (format) {
@@ -93,7 +93,7 @@ internal class B3Propagator private constructor(
         if (!spanContext.isValid) {
             return null
         }
-        return context.storeSpanContext(spanContext).let {
+        return SpanContext.storeInContext(context, spanContext).let {
             if (debug) { it.withB3Debug() } else { it }
         }
     }
@@ -108,7 +108,7 @@ internal class B3Propagator private constructor(
         if (!spanContext.isValid) {
             return null
         }
-        return context.storeSpanContext(spanContext).let {
+        return SpanContext.storeInContext(context, spanContext).let {
             if (debug) { it.withB3Debug() } else { it }
         }
     }

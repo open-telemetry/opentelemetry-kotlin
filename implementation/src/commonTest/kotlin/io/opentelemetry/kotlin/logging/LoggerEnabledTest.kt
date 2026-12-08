@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.logging
 
 import io.opentelemetry.kotlin.InstrumentationScopeInfoImpl
 import io.opentelemetry.kotlin.clock.FakeClock
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.FakeContext
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.export.MutableShutdownState
@@ -10,6 +11,7 @@ import io.opentelemetry.kotlin.resource.FakeResource
 import io.opentelemetry.kotlin.tracing.FakeSpan
 import io.opentelemetry.kotlin.tracing.FakeSpanContext
 import io.opentelemetry.kotlin.tracing.FakeTraceFlags
+import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.fakeLogRecordLimitsConfig
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -97,13 +99,13 @@ internal class LoggerEnabledTest {
         assertTrue(logger.enabled(context = contextWithSpan(sampled = false)))
     }
 
-    private fun contextWithSpan(sampled: Boolean): FakeContext {
+    private fun contextWithSpan(sampled: Boolean): Context {
         val spanContext = FakeSpanContext(
             traceIdBytes = FakeSpanContext.VALID.traceIdBytes,
             spanIdBytes = FakeSpanContext.VALID.spanIdBytes,
             traceFlags = FakeTraceFlags(isSampled = sampled),
         )
-        return FakeContext(span = FakeSpan(spanContext = spanContext))
+        return Span.storeInContext(FakeContext(), FakeSpan(spanContext = spanContext))
     }
 
     private fun createLogger(

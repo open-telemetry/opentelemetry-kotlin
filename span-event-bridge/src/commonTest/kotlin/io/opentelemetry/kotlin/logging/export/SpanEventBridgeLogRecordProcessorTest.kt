@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.logging.export
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.FakeInstrumentationScopeInfo
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.FakeContext
 import io.opentelemetry.kotlin.export.FakeExportConfig
 import io.opentelemetry.kotlin.export.OperationResultCode
@@ -9,6 +10,7 @@ import io.opentelemetry.kotlin.logging.SeverityNumber
 import io.opentelemetry.kotlin.logging.model.FakeReadWriteLogRecord
 import io.opentelemetry.kotlin.tracing.FakeSpan
 import io.opentelemetry.kotlin.tracing.FakeSpanContext
+import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanContext
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -38,7 +40,7 @@ internal class SpanEventBridgeLogRecordProcessorTest {
             ),
         )
 
-        SpanEventBridgeLogRecordProcessor().onEmit(log, FakeContext(span = span))
+        SpanEventBridgeLogRecordProcessor().onEmit(log, Span.storeInContext(FakeContext(), span))
 
         val event = span.events.single()
         assertEquals("my_event", event.name)
@@ -54,7 +56,7 @@ internal class SpanEventBridgeLogRecordProcessorTest {
         val span = FakeSpan(spanContext = FakeSpanContext.VALID)
         val log = eventLogRecord(timestamp = null, observedTimestamp = 300)
 
-        SpanEventBridgeLogRecordProcessor().onEmit(log, FakeContext(span = span))
+        SpanEventBridgeLogRecordProcessor().onEmit(log, Span.storeInContext(FakeContext(), span))
 
         assertEquals(300, span.events.single().timestamp)
     }
@@ -64,7 +66,7 @@ internal class SpanEventBridgeLogRecordProcessorTest {
         val span = FakeSpan(spanContext = FakeSpanContext.VALID)
         val log = eventLogRecord(timestamp = null, observedTimestamp = null)
 
-        SpanEventBridgeLogRecordProcessor().onEmit(log, FakeContext(span = span))
+        SpanEventBridgeLogRecordProcessor().onEmit(log, Span.storeInContext(FakeContext(), span))
 
         assertEquals(0, span.events.single().timestamp)
     }
@@ -79,7 +81,7 @@ internal class SpanEventBridgeLogRecordProcessorTest {
             ),
         )
 
-        SpanEventBridgeLogRecordProcessor().onEmit(log, FakeContext(span = span))
+        SpanEventBridgeLogRecordProcessor().onEmit(log, Span.storeInContext(FakeContext(), span))
 
         assertEquals("my_event", span.events.single().name)
     }
@@ -109,7 +111,7 @@ internal class SpanEventBridgeLogRecordProcessorTest {
         val span = FakeSpan(spanContext = FakeSpanContext.VALID)
         span.end()
 
-        SpanEventBridgeLogRecordProcessor().onEmit(eventLogRecord(), FakeContext(span = span))
+        SpanEventBridgeLogRecordProcessor().onEmit(eventLogRecord(), Span.storeInContext(FakeContext(), span))
 
         assertTrue(span.events.isEmpty())
     }
@@ -120,7 +122,7 @@ internal class SpanEventBridgeLogRecordProcessorTest {
         val attributes = mapOf<String, Any>("string_key" to "value")
         val log = eventLogRecord(attributes = attributes)
 
-        SpanEventBridgeLogRecordProcessor().onEmit(log, FakeContext(span = span))
+        SpanEventBridgeLogRecordProcessor().onEmit(log, Span.storeInContext(FakeContext(), span))
 
         assertEquals("my_event", log.eventName)
         assertEquals("my_body", log.body)
@@ -134,7 +136,7 @@ internal class SpanEventBridgeLogRecordProcessorTest {
         val processor = SpanEventBridgeLogRecordProcessor()
         processor.shutdown()
 
-        processor.onEmit(eventLogRecord(), FakeContext(span = span))
+        processor.onEmit(eventLogRecord(), Span.storeInContext(FakeContext(), span))
 
         assertTrue(span.events.isEmpty())
     }
@@ -157,13 +159,13 @@ internal class SpanEventBridgeLogRecordProcessorTest {
 
     @Test
     fun testEnabledForEventNameWithRecordingSpan() {
-        val context = FakeContext(span = FakeSpan(spanContext = FakeSpanContext.VALID))
+        val context = Span.storeInContext(FakeContext(), FakeSpan(spanContext = FakeSpanContext.VALID))
         assertTrue(SpanEventBridgeLogRecordProcessor().isEnabled(context, "my_event"))
     }
 
     @Test
     fun testEnabledFalseWithoutEventName() {
-        val context = FakeContext(span = FakeSpan(spanContext = FakeSpanContext.VALID))
+        val context = Span.storeInContext(FakeContext(), FakeSpan(spanContext = FakeSpanContext.VALID))
         val processor = SpanEventBridgeLogRecordProcessor()
         assertFalse(processor.isEnabled(context, null))
         assertFalse(processor.isEnabled(context, ""))
@@ -175,13 +177,13 @@ internal class SpanEventBridgeLogRecordProcessorTest {
         span.end()
 
         assertFalse(
-            SpanEventBridgeLogRecordProcessor().isEnabled(FakeContext(span = span), "my_event"),
+            SpanEventBridgeLogRecordProcessor().isEnabled(Span.storeInContext(FakeContext(), span), "my_event"),
         )
     }
 
     @Test
     fun testEnabledFalseAfterShutdown() = runTest {
-        val context = FakeContext(span = FakeSpan(spanContext = FakeSpanContext.VALID))
+        val context = Span.storeInContext(FakeContext(), FakeSpan(spanContext = FakeSpanContext.VALID))
         val processor = SpanEventBridgeLogRecordProcessor()
         processor.shutdown()
         assertFalse(processor.isEnabled(context, "my_event"))
@@ -192,7 +194,7 @@ internal class SpanEventBridgeLogRecordProcessorTest {
         val span = FakeSpan(spanContext = FakeSpanContext.VALID)
         val processor = FakeExportConfig().spanEventBridgeLogRecordProcessor()
 
-        processor.onEmit(eventLogRecord(), FakeContext(span = span))
+        processor.onEmit(eventLogRecord(), Span.storeInContext(FakeContext(), span))
 
         assertEquals("my_event", span.events.single().name)
     }
@@ -200,12 +202,12 @@ internal class SpanEventBridgeLogRecordProcessorTest {
     private fun assertNotBridged(log: FakeReadWriteLogRecord) {
         val span = FakeSpan(spanContext = FakeSpanContext.VALID)
 
-        SpanEventBridgeLogRecordProcessor().onEmit(log, FakeContext(span = span))
+        SpanEventBridgeLogRecordProcessor().onEmit(log, Span.storeInContext(FakeContext(), span))
 
         assertTrue(span.events.isEmpty())
     }
 
-    private fun LogRecordProcessor.isEnabled(context: FakeContext, eventName: String?): Boolean =
+    private fun LogRecordProcessor.isEnabled(context: Context, eventName: String?): Boolean =
         enabled(context, FakeInstrumentationScopeInfo(), SeverityNumber.INFO, eventName)
 
     private fun eventLogRecord(

@@ -135,7 +135,7 @@ internal class LoggerImpl(
 
     private fun spanContextFrom(ctx: Context): SpanContext = when (ctx) {
         root -> invalidSpanContext
-        else -> ctx.span.spanContext
+        else -> SpanContext.fromContext(ctx)
     }
 
     /**

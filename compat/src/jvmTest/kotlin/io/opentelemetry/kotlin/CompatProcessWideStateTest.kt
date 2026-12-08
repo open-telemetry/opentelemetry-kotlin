@@ -18,6 +18,7 @@ import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.error.setProcessSdkErrorHandler
 import io.opentelemetry.kotlin.framework.SdkTracker
+import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.model.OtelJavaSpanAdapter
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
@@ -44,7 +45,7 @@ internal class CompatProcessWideStateTest {
     fun `root-derived context attached from kotlin parents a java span`() {
         val otel = createCompatOpenTelemetry().also(sdks::track)
         val parent = otel.tracerProvider.getTracer("kotlin").startSpan("parent")
-        val scope = Context.root().storeSpan(parent).attach()
+        val scope = Span.storeInContext(Context.root(), parent).attach()
         val child = try {
             otel.toOtelJavaApi().tracerProvider.get("java").spanBuilder("child").startSpan()
         } finally {

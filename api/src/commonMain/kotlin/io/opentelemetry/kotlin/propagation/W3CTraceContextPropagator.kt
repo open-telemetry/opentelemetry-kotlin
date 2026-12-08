@@ -20,7 +20,7 @@ internal object W3CTraceContextPropagator : TextMapPropagator {
     override fun fields(): Collection<String> = FIELDS
 
     override fun <T> inject(context: Context, carrier: T, setter: TextMapSetter<T>) {
-        val spanContext = context.span.spanContext
+        val spanContext = SpanContext.fromContext(context)
         if (!spanContext.isValid) {
             return
         }
@@ -58,6 +58,6 @@ internal object W3CTraceContextPropagator : TextMapPropagator {
         if (!spanContext.isValid) {
             return context
         }
-        return context.storeSpanContext(spanContext)
+        return SpanContext.storeInContext(context, spanContext)
     }
 }

@@ -15,7 +15,7 @@ fun processMessage(tracer: Tracer, traceId: String, spanId: String) {
     // Invalid IDs give an invalid SpanContext, and the span below starts a new trace.
     println(remoteParent.isValid)
 
-    val parentCtx = Context.root().storeSpanContext(remoteParent)
+    val parentCtx = SpanContext.storeInContext(Context.root(), remoteParent)
     tracer.startSpan("process-message", parentContext = parentCtx, spanKind = SpanKind.CONSUMER)
         .end()
 }

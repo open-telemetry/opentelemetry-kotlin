@@ -22,6 +22,7 @@ import io.opentelemetry.kotlin.logging.export.toOtelKotlinLogRecordExporter
 import io.opentelemetry.kotlin.logging.export.toOtelKotlinLogRecordProcessor
 import io.opentelemetry.kotlin.logging.model.ReadWriteLogRecord
 import io.opentelemetry.kotlin.toOtelJavaApi
+import io.opentelemetry.kotlin.tracing.Span
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -175,8 +176,7 @@ internal class OtelJavaLogRecordProcessorOnKotlinSdkTest {
         val processor = RecordingOtelJavaLogRecordProcessor()
         harness.config.logRecordProcessors.add(processor.toOtelKotlinLogRecordProcessor())
         val span = harness.tracer.startSpan("span")
-        val ctx = Context.current()
-            .storeSpan(span)
+        val ctx = Span.storeInContext(Context.current(), span)
             .storeBaggage(Baggage.create { put("key", "value") })
         val scope = ctx.attach()
         try {
