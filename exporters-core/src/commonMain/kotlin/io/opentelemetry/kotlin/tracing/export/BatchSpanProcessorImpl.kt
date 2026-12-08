@@ -40,7 +40,7 @@ internal class BatchSpanProcessorImpl(
 
     private fun Duration.toExactMilliseconds(): Long? {
         if (!isFinite()) {
-            return null
+            return 0L
         }
         val milliseconds = inWholeMilliseconds
         return milliseconds.takeIf { this == it.milliseconds }
