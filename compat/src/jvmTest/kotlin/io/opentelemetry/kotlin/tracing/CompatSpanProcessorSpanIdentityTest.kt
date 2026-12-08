@@ -1,7 +1,7 @@
 package io.opentelemetry.kotlin.tracing
 
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.context.rootContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.createCompatOpenTelemetry
 import io.opentelemetry.kotlin.framework.SdkTracker
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
@@ -33,7 +33,7 @@ internal class CompatSpanProcessorSpanIdentityTest {
 
         val tracer = api.tracerProvider.getTracer("test")
         val parent = tracer.startSpan("parent")
-        val span = tracer.startSpan("span", parentContext = rootContext().storeSpan(parent))
+        val span = tracer.startSpan("span", parentContext = Context.root().storeSpan(parent))
         span.end()
 
         val onStart = processor.startCalls.last().createdSpan

@@ -18,14 +18,14 @@ internal class CompatContextTest {
 
     @Test
     fun `test root`() {
-        assertSame(rootContext(), rootContext())
+        assertSame(Context.root(), Context.root())
     }
 
     @Test
     fun `test store span`() {
         val tracer = createCompatOpenTelemetry().also(sdks::track).tracerProvider.getTracer("tracer")
         val span = tracer.startSpan("span")
-        val ctx = rootContext().storeSpan(span)
+        val ctx = Context.root().storeSpan(span)
         val retrievedSpan = ctx.span
         assertSpanContextsMatch(span.spanContext, retrievedSpan.spanContext)
     }
@@ -34,7 +34,7 @@ internal class CompatContextTest {
     fun `test same named keys are not interchangeable`() {
         val key = ContextKey.create<String>("my_key")
         val sameName = ContextKey.create<String>("my_key")
-        val ctx = rootContext().set(key, "my_value")
+        val ctx = Context.root().set(key, "my_value")
 
         assertEquals("my_value", ctx.get(key))
         assertNull(ctx.get(sameName))
@@ -43,10 +43,10 @@ internal class CompatContextTest {
     @Test
     fun `test current`() {
         createCompatOpenTelemetry().also(sdks::track)
-        val ctx = rootContext().set(ContextKey.create("key"), "value")
+        val ctx = Context.root().set(ContextKey.create("key"), "value")
         val scope = ctx.attach()
         try {
-            assertSame(ctx, currentContext())
+            assertSame(ctx, Context.current())
         } finally {
             scope.detach()
         }

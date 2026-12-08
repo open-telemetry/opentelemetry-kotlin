@@ -4,7 +4,6 @@ import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.attributes.AttributeContainer
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.context.Context
-import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.factory.hexToByteArray
 import io.opentelemetry.kotlin.init.SamplerConfigImpl
@@ -60,16 +59,16 @@ internal class BuiltInCompositeSamplerTest {
             }
         }
         val parentSpan = createNonRecordingSpan(parentSpanContext)
-        return rootContext().storeSpan(parentSpan)
+        return Context.root().storeSpan(parentSpan)
     }
 
     private fun Sampler.sample(
-        context: Context = rootContext(),
+        context: Context = Context.root(),
         traceId: String = this@BuiltInCompositeSamplerTest.traceId,
     ): SamplingResult =
         shouldSample(context, traceId.hexToByteArray(), "span", SpanKind.INTERNAL, AttributesModel(), emptyList())
 
-    private fun ComposableSampler.intent(context: Context = rootContext()): SamplingIntent =
+    private fun ComposableSampler.intent(context: Context = Context.root()): SamplingIntent =
         getSamplingIntent(context, "span", SpanKind.INTERNAL, AttributesModel(), emptyList())
 
     private fun fakeComposableSampler(intent: SamplingIntent): ComposableSampler =

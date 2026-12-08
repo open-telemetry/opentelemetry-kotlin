@@ -1,7 +1,7 @@
 package io.opentelemetry.kotlin.propagation
 
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.context.rootContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.setProcessSdkErrorHandler
@@ -38,7 +38,7 @@ internal class GuardedB3PropagatorTest {
 
     @Test
     fun `throwing setter does not escape and is reported`() {
-        val ctx = rootContext()
+        val ctx = Context.root()
             .storeSpanContext(SpanContext.create("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331"))
         propagators.forEach { it.inject(ctx, Unit, ThrowingSetter) }
         assertEquals(propagators.size, errors.size, "errors: $errors")
@@ -47,7 +47,7 @@ internal class GuardedB3PropagatorTest {
 
     @Test
     fun `throwing getter returns the supplied context and is reported`() {
-        val ctx = rootContext()
+        val ctx = Context.root()
         propagators.forEach { assertSame(ctx, it.extract(ctx, Unit, ThrowingGetter)) }
         assertEquals(propagators.size, errors.size, "errors: $errors")
         errors.forEach { assertSame(Boom, assertIs<SdkError.UserCodeError>(it).cause) }

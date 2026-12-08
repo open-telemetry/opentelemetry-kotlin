@@ -2,9 +2,9 @@
 
 package io.opentelemetry.kotlin
 
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.ContextKey
 import io.opentelemetry.kotlin.context.createThreadLocalCurrentContextStorage
-import io.opentelemetry.kotlin.context.currentContext
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.logging.export.InMemoryLogRecordExporter
@@ -53,13 +53,13 @@ internal class LinuxSdkSmokeTest {
         val key = ContextKey.create<String>("thread-isolation")
         try {
             val parent = tracer.startSpan("parent")
-            val scope = currentContext().storeSpan(parent).set(key, "attached").attach()
+            val scope = Context.current().storeSpan(parent).set(key, "attached").attach()
             try {
-                assertEquals("attached", currentContext().get(key))
+                assertEquals("attached", Context.current().get(key))
                 val worker = Worker.start()
                 try {
                     val otherThread = worker.execute(TransferMode.SAFE, { key }) { key ->
-                        currentContext().get(key)
+                        Context.current().get(key)
                     }.result
                     assertNull(otherThread)
                 } finally {
@@ -71,7 +71,7 @@ internal class LinuxSdkSmokeTest {
                 scope.detach()
                 parent.end()
             }
-            assertNull(currentContext().get(key))
+            assertNull(Context.current().get(key))
             assertEquals(OperationResultCode.Success, api.forceFlush())
             val exported = spans.exportedSpans
             assertEquals(setOf("parent", "child"), exported.map { it.name }.toSet())

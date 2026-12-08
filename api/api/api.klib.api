@@ -199,6 +199,11 @@ abstract interface io.opentelemetry.kotlin.context/Context { // io.opentelemetry
     abstract fun storeBaggage(io.opentelemetry.kotlin.baggage/Baggage): io.opentelemetry.kotlin.context/Context // io.opentelemetry.kotlin.context/Context.storeBaggage|storeBaggage(io.opentelemetry.kotlin.baggage.Baggage){}[0]
     abstract fun storeSpan(io.opentelemetry.kotlin.tracing/Span): io.opentelemetry.kotlin.context/Context // io.opentelemetry.kotlin.context/Context.storeSpan|storeSpan(io.opentelemetry.kotlin.tracing.Span){}[0]
     abstract fun storeSpanContext(io.opentelemetry.kotlin.tracing/SpanContext): io.opentelemetry.kotlin.context/Context // io.opentelemetry.kotlin.context/Context.storeSpanContext|storeSpanContext(io.opentelemetry.kotlin.tracing.SpanContext){}[0]
+
+    final object Companion { // io.opentelemetry.kotlin.context/Context.Companion|null[0]
+        final fun current(): io.opentelemetry.kotlin.context/Context // io.opentelemetry.kotlin.context/Context.Companion.current|current(){}[0]
+        final fun root(): io.opentelemetry.kotlin.context/Context // io.opentelemetry.kotlin.context/Context.Companion.root|root(){}[0]
+    }
 }
 
 abstract interface io.opentelemetry.kotlin.context/CurrentContextStorage { // io.opentelemetry.kotlin.context/CurrentContextStorage|null[0]
@@ -522,9 +527,7 @@ sealed class io.opentelemetry.kotlin.tracing/StatusData { // io.opentelemetry.ko
     final object Unset : io.opentelemetry.kotlin.tracing/StatusData // io.opentelemetry.kotlin.tracing/StatusData.Unset|null[0]
 }
 
-final fun io.opentelemetry.kotlin.context/currentContext(): io.opentelemetry.kotlin.context/Context // io.opentelemetry.kotlin.context/currentContext|currentContext(){}[0]
 final fun io.opentelemetry.kotlin.context/installContextStorage(io.opentelemetry.kotlin.context/CurrentContextStorage): kotlin/Boolean // io.opentelemetry.kotlin.context/installContextStorage|installContextStorage(io.opentelemetry.kotlin.context.CurrentContextStorage){}[0]
-final fun io.opentelemetry.kotlin.context/rootContext(): io.opentelemetry.kotlin.context/Context // io.opentelemetry.kotlin.context/rootContext|rootContext(){}[0]
 final fun io.opentelemetry.kotlin.context/uninstallContextStorage(io.opentelemetry.kotlin.context/CurrentContextStorage): kotlin/Boolean // io.opentelemetry.kotlin.context/uninstallContextStorage|uninstallContextStorage(io.opentelemetry.kotlin.context.CurrentContextStorage){}[0]
 final fun io.opentelemetry.kotlin.tracing/createNonRecordingSpan(io.opentelemetry.kotlin.tracing/SpanContext, io.opentelemetry.kotlin.tracing/SpanContext = ...): io.opentelemetry.kotlin.tracing/Span // io.opentelemetry.kotlin.tracing/createNonRecordingSpan|createNonRecordingSpan(io.opentelemetry.kotlin.tracing.SpanContext;io.opentelemetry.kotlin.tracing.SpanContext){}[0]
 final inline fun <#A: kotlin/Any?> (io.opentelemetry.kotlin.context/Context).io.opentelemetry.kotlin.context/runWithContext(kotlin/Function0<#A>): #A // io.opentelemetry.kotlin.context/runWithContext|runWithContext@io.opentelemetry.kotlin.context.Context(kotlin.Function0<0:0>){0§<kotlin.Any?>}[0]

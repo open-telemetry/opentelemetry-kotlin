@@ -1,7 +1,7 @@
 package io.opentelemetry.kotlin.propagation
 
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.context.rootContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.tracing.SpanContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -49,13 +49,13 @@ internal class MapTextMapCarriersTest {
     @Test
     fun traceContextRoundTripsThroughMapCarriers() {
         val spanContext = SpanContext.create("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331")
-        val context = rootContext().storeSpanContext(spanContext)
+        val context = Context.root().storeSpanContext(spanContext)
         val carrier = mutableMapOf<String, String>()
         val propagator = TextMapPropagator.w3cTraceContext
 
         propagator.inject(context, carrier, TextMapSetter.forStringMap)
         val headers = carrier.mapKeys { (key, _) -> key.uppercase() }
-        val extracted = propagator.extract(rootContext(), headers, TextMapGetter.forStringMap)
+        val extracted = propagator.extract(Context.root(), headers, TextMapGetter.forStringMap)
 
         val extractedSpanContext = extracted.span.spanContext
         assertEquals(spanContext.traceId, extractedSpanContext.traceId)

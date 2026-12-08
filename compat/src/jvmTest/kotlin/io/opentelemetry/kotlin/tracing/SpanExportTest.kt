@@ -7,8 +7,6 @@ import io.opentelemetry.kotlin.attributes.AttributeContainer
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.ContextKey
-import io.opentelemetry.kotlin.context.currentContext
-import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.framework.OtelKotlinHarness
@@ -113,7 +111,7 @@ internal class SpanExportTest {
 
     @Test
     fun `test span context parent`() = runTest {
-        val root = rootContext()
+        val root = Context.root()
 
         val a = harness.tracer.startSpan("a", parentContext = root)
         val ctxa = root.storeSpan(a)
@@ -166,7 +164,7 @@ internal class SpanExportTest {
 
     @Test
     fun `test span context parent for decorated span`() = runTest {
-        val root = rootContext()
+        val root = Context.root()
 
         // a decorating Span is not a SpanAdapter, so storing it must still preserve its span context
         val parent = DecoratedSpan(harness.tracer.startSpan("decorated_parent"))
@@ -209,7 +207,7 @@ internal class SpanExportTest {
         // Test span creation with invalid parent
         val span = harness.tracer.startSpan(
             "test_span",
-            parentContext = rootContext()
+            parentContext = Context.root()
         )
 
         // Child span should be created with a valid context
@@ -334,7 +332,7 @@ internal class SpanExportTest {
     fun `test trace and span id validation without sanitization`() = runTest {
         val span1 = harness.tracer.startSpan("validation_span_1")
         val span2 = harness.tracer.startSpan("validation_span_2")
-        val ctx = rootContext().storeSpan(span1)
+        val ctx = Context.root().storeSpan(span1)
         val span3 = harness.tracer.startSpan("validation_span_3", ctx)
 
         span1.end()
@@ -441,7 +439,7 @@ internal class SpanExportTest {
         harness.config.spanProcessors.add(contextCapturingProcessor)
 
         // Create a context key and add a test value
-        val currentContext = currentContext()
+        val currentContext = Context.current()
         val contextKey = ContextKey.create<String>("best_team")
         val testContextValue = "independiente"
         val testContext = currentContext.set(contextKey, testContextValue)

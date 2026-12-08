@@ -1,8 +1,7 @@
 package io.opentelemetry.kotlin.docs.snippets.propagation
 
 import io.opentelemetry.kotlin.OpenTelemetry
-import io.opentelemetry.kotlin.context.currentContext
-import io.opentelemetry.kotlin.context.rootContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.propagation.TextMapGetter
 import io.opentelemetry.kotlin.propagation.TextMapSetter
 import io.opentelemetry.kotlin.tracing.SpanKind
@@ -15,7 +14,7 @@ fun firstRoundTrip(otel: OpenTelemetry) {
     // Sender: write the context into a carrier. Here the carrier is a map of headers.
     val headers = mutableMapOf<String, String>()
     otel.propagator.inject(
-        context = currentContext().storeSpan(span),
+        context = Context.current().storeSpan(span),
         carrier = headers,
         setter = TextMapSetter.forStringMap,
     )
@@ -23,7 +22,7 @@ fun firstRoundTrip(otel: OpenTelemetry) {
 
     // Receiver: read the context back out of the carrier.
     val received = otel.propagator.extract(
-        context = rootContext(),
+        context = Context.root(),
         carrier = headers,
         getter = TextMapGetter.forStringMap,
     )

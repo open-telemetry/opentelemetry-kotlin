@@ -2,9 +2,9 @@ package io.opentelemetry.kotlin.logging
 
 import io.opentelemetry.kotlin.InstrumentationScopeInfoImpl
 import io.opentelemetry.kotlin.clock.FakeClock
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.createSingleSlotCurrentContextStorage
 import io.opentelemetry.kotlin.context.installContextStorage
-import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.context.uninstallContextStorage
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.export.MutableShutdownState
@@ -73,7 +73,7 @@ internal class LogContextTest {
     @Test
     fun testOverrideContext() {
         val span = tracer.startSpan("span")
-        val ctx = rootContext().storeSpan(span)
+        val ctx = Context.root().storeSpan(span)
         logger.emit(
             context = ctx,
         )
@@ -85,7 +85,7 @@ internal class LogContextTest {
     @Test
     fun testCurrentContext() {
         val span = tracer.startSpan("span")
-        val ctx = rootContext().storeSpan(span)
+        val ctx = Context.root().storeSpan(span)
         val scope = ctx.attach()
         logger.emit()
 

@@ -1,7 +1,7 @@
 package io.opentelemetry.kotlin.baggage
 
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.context.rootContext
+import io.opentelemetry.kotlin.context.Context
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
@@ -14,13 +14,13 @@ internal class BaggageContextStorageTest {
 
     @Test
     fun `baggage on root returns empty baggage`() {
-        assertSame(Baggage.empty, rootContext().baggage)
+        assertSame(Baggage.empty, Context.root().baggage)
     }
 
     @Test
     fun `storeBaggage then baggage round-trips entries`() {
         val baggage = Baggage.empty.put("user", "alice").put("region", "eu")
-        val stored = rootContext().storeBaggage(baggage)
+        val stored = Context.root().storeBaggage(baggage)
 
         val extracted = stored.baggage
 
@@ -30,7 +30,7 @@ internal class BaggageContextStorageTest {
 
     @Test
     fun `clearBaggage on populated context yields empty baggage`() {
-        val populated = rootContext().storeBaggage(Baggage.empty.put("user", "alice"))
+        val populated = Context.root().storeBaggage(Baggage.empty.put("user", "alice"))
 
         val cleared = populated.clearBaggage()
 
@@ -40,7 +40,7 @@ internal class BaggageContextStorageTest {
 
     @Test
     fun `storing baggage does not mutate original context`() {
-        val root = rootContext()
+        val root = Context.root()
         val derived = root.storeBaggage(Baggage.empty.put("user", "alice"))
 
         assertNotSame(root, derived)
@@ -50,7 +50,7 @@ internal class BaggageContextStorageTest {
 
     @Test
     fun `clearBaggage does not mutate original context`() {
-        val populated = rootContext().storeBaggage(Baggage.empty.put("user", "alice"))
+        val populated = Context.root().storeBaggage(Baggage.empty.put("user", "alice"))
 
         val cleared = populated.clearBaggage()
 
@@ -60,6 +60,6 @@ internal class BaggageContextStorageTest {
 
     @Test
     fun `clearBaggage on root context still yields empty baggage`() {
-        assertTrue(rootContext().clearBaggage().baggage.asMap().isEmpty())
+        assertTrue(Context.root().clearBaggage().baggage.asMap().isEmpty())
     }
 }

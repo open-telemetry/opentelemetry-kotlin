@@ -30,7 +30,7 @@ private const val JAVA_SPAN_ID = "00f067aa0ba902b7"
 
 internal class OtelJavaCurrentContextStorageTest {
 
-    private val root = rootContext()
+    private val root = Context.root()
     private val storage = createOtelJavaCurrentContextStorage()
     private val key = ContextKey.create<String>("kotlin-key")
     private val javaKey = OtelJavaContextKey.named<String>("java-key")
