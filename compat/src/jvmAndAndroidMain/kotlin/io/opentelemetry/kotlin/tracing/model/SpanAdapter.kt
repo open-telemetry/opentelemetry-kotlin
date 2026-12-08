@@ -19,7 +19,6 @@ import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.SpanCreationAction
 import io.opentelemetry.kotlin.tracing.SpanKind
 import io.opentelemetry.kotlin.tracing.StatusData
-import io.opentelemetry.kotlin.tracing.createInvalidSpanContext
 import io.opentelemetry.kotlin.tracing.ext.toOtelJavaStatusData
 import io.opentelemetry.kotlin.tracing.toOtelJavaSpanContext
 import io.opentelemetry.kotlin.tracing.toOtelKotlinSpanContext
@@ -38,7 +37,7 @@ internal class SpanAdapter(
 
     override val parent: SpanContext =
         parentCtx?.let { OtelJavaSpan.fromContext(it) }?.spanContext?.toOtelKotlinSpanContext()
-            ?: createInvalidSpanContext()
+            ?: SpanContext.invalid
 
     override val spanContext: SpanContext = impl.spanContext.toOtelKotlinSpanContext()
 

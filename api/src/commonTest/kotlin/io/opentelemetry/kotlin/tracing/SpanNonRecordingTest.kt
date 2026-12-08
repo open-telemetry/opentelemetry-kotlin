@@ -9,7 +9,7 @@ import kotlin.test.assertSame
 @OptIn(ExperimentalApi::class)
 internal class SpanNonRecordingTest {
 
-    private val spanContext = createSpanContext(
+    private val spanContext = SpanContext.create(
         traceId = "0af7651916cd43dd8448eb211c80319c",
         spanId = "b7ad6b7169203331",
     ) {
@@ -21,13 +21,13 @@ internal class SpanNonRecordingTest {
     fun testWrapsSpanContext() {
         val span = Span.nonRecording(spanContext)
         assertSame(spanContext, span.spanContext)
-        assertSame(createInvalidSpanContext(), span.parent)
+        assertSame(SpanContext.invalid, span.parent)
         assertFalse(span.isRecording())
     }
 
     @Test
     fun testWrapsSpanContextWithParent() {
-        val parent = createSpanContext(
+        val parent = SpanContext.create(
             traceId = "0af7651916cd43dd8448eb211c80319c",
             spanId = "00f067aa0ba902b7",
         )
@@ -53,7 +53,7 @@ internal class SpanNonRecordingTest {
         span.setByteArrayAttribute("bytes", byteArrayOf(1, 2))
         span.setAnyValueAttribute("any", AnyValue.StringValue("value"))
         span.addEvent("test")
-        span.addLink(createInvalidSpanContext())
+        span.addLink(SpanContext.invalid)
         span.end()
         span.end(5)
 

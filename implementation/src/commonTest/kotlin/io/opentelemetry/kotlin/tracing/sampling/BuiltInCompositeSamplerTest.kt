@@ -9,9 +9,9 @@ import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.factory.hexToByteArray
 import io.opentelemetry.kotlin.init.SamplerConfigImpl
 import io.opentelemetry.kotlin.tracing.Span
+import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.SpanKind
 import io.opentelemetry.kotlin.tracing.TraceState
-import io.opentelemetry.kotlin.tracing.createSpanContext
 import io.opentelemetry.kotlin.tracing.model.SpanLink
 import kotlin.random.Random
 import kotlin.test.Test
@@ -52,7 +52,7 @@ internal class BuiltInCompositeSamplerTest {
     }
 
     private fun contextWithParent(sampled: Boolean, isRemote: Boolean, otValue: String? = null): Context {
-        val parentSpanContext = createSpanContext("12345678901234567890123456789012", "1234567890123456") {
+        val parentSpanContext = SpanContext.create("12345678901234567890123456789012", "1234567890123456") {
             isSampled = sampled
             this.isRemote = isRemote
             if (otValue != null) {

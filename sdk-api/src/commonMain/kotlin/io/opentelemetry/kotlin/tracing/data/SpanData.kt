@@ -46,6 +46,13 @@ public interface SpanData : AttributeContainer {
     public val spanKind: SpanKind
 
     /**
+     * The span type, which identifies the class of span as defined by semantic conventions
+     * (e.g. `http.client.request`), or null if no span type was set.
+     */
+    @ThreadSafe
+    public val spanType: String?
+
+    /**
      * The timestamp at which this span started, in nanoseconds.
      */
     @ThreadSafe

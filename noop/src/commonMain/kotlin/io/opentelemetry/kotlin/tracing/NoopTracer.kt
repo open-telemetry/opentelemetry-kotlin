@@ -21,6 +21,7 @@ internal object NoopTracer : Tracer {
         parentContext: Context?,
         spanKind: SpanKind,
         startTimestamp: Long,
+        spanType: String?,
         action: (SpanCreationAction.() -> Unit)?
     ): Span = runCatching {
         val parentSpan = (parentContext ?: currentContext()).span

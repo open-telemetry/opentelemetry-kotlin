@@ -26,4 +26,5 @@ class FakeSpanData(
     override val droppedLinksCount: Int = 0,
     override val isEnded: Boolean = true,
     override val droppedAttributesCount: Int = 0,
+    override val spanType: String? = null,
 ) : SpanData

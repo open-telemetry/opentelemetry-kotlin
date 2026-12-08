@@ -22,6 +22,9 @@ internal class SpanDataAdapter(
     override val parent: SpanContext = impl.parentSpanContext.toOtelKotlinSpanContext()
     override val spanContext: SpanContext = impl.spanContext.toOtelKotlinSpanContext()
     override val spanKind: SpanKind = impl.kind.toOtelKotlinSpanKind()
+
+    // opentelemetry-java does not support span types
+    override val spanType: String? = null
     override val startTimestamp: Long = impl.startEpochNanos
     override val endTimestamp: Long? = impl.endEpochNanos.takeIf { impl.hasEnded() }
     override val attributes: Map<String, Any> = impl.attributes.convertToMap()
