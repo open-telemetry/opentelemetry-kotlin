@@ -13,8 +13,8 @@ import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
 @InternalApi
 public fun SpanProcessor.toSpanProcessorBehaviors(): List<SpanProcessorBehavior> {
     return when (this) {
-        is SimpleSpanProcessor -> listOf(behavior)
-        is BatchSpanProcessorImpl -> listOf(behavior)
+        is SimpleSpanProcessor -> { listOf(behavior) }
+        is BatchSpanProcessorImpl -> { listOf(behavior) }
         is CompositeSpanProcessor -> {
             val behaviors = mutableListOf<SpanProcessorBehavior>()
             for (processor in processors) {
@@ -22,7 +22,7 @@ public fun SpanProcessor.toSpanProcessorBehaviors(): List<SpanProcessorBehavior>
             }
             behaviors
         }
-        else -> emptyList()
+        else -> { emptyList() }
     }
 }
 
