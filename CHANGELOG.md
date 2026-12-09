@@ -24,7 +24,8 @@
 
 - The OTLP exporters now retry HTTP 408 responses and honour their `Retry-After` header, and the wait
   between retries is randomised between half of the backoff step and the full step instead of being
-  fixed. A `Retry-After` value from the server is still used as given.
+  fixed. A `Retry-After` value from the server is not randomised, but it is still capped at the
+  maximum attempt interval.
   ([#1847](https://github.com/open-telemetry/opentelemetry-kotlin/issues/1847))
 - `ProbabilitySampler` now writes its own threshold to `th` when it samples instead of keeping a
   higher incoming one, and erases `th` when it drops the span.
