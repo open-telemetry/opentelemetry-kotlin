@@ -23,6 +23,7 @@ final enum class io.opentelemetry.kotlin.metrics.data/AggregationTemporality : k
 
 final enum class io.opentelemetry.kotlin.metrics.instrument/InstrumentKind : kotlin/Enum<io.opentelemetry.kotlin.metrics.instrument/InstrumentKind> { // io.opentelemetry.kotlin.metrics.instrument/InstrumentKind|null[0]
     enum entry HISTOGRAM // io.opentelemetry.kotlin.metrics.instrument/InstrumentKind.HISTOGRAM|null[0]
+    enum entry UP_DOWN_COUNTER // io.opentelemetry.kotlin.metrics.instrument/InstrumentKind.UP_DOWN_COUNTER|null[0]
 
     final val entries // io.opentelemetry.kotlin.metrics.instrument/InstrumentKind.entries|#static{}entries[0]
         final fun <get-entries>(): kotlin.enums/EnumEntries<io.opentelemetry.kotlin.metrics.instrument/InstrumentKind> // io.opentelemetry.kotlin.metrics.instrument/InstrumentKind.entries.<get-entries>|<get-entries>#static(){}[0]
