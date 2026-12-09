@@ -15,10 +15,13 @@ import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
 import io.opentelemetry.kotlin.config.schema.model.AlwaysOffSampler
 import io.opentelemetry.kotlin.config.schema.model.IdGenerator
 import io.opentelemetry.kotlin.config.schema.model.OpenTelemetryConfiguration
+import io.opentelemetry.kotlin.config.schema.model.Propagator
 import io.opentelemetry.kotlin.config.schema.model.RandomIdGenerator
 import io.opentelemetry.kotlin.config.schema.model.Sampler
 import io.opentelemetry.kotlin.config.schema.model.SeverityNumber
 import io.opentelemetry.kotlin.config.schema.model.SpanLimits
+import io.opentelemetry.kotlin.config.schema.model.TextMapPropagator
+import io.opentelemetry.kotlin.config.schema.model.TraceContextPropagator
 import io.opentelemetry.kotlin.config.schema.model.TracerProvider
 import io.opentelemetry.kotlin.config.yaml.tracing.toBehavior
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
@@ -153,6 +156,24 @@ internal class OpenTelemetryConfigurationMapperTest {
         config.toBehavior(handler)
 
         assertTrue(handler.errors.isEmpty())
+    }
+
+    @Test
+    fun reportsEachConfiguredPropagator() {
+        val handler = FakeSdkErrorHandler()
+        val config = OpenTelemetryConfiguration(
+            fileFormat = FILE_FORMAT,
+            propagator = Propagator(
+                composite = listOf(TextMapPropagator(tracecontext = TraceContextPropagator())),
+                compositeList = "tracecontext, b3",
+            ),
+        )
+        assertEquals(OpenTelemetryBehavior(fileFormat = FILE_FORMAT), config.toBehavior(handler))
+        assertEquals(
+            listOf("Propagator 'tracecontext'", "Propagator 'b3'"),
+            handler.apiMisuses.map { it.message.substringBefore(" is not") },
+        )
+        assertTrue(handler.apiMisuses.all { it.api == "propagator" })
     }
 
     private companion object {
