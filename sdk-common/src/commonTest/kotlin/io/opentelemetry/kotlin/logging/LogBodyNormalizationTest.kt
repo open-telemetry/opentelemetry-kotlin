@@ -54,6 +54,35 @@ internal class LogBodyNormalizationTest {
     }
 
     @Test
+    fun testMapKeyCollisions() {
+        val body = mapOf(1 to "numeric", "1" to "text")
+        val expected = AnyValue.MapValue(
+            mapOf(
+                "1" to AnyValue.StringValue("numeric"),
+                "1_1" to AnyValue.StringValue("text"),
+            )
+        )
+        assertEquals(expected, normalizeLogBody(body))
+    }
+
+    @Test
+    fun testMapKeyCollisionsWithMultipleKeys() {
+        val body = linkedMapOf<Any, String>(
+            CollidingKey(1) to "first",
+            CollidingKey(2) to "second",
+            CollidingKey(3) to "third",
+        )
+        val expected = AnyValue.MapValue(
+            mapOf(
+                "same" to AnyValue.StringValue("first"),
+                "same_1" to AnyValue.StringValue("second"),
+                "same_2" to AnyValue.StringValue("third"),
+            )
+        )
+        assertEquals(expected, normalizeLogBody(body))
+    }
+
+    @Test
     fun testMutableCollectionsAreCopied() {
         val list = mutableListOf<Any>("a")
         val observed = normalizeLogBody(list)
@@ -131,5 +160,9 @@ internal class LogBodyNormalizationTest {
             override fun toString(): String = error("boom")
         }
         assertFailsWith<IllegalStateException> { normalizeLogBody(body) }
+    }
+
+    private class CollidingKey(val id: Int) {
+        override fun toString(): String = "same"
     }
 }

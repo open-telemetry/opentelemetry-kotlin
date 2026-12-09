@@ -22,6 +22,9 @@
 
 ### Fixes
 
+- `normalizeLogBody` no longer drops a map entry when two keys have the same `toString()`. Colliding
+  keys are renamed with a `_N` suffix (`key`, `key_1`, `key_2`), as for attribute values.
+  ([#1846](https://github.com/open-telemetry/opentelemetry-kotlin/issues/1846))
 - `ProbabilitySampler` now writes its own threshold to `th` when it samples instead of keeping a
   higher incoming one, and erases `th` when it drops the span.
   ([#1667](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1667))
