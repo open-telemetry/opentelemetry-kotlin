@@ -25,7 +25,7 @@ class LogRecordExporterEnvVars(
                         http = OtlpHttpLogRecordExporterEnvVars(reader).toBehavior()
                     )
                 )
-                null -> Invalid(EnvVarReadWarning(LOGS_EXPORTER, "Unknown value '$name'; ignoring"))
+                null, Exporter.PROMETHEUS -> Invalid(EnvVarReadWarning(LOGS_EXPORTER, "Unknown value '$name'; ignoring"))
                 else -> Value(null) // Known exporter, but not yet supported.
             }
         } ?: LogRecordExporterBehavior()

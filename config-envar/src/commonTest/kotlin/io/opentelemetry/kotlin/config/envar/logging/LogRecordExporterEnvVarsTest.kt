@@ -63,6 +63,17 @@ internal class LogRecordExporterEnvVarsTest {
     }
 
     @Test
+    fun `should ignore and warn on prometheus exporter`() {
+        val configs = mapOf(LogRecordExporterEnvVars.LOGS_EXPORTER to Exporter.PROMETHEUS.value)
+        val warnings = mutableListOf<EnvVarReadWarning>()
+
+        val behavior = LogRecordExporterEnvVars(reportingEnvVarReader(configs::get, warnings::add)).toBehavior()
+
+        assertEquals(LogRecordExporterBehavior(), behavior)
+        assertEquals(listOf(LogRecordExporterEnvVars.LOGS_EXPORTER), warnings.map { it.name })
+    }
+
+    @Test
     fun `should not warn when exporter is unset`() {
         val warnings = mutableListOf<EnvVarReadWarning>()
         LogRecordExporterEnvVars(reportingEnvVarReader({ null }, warnings::add)).toBehavior()

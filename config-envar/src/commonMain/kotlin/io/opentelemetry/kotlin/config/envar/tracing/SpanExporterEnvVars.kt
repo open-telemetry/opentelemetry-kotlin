@@ -26,7 +26,7 @@ class SpanExporterEnvVars(
         when (Exporter.fromValue(name.lowercase())) {
             Exporter.CONSOLE -> Value(SpanExporterBehavior(console = ConsoleExporterBehavior()))
             Exporter.OTLP -> Value(SpanExporterBehavior(http = OtlpHttpSpanExporterEnvVars(reader).toBehavior()))
-            null -> Invalid(EnvVarReadWarning(TRACES_EXPORTER, "Unknown value '$name'; ignoring"))
+            null, Exporter.PROMETHEUS -> Invalid(EnvVarReadWarning(TRACES_EXPORTER, "Unknown value '$name'; ignoring"))
             else -> Value(null) // Known exporter, but not yet supported.
         }
     } ?: SpanExporterBehavior()

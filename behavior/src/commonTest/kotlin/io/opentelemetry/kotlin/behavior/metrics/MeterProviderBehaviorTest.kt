@@ -9,6 +9,7 @@ internal class MeterProviderBehaviorTest {
     @Test
     fun readersStartUnset() {
         assertNull(MeterProviderBehavior().readers)
+        assertNull(MeterProviderBehavior().exemplarFilter)
     }
 
     @Test
@@ -49,5 +50,20 @@ internal class MeterProviderBehaviorTest {
             emptyList(),
             lower.mergeWith(MeterProviderBehavior(readers = emptyList())).readers,
         )
+    }
+
+    @Test
+    fun higherExemplarFilterWinsWhileUnsetPreservesLower() {
+        val lower = MeterProviderBehavior(exemplarFilter = ExemplarFilter.ALWAYS_ON)
+        val higher = MeterProviderBehavior(exemplarFilter = ExemplarFilter.ALWAYS_OFF)
+        val unset = MeterProviderBehavior()
+
+        val preserved = lower.mergeWith(unset)
+        val adopted = unset.mergeWith(higher)
+        val overridden = lower.mergeWith(higher)
+
+        assertEquals(lower, preserved)
+        assertEquals(higher, adopted)
+        assertEquals(higher, overridden)
     }
 }
