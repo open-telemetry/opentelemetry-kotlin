@@ -286,12 +286,16 @@ internal class TelemetryExporter<T>(
         }
     }
 
+    private fun jitteredBackoffMs(backoffMs: Long): Long =
+        if (backoffMs < 2) backoffMs else random.nextLong(backoffMs / 2, backoffMs + 1)
+
     private suspend fun onExportError(telemetry: QueuedTelemetry<T>, epoch: Long, retryAfterMs: Long?) {
         mutex.withLock {
             if (epoch == state.epoch) {
                 // Only the first failure from the current epoch advances the backoff and epoch.
-                // Use the server's Retry-After when present; otherwise use the current backoff.
-                val candidate = timeSource.markNow() + (retryAfterMs ?: state.nextBackoffMs).milliseconds
+                // Use the server's Retry-After when present; otherwise use the current backoff, randomised.
+                val candidate = timeSource.markNow() +
+                    (retryAfterMs ?: jitteredBackoffMs(state.nextBackoffMs)).milliseconds
                 // Never shorten an existing endpoint cooldown.
                 state.blockedUntil = state.blockedUntil?.let { maxOf(it, candidate) } ?: candidate
                 state.nextBackoffMs = (state.nextBackoffMs * 2).coerceAtMost(maxAttemptIntervalMs)
