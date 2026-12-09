@@ -21,6 +21,7 @@ dependencies {
 }
 
 val minSupportedGradle = libs.versions.minSupportedGradle.get()
+val minSupportedGradleKlib = libs.versions.minSupportedGradleKlib.get()
 val snapshotVersion = "${project.version}-SNAPSHOT"
 val catalogFile = rootProject.layout.projectDirectory.file("gradle/libs.versions.toml").asFile
 
@@ -40,6 +41,7 @@ tasks.test {
     timeout.set(Duration.ofMinutes(25))
     systemProperty("otelKotlinVersion", snapshotVersion)
     systemProperty("minSupportedGradle", minSupportedGradle)
+    systemProperty("minSupportedGradleKlib", minSupportedGradleKlib)
     systemProperty("catalogPath", catalogFile.absolutePath)
     systemProperty("fixtureSrcDir", layout.projectDirectory.dir("src/test/resources/fixtures").asFile.absolutePath)
     systemProperty("jvmAndroidModules", publishedModules.names())

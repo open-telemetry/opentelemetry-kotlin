@@ -29,7 +29,7 @@ class MinSupportedVersionsTest {
     fun `min supported versions can consume klib artifacts`(@TempDir tmp: Path) {
         assembleFixture(
             fixtureName = "min-versions-kmp-app",
-            gradleVersion = systemProperty("minSupportedGradle"),
+            gradleVersion = systemProperty("minSupportedGradleKlib"),
             tmp = tmp,
         )
     }

@@ -10,7 +10,7 @@ android {
     compileSdk = 37
     defaultConfig {
         applicationId = "io.opentelemetry.kotlin.example.app"
-        minSdk = 23
+        minSdk = 24
         targetSdk = 37
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -100,6 +100,7 @@ public abstract interface class io/opentelemetry/kotlin/baggage/Baggage {
 	public abstract fun asMap ()Ljava/util/Map;
 	public abstract fun getValue (Ljava/lang/String;)Ljava/lang/String;
 	public abstract fun put (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lio/opentelemetry/kotlin/baggage/Baggage;
+	public static synthetic fun put$default (Lio/opentelemetry/kotlin/baggage/Baggage;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/opentelemetry/kotlin/baggage/Baggage;
 	public abstract fun remove (Ljava/lang/String;)Lio/opentelemetry/kotlin/baggage/Baggage;
 }
 
@@ -115,6 +116,7 @@ public final class io/opentelemetry/kotlin/baggage/Baggage$DefaultImpls {
 
 public abstract interface class io/opentelemetry/kotlin/baggage/BaggageCreationAction {
 	public abstract fun put (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public static synthetic fun put$default (Lio/opentelemetry/kotlin/baggage/BaggageCreationAction;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)V
 	public abstract fun remove (Ljava/lang/String;)V
 }
 
@@ -195,7 +197,9 @@ public abstract interface class io/opentelemetry/kotlin/context/Scope {
 
 public abstract interface class io/opentelemetry/kotlin/logging/Logger {
 	public abstract fun emit (Ljava/lang/Object;Ljava/lang/String;JJLio/opentelemetry/kotlin/context/Context;Lio/opentelemetry/kotlin/logging/SeverityNumber;Ljava/lang/String;Ljava/lang/Throwable;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun emit$default (Lio/opentelemetry/kotlin/logging/Logger;Ljava/lang/Object;Ljava/lang/String;JJLio/opentelemetry/kotlin/context/Context;Lio/opentelemetry/kotlin/logging/SeverityNumber;Ljava/lang/String;Ljava/lang/Throwable;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 	public abstract fun enabled (Lio/opentelemetry/kotlin/context/Context;Lio/opentelemetry/kotlin/logging/SeverityNumber;Ljava/lang/String;)Z
+	public static synthetic fun enabled$default (Lio/opentelemetry/kotlin/logging/Logger;Lio/opentelemetry/kotlin/context/Context;Lio/opentelemetry/kotlin/logging/SeverityNumber;Ljava/lang/String;ILjava/lang/Object;)Z
 }
 
 public final class io/opentelemetry/kotlin/logging/Logger$DefaultImpls {
@@ -205,6 +209,7 @@ public final class io/opentelemetry/kotlin/logging/Logger$DefaultImpls {
 
 public abstract interface class io/opentelemetry/kotlin/logging/LoggerProvider {
 	public abstract fun getLogger (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/kotlin/logging/Logger;
+	public static synthetic fun getLogger$default (Lio/opentelemetry/kotlin/logging/LoggerProvider;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/opentelemetry/kotlin/logging/Logger;
 }
 
 public final class io/opentelemetry/kotlin/logging/LoggerProvider$DefaultImpls {
@@ -255,6 +260,7 @@ public abstract interface class io/opentelemetry/kotlin/metrics/AsynchronousInst
 
 public abstract interface class io/opentelemetry/kotlin/metrics/DoubleGauge : io/opentelemetry/kotlin/metrics/SynchronousInstrument {
 	public abstract fun record (DLkotlin/jvm/functions/Function1;)V
+	public static synthetic fun record$default (Lio/opentelemetry/kotlin/metrics/DoubleGauge;DLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 }
 
 public final class io/opentelemetry/kotlin/metrics/DoubleGauge$DefaultImpls {
@@ -263,6 +269,7 @@ public final class io/opentelemetry/kotlin/metrics/DoubleGauge$DefaultImpls {
 
 public abstract interface class io/opentelemetry/kotlin/metrics/DoubleHistogram : io/opentelemetry/kotlin/metrics/SynchronousInstrument {
 	public abstract fun record (DLio/opentelemetry/kotlin/context/Context;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun record$default (Lio/opentelemetry/kotlin/metrics/DoubleHistogram;DLio/opentelemetry/kotlin/context/Context;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 }
 
 public final class io/opentelemetry/kotlin/metrics/DoubleHistogram$DefaultImpls {
@@ -271,6 +278,7 @@ public final class io/opentelemetry/kotlin/metrics/DoubleHistogram$DefaultImpls 
 
 public abstract interface class io/opentelemetry/kotlin/metrics/DoubleUpDownCounter : io/opentelemetry/kotlin/metrics/SynchronousInstrument {
 	public abstract fun add (DLkotlin/jvm/functions/Function1;)V
+	public static synthetic fun add$default (Lio/opentelemetry/kotlin/metrics/DoubleUpDownCounter;DLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 }
 
 public final class io/opentelemetry/kotlin/metrics/DoubleUpDownCounter$DefaultImpls {
@@ -285,6 +293,7 @@ public abstract interface class io/opentelemetry/kotlin/metrics/Instrument {
 
 public abstract interface class io/opentelemetry/kotlin/metrics/LongGauge : io/opentelemetry/kotlin/metrics/SynchronousInstrument {
 	public abstract fun record (JLkotlin/jvm/functions/Function1;)V
+	public static synthetic fun record$default (Lio/opentelemetry/kotlin/metrics/LongGauge;JLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 }
 
 public final class io/opentelemetry/kotlin/metrics/LongGauge$DefaultImpls {
@@ -293,6 +302,7 @@ public final class io/opentelemetry/kotlin/metrics/LongGauge$DefaultImpls {
 
 public abstract interface class io/opentelemetry/kotlin/metrics/LongHistogram : io/opentelemetry/kotlin/metrics/SynchronousInstrument {
 	public abstract fun record (JLio/opentelemetry/kotlin/context/Context;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun record$default (Lio/opentelemetry/kotlin/metrics/LongHistogram;JLio/opentelemetry/kotlin/context/Context;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 }
 
 public final class io/opentelemetry/kotlin/metrics/LongHistogram$DefaultImpls {
@@ -301,6 +311,7 @@ public final class io/opentelemetry/kotlin/metrics/LongHistogram$DefaultImpls {
 
 public abstract interface class io/opentelemetry/kotlin/metrics/LongUpDownCounter : io/opentelemetry/kotlin/metrics/SynchronousInstrument {
 	public abstract fun add (JLkotlin/jvm/functions/Function1;)V
+	public static synthetic fun add$default (Lio/opentelemetry/kotlin/metrics/LongUpDownCounter;JLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 }
 
 public final class io/opentelemetry/kotlin/metrics/LongUpDownCounter$DefaultImpls {
@@ -310,15 +321,25 @@ public final class io/opentelemetry/kotlin/metrics/LongUpDownCounter$DefaultImpl
 public abstract interface class io/opentelemetry/kotlin/metrics/Meter {
 	public abstract fun batchCallback (Lio/opentelemetry/kotlin/metrics/ObservableMeasurement;[Lio/opentelemetry/kotlin/metrics/ObservableMeasurement;Lkotlin/jvm/functions/Function0;)Ljava/lang/AutoCloseable;
 	public abstract fun createDoubleGauge (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lio/opentelemetry/kotlin/metrics/DoubleGauge;
+	public static synthetic fun createDoubleGauge$default (Lio/opentelemetry/kotlin/metrics/Meter;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/opentelemetry/kotlin/metrics/DoubleGauge;
 	public abstract fun createDoubleUpDownCounter (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lio/opentelemetry/kotlin/metrics/DoubleUpDownCounter;
+	public static synthetic fun createDoubleUpDownCounter$default (Lio/opentelemetry/kotlin/metrics/Meter;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/opentelemetry/kotlin/metrics/DoubleUpDownCounter;
 	public abstract fun createLongGauge (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lio/opentelemetry/kotlin/metrics/LongGauge;
+	public static synthetic fun createLongGauge$default (Lio/opentelemetry/kotlin/metrics/Meter;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/opentelemetry/kotlin/metrics/LongGauge;
 	public abstract fun createLongUpDownCounter (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lio/opentelemetry/kotlin/metrics/LongUpDownCounter;
+	public static synthetic fun createLongUpDownCounter$default (Lio/opentelemetry/kotlin/metrics/Meter;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/opentelemetry/kotlin/metrics/LongUpDownCounter;
 	public abstract fun createObservableDoubleCounter (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/kotlin/metrics/ObservableDoubleCounter;
+	public static synthetic fun createObservableDoubleCounter$default (Lio/opentelemetry/kotlin/metrics/Meter;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/opentelemetry/kotlin/metrics/ObservableDoubleCounter;
 	public abstract fun createObservableDoubleGauge (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/kotlin/metrics/ObservableDoubleGauge;
+	public static synthetic fun createObservableDoubleGauge$default (Lio/opentelemetry/kotlin/metrics/Meter;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/opentelemetry/kotlin/metrics/ObservableDoubleGauge;
 	public abstract fun createObservableDoubleUpDownCounter (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/kotlin/metrics/ObservableDoubleUpDownCounter;
+	public static synthetic fun createObservableDoubleUpDownCounter$default (Lio/opentelemetry/kotlin/metrics/Meter;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/opentelemetry/kotlin/metrics/ObservableDoubleUpDownCounter;
 	public abstract fun createObservableLongCounter (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/kotlin/metrics/ObservableLongCounter;
+	public static synthetic fun createObservableLongCounter$default (Lio/opentelemetry/kotlin/metrics/Meter;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/opentelemetry/kotlin/metrics/ObservableLongCounter;
 	public abstract fun createObservableLongGauge (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/kotlin/metrics/ObservableLongGauge;
+	public static synthetic fun createObservableLongGauge$default (Lio/opentelemetry/kotlin/metrics/Meter;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/opentelemetry/kotlin/metrics/ObservableLongGauge;
 	public abstract fun createObservableLongUpDownCounter (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/kotlin/metrics/ObservableLongUpDownCounter;
+	public static synthetic fun createObservableLongUpDownCounter$default (Lio/opentelemetry/kotlin/metrics/Meter;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/opentelemetry/kotlin/metrics/ObservableLongUpDownCounter;
 }
 
 public final class io/opentelemetry/kotlin/metrics/Meter$DefaultImpls {
@@ -336,6 +357,7 @@ public final class io/opentelemetry/kotlin/metrics/Meter$DefaultImpls {
 
 public abstract interface class io/opentelemetry/kotlin/metrics/MeterProvider {
 	public abstract fun getMeter (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/kotlin/metrics/Meter;
+	public static synthetic fun getMeter$default (Lio/opentelemetry/kotlin/metrics/MeterProvider;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/opentelemetry/kotlin/metrics/Meter;
 }
 
 public final class io/opentelemetry/kotlin/metrics/MeterProvider$DefaultImpls {
@@ -350,6 +372,7 @@ public abstract interface class io/opentelemetry/kotlin/metrics/ObservableDouble
 
 public abstract interface class io/opentelemetry/kotlin/metrics/ObservableDoubleMeasurement : io/opentelemetry/kotlin/metrics/ObservableMeasurement {
 	public abstract fun record (DLkotlin/jvm/functions/Function1;)V
+	public static synthetic fun record$default (Lio/opentelemetry/kotlin/metrics/ObservableDoubleMeasurement;DLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 }
 
 public final class io/opentelemetry/kotlin/metrics/ObservableDoubleMeasurement$DefaultImpls {
@@ -367,6 +390,7 @@ public abstract interface class io/opentelemetry/kotlin/metrics/ObservableLongGa
 
 public abstract interface class io/opentelemetry/kotlin/metrics/ObservableLongMeasurement : io/opentelemetry/kotlin/metrics/ObservableMeasurement {
 	public abstract fun record (JLkotlin/jvm/functions/Function1;)V
+	public static synthetic fun record$default (Lio/opentelemetry/kotlin/metrics/ObservableLongMeasurement;JLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 }
 
 public final class io/opentelemetry/kotlin/metrics/ObservableLongMeasurement$DefaultImpls {
@@ -442,7 +466,7 @@ public abstract interface class io/opentelemetry/kotlin/tracing/SpanContext {
 	public abstract fun getTraceIdBytes ()[B
 	public abstract fun getTraceState ()Lio/opentelemetry/kotlin/tracing/TraceState;
 	public abstract fun isRemote ()Z
-	public abstract fun isSampled ()Z
+	public fun isSampled ()Z
 	public abstract fun isValid ()Z
 }
 
@@ -473,6 +497,7 @@ public abstract interface class io/opentelemetry/kotlin/tracing/SpanCreationActi
 
 public abstract interface class io/opentelemetry/kotlin/tracing/SpanEventCreator {
 	public abstract fun addEvent (Ljava/lang/String;JLkotlin/jvm/functions/Function1;)V
+	public static synthetic fun addEvent$default (Lio/opentelemetry/kotlin/tracing/SpanEventCreator;Ljava/lang/String;JLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 }
 
 public final class io/opentelemetry/kotlin/tracing/SpanEventCreator$DefaultImpls {
@@ -492,6 +517,7 @@ public final class io/opentelemetry/kotlin/tracing/SpanKind : java/lang/Enum {
 
 public abstract interface class io/opentelemetry/kotlin/tracing/SpanLinkCreator {
 	public abstract fun addLink (Lio/opentelemetry/kotlin/tracing/SpanContext;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun addLink$default (Lio/opentelemetry/kotlin/tracing/SpanLinkCreator;Lio/opentelemetry/kotlin/tracing/SpanContext;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 }
 
 public final class io/opentelemetry/kotlin/tracing/SpanLinkCreator$DefaultImpls {
@@ -548,6 +574,7 @@ public abstract interface class io/opentelemetry/kotlin/tracing/TraceStateCreati
 public abstract interface class io/opentelemetry/kotlin/tracing/Tracer {
 	public abstract fun enabled ()Z
 	public abstract fun startSpan (Ljava/lang/String;Lio/opentelemetry/kotlin/context/Context;Lio/opentelemetry/kotlin/tracing/SpanKind;JLjava/lang/String;Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/kotlin/tracing/Span;
+	public static synthetic fun startSpan$default (Lio/opentelemetry/kotlin/tracing/Tracer;Ljava/lang/String;Lio/opentelemetry/kotlin/context/Context;Lio/opentelemetry/kotlin/tracing/SpanKind;JLjava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/opentelemetry/kotlin/tracing/Span;
 }
 
 public final class io/opentelemetry/kotlin/tracing/Tracer$DefaultImpls {
@@ -556,6 +583,7 @@ public final class io/opentelemetry/kotlin/tracing/Tracer$DefaultImpls {
 
 public abstract interface class io/opentelemetry/kotlin/tracing/TracerProvider {
 	public abstract fun getTracer (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/kotlin/tracing/Tracer;
+	public static synthetic fun getTracer$default (Lio/opentelemetry/kotlin/tracing/TracerProvider;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/opentelemetry/kotlin/tracing/Tracer;
 }
 
 public final class io/opentelemetry/kotlin/tracing/TracerProvider$DefaultImpls {
