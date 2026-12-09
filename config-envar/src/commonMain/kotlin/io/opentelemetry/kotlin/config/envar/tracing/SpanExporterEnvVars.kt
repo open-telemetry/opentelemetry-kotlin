@@ -21,18 +21,19 @@ import io.opentelemetry.kotlin.config.envar.reader.ReportingEnvVarReader
 class SpanExporterEnvVars(
     private val reader: ReportingEnvVarReader,
 ) : BehaviorSupplier<SpanExporterBehavior> {
-    override fun toBehavior(): SpanExporterBehavior = reader.readStringAndTransform<SpanExporterBehavior>(TRACES_EXPORTER) { value ->
-        when (val result = parseExporters(TRACES_EXPORTER, value)) {
-            is Value -> Value(fromExporters(result.value), result.warning)
-            is Invalid -> result
-            Unset -> Unset
-        }
-    } ?: SpanExporterBehavior()
+    override fun toBehavior(): SpanExporterBehavior =
+        reader.readStringAndTransform<SpanExporterBehavior>(TRACES_EXPORTER) { value ->
+            when (val result = parseExporters(TRACES_EXPORTER, value)) {
+                is Value -> Value(fromExporters(result.value), result.warning)
+                is Invalid -> result
+                Unset -> Unset
+            }
+        } ?: SpanExporterBehavior()
 
     // Known exporters that are not supported yet, such as `none` or `logging`, are left unset.
     private fun fromExporters(exporters: Set<Exporter>) = SpanExporterBehavior(
-        console = if (Exporter.CONSOLE in exporters) ConsoleExporterBehavior() else null,
-        http = if (Exporter.OTLP in exporters) OtlpHttpSpanExporterEnvVars(reader).toBehavior() else null,
+        console = ConsoleExporterBehavior().takeIf { Exporter.CONSOLE in exporters },
+        http = OtlpHttpSpanExporterEnvVars(reader).takeIf { Exporter.OTLP in exporters }?.toBehavior(),
     )
 
     internal companion object {

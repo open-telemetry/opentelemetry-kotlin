@@ -21,18 +21,19 @@ import io.opentelemetry.kotlin.config.envar.reader.ReportingEnvVarReader
 class LogRecordExporterEnvVars(
     private val reader: ReportingEnvVarReader
 ) : BehaviorSupplier<LogRecordExporterBehavior> {
-    override fun toBehavior(): LogRecordExporterBehavior = reader.readStringAndTransform<LogRecordExporterBehavior>(LOGS_EXPORTER) { value ->
-        when (val result = parseExporters(LOGS_EXPORTER, value)) {
-            is Value -> Value(fromExporters(result.value), result.warning)
-            is Invalid -> result
-            Unset -> Unset
-        }
-    } ?: LogRecordExporterBehavior()
+    override fun toBehavior(): LogRecordExporterBehavior =
+        reader.readStringAndTransform<LogRecordExporterBehavior>(LOGS_EXPORTER) { value ->
+            when (val result = parseExporters(LOGS_EXPORTER, value)) {
+                is Value -> Value(fromExporters(result.value), result.warning)
+                is Invalid -> result
+                Unset -> Unset
+            }
+        } ?: LogRecordExporterBehavior()
 
     // Known exporters that are not supported yet, such as `none` or `logging`, are left unset.
     private fun fromExporters(exporters: Set<Exporter>) = LogRecordExporterBehavior(
-        console = if (Exporter.CONSOLE in exporters) ConsoleExporterBehavior() else null,
-        http = if (Exporter.OTLP in exporters) OtlpHttpLogRecordExporterEnvVars(reader).toBehavior() else null,
+        console = ConsoleExporterBehavior().takeIf { Exporter.CONSOLE in exporters },
+        http = OtlpHttpLogRecordExporterEnvVars(reader).takeIf { Exporter.OTLP in exporters }?.toBehavior(),
     )
 
     internal companion object {

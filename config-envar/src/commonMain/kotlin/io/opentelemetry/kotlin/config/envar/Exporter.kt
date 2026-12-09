@@ -34,5 +34,8 @@ internal fun parseExporters(envVar: String, value: String): EnvVarReadResult<Set
         1 -> EnvVarReadWarning(envVar, "Unknown value '${unknown.single()}'; ignoring")
         else -> EnvVarReadWarning(envVar, "Unknown values ${unknown.joinToString { "'$it'" }}; ignoring")
     }
-    return if (exporters.isEmpty() && warning != null) Invalid(warning) else Value(exporters, warning)
+    return when {
+        exporters.isEmpty() && warning != null -> Invalid(warning)
+        else -> Value(exporters, warning)
+    }
 }
