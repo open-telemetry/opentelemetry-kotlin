@@ -8,10 +8,13 @@ import io.opentelemetry.kotlin.config.schema.model.SeverityNumber
 import io.opentelemetry.kotlin.config.yaml.logging.toBehavior
 import io.opentelemetry.kotlin.config.yaml.tracing.toBehavior
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
 
 /**
- * Maps a declarative config file onto the behavior it supplies, as one layer.
+ * Maps a declarative config file onto the behavior it supplies, as one layer. A file of a newer minor
+ * `file_format` than the SDK supports is used, with a warning to [sdkErrorHandler].
  */
 @OptIn(ExperimentalApi::class)
 fun OpenTelemetryConfiguration.toBehavior(
@@ -25,7 +28,17 @@ fun OpenTelemetryConfiguration.toBehavior(
     resource = resource?.toBehavior(sdkErrorHandler),
     loggerProvider = loggerProvider?.toBehavior(),
     tracerProvider = tracerProvider?.toBehavior(sdkErrorHandler),
-)
+).also { behavior ->
+    OpenTelemetryBehavior.newerFileFormatWarning(behavior.fileFormat)?.let { message ->
+        sdkErrorHandler.onError(
+            SdkError.ApiMisuse(
+                api = "file_format",
+                message = message,
+                severity = SdkErrorSeverity.WARNING,
+            )
+        )
+    }
+}
 
 @OptIn(ExperimentalApi::class)
 internal fun SeverityNumber.toSeverityLevel(): SeverityLevel? = when (this) {
