@@ -50,7 +50,16 @@ internal class InstrumentationNodeReaderTest {
     }
 
     @Test
-    fun onlyReadsTheInstrumentationKey() {
-        assertNull(readInstrumentationNode("instrumentation/development:\n  general: {}"))
+    fun returnsInstrumentationDevelopmentMapping() {
+        val yaml =
+            """
+            instrumentation/development:
+              general:
+                peer:
+                  service_mapping: []
+            """.trimIndent()
+
+        val result = readInstrumentationNode(yaml)
+        assertEquals(setOf("general"), result?.keys)
     }
 }

@@ -11,6 +11,11 @@ import okio.Path
 private const val INSTRUMENTATION_KEY = "instrumentation"
 
 /**
+ * Schema 1.2 names the node `instrumentation/development`. It is preferred when both keys are present.
+ */
+private const val INSTRUMENTATION_DEVELOPMENT_KEY = "instrumentation/development"
+
+/**
  * Reads the raw `.instrumentation` mapping node out of the declarative config file at [path],
  * for later use as a [io.opentelemetry.kotlin.config.ConfigProperties] source. Returns `null`
  * if the document is not a mapping, the key is absent, or its value is not itself a mapping.
@@ -35,6 +40,7 @@ internal fun readInstrumentationNode(
 
 private fun extractInstrumentationNode(document: Any?): Map<String, Any?>? {
     val root = document as? Map<*, *> ?: return null
-    val instrumentation = root[INSTRUMENTATION_KEY] as? Map<*, *> ?: return null
+    val instrumentation = (root[INSTRUMENTATION_DEVELOPMENT_KEY] ?: root[INSTRUMENTATION_KEY]) as? Map<*, *>
+        ?: return null
     return instrumentation.toStringKeyedMap()
 }
