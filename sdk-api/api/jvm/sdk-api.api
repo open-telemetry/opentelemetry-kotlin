@@ -342,12 +342,37 @@ public abstract interface class io/opentelemetry/kotlin/metrics/data/SumData$Dou
 public abstract interface class io/opentelemetry/kotlin/metrics/data/SumData$LongSumData : io/opentelemetry/kotlin/metrics/data/SumData {
 }
 
+public final class io/opentelemetry/kotlin/metrics/export/DefaultAggregation : java/lang/Enum {
+	public static final field BASE2_EXPONENTIAL_BUCKET_HISTOGRAM Lio/opentelemetry/kotlin/metrics/export/DefaultAggregation;
+	public static final field DEFAULT Lio/opentelemetry/kotlin/metrics/export/DefaultAggregation;
+	public static final field DROP Lio/opentelemetry/kotlin/metrics/export/DefaultAggregation;
+	public static final field EXPLICIT_BUCKET_HISTOGRAM Lio/opentelemetry/kotlin/metrics/export/DefaultAggregation;
+	public static final field LAST_VALUE Lio/opentelemetry/kotlin/metrics/export/DefaultAggregation;
+	public static final field SUM Lio/opentelemetry/kotlin/metrics/export/DefaultAggregation;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/opentelemetry/kotlin/metrics/export/DefaultAggregation;
+	public static fun values ()[Lio/opentelemetry/kotlin/metrics/export/DefaultAggregation;
+}
+
 public abstract interface class io/opentelemetry/kotlin/metrics/export/MetricExporter : io/opentelemetry/kotlin/export/TelemetryCloseable {
+	public abstract fun aggregationTemporality (Lio/opentelemetry/kotlin/metrics/instrument/InstrumentKind;)Lio/opentelemetry/kotlin/metrics/data/AggregationTemporality;
+	public abstract fun defaultAggregation (Lio/opentelemetry/kotlin/metrics/instrument/InstrumentKind;)Lio/opentelemetry/kotlin/metrics/export/DefaultAggregation;
 	public abstract fun export (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class io/opentelemetry/kotlin/metrics/export/MetricExporter$DefaultImpls {
+	public static fun aggregationTemporality (Lio/opentelemetry/kotlin/metrics/export/MetricExporter;Lio/opentelemetry/kotlin/metrics/instrument/InstrumentKind;)Lio/opentelemetry/kotlin/metrics/data/AggregationTemporality;
+	public static fun defaultAggregation (Lio/opentelemetry/kotlin/metrics/export/MetricExporter;Lio/opentelemetry/kotlin/metrics/instrument/InstrumentKind;)Lio/opentelemetry/kotlin/metrics/export/DefaultAggregation;
+}
+
 public final class io/opentelemetry/kotlin/metrics/instrument/InstrumentKind : java/lang/Enum {
+	public static final field COUNTER Lio/opentelemetry/kotlin/metrics/instrument/InstrumentKind;
+	public static final field GAUGE Lio/opentelemetry/kotlin/metrics/instrument/InstrumentKind;
 	public static final field HISTOGRAM Lio/opentelemetry/kotlin/metrics/instrument/InstrumentKind;
+	public static final field OBSERVABLE_COUNTER Lio/opentelemetry/kotlin/metrics/instrument/InstrumentKind;
+	public static final field OBSERVABLE_GAUGE Lio/opentelemetry/kotlin/metrics/instrument/InstrumentKind;
+	public static final field OBSERVABLE_UP_DOWN_COUNTER Lio/opentelemetry/kotlin/metrics/instrument/InstrumentKind;
+	public static final field UP_DOWN_COUNTER Lio/opentelemetry/kotlin/metrics/instrument/InstrumentKind;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lio/opentelemetry/kotlin/metrics/instrument/InstrumentKind;
 	public static fun values ()[Lio/opentelemetry/kotlin/metrics/instrument/InstrumentKind;
