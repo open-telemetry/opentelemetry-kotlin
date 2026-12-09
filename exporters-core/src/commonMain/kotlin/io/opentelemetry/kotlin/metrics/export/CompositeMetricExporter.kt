@@ -1,6 +1,9 @@
 package io.opentelemetry.kotlin.metrics.export
 
+import io.opentelemetry.kotlin.error.GuardedSdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.batchExportOperationSuspend
 import io.opentelemetry.kotlin.metrics.data.AggregationTemporality
@@ -38,6 +41,12 @@ internal class CompositeMetricExporter(
     // reaching the exporters it did not get to.
     private val closed = MutableStateFlow(false)
 
+    init {
+        if (guardedExporters.size > 1) {
+            validateSelectorAgreement()
+        }
+    }
+
     override suspend fun export(telemetry: List<MetricData>): OperationResultCode {
         if (closed.value) {
             return OperationResultCode.Failure
@@ -72,6 +81,32 @@ internal class CompositeMetricExporter(
     override fun defaultAggregation(instrumentKind: InstrumentKind): DefaultAggregation =
         guardedExporters.firstOrNull()?.defaultAggregation(instrumentKind)
             ?: DefaultAggregation.DEFAULT
+
+    private fun validateSelectorAgreement() {
+        val guardedErrorHandler = GuardedSdkErrorHandler(sdkErrorHandler)
+        for (kind in InstrumentKind.entries) {
+            val temporalities = guardedExporters.map { it.aggregationTemporality(kind) }.distinct()
+            if (temporalities.size > 1) {
+                guardedErrorHandler.onError(
+                    SdkError.ApiMisuse(
+                        api = "CompositeMetricExporter",
+                        message = "Conflicting aggregationTemporality for $kind across delegates: $temporalities",
+                        severity = SdkErrorSeverity.WARNING,
+                    )
+                )
+            }
+            val aggregations = guardedExporters.map { it.defaultAggregation(kind) }.distinct()
+            if (aggregations.size > 1) {
+                guardedErrorHandler.onError(
+                    SdkError.ApiMisuse(
+                        api = "CompositeMetricExporter",
+                        message = "Conflicting defaultAggregation for $kind across delegates: $aggregations",
+                        severity = SdkErrorSeverity.WARNING,
+                    )
+                )
+            }
+        }
+    }
 
     private fun guard(exporter: MetricExporter): MetricExporter =
         when (exporter) {
