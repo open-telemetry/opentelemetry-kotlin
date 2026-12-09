@@ -53,6 +53,25 @@ internal class ResourceEnvVarsTest {
     }
 
     @Test
+    fun `should parse raw and percent-encoded utf-8 values`() {
+        val behavior = toBehavior(
+            mapOf(
+                ResourceEnvVars.RESOURCE_ATTRIBUTES to
+                    "raw=café,encoded=caf%C3%A9,mixed=café%20bar",
+            ),
+        )
+
+        assertEquals(
+            mapOf(
+                "raw" to "café",
+                "encoded" to "café",
+                "mixed" to "café bar",
+            ),
+            behavior?.attributes,
+        )
+    }
+
+    @Test
     fun `should trim optional whitespace around delimiters`() {
         val behavior = toBehavior(
             mapOf(ResourceEnvVars.RESOURCE_ATTRIBUTES to " region = eu , version = 1.2 "),
