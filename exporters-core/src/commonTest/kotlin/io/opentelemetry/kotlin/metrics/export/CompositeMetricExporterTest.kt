@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.metrics.export
 
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.export.OperationResultCode
+import io.opentelemetry.kotlin.metrics.data.AggregationTemporality
 import io.opentelemetry.kotlin.metrics.data.FakeMetricData
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
 import kotlinx.coroutines.ExperimentalCoroutinesApi

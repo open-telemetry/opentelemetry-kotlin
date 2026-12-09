@@ -3,6 +3,7 @@ package io.opentelemetry.kotlin.metrics.export
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.batchExportOperationSuspend
+import io.opentelemetry.kotlin.metrics.data.AggregationTemporality
 import io.opentelemetry.kotlin.metrics.data.MetricData
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
 import kotlinx.coroutines.flow.MutableStateFlow
