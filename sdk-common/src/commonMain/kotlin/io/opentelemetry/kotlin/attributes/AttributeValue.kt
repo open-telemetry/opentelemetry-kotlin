@@ -142,6 +142,7 @@ public sealed class AttributeValue {
          * - Other numbers are widened to [Long] when whole, and to [Double] otherwise.
          * - A [ByteArray] is copied into an [AnyValue.BytesValue].
          * - A [Map] is recorded as an [AnyValue.MapValue] wrapped in [Value], with keys converted via [toString].
+         *   When several keys convert to the same string, the last entry is kept.
          * - Primitive arrays become the matching typed list.
          * - A homogeneous collection or array maps to the matching list case, with numbers widened
          *   as above. An empty one is a [StrList]. A collection containing nulls or mixed types
@@ -236,20 +237,9 @@ public sealed class AttributeValue {
 
         private fun Map<*, *>.toAnyValueMap(ancestors: List<Any> = emptyList()): AnyValue.MapValue {
             val path = ancestors + this
-            val result = LinkedHashMap<String, AnyValue>(size)
-            val nextSuffix = mutableMapOf<String, Int>()
-            for ((key, value) in this) {
-                val baseKey = key.toString()
-                var candidateKey = baseKey
-                var counter = nextSuffix[baseKey] ?: 1
-                while (result.containsKey(candidateKey)) {
-                    candidateKey = "${baseKey}_$counter"
-                    counter++
-                }
-                nextSuffix[baseKey] = counter
-                result[candidateKey] = value.toAnyValue(path)
-            }
-            return AnyValue.MapValue(result)
+            return AnyValue.MapValue(
+                entries.associate { (key, value) -> key.toString() to value.toAnyValue(path) }
+            )
         }
     }
 }
