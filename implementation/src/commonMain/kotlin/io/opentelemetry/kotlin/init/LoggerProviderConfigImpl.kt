@@ -6,16 +6,14 @@ import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
 import io.opentelemetry.kotlin.config.dsl.ExportConfigDslImpl
 import io.opentelemetry.kotlin.config.dsl.ResourceConfigDslImpl
 import io.opentelemetry.kotlin.config.dsl.logging.LogRecordLimitsConfigDslImpl
-import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
-import io.opentelemetry.kotlin.error.SdkErrorSeverity
-import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.export.BatchTelemetryDefaults
 import io.opentelemetry.kotlin.init.config.LoggingConfig
 import io.opentelemetry.kotlin.logging.LoggerConfigImpl
 import io.opentelemetry.kotlin.logging.LoggerConfigurator
 import io.opentelemetry.kotlin.logging.export.LogRecordProcessor
 import io.opentelemetry.kotlin.logging.export.batchLogRecordProcessor
+import io.opentelemetry.kotlin.logging.export.compositeLogRecordProcessor
 import io.opentelemetry.kotlin.logging.export.simpleLogRecordProcessor
 import io.opentelemetry.kotlin.logging.export.stdoutLogRecordExporter
 import io.opentelemetry.kotlin.resource.Resource
@@ -27,7 +25,7 @@ internal class LoggerProviderConfigImpl(
     private val resourceConfig: ResourceConfigDslImpl = ResourceConfigDslImpl()
 ) : LoggerProviderConfigDsl, ResourceConfigDsl by resourceConfig {
 
-    private var processor: LogRecordProcessor? = null
+    private val processors = mutableListOf<LogRecordProcessor>()
     private val logRecordLimits = LogRecordLimitsConfigDslImpl()
     private val defaultLoggerConfig = LoggerConfigImpl(true)
     private var loggerConfigurator: LoggerConfigurator = LoggerConfigurator {
@@ -35,17 +33,7 @@ internal class LoggerProviderConfigImpl(
     }
 
     override fun export(action: ExportConfigDsl.() -> LogRecordProcessor) {
-        if (processor != null) {
-            sdkErrorHandler.reportError(
-                SdkError.ApiMisuse(
-                    api = "LoggerProviderConfigDsl.export",
-                    message = "export() should only be called once.",
-                    severity = SdkErrorSeverity.WARNING,
-                )
-            )
-            return
-        }
-        processor = ExportConfigDslImpl(clock, sdkErrorHandler).action()
+        processors += ExportConfigDslImpl(clock, sdkErrorHandler).action()
     }
 
     override fun logRecordLimits(action: LogRecordLimitsConfigDsl.() -> Unit) {
@@ -56,11 +44,16 @@ internal class LoggerProviderConfigImpl(
         loggerConfigurator = configurator
     }
 
+    @Suppress("SpreadOperator")
     fun generateLoggingConfig(
         base: Resource,
         processorBehavior: LogRecordProcessorBehavior? = null,
     ): LoggingConfig = LoggingConfig(
-        processor = processor ?: processorFromBehavior(processorBehavior),
+        processor = when (processors.size) {
+            0 -> processorFromBehavior(processorBehavior)
+            1 -> processors.single()
+            else -> ExportConfigDslImpl(clock, sdkErrorHandler).compositeLogRecordProcessor(*processors.toTypedArray())
+        },
         resource = base.merge(resourceConfig.toBehavior().toResource()),
         sdkErrorHandler = sdkErrorHandler,
         loggerConfigurator = loggerConfigurator,

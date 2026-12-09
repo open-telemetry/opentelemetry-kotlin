@@ -17,7 +17,8 @@ public interface LoggerProviderConfigDsl : ResourceConfigDsl {
     public fun logRecordLimits(action: LogRecordLimitsConfigDsl.() -> Unit)
 
     /**
-     * Configures how log records should be processed and exported.
+     * Configures how log records should be processed and exported. Each call adds a processor, and processors are
+     * invoked in the order in which they were added.
      */
     public fun export(action: ExportConfigDsl.() -> LogRecordProcessor)
 

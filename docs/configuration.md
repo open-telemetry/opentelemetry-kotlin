@@ -152,13 +152,8 @@ fun initWithSeveralProcessors(): OpenTelemetrySdk = createOpenTelemetry {
         export { simpleSpanProcessor(stdoutSpanExporter()) }
     }
     loggerProvider {
-        // export {} can only be called once here, so combine processors explicitly.
-        export {
-            compositeLogRecordProcessor(
-                batchLogRecordProcessor(otlpHttpLogRecordExporter()),
-                simpleLogRecordProcessor(stdoutLogRecordExporter()),
-            )
-        }
+        export { batchLogRecordProcessor(otlpHttpLogRecordExporter()) }
+        export { simpleLogRecordProcessor(stdoutLogRecordExporter()) }
     }
 }
 ```

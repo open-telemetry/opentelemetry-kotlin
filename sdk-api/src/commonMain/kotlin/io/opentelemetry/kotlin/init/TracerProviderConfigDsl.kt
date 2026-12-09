@@ -13,13 +13,13 @@ import io.opentelemetry.kotlin.tracing.sampling.Sampler
 public interface TracerProviderConfigDsl : ResourceConfigDsl {
 
     /**
-     * The span limits configuration for this tracer provider. Processors will be invoked
-     * in the order in which they were added.
+     * The span limits configuration for this tracer provider.
      */
     public fun spanLimits(action: SpanLimitsConfigDsl.() -> Unit)
 
     /**
-     * Configures how spans should be processed and exported.
+     * Configures how spans should be processed and exported. Each call adds a processor, and processors are
+     * invoked in the order in which they were added.
      */
     public fun export(action: ExportConfigDsl.() -> SpanProcessor)
 
