@@ -20,7 +20,7 @@ internal class InMemoryMetricExporterImpl(
     private val shutdownState = MutableShutdownState()
 
     override val exportedMetrics: List<MetricData>
-        get() = impl.toList()
+        get() = impl.iterator().asSequence().toList()
 
     override fun reset() {
         impl.clear()

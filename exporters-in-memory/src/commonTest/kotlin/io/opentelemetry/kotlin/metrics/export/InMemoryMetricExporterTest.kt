@@ -1,6 +1,9 @@
 package io.opentelemetry.kotlin.metrics.export
 
+import io.opentelemetry.kotlin.clock.FakeClock
+import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.export.OperationResultCode
+import io.opentelemetry.kotlin.init.ExportConfigDsl
 import io.opentelemetry.kotlin.metrics.data.AggregationTemporality
 import io.opentelemetry.kotlin.metrics.data.FakeMetricData
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
@@ -141,5 +144,28 @@ internal class InMemoryMetricExporterTest {
         )
         assertEquals(DefaultAggregation.DROP, customExporter.defaultAggregation(InstrumentKind.HISTOGRAM))
         assertEquals(DefaultAggregation.DEFAULT, customExporter.defaultAggregation(InstrumentKind.COUNTER))
+    }
+
+    @Test
+    fun testDslGuardsThrowingSelectors() {
+        val errorHandler = FakeSdkErrorHandler()
+        val dsl = object : ExportConfigDsl {
+            override val clock = FakeClock()
+            override val sdkErrorHandler = errorHandler
+        }
+        val guardedExporter = dsl.inMemoryMetricExporter(
+            aggregationTemporality = { error("temporality boom") },
+            defaultAggregation = { error("aggregation boom") },
+        )
+
+        assertEquals(
+            AggregationTemporality.CUMULATIVE,
+            guardedExporter.aggregationTemporality(InstrumentKind.COUNTER),
+        )
+        assertEquals(
+            DefaultAggregation.DEFAULT,
+            guardedExporter.defaultAggregation(InstrumentKind.COUNTER),
+        )
+        assertEquals(2, errorHandler.userCodeErrors.size)
     }
 }
