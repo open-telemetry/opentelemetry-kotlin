@@ -9,6 +9,7 @@ import io.opentelemetry.kotlin.config.schema.model.ConsoleExporter
 import io.opentelemetry.kotlin.config.schema.model.NameStringValuePair
 import io.opentelemetry.kotlin.config.schema.model.OtlpHttpExporter
 import io.opentelemetry.kotlin.config.schema.model.SpanExporter
+import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -47,16 +48,22 @@ internal class BatchSpanProcessorMapperTest {
 
     @Test
     fun invalidFieldValuesFallbackToDefault() {
+        val handler = FakeSdkErrorHandler()
         val behavior = BatchSpanProcessor(
             scheduleDelay = -1,
             exportTimeout = -1,
             maxQueueSize = 0,
             maxExportBatchSize = 0,
             exporter = SpanExporter()
-        ).toBehavior()
+        ).toBehavior(handler)
         assertEquals(
             BatchSpanProcessorBehavior(exporter = SpanExporterBehavior()),
             behavior
+        )
+        assertEquals(
+            listOf("schedule_delay", "export_timeout", "max_queue_size", "max_export_batch_size")
+                .map { "tracer_provider.processors.batch.$it" },
+            handler.apiMisuses.map { it.api },
         )
     }
 

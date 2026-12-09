@@ -3,22 +3,26 @@ package io.opentelemetry.kotlin.config.yaml.tracing
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
 import io.opentelemetry.kotlin.config.schema.model.BatchSpanProcessor
+import io.opentelemetry.kotlin.config.yaml.nonNegativeOrWarn
+import io.opentelemetry.kotlin.config.yaml.positiveIntOrWarn
+import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorHandler
 
 /**
- * Maps `tracer_provider.processors.batch` onto batch span processor behavior.
+ * Maps `tracer_provider.processors.batch` onto batch span processor behavior. Values the spec disallows are
+ * left unset and reported to [sdkErrorHandler].
  */
 @OptIn(ExperimentalApi::class)
-fun BatchSpanProcessor.toBehavior(): BatchSpanProcessorBehavior {
-    val scheduleDelay = scheduleDelay?.takeIf { value -> value >= 0 }
-    val exportTimeout = exportTimeout?.takeIf { value -> value >= 0 }
-    val maxQueueSize = maxQueueSize?.takeIf { value -> value in 1..Int.MAX_VALUE.toLong() }?.toInt()
-    val requestedBatchSize = maxExportBatchSize?.takeIf { value -> value in 1..Int.MAX_VALUE.toLong() }?.toInt()
-
-    return BatchSpanProcessorBehavior(
-        scheduleDelay = scheduleDelay,
-        exportTimeout = exportTimeout,
-        maxQueueSize = maxQueueSize,
-        requestedQueueSize = requestedBatchSize,
+fun BatchSpanProcessor.toBehavior(
+    sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
+): BatchSpanProcessorBehavior = with(sdkErrorHandler) {
+    BatchSpanProcessorBehavior(
+        scheduleDelay = nonNegativeOrWarn("$KEY.schedule_delay", scheduleDelay),
+        exportTimeout = nonNegativeOrWarn("$KEY.export_timeout", exportTimeout),
+        maxQueueSize = positiveIntOrWarn("$KEY.max_queue_size", maxQueueSize),
+        requestedQueueSize = positiveIntOrWarn("$KEY.max_export_batch_size", maxExportBatchSize),
         exporter = exporter.toBehavior(),
     )
 }
+
+private const val KEY = "tracer_provider.processors.batch"

@@ -8,6 +8,7 @@ import io.opentelemetry.kotlin.config.schema.model.BatchLogRecordProcessor
 import io.opentelemetry.kotlin.config.schema.model.ConsoleExporter
 import io.opentelemetry.kotlin.config.schema.model.LogRecordExporter
 import io.opentelemetry.kotlin.config.schema.model.OtlpHttpExporter
+import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -54,16 +55,22 @@ internal class BatchLogRecordProcessorMapperTest {
 
     @Test
     fun invalidFieldValuesFallbackToDefault() {
+        val handler = FakeSdkErrorHandler()
         val behavior = BatchLogRecordProcessor(
             scheduleDelay = -1,
             exportTimeout = -1,
             maxQueueSize = 0,
             maxExportBatchSize = 0,
             exporter = LogRecordExporter()
-        ).toBehavior()
+        ).toBehavior(handler)
         assertEquals(
             BatchLogRecordProcessorBehavior(exporter = LogRecordExporterBehavior()),
             behavior
+        )
+        assertEquals(
+            listOf("schedule_delay", "export_timeout", "max_queue_size", "max_export_batch_size")
+                .map { "logger_provider.processors.batch.$it" },
+            handler.apiMisuses.map { it.api },
         )
     }
 }

@@ -13,12 +13,21 @@ import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
 import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
 import io.opentelemetry.kotlin.config.schema.model.AlwaysOffSampler
+import io.opentelemetry.kotlin.config.schema.model.AttributeLimits
+import io.opentelemetry.kotlin.config.schema.model.BatchLogRecordProcessor
+import io.opentelemetry.kotlin.config.schema.model.BatchSpanProcessor
 import io.opentelemetry.kotlin.config.schema.model.IdGenerator
+import io.opentelemetry.kotlin.config.schema.model.LogRecordExporter
+import io.opentelemetry.kotlin.config.schema.model.LogRecordLimits
+import io.opentelemetry.kotlin.config.schema.model.LogRecordProcessor
+import io.opentelemetry.kotlin.config.schema.model.LoggerProvider
 import io.opentelemetry.kotlin.config.schema.model.OpenTelemetryConfiguration
 import io.opentelemetry.kotlin.config.schema.model.RandomIdGenerator
 import io.opentelemetry.kotlin.config.schema.model.Sampler
 import io.opentelemetry.kotlin.config.schema.model.SeverityNumber
+import io.opentelemetry.kotlin.config.schema.model.SpanExporter
 import io.opentelemetry.kotlin.config.schema.model.SpanLimits
+import io.opentelemetry.kotlin.config.schema.model.SpanProcessor
 import io.opentelemetry.kotlin.config.schema.model.TracerProvider
 import io.opentelemetry.kotlin.config.yaml.tracing.toBehavior
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
@@ -153,6 +162,40 @@ internal class OpenTelemetryConfigurationMapperTest {
         config.toBehavior(handler)
 
         assertTrue(handler.errors.isEmpty())
+    }
+
+    @Test
+    fun sdkErrorHandlerReceivesWarningForEveryInvalidLimitAndProcessorValue() {
+        val handler = FakeSdkErrorHandler()
+        val config = OpenTelemetryConfiguration(
+            fileFormat = FILE_FORMAT,
+            attributeLimits = AttributeLimits(attributeCountLimit = -1),
+            tracerProvider = TracerProvider(
+                limits = SpanLimits(eventCountLimit = -1),
+                processors = listOf(
+                    SpanProcessor(batch = BatchSpanProcessor(maxQueueSize = 0, exporter = SpanExporter())),
+                ),
+            ),
+            loggerProvider = LoggerProvider(
+                limits = LogRecordLimits(attributeValueLengthLimit = -1),
+                processors = listOf(
+                    LogRecordProcessor(batch = BatchLogRecordProcessor(scheduleDelay = -1, exporter = LogRecordExporter())),
+                ),
+            ),
+        )
+        config.toBehavior(handler)
+
+        assertEquals(
+            listOf(
+                "attribute_limits.attribute_count_limit",
+                "logger_provider.limits.attribute_value_length_limit",
+                "logger_provider.processors.batch.schedule_delay",
+                "tracer_provider.limits.event_count_limit",
+                "tracer_provider.processors.batch.max_queue_size",
+            ),
+            handler.apiMisuses.map { it.api }.sorted(),
+        )
+        assertEquals(handler.apiMisuses.size, handler.errors.size)
     }
 
     private companion object {
