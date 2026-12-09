@@ -268,5 +268,53 @@ internal class CompositeMetricExporterTest {
         val exporter = composite(customExporter)
         assertEquals(AggregationTemporality.DELTA, exporter.aggregationTemporality(InstrumentKind.COUNTER))
         assertEquals(DefaultAggregation.DROP, exporter.defaultAggregation(InstrumentKind.COUNTER))
+        assertFalse(handler.hasErrors())
+    }
+
+    @Test
+    fun matchingDelegateSelectorsReportNoErrors() {
+        val exporter = composite(
+            selectorExporter(AggregationTemporality.DELTA, DefaultAggregation.DROP),
+            selectorExporter(AggregationTemporality.DELTA, DefaultAggregation.DROP),
+        )
+        assertEquals(AggregationTemporality.DELTA, exporter.aggregationTemporality(InstrumentKind.COUNTER))
+        assertEquals(DefaultAggregation.DROP, exporter.defaultAggregation(InstrumentKind.COUNTER))
+        assertFalse(handler.hasErrors())
+    }
+
+    @Test
+    fun conflictingTemporalityAcrossDelegatesReportsApiMisuse() {
+        composite(
+            selectorExporter(AggregationTemporality.CUMULATIVE, DefaultAggregation.DEFAULT),
+            selectorExporter(AggregationTemporality.DELTA, DefaultAggregation.DEFAULT),
+        )
+        assertTrue(handler.hasErrors())
+        assertEquals(InstrumentKind.entries.size, handler.apiMisuses.size)
+    }
+
+    @Test
+    fun conflictingDefaultAggregationAcrossDelegatesReportsApiMisuse() {
+        composite(
+            selectorExporter(AggregationTemporality.CUMULATIVE, DefaultAggregation.DEFAULT),
+            selectorExporter(AggregationTemporality.CUMULATIVE, DefaultAggregation.DROP),
+        )
+        assertTrue(handler.hasErrors())
+        assertEquals(InstrumentKind.entries.size, handler.apiMisuses.size)
+    }
+
+    private fun selectorExporter(
+        temporality: AggregationTemporality,
+        aggregation: DefaultAggregation,
+    ): MetricExporter = object : MetricExporter {
+        override suspend fun export(telemetry: List<io.opentelemetry.kotlin.metrics.data.MetricData>) =
+            OperationResultCode.Success
+
+        override suspend fun forceFlush() = OperationResultCode.Success
+
+        override suspend fun shutdown() = OperationResultCode.Success
+
+        override fun aggregationTemporality(instrumentKind: InstrumentKind) = temporality
+
+        override fun defaultAggregation(instrumentKind: InstrumentKind) = aggregation
     }
 }
