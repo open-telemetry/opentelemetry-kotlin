@@ -158,19 +158,46 @@ internal class OtlpMetricExporterConfigTest {
     }
 
     @Test
-    fun testAggregationTemporalityForHistogram() {
-        assertEquals(
-            AggregationTemporality.CUMULATIVE,
-            OtlpMetricTemporalityPreference.CUMULATIVE.aggregationTemporality(InstrumentKind.HISTOGRAM),
+    fun testAggregationTemporalityForAllInstrumentKinds() {
+        val allKinds = InstrumentKind.entries
+        allKinds.forEach { kind ->
+            assertEquals(
+                AggregationTemporality.CUMULATIVE,
+                OtlpMetricTemporalityPreference.CUMULATIVE.aggregationTemporality(kind),
+            )
+        }
+
+        val deltaExpected = mapOf(
+            InstrumentKind.COUNTER to AggregationTemporality.DELTA,
+            InstrumentKind.OBSERVABLE_COUNTER to AggregationTemporality.DELTA,
+            InstrumentKind.HISTOGRAM to AggregationTemporality.DELTA,
+            InstrumentKind.UP_DOWN_COUNTER to AggregationTemporality.CUMULATIVE,
+            InstrumentKind.OBSERVABLE_UP_DOWN_COUNTER to AggregationTemporality.CUMULATIVE,
+            InstrumentKind.GAUGE to AggregationTemporality.CUMULATIVE,
+            InstrumentKind.OBSERVABLE_GAUGE to AggregationTemporality.CUMULATIVE,
         )
-        assertEquals(
-            AggregationTemporality.DELTA,
-            OtlpMetricTemporalityPreference.DELTA.aggregationTemporality(InstrumentKind.HISTOGRAM),
+        deltaExpected.forEach { (kind, expected) ->
+            assertEquals(
+                expected,
+                OtlpMetricTemporalityPreference.DELTA.aggregationTemporality(kind),
+            )
+        }
+
+        val lowMemoryExpected = mapOf(
+            InstrumentKind.COUNTER to AggregationTemporality.DELTA,
+            InstrumentKind.HISTOGRAM to AggregationTemporality.DELTA,
+            InstrumentKind.OBSERVABLE_COUNTER to AggregationTemporality.CUMULATIVE,
+            InstrumentKind.UP_DOWN_COUNTER to AggregationTemporality.CUMULATIVE,
+            InstrumentKind.OBSERVABLE_UP_DOWN_COUNTER to AggregationTemporality.CUMULATIVE,
+            InstrumentKind.GAUGE to AggregationTemporality.CUMULATIVE,
+            InstrumentKind.OBSERVABLE_GAUGE to AggregationTemporality.CUMULATIVE,
         )
-        assertEquals(
-            AggregationTemporality.DELTA,
-            OtlpMetricTemporalityPreference.LOW_MEMORY.aggregationTemporality(InstrumentKind.HISTOGRAM),
-        )
+        lowMemoryExpected.forEach { (kind, expected) ->
+            assertEquals(
+                expected,
+                OtlpMetricTemporalityPreference.LOW_MEMORY.aggregationTemporality(kind),
+            )
+        }
     }
 
     @Test
