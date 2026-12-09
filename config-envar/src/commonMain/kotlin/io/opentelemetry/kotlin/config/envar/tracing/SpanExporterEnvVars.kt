@@ -5,13 +5,14 @@ import io.opentelemetry.kotlin.behavior.BehaviorSupplier
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanExporterBehavior
 import io.opentelemetry.kotlin.config.envar.Exporter
+import io.opentelemetry.kotlin.config.envar.parseExporters
 import io.opentelemetry.kotlin.config.envar.reader.EnvVarReadResult.Invalid
+import io.opentelemetry.kotlin.config.envar.reader.EnvVarReadResult.Unset
 import io.opentelemetry.kotlin.config.envar.reader.EnvVarReadResult.Value
-import io.opentelemetry.kotlin.config.envar.reader.EnvVarReadWarning
 import io.opentelemetry.kotlin.config.envar.reader.ReportingEnvVarReader
 
 /**
- * Maps `OTEL_TRACES_EXPORTER` onto processor behavior.
+ * Maps `OTEL_TRACES_EXPORTER`, a comma-separated list such as `otlp,console`, onto exporter behavior.
  * Unrecognized exporter names are ignored and reported as warnings.
  *
  * https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/#exporter-selection
@@ -20,16 +21,19 @@ import io.opentelemetry.kotlin.config.envar.reader.ReportingEnvVarReader
 class SpanExporterEnvVars(
     private val reader: ReportingEnvVarReader,
 ) : BehaviorSupplier<SpanExporterBehavior> {
-    override fun toBehavior(): SpanExporterBehavior = reader.readStringAndTransform(TRACES_EXPORTER) { name ->
-        // TODO: Add support to multiple exporters being in use simultaneously once we have the SpanProcessor
-        //  fully implemented.
-        when (Exporter.fromValue(name.lowercase())) {
-            Exporter.CONSOLE -> Value(SpanExporterBehavior(console = ConsoleExporterBehavior()))
-            Exporter.OTLP -> Value(SpanExporterBehavior(http = OtlpHttpSpanExporterEnvVars(reader).toBehavior()))
-            null -> Invalid(EnvVarReadWarning(TRACES_EXPORTER, "Unknown value '$name'; ignoring"))
-            else -> Value(null) // Known exporter, but not yet supported.
+    override fun toBehavior(): SpanExporterBehavior = reader.readStringAndTransform<SpanExporterBehavior>(TRACES_EXPORTER) { value ->
+        when (val result = parseExporters(TRACES_EXPORTER, value)) {
+            is Value -> Value(fromExporters(result.value), result.warning)
+            is Invalid -> result
+            Unset -> Unset
         }
     } ?: SpanExporterBehavior()
+
+    // Known exporters that are not supported yet, such as `none` or `logging`, are left unset.
+    private fun fromExporters(exporters: Set<Exporter>) = SpanExporterBehavior(
+        console = if (Exporter.CONSOLE in exporters) ConsoleExporterBehavior() else null,
+        http = if (Exporter.OTLP in exporters) OtlpHttpSpanExporterEnvVars(reader).toBehavior() else null,
+    )
 
     internal companion object {
         const val TRACES_EXPORTER = "OTEL_TRACES_EXPORTER"

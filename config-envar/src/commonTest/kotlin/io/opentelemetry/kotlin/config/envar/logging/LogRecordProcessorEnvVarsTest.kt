@@ -1,8 +1,11 @@
 package io.opentelemetry.kotlin.config.envar.logging
 
+import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
+import io.opentelemetry.kotlin.behavior.logging.OtlpHttpLogsExporterBehavior
+import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.config.envar.reader.reportingEnvVarReader
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -25,6 +28,30 @@ internal class LogRecordProcessorEnvVarsTest {
                     requestedQueueSize = 4,
                     exporter = LogRecordExporterBehavior()
                 )
+            ),
+            toBehavior(configs::get),
+        )
+    }
+
+    @Test
+    fun `pairs the console exporter with a simple processor`() {
+        val configs = mapOf(LogRecordExporterEnvVars.LOGS_EXPORTER to "console")
+        assertEquals(
+            LogRecordProcessorBehavior(
+                simple = SimpleLogRecordProcessorBehavior(LogRecordExporterBehavior(console = ConsoleExporterBehavior())),
+                batch = BatchLogRecordProcessorBehavior(exporter = LogRecordExporterBehavior()),
+            ),
+            toBehavior(configs::get),
+        )
+    }
+
+    @Test
+    fun `splits an exporter list between the simple and batch processors`() {
+        val configs = mapOf(LogRecordExporterEnvVars.LOGS_EXPORTER to "otlp,console")
+        assertEquals(
+            LogRecordProcessorBehavior(
+                simple = SimpleLogRecordProcessorBehavior(LogRecordExporterBehavior(console = ConsoleExporterBehavior())),
+                batch = BatchLogRecordProcessorBehavior(exporter = LogRecordExporterBehavior(http = OtlpHttpLogsExporterBehavior())),
             ),
             toBehavior(configs::get),
         )
