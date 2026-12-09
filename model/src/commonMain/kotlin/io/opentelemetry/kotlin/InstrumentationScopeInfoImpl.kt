@@ -157,53 +157,91 @@ private fun anyValueHashCode(root: AnyValue): Int {
     }
 }
 
-private fun anyValueEquals(left: AnyValue, right: AnyValue): Boolean {
-    val pending = ArrayDeque<Pair<AnyValue, AnyValue>>()
-    pending.addLast(left to right)
+/**
+ * One open container pair on the equality stack. Children are compared one pair at a time by
+ * index/iterator, so comparing wide containers allocates no per-sibling state and a difference in
+ * the first child is detected without touching the rest.
+ */
+private sealed class EqualsFrame {
+    class ListFrame(val left: List<AnyValue>, val right: List<AnyValue>) : EqualsFrame() {
+        var index = 0
+    }
 
-    while (pending.isNotEmpty()) {
-        val (a, b) = pending.removeLast()
-        if (a === b) {
-            continue
-        }
-        val equal = when {
+    class MapFrame(left: Map<String, AnyValue>, val right: Map<String, AnyValue>) : EqualsFrame() {
+        val leftEntries: Iterator<Map.Entry<String, AnyValue>> = left.entries.iterator()
+    }
+}
+
+private fun anyValueEquals(left: AnyValue, right: AnyValue): Boolean {
+    val frames = ArrayDeque<EqualsFrame>()
+    var a: AnyValue = left
+    var b: AnyValue = right
+
+    while (true) {
+        when {
+            a === b -> {}
             a is AnyValue.ListValue && b is AnyValue.ListValue -> {
                 if (a.value.size != b.value.size) {
-                    false
-                } else {
-                    for (i in a.value.indices) {
-                        pending.addLast(a.value[i] to b.value[i])
-                    }
-                    true
+                    return false
+                }
+                if (a.value.isNotEmpty()) {
+                    frames.addLast(EqualsFrame.ListFrame(a.value, b.value))
                 }
             }
             a is AnyValue.MapValue && b is AnyValue.MapValue -> {
                 if (a.value.size != b.value.size) {
-                    false
-                } else {
-                    var keysMatch = true
-                    for ((key, aVal) in a.value) {
-                        val bVal = b.value[key]
-                        if (bVal == null) {
-                            keysMatch = false
-                            break
-                        }
-                        pending.addLast(aVal to bVal)
-                    }
-                    keysMatch
+                    return false
+                }
+                if (a.value.isNotEmpty()) {
+                    frames.addLast(EqualsFrame.MapFrame(a.value, b.value))
                 }
             }
             a is AnyValue.ListValue || b is AnyValue.ListValue ||
                 a is AnyValue.MapValue || b is AnyValue.MapValue -> {
-                false
+                return false
             }
             else -> {
-                a == b
+                if (a != b) {
+                    return false
+                }
             }
         }
-        if (!equal) {
-            return false
+
+        var resumed = false
+        while (frames.isNotEmpty()) {
+            when (val frame = frames.last()) {
+                is EqualsFrame.ListFrame -> {
+                    val index = frame.index
+                    if (index < frame.left.size) {
+                        frame.index = index + 1
+                        a = frame.left[index]
+                        b = frame.right[index]
+                        resumed = true
+                    } else {
+                        frames.removeLast()
+                    }
+                }
+                is EqualsFrame.MapFrame -> {
+                    if (frame.leftEntries.hasNext()) {
+                        val entry = frame.leftEntries.next()
+                        val other = frame.right[entry.key]
+                        if (other == null) {
+                            return false
+                        }
+                        a = entry.value
+                        b = other
+                        resumed = true
+                    } else {
+                        frames.removeLast()
+                    }
+                }
+            }
+            if (resumed) {
+                break
+            }
+        }
+        if (!resumed) {
+            return true
         }
     }
-    return true
 }
