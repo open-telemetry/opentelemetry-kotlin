@@ -19,6 +19,12 @@
   upgrade: recompile anything that used the constant (a `const val` is inlined at the call site), and
   update any query, dashboard or exporter filter that matches the string `telemetry.sdk.mode`, since
   the emitted attribute is now `sdk.mode` and the old key no longer matches.
+- `LongGauge.record`, `DoubleGauge.record`, `LongUpDownCounter.add` and `DoubleUpDownCounter.add` take an
+  optional `context` parameter before `attributes`, as `Histogram.record` already does. A call that
+  passes `attributes` as the second positional argument must name it or use a trailing lambda, and
+  classes that implement these interfaces need to add the parameter. The change is not binary
+  compatible.
+  ([#1841](https://github.com/open-telemetry/opentelemetry-kotlin/issues/1841))
 
 ### Fixes
 
