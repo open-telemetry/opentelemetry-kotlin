@@ -34,13 +34,6 @@ internal fun defaultServiceName(executableName: String?): String =
 public const val SDK_MODE: String = "sdk.mode"
 
 /**
- * Deprecated. Use [SDK_MODE] instead. The value is unchanged, so a reader matching the old key
- * still works; only the name is wrong.
- */
-@Deprecated("Renamed to `SDK_MODE`: `telemetry.*` is reserved for semantic conventions.")
-public const val TELEMETRY_SDK_MODE: String = SDK_MODE
-
-/**
  * The mode the SDK is running in.
  */
 public enum class SdkMode(public val attributeValue: String) {
