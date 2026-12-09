@@ -310,11 +310,11 @@ internal class GuardedMetricExporterTest {
             override suspend fun shutdown() = OperationResultCode.Success
 
             override fun aggregationTemporality(instrumentKind: InstrumentKind): AggregationTemporality {
-                throw IllegalStateException("boom")
+                error("boom")
             }
 
             override fun defaultAggregation(instrumentKind: InstrumentKind): DefaultAggregation {
-                throw IllegalStateException("boom")
+                error("boom")
             }
         }
         val exporter = guarded(delegate)
