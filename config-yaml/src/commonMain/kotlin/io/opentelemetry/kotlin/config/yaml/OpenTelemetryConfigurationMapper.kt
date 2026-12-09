@@ -23,6 +23,7 @@ fun OpenTelemetryConfiguration.toBehavior(
     distribution = distribution,
     attributeLimits = attributeLimits?.toBehavior(),
     resource = resource?.toBehavior(sdkErrorHandler),
+    propagator = propagator?.toBehavior(sdkErrorHandler),
     loggerProvider = loggerProvider?.toBehavior(),
     tracerProvider = tracerProvider?.toBehavior(sdkErrorHandler),
 )
