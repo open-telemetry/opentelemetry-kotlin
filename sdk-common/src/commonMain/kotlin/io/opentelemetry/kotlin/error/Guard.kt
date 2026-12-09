@@ -162,6 +162,25 @@ public fun SdkErrorHandler.reportUserCodeError(exc: Throwable, details: String?)
 }
 
 /**
+ * Reports [exc] to this handler as a [SdkError.TransientError]. A handler that throws in response
+ * must not take down the caller, so any such failure is swallowed.
+ */
+public fun SdkErrorHandler.reportTransientError(
+    exc: Throwable?,
+    details: String?,
+    severity: SdkErrorSeverity = SdkErrorSeverity.WARNING,
+) {
+    exc?.unwrapUserCode()?.restoreInterruptIfNeeded()
+    reportError(
+        SdkError.TransientError(
+            exc?.unwrapUserCode(),
+            details ?: DEFAULT_DETAILS,
+            severity
+        )
+    )
+}
+
+/**
  * Reports [exc] like [reportUserCodeError], but only the first time [once] is acquired. A thread
  * interrupt carried by [exc] is restored on every call, including those that are not reported.
  */
