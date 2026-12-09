@@ -21,4 +21,20 @@ class BatchProcessorDelegateTest {
         )
         assertEquals(100, delegate.maxExportBatchSize)
     }
+
+    @Test
+    fun defaultBatchSizeIsIndependentOfLargerQueueSize() {
+        val delegate = BatchProcessorDelegate<SpanExporterBehavior>(
+            maxQueueSize = 4096,
+        )
+        assertEquals(512, delegate.maxExportBatchSize)
+    }
+
+    @Test
+    fun requestedBatchSizeIsCappedAtDefaultQueueSize() {
+        val delegate = BatchProcessorDelegate<SpanExporterBehavior>(
+            requestedQueueSize = 4096,
+        )
+        assertEquals(2048, delegate.maxExportBatchSize)
+    }
 }

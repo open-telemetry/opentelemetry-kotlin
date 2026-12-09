@@ -210,6 +210,8 @@ The OTLP exporter's settings are:
 - `headers`: a `suspend` function that returns headers for each export request. Because it's
   called for every request, it's a good place to refresh an authentication token.
 - `timeoutMs`: how long a request can take. Defaults to 10 seconds (0 means no limit).
+- `maxRequestBodyBytes`: maximum encoded request body size before compression, in bytes. Defaults
+  to `64 * 1024 * 1024` (64 MiB).
 - `httpClient` or `httpClientEngine`: a Ktor client or engine to send requests with, if you need
   to customize TLS, proxies or authentication.
 

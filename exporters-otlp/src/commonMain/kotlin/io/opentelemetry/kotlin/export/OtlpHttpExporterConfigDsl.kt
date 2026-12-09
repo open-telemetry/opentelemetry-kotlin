@@ -12,6 +12,7 @@ import io.opentelemetry.kotlin.getEnvVarValue
 import io.opentelemetry.kotlin.init.ConfigDsl
 
 internal const val DEFAULT_OTLP_HTTP_ENDPOINT = "http://localhost:4318"
+internal const val DEFAULT_MAX_REQUEST_BODY_BYTES: Int = 64 * 1024 * 1024
 
 /**
  * Configures an OTLP HTTP exporter.
@@ -38,6 +39,13 @@ public interface OtlpHttpExporterConfigDsl {
      * The request timeout is ignored when [httpClient] is set.
      */
     public var timeoutMs: Long
+
+    /**
+     * Maximum encoded request body size in bytes before compression. Defaults to 64 MiB.
+     * Larger requests are discarded without sending or retrying, and reported to [SdkErrorHandler].
+     * Must be positive; invalid values are reported and replaced with the default.
+     */
+    public var maxRequestBodyBytes: Int
 
     /**
      * Optional Ktor engine. When unset, exporters with the same [timeoutMs] share an SDK-created
@@ -68,6 +76,7 @@ internal class OtlpHttpExporterConfig : OtlpHttpExporterConfigDsl {
     internal var endpointConfigured: Boolean = false
     override var headers: suspend () -> Map<String, String> = { emptyMap() }
     override var timeoutMs: Long = EXPORT_REQUEST_TIMEOUT_MS
+    override var maxRequestBodyBytes: Int = DEFAULT_MAX_REQUEST_BODY_BYTES
     override var httpClientEngine: HttpClientEngine? = null
     override var httpClient: HttpClient? = null
     internal var sdkOwnedEngine: HttpClientEngine? = null
@@ -116,6 +125,13 @@ internal fun createOtlpHttpClient(
         value = config.timeoutMs,
         default = EXPORT_REQUEST_TIMEOUT_MS,
     ) { it >= 0 }
+    val maxRequestBodyBytes = validateOrUseDefault(
+        sdkErrorHandler = sdkErrorHandler,
+        api = "OtlpHttpExporterConfig",
+        configParameterName = "maxRequestBodyBytes",
+        value = config.maxRequestBodyBytes,
+        default = DEFAULT_MAX_REQUEST_BODY_BYTES,
+    ) { it > 0 }
     val suppliedClient = config.httpClient
     val engine = config.httpClientEngine
     val sdkOwnedEngine = config.sdkOwnedEngine.also { config.sdkOwnedEngine = null }
@@ -144,6 +160,7 @@ internal fun createOtlpHttpClient(
         headers = config.headers,
         httpClientLease = httpClientLease,
         headersTimeoutMs = timeoutMs,
+        maxRequestBodyBytes = maxRequestBodyBytes,
     )
 }
 
