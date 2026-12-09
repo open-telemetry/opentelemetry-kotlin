@@ -1,7 +1,6 @@
 package io.opentelemetry.kotlin.logging
 
 import io.opentelemetry.kotlin.attributes.AnyValue
-import io.opentelemetry.kotlin.attributes.transform
 
 private const val MAX_BODY_DEPTH = 16
 
@@ -37,7 +36,7 @@ private fun Any?.toImmutableAnyValue(ancestors: List<Any>): AnyValue {
     }
     val path = ancestors + this
     return when (this) {
-        is AnyValue -> transform(maxDepth = MAX_BODY_DEPTH - ancestors.size)
+        is AnyValue -> toImmutableBodyValue(ancestors.size, emptyList())
         is String -> AnyValue.StringValue(this)
         is Boolean -> AnyValue.BoolValue(this)
         is Long -> AnyValue.LongValue(this)
@@ -53,5 +52,26 @@ private fun Any?.toImmutableAnyValue(ancestors: List<Any>): AnyValue {
             entries.associate { (key, value) -> key.toString() to value.toImmutableAnyValue(path) }
         )
         else -> AnyValue.StringValue(toString())
+    }
+}
+
+/**
+ * Deep-copies this [AnyValue] with the log body's own boundary semantics: any node — scalar or
+ * container — whose total ancestor count ([rawAncestors] from the surrounding raw body plus the
+ * [path] of [AnyValue] containers above it) reaches [MAX_BODY_DEPTH] becomes
+ * [AnyValue.NullValue], and containers already on the [path] (compared by reference) become
+ * [AnyValue.NullValue] too. This is deliberately independent of
+ * `io.opentelemetry.kotlin.attributes.transform`'s attribute truncation, which preserves scalars
+ * beyond the depth limit. Recursion is bounded by [MAX_BODY_DEPTH].
+ */
+private fun AnyValue.toImmutableBodyValue(rawAncestors: Int, path: List<AnyValue>): AnyValue {
+    if (rawAncestors + path.size >= MAX_BODY_DEPTH || path.any { it === this }) {
+        return AnyValue.NullValue
+    }
+    return when (this) {
+        is AnyValue.ListValue -> AnyValue.ListValue(value.map { it.toImmutableBodyValue(rawAncestors, path + this) })
+        is AnyValue.MapValue -> AnyValue.MapValue(value.mapValues { it.value.toImmutableBodyValue(rawAncestors, path + this) })
+        is AnyValue.BytesValue -> AnyValue.BytesValue(value.copyOf())
+        else -> this
     }
 }

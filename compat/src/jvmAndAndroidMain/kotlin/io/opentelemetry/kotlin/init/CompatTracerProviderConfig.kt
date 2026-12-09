@@ -38,6 +38,7 @@ import io.opentelemetry.kotlin.tracing.TracerProviderAdapter
 import io.opentelemetry.kotlin.tracing.export.OtelJavaSpanProcessorAdapter
 import io.opentelemetry.kotlin.tracing.export.SpanProcessor
 import io.opentelemetry.kotlin.tracing.sampling.CompatSamplerConfig
+import io.opentelemetry.kotlin.tracing.sampling.DepthLimitedSampler
 import io.opentelemetry.kotlin.tracing.sampling.OtelJavaSamplerAdapter
 import io.opentelemetry.kotlin.tracing.sampling.Sampler
 import io.opentelemetry.kotlin.tracing.sampling.SamplerAdapter
@@ -142,12 +143,12 @@ internal class CompatTracerProviderConfig(
 
     private val defaultSampler: Sampler = newSamplerDsl.parentBased(root = newSamplerDsl.alwaysOn())
 
-    private fun setSampler(sampler: Sampler) {
+    private fun setSampler(sampler: Sampler, depthLimit: Int) {
         val otelJavaSampler = when (sampler) {
             is SamplerAdapter -> sampler.impl
             else -> OtelJavaSamplerAdapter(sampler)
         }
-        builder.setSampler(otelJavaSampler)
+        builder.setSampler(DepthLimitedSampler(otelJavaSampler, depthLimit))
     }
 
     override fun tracerConfigurator(configurator: TracerConfigurator) {
@@ -197,7 +198,7 @@ internal class CompatTracerProviderConfig(
             builder.setResource(OtelJavaResource.create(attrs, merged.schemaUrl))
         }
         builder.setClock(clock.toOtelJavaClock())
-        sampler?.let(::setSampler)
+        sampler?.let { setSampler(it, depthLimit) }
         exportAction?.let { action ->
             sdkErrorHandler.guardOrDefault(null, EXPORT_FAILED) { ExportConfigDslImpl(clock, sdkErrorHandler).action() }
         }?.let { processor ->
