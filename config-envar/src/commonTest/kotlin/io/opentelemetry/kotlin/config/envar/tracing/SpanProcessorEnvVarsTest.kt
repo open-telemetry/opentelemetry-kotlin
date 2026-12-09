@@ -2,10 +2,12 @@ package io.opentelemetry.kotlin.config.envar.tracing
 
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
 import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.OtlpHttpSpanExporterBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanExporterBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
 import io.opentelemetry.kotlin.config.envar.Exporter
 import io.opentelemetry.kotlin.config.envar.reader.reportingEnvVarReader
+import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -29,14 +31,31 @@ internal class SpanProcessorEnvVarsTest {
         )
         assertEquals(
             SpanProcessorBehavior(
+                simple = SimpleSpanProcessorBehavior(
+                    SpanExporterBehavior(console = ConsoleExporterBehavior())
+                ),
                 batch = BatchSpanProcessorBehavior(
                     scheduleDelay = 100,
                     exportTimeout = 0,
                     maxQueueSize = 40,
                     requestedQueueSize = 20,
-                    SpanExporterBehavior(
-                        console = ConsoleExporterBehavior()
-                    )
+                    exporter = SpanExporterBehavior(),
+                )
+            ),
+            toBehavior(env::get)
+        )
+    }
+
+    @Test
+    fun `should keep otlp in batch when console is in a list`() {
+        val env = mapOf(SpanExporterEnvVars.TRACES_EXPORTER to "otlp,console")
+        assertEquals(
+            SpanProcessorBehavior(
+                simple = SimpleSpanProcessorBehavior(
+                    SpanExporterBehavior(console = ConsoleExporterBehavior())
+                ),
+                batch = BatchSpanProcessorBehavior(
+                    exporter = SpanExporterBehavior(http = OtlpHttpSpanExporterBehavior())
                 )
             ),
             toBehavior(env::get)

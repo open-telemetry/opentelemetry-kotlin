@@ -1,8 +1,11 @@
 package io.opentelemetry.kotlin.config.envar.logging
 
+import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
+import io.opentelemetry.kotlin.behavior.logging.OtlpHttpLogsExporterBehavior
+import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.config.envar.reader.reportingEnvVarReader
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -25,6 +28,27 @@ internal class LogRecordProcessorEnvVarsTest {
                     requestedQueueSize = 4,
                     exporter = LogRecordExporterBehavior()
                 )
+            ),
+            toBehavior(configs::get),
+        )
+    }
+
+    @Test
+    fun `should pair console with a simple processor and keep otlp in batch`() {
+        val configs = mapOf(
+            LogRecordExporterEnvVars.LOGS_EXPORTER to "otlp,console",
+            OtlpHttpLogRecordExporterEnvVars.OTLP_LOGS_ENDPOINT to "http://localhost:4318/v1/logs",
+        )
+        assertEquals(
+            LogRecordProcessorBehavior(
+                simple = SimpleLogRecordProcessorBehavior(
+                    exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
+                ),
+                batch = BatchLogRecordProcessorBehavior(
+                    exporter = LogRecordExporterBehavior(
+                        http = OtlpHttpLogsExporterBehavior(signalEndpoint = "http://localhost:4318/v1/logs")
+                    )
+                ),
             ),
             toBehavior(configs::get),
         )

@@ -32,6 +32,21 @@ internal class LogRecordExporterEnvVarsTest {
     }
 
     @Test
+    fun `should accept comma-separated exporter list`() {
+        val configs = mapOf(
+            LogRecordExporterEnvVars.LOGS_EXPORTER to "otlp,console",
+            OtlpHttpLogRecordExporterEnvVars.OTLP_LOGS_ENDPOINT to "http://localhost:4318/v1/logs",
+        )
+        assertEquals(
+            LogRecordExporterBehavior(
+                console = ConsoleExporterBehavior(),
+                http = OtlpHttpLogsExporterBehavior(signalEndpoint = "http://localhost:4318/v1/logs"),
+            ),
+            toBehavior(configs::get),
+        )
+    }
+
+    @Test
     fun `should leave known non-implemented exporters unset`() {
         val exporters =
             listOf(Exporter.LOGGING, Exporter.NONE, Exporter.OTLP_STDOUT)

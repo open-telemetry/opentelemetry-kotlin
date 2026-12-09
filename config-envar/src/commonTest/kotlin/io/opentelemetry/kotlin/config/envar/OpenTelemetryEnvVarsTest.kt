@@ -25,6 +25,8 @@ import io.opentelemetry.kotlin.config.envar.reader.reportingEnvVarReader
 import io.opentelemetry.kotlin.config.envar.tracing.SamplerEnvVars
 import io.opentelemetry.kotlin.config.envar.tracing.SpanExporterEnvVars
 import io.opentelemetry.kotlin.config.envar.tracing.SpanLimitsEnvVars
+import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -127,10 +129,11 @@ internal class OpenTelemetryEnvVarsTest {
                 ),
                 processors = listOf(
                     SpanProcessorBehavior(
+                        simple = SimpleSpanProcessorBehavior(
+                            exporter = SpanExporterBehavior(console = ConsoleExporterBehavior())
+                        ),
                         batch = BatchSpanProcessorBehavior(
-                            exporter = SpanExporterBehavior(
-                                console = ConsoleExporterBehavior()
-                            )
+                            exporter = SpanExporterBehavior()
                         )
                     )
                 )
@@ -141,8 +144,11 @@ internal class OpenTelemetryEnvVarsTest {
                     attributeValueLengthLimit = 10,
                 ),
                 processor = LogRecordProcessorBehavior(
-                    batch = BatchLogRecordProcessorBehavior(
+                    simple = SimpleLogRecordProcessorBehavior(
                         exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
+                    ),
+                    batch = BatchLogRecordProcessorBehavior(
+                        exporter = LogRecordExporterBehavior()
                     )
                 ),
             ),

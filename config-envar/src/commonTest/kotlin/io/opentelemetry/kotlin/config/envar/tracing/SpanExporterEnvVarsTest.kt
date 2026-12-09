@@ -40,6 +40,14 @@ class SpanExporterEnvVarsTest {
     }
 
     @Test
+    fun `should accept comma-separated exporter list`() {
+        assertEquals(
+            SpanExporterBehavior(console = ConsoleExporterBehavior(), http = OtlpHttpSpanExporterBehavior()),
+            toBehavior(mapOf(SpanExporterEnvVars.TRACES_EXPORTER to "otlp,console")::get),
+        )
+    }
+
+    @Test
     fun `should leave known non-implemented exporters unset`() {
         val exporters = listOf(Exporter.LOGGING, Exporter.NONE, Exporter.OTLP_STDOUT)
         exporters.forEach { exporter ->
