@@ -1,5 +1,6 @@
 package io.opentelemetry.kotlin.metrics.export
 
+import io.opentelemetry.kotlin.error.GuardedSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
@@ -82,10 +83,11 @@ internal class CompositeMetricExporter(
             ?: DefaultAggregation.DEFAULT
 
     private fun validateSelectorAgreement() {
+        val guardedErrorHandler = GuardedSdkErrorHandler(sdkErrorHandler)
         for (kind in InstrumentKind.entries) {
             val temporalities = guardedExporters.map { it.aggregationTemporality(kind) }.distinct()
             if (temporalities.size > 1) {
-                sdkErrorHandler.onError(
+                guardedErrorHandler.onError(
                     SdkError.ApiMisuse(
                         api = "CompositeMetricExporter",
                         message = "Conflicting aggregationTemporality for $kind across delegates: $temporalities",
@@ -95,7 +97,7 @@ internal class CompositeMetricExporter(
             }
             val aggregations = guardedExporters.map { it.defaultAggregation(kind) }.distinct()
             if (aggregations.size > 1) {
-                sdkErrorHandler.onError(
+                guardedErrorHandler.onError(
                     SdkError.ApiMisuse(
                         api = "CompositeMetricExporter",
                         message = "Conflicting defaultAggregation for $kind across delegates: $aggregations",

@@ -302,6 +302,24 @@ internal class CompositeMetricExporterTest {
         assertEquals(InstrumentKind.entries.size, handler.apiMisuses.size)
     }
 
+    @Test
+    fun throwingErrorHandlerDoesNotAbortConstructionOnSelectorConflict() {
+        val throwingHandler = object : io.opentelemetry.kotlin.error.SdkErrorHandler {
+            override fun onError(error: io.opentelemetry.kotlin.error.SdkError) {
+                error("handler failed")
+            }
+        }
+        val exporter = CompositeMetricExporter(
+            listOf(
+                selectorExporter(AggregationTemporality.DELTA, DefaultAggregation.DROP),
+                selectorExporter(AggregationTemporality.CUMULATIVE, DefaultAggregation.DEFAULT),
+            ),
+            throwingHandler,
+        )
+        assertEquals(AggregationTemporality.DELTA, exporter.aggregationTemporality(InstrumentKind.COUNTER))
+        assertEquals(DefaultAggregation.DROP, exporter.defaultAggregation(InstrumentKind.COUNTER))
+    }
+
     private fun selectorExporter(
         temporality: AggregationTemporality,
         aggregation: DefaultAggregation,
