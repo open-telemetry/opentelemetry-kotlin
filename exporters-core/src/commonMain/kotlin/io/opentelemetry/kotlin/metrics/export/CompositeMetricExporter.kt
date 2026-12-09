@@ -4,6 +4,7 @@ import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.batchExportOperationSuspend
 import io.opentelemetry.kotlin.metrics.data.MetricData
+import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
@@ -62,6 +63,14 @@ internal class CompositeMetricExporter(
             it.shutdown()
         }
     }
+
+    override fun aggregationTemporality(instrumentKind: InstrumentKind): AggregationTemporality =
+        guardedExporters.firstOrNull()?.aggregationTemporality(instrumentKind)
+            ?: AggregationTemporality.CUMULATIVE
+
+    override fun defaultAggregation(instrumentKind: InstrumentKind): DefaultAggregation =
+        guardedExporters.firstOrNull()?.defaultAggregation(instrumentKind)
+            ?: DefaultAggregation.DEFAULT
 
     private fun guard(exporter: MetricExporter): MetricExporter =
         when (exporter) {

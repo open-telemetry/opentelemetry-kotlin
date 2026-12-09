@@ -3,6 +3,7 @@ package io.opentelemetry.kotlin.metrics.export
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.metrics.data.FakeMetricData
+import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -245,5 +246,22 @@ internal class CompositeMetricExporterTest {
         assertEquals(OperationResultCode.Failure, outer.export(batch))
         assertEquals(OperationResultCode.Success, outer.forceFlush())
         assertEquals(listOf("a:shutdown", "c:export", "c:forceFlush"), events)
+    }
+
+    @Test
+    fun singleDelegateTemporalityAndDefaultAggregationArePreserved() {
+        val customExporter = object : MetricExporter {
+            override suspend fun export(telemetry: List<io.opentelemetry.kotlin.metrics.data.MetricData>) =
+                OperationResultCode.Success
+
+            override fun aggregationTemporality(instrumentKind: InstrumentKind) =
+                AggregationTemporality.DELTA
+
+            override fun defaultAggregation(instrumentKind: InstrumentKind) =
+                DefaultAggregation.DROP
+        }
+        val exporter = composite(customExporter)
+        assertEquals(AggregationTemporality.DELTA, exporter.aggregationTemporality(InstrumentKind.COUNTER))
+        assertEquals(DefaultAggregation.DROP, exporter.defaultAggregation(InstrumentKind.COUNTER))
     }
 }

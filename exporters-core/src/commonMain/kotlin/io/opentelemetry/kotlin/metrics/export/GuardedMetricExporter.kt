@@ -1,11 +1,13 @@
 package io.opentelemetry.kotlin.metrics.export
 
 import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.export.BatchTelemetryDefaults
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.guardExporterCode
 import io.opentelemetry.kotlin.export.runWithTimeout
 import io.opentelemetry.kotlin.metrics.data.MetricData
+import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
@@ -62,4 +64,20 @@ internal class GuardedMetricExporter(
             runWithTimeout(BatchTelemetryDefaults.SHUTDOWN_TIMEOUT_MS) { delegate.shutdown() }
         }
     }
+
+    override fun aggregationTemporality(instrumentKind: InstrumentKind): AggregationTemporality =
+        sdkErrorHandler.guardOrDefault(
+            AggregationTemporality.CUMULATIVE,
+            "Metric exporter aggregationTemporality failed",
+        ) {
+            delegate.aggregationTemporality(instrumentKind)
+        }
+
+    override fun defaultAggregation(instrumentKind: InstrumentKind): DefaultAggregation =
+        sdkErrorHandler.guardOrDefault(
+            DefaultAggregation.DEFAULT,
+            "Metric exporter defaultAggregation failed",
+        ) {
+            delegate.defaultAggregation(instrumentKind)
+        }
 }
