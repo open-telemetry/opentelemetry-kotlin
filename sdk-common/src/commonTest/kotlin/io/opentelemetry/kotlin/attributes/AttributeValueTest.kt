@@ -165,21 +165,18 @@ internal class AttributeValueTest {
     }
 
     @Test
-    fun testFromPublicMapKeyCollisions() {
+    fun testFromPublicMapKeyCollisionsKeepLastEntry() {
         val map = mapOf(1 to "numeric", "1" to "text")
         val expected = AttributeValue.Value(
             AnyValue.MapValue(
-                mapOf(
-                    "1" to AnyValue.StringValue("numeric"),
-                    "1_1" to AnyValue.StringValue("text"),
-                )
+                mapOf("1" to AnyValue.StringValue("text"))
             )
         )
         assertEquals(expected, AttributeValue.fromPublic(map))
     }
 
     @Test
-    fun testFromPublicMapKeyCollisionsWithMultipleKeys() {
+    fun testFromPublicMapKeyCollisionsWithMultipleKeysKeepLastEntry() {
         val map = linkedMapOf<Any, String>(
             CollidingKey(1) to "first",
             CollidingKey(2) to "second",
@@ -187,11 +184,7 @@ internal class AttributeValueTest {
         )
         val expected = AttributeValue.Value(
             AnyValue.MapValue(
-                mapOf(
-                    "same" to AnyValue.StringValue("first"),
-                    "same_1" to AnyValue.StringValue("second"),
-                    "same_2" to AnyValue.StringValue("third"),
-                )
+                mapOf("same" to AnyValue.StringValue("third"))
             )
         )
         assertEquals(expected, AttributeValue.fromPublic(map))

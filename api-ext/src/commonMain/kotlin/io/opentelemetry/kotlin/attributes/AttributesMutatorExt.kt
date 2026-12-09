@@ -12,7 +12,8 @@ import io.opentelemetry.kotlin.ThreadSafe
  * - a collection containing nulls or mixed types is recorded as an [AnyValue.ListValue], with
  *   [AnyValue.NullValue] for each null
  * - an empty collection is recorded as an empty list of strings
- * - a [Map] is recorded as an [AnyValue.MapValue], with keys converted via [toString]
+ * - a [Map] is recorded as an [AnyValue.MapValue], with keys converted via [toString]; when several
+ *   keys convert to the same string, the last entry is kept
  * - primitive arrays become the matching typed list
  * - [ByteArray] elements inside lists become [AnyValue.BytesValue]
  * - a [Number] other than a [Long] is widened to a long when its value is whole, and to a double
@@ -122,18 +123,7 @@ private fun Any?.toAnyValue(ancestors: List<Any> = emptyList()): AnyValue {
 
 private fun Map<*, *>.toAnyValueMap(ancestors: List<Any> = emptyList()): AnyValue.MapValue {
     val path = ancestors + this
-    val result = LinkedHashMap<String, AnyValue>(size)
-    val nextSuffix = mutableMapOf<String, Int>()
-    for ((key, value) in this) {
-        val baseKey = key.toString()
-        var candidateKey = baseKey
-        var counter = nextSuffix[baseKey] ?: 1
-        while (result.containsKey(candidateKey)) {
-            candidateKey = "${baseKey}_$counter"
-            counter++
-        }
-        nextSuffix[baseKey] = counter
-        result[candidateKey] = value.toAnyValue(path)
-    }
-    return AnyValue.MapValue(result)
+    return AnyValue.MapValue(
+        entries.associate { (key, value) -> key.toString() to value.toAnyValue(path) }
+    )
 }
