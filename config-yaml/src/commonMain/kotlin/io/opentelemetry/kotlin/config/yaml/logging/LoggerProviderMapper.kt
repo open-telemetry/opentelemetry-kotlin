@@ -10,7 +10,9 @@ import io.opentelemetry.kotlin.error.SdkErrorHandler
  * Maps`tracer_provider` onto its behavior.
  */
 @OptIn(ExperimentalApi::class)
-fun LoggerProvider.toBehavior(sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler): LoggerProviderBehavior {
+fun LoggerProvider.toBehavior(
+    sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
+): LoggerProviderBehavior {
     val limits = limits?.toBehavior()
     val processor = processors.toBehavior(sdkErrorHandler)
     return LoggerProviderBehavior(

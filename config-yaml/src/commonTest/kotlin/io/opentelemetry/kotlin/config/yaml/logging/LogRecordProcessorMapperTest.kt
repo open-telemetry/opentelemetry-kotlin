@@ -86,9 +86,13 @@ internal class LogRecordProcessorMapperTest {
         val handler = FakeSdkErrorHandler()
         val first = SimpleLogRecordProcessor(exporter = LogRecordExporter(console = ConsoleExporter()))
         val processors = listOf(
-            LogRecordProcessor(eventToSpanEventBridgeDevelopment = ExperimentalEventToSpanEventBridgeLogRecordProcessor()),
+            LogRecordProcessor(
+                eventToSpanEventBridgeDevelopment = ExperimentalEventToSpanEventBridgeLogRecordProcessor(),
+            ),
             LogRecordProcessor(simple = first),
-            LogRecordProcessor(batch = BatchLogRecordProcessor(exporter = LogRecordExporter(console = ConsoleExporter()))),
+            LogRecordProcessor(
+                batch = BatchLogRecordProcessor(exporter = LogRecordExporter(console = ConsoleExporter())),
+            ),
         )
         assertEquals(
             LogRecordProcessorBehavior(simple = first.toBehavior()),

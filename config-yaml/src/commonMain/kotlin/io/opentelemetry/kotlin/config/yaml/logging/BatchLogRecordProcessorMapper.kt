@@ -10,7 +10,9 @@ import io.opentelemetry.kotlin.error.SdkErrorHandler
  * Maps `logger_provider.processors.batch` onto batch log record processor behavior.
  */
 @OptIn(ExperimentalApi::class)
-fun BatchLogRecordProcessor.toBehavior(sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler): BatchLogRecordProcessorBehavior {
+fun BatchLogRecordProcessor.toBehavior(
+    sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
+): BatchLogRecordProcessorBehavior {
     val scheduleDelay = scheduleDelay?.takeIf { value -> value >= 0 }
     val exportTimeout = exportTimeout?.takeIf { value -> value >= 0 }
     val maxQueueSize = maxQueueSize?.takeIf { value -> value in 1..Int.MAX_VALUE.toLong() }?.toInt()

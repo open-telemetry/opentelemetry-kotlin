@@ -10,7 +10,9 @@ import io.opentelemetry.kotlin.error.SdkErrorHandler
  * Maps `tracer_provider.processors.batch` onto batch span processor behavior.
  */
 @OptIn(ExperimentalApi::class)
-fun BatchSpanProcessor.toBehavior(sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler): BatchSpanProcessorBehavior {
+fun BatchSpanProcessor.toBehavior(
+    sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
+): BatchSpanProcessorBehavior {
     val scheduleDelay = scheduleDelay?.takeIf { value -> value >= 0 }
     val exportTimeout = exportTimeout?.takeIf { value -> value >= 0 }
     val maxQueueSize = maxQueueSize?.takeIf { value -> value in 1..Int.MAX_VALUE.toLong() }?.toInt()

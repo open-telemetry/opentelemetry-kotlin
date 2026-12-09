@@ -10,7 +10,9 @@ import io.opentelemetry.kotlin.error.SdkErrorHandler
  * Maps a `simple` span processor onto its behavior, including the exporter it feeds.
  */
 @OptIn(ExperimentalApi::class)
-fun SimpleSpanProcessor.toBehavior(sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler): SimpleSpanProcessorBehavior =
+fun SimpleSpanProcessor.toBehavior(
+    sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
+): SimpleSpanProcessorBehavior =
     SimpleSpanProcessorBehavior(
         exporter = exporter.toBehavior(sdkErrorHandler)
     )

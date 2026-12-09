@@ -25,7 +25,7 @@ fun List<LogRecordProcessor>.toBehavior(
         val (batch, simple) = processor
         when {
             batch == null && simple == null -> Unit
-            behavior != null -> sdkErrorHandler.reportUnsupported(PROCESSORS_SECTION, "More than one log record processor")
+            behavior != null -> sdkErrorHandler.reportUnsupported(PROCESSORS_SECTION, EXTRA_PROCESSOR)
             batch != null -> behavior = LogRecordProcessorBehavior(batch = batch.toBehavior(sdkErrorHandler))
             else -> behavior = LogRecordProcessorBehavior(simple = simple?.toBehavior(sdkErrorHandler))
         }
@@ -34,3 +34,4 @@ fun List<LogRecordProcessor>.toBehavior(
 }
 
 private const val PROCESSORS_SECTION = "logger_provider.processors"
+private const val EXTRA_PROCESSOR = "More than one log record processor"

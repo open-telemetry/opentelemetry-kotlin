@@ -274,7 +274,10 @@ internal class ResourceMapperTest {
     @Test
     fun reportsResourceDetection() {
         val handler = FakeSdkErrorHandler()
-        val resource = Resource(schemaUrl = "https://example.com", detectionDevelopment = ExperimentalResourceDetection())
+        val resource = Resource(
+            schemaUrl = "https://example.com",
+            detectionDevelopment = ExperimentalResourceDetection(),
+        )
         assertEquals(ResourceBehavior(schemaUrl = "https://example.com"), resource.toBehavior(handler))
         val warning = handler.apiMisuses.single()
         assertEquals("resource", warning.api)

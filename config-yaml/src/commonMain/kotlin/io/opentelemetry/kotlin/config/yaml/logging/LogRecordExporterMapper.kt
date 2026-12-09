@@ -9,11 +9,13 @@ import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 
 /**
- * Maps `logger_provider.processors.exporter` onto its behavior. Exporters the SDK does not support, such as `otlp_grpc`, are
- * dropped and reported to [sdkErrorHandler].
+ * Maps `logger_provider.processors.exporter` onto its behavior. Exporters the SDK does not support,
+ * such as `otlp_grpc`, are dropped and reported to [sdkErrorHandler].
  */
 @OptIn(ExperimentalApi::class)
-fun LogRecordExporter.toBehavior(sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler): LogRecordExporterBehavior {
+fun LogRecordExporter.toBehavior(
+    sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
+): LogRecordExporterBehavior {
     otlpGrpc?.let { sdkErrorHandler.reportUnsupported(EXPORTER_SECTION, "otlp_grpc") }
     otlpFileDevelopment?.let { sdkErrorHandler.reportUnsupported(EXPORTER_SECTION, "otlp_file/development") }
     return LogRecordExporterBehavior(

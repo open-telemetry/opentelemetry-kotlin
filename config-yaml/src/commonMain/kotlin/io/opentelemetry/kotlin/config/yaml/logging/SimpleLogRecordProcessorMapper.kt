@@ -10,7 +10,9 @@ import io.opentelemetry.kotlin.error.SdkErrorHandler
  * Maps a `simple` log record processor onto its behavior, including the exporter it feeds.
  */
 @OptIn(ExperimentalApi::class)
-fun SimpleLogRecordProcessor.toBehavior(sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler): SimpleLogRecordProcessorBehavior =
+fun SimpleLogRecordProcessor.toBehavior(
+    sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
+): SimpleLogRecordProcessorBehavior =
     SimpleLogRecordProcessorBehavior(
         exporter = exporter.toBehavior(sdkErrorHandler)
     )
