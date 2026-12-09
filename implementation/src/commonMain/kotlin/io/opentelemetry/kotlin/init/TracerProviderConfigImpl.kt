@@ -61,13 +61,7 @@ internal class TracerProviderConfigImpl(
         val action = samplerAction ?: { parentBased(root = alwaysOn()) }
 
         val resolvedProcessor = when (processors.size) {
-            0 -> {
-                val resolved = processorBehaviors.mapNotNull { processorFromBehavior(it) }
-
-                val errorHandler = if (resolved.isEmpty()) { NoopSdkErrorHandler } else { sdkErrorHandler }
-                ExportConfigDslImpl(clock, errorHandler)
-                    .compositeSpanProcessor(*resolved.toTypedArray())
-            }
+            0 -> processorFromBehaviors(processorBehaviors)
             1 -> processors.single()
             else -> ExportConfigDslImpl(clock, sdkErrorHandler).compositeSpanProcessor(*processors.toTypedArray())
         }
@@ -92,6 +86,15 @@ internal class TracerProviderConfigImpl(
         TracerProviderBehavior(
             spanLimits = spanLimits.toBehavior()
         )
+
+    @Suppress("SpreadOperator")
+    private fun processorFromBehaviors(behaviors: List<SpanProcessorBehavior>): SpanProcessor {
+        val resolved = behaviors.mapNotNull { processorFromBehavior(it) }
+
+        val errorHandler = if (resolved.isEmpty()) { NoopSdkErrorHandler } else { sdkErrorHandler }
+        return ExportConfigDslImpl(clock, errorHandler)
+            .compositeSpanProcessor(*resolved.toTypedArray())
+    }
 
     private fun processorFromBehavior(behavior: SpanProcessorBehavior?): SpanProcessor? {
         val simple = behavior?.simple
