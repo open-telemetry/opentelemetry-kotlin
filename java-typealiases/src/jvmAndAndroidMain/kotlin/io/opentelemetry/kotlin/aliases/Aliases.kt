@@ -89,6 +89,20 @@ import io.opentelemetry.sdk.logs.internal.LoggerConfig
 import io.opentelemetry.sdk.logs.internal.SdkLoggerProviderUtil
 import io.opentelemetry.sdk.metrics.SdkMeterProvider
 import io.opentelemetry.sdk.metrics.SdkMeterProviderBuilder
+import io.opentelemetry.sdk.metrics.data.AggregationTemporality
+import io.opentelemetry.sdk.metrics.data.DoublePointData
+import io.opentelemetry.sdk.metrics.data.ExponentialHistogramBuckets
+import io.opentelemetry.sdk.metrics.data.ExponentialHistogramData
+import io.opentelemetry.sdk.metrics.data.ExponentialHistogramPointData
+import io.opentelemetry.sdk.metrics.data.GaugeData
+import io.opentelemetry.sdk.metrics.data.HistogramData
+import io.opentelemetry.sdk.metrics.data.HistogramPointData
+import io.opentelemetry.sdk.metrics.data.LongPointData
+import io.opentelemetry.sdk.metrics.data.MetricData
+import io.opentelemetry.sdk.metrics.data.MetricDataType
+import io.opentelemetry.sdk.metrics.data.SumData
+import io.opentelemetry.sdk.metrics.data.SummaryData
+import io.opentelemetry.sdk.metrics.internal.data.ImmutableMetricData
 import io.opentelemetry.sdk.resources.Resource
 import io.opentelemetry.sdk.resources.ResourceBuilder
 import io.opentelemetry.sdk.trace.IdGenerator
@@ -184,6 +198,20 @@ typealias OtelJavaObservableLongMeasurement = ObservableLongMeasurement
 typealias OtelJavaObservableDoubleMeasurement = ObservableDoubleMeasurement
 typealias OtelJavaSdkMeterProvider = SdkMeterProvider
 typealias OtelJavaSdkMeterProviderBuilder = SdkMeterProviderBuilder
+typealias OtelJavaAggregationTemporality = AggregationTemporality
+typealias OtelJavaDoublePointData = DoublePointData
+typealias OtelJavaExponentialHistogramBuckets = ExponentialHistogramBuckets
+typealias OtelJavaExponentialHistogramData = ExponentialHistogramData
+typealias OtelJavaExponentialHistogramPointData = ExponentialHistogramPointData
+typealias OtelJavaGaugeData<T> = GaugeData<T>
+typealias OtelJavaHistogramData = HistogramData
+typealias OtelJavaHistogramPointData = HistogramPointData
+typealias OtelJavaImmutableMetricData = ImmutableMetricData
+typealias OtelJavaLongPointData = LongPointData
+typealias OtelJavaMetricData = MetricData
+typealias OtelJavaMetricDataType = MetricDataType
+typealias OtelJavaSumData<T> = SumData<T>
+typealias OtelJavaSummaryData = SummaryData
 typealias OtelJavaSdkTracerProvider = SdkTracerProvider
 typealias OtelJavaSdkTracerProviderBuilder = SdkTracerProviderBuilder
 typealias OtelJavaSdkTracerProviderUtil = SdkTracerProviderUtil
