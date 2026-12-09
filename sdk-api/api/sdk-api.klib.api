@@ -363,9 +363,9 @@ abstract interface io.opentelemetry.kotlin.metrics.data/MetricData { // io.opent
 }
 
 abstract interface io.opentelemetry.kotlin.metrics.export/MetricExporter : io.opentelemetry.kotlin.export/TelemetryCloseable { // io.opentelemetry.kotlin.metrics.export/MetricExporter|null[0]
+    abstract suspend fun export(kotlin.collections/List<io.opentelemetry.kotlin.metrics.data/MetricData>): io.opentelemetry.kotlin.export/OperationResultCode // io.opentelemetry.kotlin.metrics.export/MetricExporter.export|export(kotlin.collections.List<io.opentelemetry.kotlin.metrics.data.MetricData>){}[0]
     open fun aggregationTemporality(io.opentelemetry.kotlin.metrics.instrument/InstrumentKind): io.opentelemetry.kotlin.metrics.data/AggregationTemporality // io.opentelemetry.kotlin.metrics.export/MetricExporter.aggregationTemporality|aggregationTemporality(io.opentelemetry.kotlin.metrics.instrument.InstrumentKind){}[0]
     open fun defaultAggregation(io.opentelemetry.kotlin.metrics.instrument/InstrumentKind): io.opentelemetry.kotlin.metrics.export/DefaultAggregation // io.opentelemetry.kotlin.metrics.export/MetricExporter.defaultAggregation|defaultAggregation(io.opentelemetry.kotlin.metrics.instrument.InstrumentKind){}[0]
-    abstract suspend fun export(kotlin.collections/List<io.opentelemetry.kotlin.metrics.data/MetricData>): io.opentelemetry.kotlin.export/OperationResultCode // io.opentelemetry.kotlin.metrics.export/MetricExporter.export|export(kotlin.collections.List<io.opentelemetry.kotlin.metrics.data.MetricData>){}[0]
 }
 
 abstract interface io.opentelemetry.kotlin.resource/Entity { // io.opentelemetry.kotlin.resource/Entity|null[0]
