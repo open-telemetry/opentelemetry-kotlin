@@ -16,7 +16,7 @@ internal class CreateOpenTelemetryExportTest {
     fun tearDown() = sdks.shutdownAll()
 
     @Test
-    fun `each export call adds a span processor, run in the order added`() {
+    fun `each export call adds a span processor and they run in the order added`() {
         val calls = mutableListOf<String>()
         val api = createOpenTelemetry {
             tracerProvider {
@@ -31,7 +31,7 @@ internal class CreateOpenTelemetryExportTest {
     }
 
     @Test
-    fun `each export call adds a log record processor, run in the order added`() {
+    fun `each export call adds a log record processor and they run in the order added`() {
         val calls = mutableListOf<String>()
         val api = createOpenTelemetry {
             loggerProvider {
