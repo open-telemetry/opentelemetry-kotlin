@@ -54,31 +54,20 @@ internal class LogBodyNormalizationTest {
     }
 
     @Test
-    fun testMapKeyCollisions() {
+    fun testMapKeyCollisionsKeepLastEntry() {
         val body = mapOf(1 to "numeric", "1" to "text")
-        val expected = AnyValue.MapValue(
-            mapOf(
-                "1" to AnyValue.StringValue("numeric"),
-                "1_1" to AnyValue.StringValue("text"),
-            )
-        )
+        val expected = AnyValue.MapValue(mapOf("1" to AnyValue.StringValue("text")))
         assertEquals(expected, normalizeLogBody(body))
     }
 
     @Test
-    fun testMapKeyCollisionsWithMultipleKeys() {
+    fun testMapKeyCollisionsWithMultipleKeysKeepLastEntry() {
         val body = linkedMapOf<Any, String>(
             CollidingKey(1) to "first",
             CollidingKey(2) to "second",
             CollidingKey(3) to "third",
         )
-        val expected = AnyValue.MapValue(
-            mapOf(
-                "same" to AnyValue.StringValue("first"),
-                "same_1" to AnyValue.StringValue("second"),
-                "same_2" to AnyValue.StringValue("third"),
-            )
-        )
+        val expected = AnyValue.MapValue(mapOf("same" to AnyValue.StringValue("third")))
         assertEquals(expected, normalizeLogBody(body))
     }
 

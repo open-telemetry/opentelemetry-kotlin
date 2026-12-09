@@ -2,7 +2,6 @@ package io.opentelemetry.kotlin.logging
 
 import io.opentelemetry.kotlin.attributes.AnyValue
 import io.opentelemetry.kotlin.attributes.transform
-import io.opentelemetry.kotlin.internal.toUniqueKeyMap
 
 private const val MAX_BODY_DEPTH = 16
 
@@ -14,9 +13,9 @@ private const val MAX_BODY_DEPTH = 16
  *   to [Long] and [Float] to [Double]. On JS, where number types can't be distinguished at runtime,
  *   numbers other than [Long] are treated as [Double].
  * - [ByteArray], collections, arrays, maps and [AnyValue] are deep-copied into an [AnyValue].
- *   Map keys are converted via toString(), and a key that collides with an earlier one gets a
- *   `_N` suffix (`key`, `key_1`, `key_2`), as for attribute values. Nesting deeper than
- *   [MAX_BODY_DEPTH] or cyclic references are replaced with [AnyValue.NullValue].
+ *   Map keys are converted via toString(), and when several keys convert to the same string only
+ *   the last entry is kept. Nesting deeper than [MAX_BODY_DEPTH] or cyclic references are replaced
+ *   with [AnyValue.NullValue].
  * - Anything else is converted via toString().
  *
  * This may run user code (e.g. toString()) so callers must guard against exceptions.
@@ -50,7 +49,9 @@ private fun Any?.toImmutableAnyValue(ancestors: List<Any>): AnyValue {
         is ByteArray -> AnyValue.BytesValue(copyOf())
         is Collection<*> -> AnyValue.ListValue(map { it.toImmutableAnyValue(path) })
         is Array<*> -> AnyValue.ListValue(map { it.toImmutableAnyValue(path) })
-        is Map<*, *> -> AnyValue.MapValue(toUniqueKeyMap { it.toImmutableAnyValue(path) })
+        is Map<*, *> -> AnyValue.MapValue(
+            entries.associate { (key, value) -> key.toString() to value.toImmutableAnyValue(path) }
+        )
         else -> AnyValue.StringValue(toString())
     }
 }

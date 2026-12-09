@@ -2,7 +2,6 @@ package io.opentelemetry.kotlin.attributes
 
 import io.opentelemetry.kotlin.internal.codePointCount
 import io.opentelemetry.kotlin.internal.takeCodePoints
-import io.opentelemetry.kotlin.internal.toUniqueKeyMap
 
 /**
  * A typed, immutable attribute value. There is one corresponding type per [AttributesMutator]
@@ -143,6 +142,7 @@ public sealed class AttributeValue {
          * - Other numbers are widened to [Long] when whole, and to [Double] otherwise.
          * - A [ByteArray] is copied into an [AnyValue.BytesValue].
          * - A [Map] is recorded as an [AnyValue.MapValue] wrapped in [Value], with keys converted via [toString].
+         *   When several keys convert to the same string, the last entry is kept.
          * - Primitive arrays become the matching typed list.
          * - A homogeneous collection or array maps to the matching list case, with numbers widened
          *   as above. An empty one is a [StrList]. A collection containing nulls or mixed types
@@ -237,7 +237,9 @@ public sealed class AttributeValue {
 
         private fun Map<*, *>.toAnyValueMap(ancestors: List<Any> = emptyList()): AnyValue.MapValue {
             val path = ancestors + this
-            return AnyValue.MapValue(toUniqueKeyMap { it.toAnyValue(path) })
+            return AnyValue.MapValue(
+                entries.associate { (key, value) -> key.toString() to value.toAnyValue(path) }
+            )
         }
     }
 }

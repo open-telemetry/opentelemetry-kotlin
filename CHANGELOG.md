@@ -4,6 +4,10 @@
 
 ### Migration notes
 
+- A map attribute value or log body whose keys have the same `toString()` now keeps a single entry,
+  the last one, in both attributes and log bodies. Attributes used to keep every entry by renaming
+  the repeated keys with a `_N` suffix (`key`, `key_1`, `key_2`).
+  ([#1846](https://github.com/open-telemetry/opentelemetry-kotlin/issues/1846))
 - The `testing` module's JUnit 5 `OpenTelemetryExtension` now uses `OpenTelemetryTestHarness`, and a
   JUnit 4 `OpenTelemetryRule` has been added. `spans` now returns Kotlin `SpanData`, both classes need
   the `@ExperimentalApi` opt-in, and the harness only exists while JUnit runs the test or class. Spans
@@ -22,9 +26,6 @@
 
 ### Fixes
 
-- `normalizeLogBody` no longer drops a map entry when two keys have the same `toString()`. Colliding
-  keys are renamed with a `_N` suffix (`key`, `key_1`, `key_2`), as for attribute values.
-  ([#1846](https://github.com/open-telemetry/opentelemetry-kotlin/issues/1846))
 - `ProbabilitySampler` now writes its own threshold to `th` when it samples instead of keeping a
   higher incoming one, and erases `th` when it drops the span.
   ([#1667](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1667))
