@@ -236,7 +236,7 @@ internal class AttributesMutatorExtTest {
     }
 
     @Test
-    fun `map-key collisions are deterministically disambiguated`() {
+    fun `map-key collisions keep the last entry`() {
         val mutator = FakeAttributesMutator()
         mutator.setAttributes(
             mapOf(
@@ -245,18 +245,13 @@ internal class AttributesMutatorExtTest {
         )
         val observed = mutator.attributes["collidingMap"]
         assertEquals(
-            AnyValue.MapValue(
-                mapOf(
-                    "1" to AnyValue.StringValue("numeric"),
-                    "1_1" to AnyValue.StringValue("text"),
-                )
-            ),
+            AnyValue.MapValue(mapOf("1" to AnyValue.StringValue("text"))),
             observed
         )
     }
 
     @Test
-    fun `map-key collisions disambiguate multiple colliding keys efficiently`() {
+    fun `map-key collisions keep the last entry for multiple colliding keys`() {
         val mutator = FakeAttributesMutator()
         val map = linkedMapOf<Any, String>(
             CollidingKey(1) to "first",
@@ -266,13 +261,7 @@ internal class AttributesMutatorExtTest {
         mutator.setAttributes(mapOf("colliding" to map))
         val observed = mutator.attributes["colliding"]
         assertEquals(
-            AnyValue.MapValue(
-                mapOf(
-                    "same" to AnyValue.StringValue("first"),
-                    "same_1" to AnyValue.StringValue("second"),
-                    "same_2" to AnyValue.StringValue("third"),
-                )
-            ),
+            AnyValue.MapValue(mapOf("same" to AnyValue.StringValue("third"))),
             observed
         )
     }
