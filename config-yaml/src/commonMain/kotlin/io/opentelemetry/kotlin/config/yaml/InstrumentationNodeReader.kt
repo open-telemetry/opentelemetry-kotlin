@@ -40,7 +40,11 @@ internal fun readInstrumentationNode(
 
 private fun extractInstrumentationNode(document: Any?): Map<String, Any?>? {
     val root = document as? Map<*, *> ?: return null
-    val instrumentation = (root[INSTRUMENTATION_DEVELOPMENT_KEY] ?: root[INSTRUMENTATION_KEY]) as? Map<*, *>
-        ?: return null
+    val node = if (root.containsKey(INSTRUMENTATION_DEVELOPMENT_KEY)) {
+        root[INSTRUMENTATION_DEVELOPMENT_KEY]
+    } else {
+        root[INSTRUMENTATION_KEY]
+    }
+    val instrumentation = node as? Map<*, *> ?: return null
     return instrumentation.toStringKeyedMap()
 }

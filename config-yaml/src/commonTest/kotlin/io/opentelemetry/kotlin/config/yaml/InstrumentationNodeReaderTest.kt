@@ -62,4 +62,16 @@ internal class InstrumentationNodeReaderTest {
         val result = readInstrumentationNode(yaml)
         assertEquals(setOf("general"), result?.keys)
     }
+
+    @Test
+    fun explicitNullInstrumentationDevelopmentDoesNotFallBackToInstrumentation() {
+        val yaml =
+            """
+            instrumentation/development: null
+            instrumentation:
+              general: {}
+            """.trimIndent()
+
+        assertNull(readInstrumentationNode(yaml))
+    }
 }
