@@ -283,6 +283,10 @@ internal class GuardedMetricExporterTest {
             override suspend fun export(telemetry: List<io.opentelemetry.kotlin.metrics.data.MetricData>) =
                 OperationResultCode.Success
 
+            override suspend fun forceFlush() = OperationResultCode.Success
+
+            override suspend fun shutdown() = OperationResultCode.Success
+
             override fun aggregationTemporality(instrumentKind: InstrumentKind) =
                 AggregationTemporality.DELTA
 
@@ -300,6 +304,10 @@ internal class GuardedMetricExporterTest {
         val delegate = object : MetricExporter {
             override suspend fun export(telemetry: List<io.opentelemetry.kotlin.metrics.data.MetricData>) =
                 OperationResultCode.Success
+
+            override suspend fun forceFlush() = OperationResultCode.Success
+
+            override suspend fun shutdown() = OperationResultCode.Success
 
             override fun aggregationTemporality(instrumentKind: InstrumentKind): AggregationTemporality {
                 throw IllegalStateException("boom")
