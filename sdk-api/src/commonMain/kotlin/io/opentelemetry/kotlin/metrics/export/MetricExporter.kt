@@ -3,13 +3,12 @@ package io.opentelemetry.kotlin.metrics.export
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.TelemetryCloseable
+import io.opentelemetry.kotlin.metrics.data.AggregationTemporality
 import io.opentelemetry.kotlin.metrics.data.MetricData
+import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
 
 /**
  * An interface for exporting metrics to an arbitrary destination.
- *
- * Temporality and aggregation are chosen by the metric reader that the exporter is paired with,
- * so they are not part of this interface.
  *
  * https://opentelemetry.io/docs/specs/otel/metrics/sdk/#metricexporter
  */
@@ -24,4 +23,18 @@ public interface MetricExporter : TelemetryCloseable {
      * [shutdown] has been called, this function should return [OperationResultCode.Failure].
      */
     public suspend fun export(telemetry: List<MetricData>): OperationResultCode
+
+    /**
+     * Returns the preferred [AggregationTemporality] for the given [instrumentKind].
+     * Defaults to [AggregationTemporality.CUMULATIVE] for all instrument kinds.
+     */
+    public fun aggregationTemporality(instrumentKind: InstrumentKind): AggregationTemporality =
+        AggregationTemporality.CUMULATIVE
+
+    /**
+     * Returns the [DefaultAggregation] for the given [instrumentKind].
+     * Defaults to [DefaultAggregation.DEFAULT] for all instrument kinds.
+     */
+    public fun defaultAggregation(instrumentKind: InstrumentKind): DefaultAggregation =
+        DefaultAggregation.DEFAULT
 }
