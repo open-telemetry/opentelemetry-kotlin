@@ -13,6 +13,7 @@ import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -199,17 +200,18 @@ internal class OpenTelemetryConfigReaderTest {
     }
 
     @Test
-    fun `should treat an unreadable config file as empty`() {
+    fun `should fail fast and report an unreadable config file`() {
         val handler = FakeSdkErrorHandler()
-        val behavior = read(
-            env = mapOf(LOGRECORD_COUNT to "64"),
-            dsl = logAttributeValueLengthLimit(256),
-            configFilePath = PATH,
-            onRead = { error("cannot read $it") },
-            handler = handler,
-        )
-        assertNull(behavior.logRecordAttributeCountLimit())
-        assertEquals(256, behavior.logRecordAttributeValueLengthLimit())
+        val error = assertFailsWith<IllegalStateException> {
+            read(
+                env = mapOf(LOGRECORD_COUNT to "64"),
+                dsl = logAttributeValueLengthLimit(256),
+                configFilePath = PATH,
+                onRead = { error("cannot read $it") },
+                handler = handler,
+            )
+        }
+        assertTrue(error.message.orEmpty().contains(PATH))
         val misuse = handler.apiMisuses.single()
         assertEquals("OTEL_CONFIG_FILE", misuse.api)
         assertTrue(misuse.message.contains("cannot read $PATH"))
