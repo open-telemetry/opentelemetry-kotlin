@@ -21,6 +21,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalApi::class, ExperimentalCoroutinesApi::class)
@@ -84,7 +85,7 @@ internal class BatchSpanProcessorImplTest {
         val processor = BatchSpanProcessorImpl(
             exporter = StdoutSpanExporter(sdkErrorHandler = errorHandler),
             maxQueueSize = -1,
-            scheduleDelay = (-1).milliseconds,
+            scheduleDelay = Duration.INFINITE,
             exportTimeout = (-1000).milliseconds,
             maxExportBatchSize = -10,
             sdkErrorHandler = errorHandler,
@@ -92,7 +93,7 @@ internal class BatchSpanProcessorImplTest {
         assertEquals(
             SpanProcessorBehavior(
                 batch = BatchSpanProcessorBehavior(
-                    scheduleDelay = BatchTelemetryDefaults.SPAN_SCHEDULE_DELAY_MS,
+                    scheduleDelay = Duration.INFINITE.inWholeMilliseconds,
                     exportTimeout = BatchTelemetryDefaults.EXPORT_TIMEOUT_MS,
                     maxQueueSize = BatchTelemetryDefaults.MAX_QUEUE_SIZE,
                     requestedQueueSize = BatchTelemetryDefaults.MAX_EXPORT_BATCH_SIZE,

@@ -28,26 +28,27 @@ internal class BatchSpanProcessorImpl(
     dispatcher: CoroutineDispatcher = ioDispatcher,
 ) : SpanProcessor {
 
-    internal val behavior: SpanProcessorBehavior = SpanProcessorBehavior(
-        batch = BatchSpanProcessorBehavior(
-            scheduleDelay = (
-                scheduleDelay.takeIf { !it.isNegative() } ?: BatchTelemetryDefaults.SPAN_SCHEDULE_DELAY_MS.milliseconds
-            ).toExactMilliseconds(),
-            exportTimeout = (
-                exportTimeout.takeIf { !it.isNegative() } ?: BatchTelemetryDefaults.EXPORT_TIMEOUT_MS.milliseconds
-            ).toExactMilliseconds(),
-            maxQueueSize = maxQueueSize.takeIf { it > 0 } ?: BatchTelemetryDefaults.MAX_QUEUE_SIZE,
-            requestedQueueSize = maxExportBatchSize.takeIf { it > 0 } ?: BatchTelemetryDefaults.MAX_EXPORT_BATCH_SIZE,
-            exporter = exporter.toSpanExporterBehaviorOrNull(),
-        ),
-    )
-
-    private fun Duration.toExactMilliseconds(): Long? {
-        if (!isFinite()) {
-            return 0L
+    internal val behavior: SpanProcessorBehavior = run {
+        val effectiveScheduleDelay = (
+            scheduleDelay.takeIf { !it.isNegative() } ?: BatchTelemetryDefaults.SPAN_SCHEDULE_DELAY_MS.milliseconds
+        ).inWholeMilliseconds
+        val effectiveExportTimeout = when {
+            exportTimeout.isNegative() -> BatchTelemetryDefaults.EXPORT_TIMEOUT_MS
+            !exportTimeout.isFinite() -> 0L
+            else -> exportTimeout.inWholeMilliseconds
         }
-        val milliseconds = inWholeMilliseconds
-        return milliseconds.takeIf { this == it.milliseconds }
+        val effectiveMaxQueueSize = maxQueueSize.takeIf { it > 0 } ?: BatchTelemetryDefaults.MAX_QUEUE_SIZE
+        val effectiveRequestedQueueSize = maxExportBatchSize.takeIf { it > 0 }
+            ?: BatchTelemetryDefaults.MAX_EXPORT_BATCH_SIZE
+        SpanProcessorBehavior(
+            batch = BatchSpanProcessorBehavior(
+                scheduleDelay = effectiveScheduleDelay,
+                exportTimeout = effectiveExportTimeout,
+                maxQueueSize = effectiveMaxQueueSize,
+                requestedQueueSize = effectiveRequestedQueueSize,
+                exporter = exporter.toSpanExporterBehaviorOrNull(),
+            ),
+        )
     }
 
     private val shutdownState: MutableShutdownState = MutableShutdownState()
