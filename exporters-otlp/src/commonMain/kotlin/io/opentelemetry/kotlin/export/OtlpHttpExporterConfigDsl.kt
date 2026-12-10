@@ -94,6 +94,20 @@ internal fun createOtlpHttpClient(
             config.block()
         }
     }
+    return createOtlpHttpClient(
+        sdkErrorHandler = sdkErrorHandler,
+        signal = signal,
+        config = config,
+        getEnvVar = getEnvVar,
+    )
+}
+
+internal fun createOtlpHttpClient(
+    sdkErrorHandler: SdkErrorHandler,
+    signal: OtlpEndpoint,
+    config: OtlpHttpExporterConfig,
+    getEnvVar: (String) -> String? = ::getEnvVarValue,
+): OtlpClient {
     val signalEndpoint = if (config.endpointConfigured) {
         null
     } else {

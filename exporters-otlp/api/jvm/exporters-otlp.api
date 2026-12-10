@@ -43,6 +43,11 @@ public abstract interface class io/opentelemetry/kotlin/metrics/export/OtlpHttpM
 	public abstract fun setTemporalityPreference (Lio/opentelemetry/kotlin/metrics/export/OtlpMetricTemporalityPreference;)V
 }
 
+public final class io/opentelemetry/kotlin/metrics/export/OtlpMetricExporterApiKt {
+	public static final fun otlpHttpMetricExporter (Lio/opentelemetry/kotlin/init/ExportConfigDsl;Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/kotlin/metrics/export/MetricExporter;
+	public static synthetic fun otlpHttpMetricExporter$default (Lio/opentelemetry/kotlin/init/ExportConfigDsl;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/opentelemetry/kotlin/metrics/export/MetricExporter;
+}
+
 public final class io/opentelemetry/kotlin/metrics/export/OtlpMetricTemporalityPreference : java/lang/Enum {
 	public static final field CUMULATIVE Lio/opentelemetry/kotlin/metrics/export/OtlpMetricTemporalityPreference;
 	public static final field DELTA Lio/opentelemetry/kotlin/metrics/export/OtlpMetricTemporalityPreference;
