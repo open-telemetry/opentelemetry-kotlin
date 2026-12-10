@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.behavior.logging
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.behavior.Behavior
+import io.opentelemetry.kotlin.behavior.mergeList
 import io.opentelemetry.kotlin.behavior.mergeNode
 
 /**
@@ -18,14 +19,14 @@ data class LoggerProviderBehavior(
     val logRecordLimits: LogRecordLimitsBehavior? = null,
 
     /**
-     * Processor used by the logger provider.
+     * Processors used by the logger provider.
      */
-    val processor: LogRecordProcessorBehavior? = null,
+    val processors: List<LogRecordProcessorBehavior> = emptyList(),
 
 ) : Behavior<LoggerProviderBehavior> {
 
     override fun mergeWith(higher: LoggerProviderBehavior): LoggerProviderBehavior = copy(
         logRecordLimits = mergeNode(logRecordLimits, higher.logRecordLimits),
-        processor = mergeNode(processor, higher.processor),
+        processors = mergeList(processors, higher.processors),
     )
 }

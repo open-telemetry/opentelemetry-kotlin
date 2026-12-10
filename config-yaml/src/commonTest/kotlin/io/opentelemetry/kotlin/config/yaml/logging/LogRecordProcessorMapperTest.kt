@@ -17,7 +17,7 @@ internal class LogRecordProcessorMapperTest {
 
     @Test
     fun emptyProcessorsLeaveBehaviorUnset() {
-        assertEquals(LogRecordProcessorBehavior(), emptyList<LogRecordProcessor>().toBehavior())
+        assertEquals(emptyList(), emptyList<LogRecordProcessor>().toBehavior())
     }
 
     @Test
@@ -28,10 +28,12 @@ internal class LogRecordProcessorMapperTest {
             )
         )
         assertEquals(
-            LogRecordProcessorBehavior(
-                simple = SimpleLogRecordProcessorBehavior(
-                    exporter = LogRecordExporterBehavior(
-                        console = ConsoleExporterBehavior()
+            listOf(
+                LogRecordProcessorBehavior(
+                    simple = SimpleLogRecordProcessorBehavior(
+                        exporter = LogRecordExporterBehavior(
+                            console = ConsoleExporterBehavior()
+                        )
                     )
                 )
             ),
@@ -47,10 +49,12 @@ internal class LogRecordProcessorMapperTest {
             )
         )
         assertEquals(
-            LogRecordProcessorBehavior(
-                batch = BatchLogRecordProcessorBehavior(
-                    exporter = LogRecordExporterBehavior(
-                        console = ConsoleExporterBehavior()
+            listOf(
+                LogRecordProcessorBehavior(
+                    batch = BatchLogRecordProcessorBehavior(
+                        exporter = LogRecordExporterBehavior(
+                            console = ConsoleExporterBehavior()
+                        )
                     )
                 )
             ),
@@ -67,10 +71,12 @@ internal class LogRecordProcessorMapperTest {
             ),
         )
         assertEquals(
-            LogRecordProcessorBehavior(
-                batch = BatchLogRecordProcessorBehavior(
-                    exporter = LogRecordExporterBehavior(
-                        console = ConsoleExporterBehavior()
+            listOf(
+                LogRecordProcessorBehavior(
+                    batch = BatchLogRecordProcessorBehavior(
+                        exporter = LogRecordExporterBehavior(
+                            console = ConsoleExporterBehavior()
+                        )
                     )
                 )
             ),

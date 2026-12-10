@@ -8,18 +8,13 @@ import io.opentelemetry.kotlin.config.schema.model.LogRecordProcessor
  * Maps`logger_provider.processors` onto processor behavior.
  */
 @OptIn(ExperimentalApi::class)
-fun List<LogRecordProcessor>.toBehavior(): LogRecordProcessorBehavior {
-    // TODO: Add support to multiple exporters being in use simultaneously once we have the LogRecordProcessor
-    //  fully implemented.
+fun List<LogRecordProcessor>.toBehavior(): List<LogRecordProcessorBehavior> {
+    val processors = mutableListOf<LogRecordProcessorBehavior>()
     for ((batch, simple) in this) {
         when {
-            batch != null -> return LogRecordProcessorBehavior(
-                batch = batch.toBehavior()
-            )
-            simple != null -> return LogRecordProcessorBehavior(
-                simple = simple.toBehavior()
-            )
+            batch != null -> processors += LogRecordProcessorBehavior(batch = batch.toBehavior())
+            simple != null -> processors += LogRecordProcessorBehavior(simple = simple.toBehavior())
         }
     }
-    return LogRecordProcessorBehavior()
+    return processors
 }

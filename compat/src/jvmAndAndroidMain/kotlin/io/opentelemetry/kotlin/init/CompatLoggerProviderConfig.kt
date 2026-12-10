@@ -56,7 +56,6 @@ internal class CompatLoggerProviderConfig(
     private var resourceSchemaUrl: String? = null
     private val logRecordLimitsDsl = LogRecordLimitsConfigDslImpl()
     private val processors = mutableListOf<LogRecordProcessor>()
-    private var exportConfigured = false
 
     override fun resource(schemaUrl: String?, attributes: AttributesMutator.() -> Unit) {
         resourceSchemaUrl = schemaUrl
@@ -68,32 +67,33 @@ internal class CompatLoggerProviderConfig(
     }
 
     override fun export(action: ExportConfigDsl.() -> LogRecordProcessor) {
-        exportConfigured = true
         val processor = ExportConfigDslImpl(clock, sdkErrorHandler).action()
         processors.add(processor)
     }
 
-    internal fun applyResolvedProcessor(behavior: LogRecordProcessorBehavior?) {
-        val simple = behavior?.simple
-        val batch = behavior?.batch
-        val console = batch?.exporter?.console ?: simple?.exporter?.console
-        if (exportConfigured || console == null) {
+    internal fun applyResolvedProcessors(behaviors: List<LogRecordProcessorBehavior>) {
+        if (processors.isNotEmpty()) {
             return
         }
-        exportConfigured = true
-        val exporter = SystemOutLogRecordExporter.create()
-        if (batch != null) {
-            val batchBuilder = OtelJavaBatchLogRecordProcessor.builder(exporter)
-            batch.scheduleDelay?.let { batchBuilder.setScheduleDelay(it, TimeUnit.MILLISECONDS) }
-            batch.exportTimeout?.let { batchBuilder.setExporterTimeout(it, TimeUnit.MILLISECONDS) }
-            batch.maxQueueSize?.let { batchBuilder.setMaxQueueSize(it) }
-            batch.maxExportBatchSize?.let { batchBuilder.setMaxExportBatchSize(it) }
-            builder.addLogRecordProcessor(batchBuilder.build())
-        }
-        if (simple != null) {
-            builder.addLogRecordProcessor(
-                OtelJavaSimpleLogRecordProcessor.create(exporter)
-            )
+        for ((simple, batch) in behaviors) {
+            val console = batch?.exporter?.console ?: simple?.exporter?.console
+            if (console != null) {
+                continue
+            }
+            val exporter = SystemOutLogRecordExporter.create()
+            when {
+                batch != null -> {
+                    val batchBuilder = OtelJavaBatchLogRecordProcessor.builder(exporter)
+                    batch.scheduleDelay?.let { batchBuilder.setScheduleDelay(it, TimeUnit.MILLISECONDS) }
+                    batch.exportTimeout?.let { batchBuilder.setExporterTimeout(it, TimeUnit.MILLISECONDS) }
+                    batch.maxQueueSize?.let { batchBuilder.setMaxQueueSize(it) }
+                    batch.maxExportBatchSize?.let { batchBuilder.setMaxExportBatchSize(it) }
+                    builder.addLogRecordProcessor(batchBuilder.build())
+                }
+                simple != null -> {
+                    builder.addLogRecordProcessor(OtelJavaSimpleLogRecordProcessor.create(exporter))
+                }
+            }
         }
     }
 

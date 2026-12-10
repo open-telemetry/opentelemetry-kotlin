@@ -2,12 +2,15 @@ package io.opentelemetry.kotlin.init
 
 import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_LIMIT
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
+import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkError
+import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.factory.ResourceFactoryImpl
 import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
 import io.opentelemetry.kotlin.logging.export.LogRecordProcessor
@@ -24,7 +27,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
-import kotlin.test.assertNull
 import kotlin.test.assertSame
 
 internal class LoggerProviderConfigImplTest {
@@ -35,9 +37,41 @@ internal class LoggerProviderConfigImplTest {
     @Test
     fun testDefaultLoggingConfig() {
         val cfg = LoggerProviderConfigImpl(clock, NoopSdkErrorHandler).generateLoggingConfig(base)
-        assertNull(cfg.processor)
+        assertEquals("NoopLogRecordProcessor", cfg.processor?.let { it::class.simpleName })
         assertEquals(sdkDefaultAttributes, cfg.resource.attributes)
         assertEquals(sdkDefaultSchemaUrl, cfg.resource.schemaUrl)
+    }
+
+    @Test
+    fun testLoggingConfigInstallMultipleProcessors() {
+        val cfg = LoggerProviderConfigImpl(clock, NoopSdkErrorHandler).generateLoggingConfig(
+            base,
+            listOf(
+                LogRecordProcessorBehavior(
+                    simple = SimpleLogRecordProcessorBehavior(
+                        exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
+                    )
+                ),
+                LogRecordProcessorBehavior(
+                    batch = BatchLogRecordProcessorBehavior(
+                        exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
+                    )
+                )
+            )
+        )
+        assertEquals("CompositeLogRecordProcessor", cfg.processor?.let { it::class.simpleName })
+    }
+
+    @Test
+    fun testLoggingConfigWithEmptyProcessorEmitsNoError() {
+        var errorCount = 0
+        class ErrorHandler : SdkErrorHandler {
+            override fun onError(error: SdkError) {
+                errorCount++
+            }
+        }
+        LoggerProviderConfigImpl(clock, ErrorHandler()).generateLoggingConfig(base)
+        assertEquals(0, errorCount)
     }
 
     @Test
@@ -47,13 +81,25 @@ internal class LoggerProviderConfigImplTest {
             export { dslProcessor }
         }.generateLoggingConfig(
             base,
-            LogRecordProcessorBehavior(
-                simple = SimpleLogRecordProcessorBehavior(
-                    exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
+            listOf(
+                LogRecordProcessorBehavior(
+                    simple = SimpleLogRecordProcessorBehavior(
+                        exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
+                    )
                 )
-            ),
+            )
         )
         assertSame(dslProcessor, cfg.processor)
+    }
+
+    @Test
+    fun testDslExportWithMultipleProcessors() {
+        val dslProcessor = FakeLogRecordProcessor()
+        val cfg = LoggerProviderConfigImpl(clock, NoopSdkErrorHandler).apply {
+            export { compositeLogRecordProcessor(dslProcessor, dslProcessor) }
+        }.generateLoggingConfig(base)
+        assertNotSame(dslProcessor, cfg.processor)
+        assertEquals("CompositeLogRecordProcessor", cfg.processor?.let { it::class.simpleName })
     }
 
     @Test

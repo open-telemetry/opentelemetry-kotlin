@@ -6,7 +6,6 @@ import io.opentelemetry.kotlin.behavior.OpenTelemetryBehavior
 import io.opentelemetry.kotlin.behavior.ResourceBehavior
 import io.opentelemetry.kotlin.behavior.SeverityLevel
 import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
-import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
 import io.opentelemetry.kotlin.behavior.toSeverityLevel
 import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
@@ -58,7 +57,7 @@ internal class OpenTelemetryConfigurationMapperTest {
                 ),
             ),
             loggerProvider = LoggerProviderBehavior(
-                processor = LogRecordProcessorBehavior(),
+                processors = emptyList(),
                 logRecordLimits = LogRecordLimitsBehavior(
                     attributeCountLimit = 64,
                     attributeValueLengthLimit = 256,
