@@ -15,6 +15,7 @@ import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
 import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.factory.CompatIdGenerator
+import io.opentelemetry.kotlin.logging.LoggerProviderAdapter
 import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
 import io.opentelemetry.kotlin.tracing.TracerProviderAdapter
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
@@ -155,7 +156,7 @@ internal class CompatConsoleExporterConfigTest {
                 )
             }.build(clock, logRecordLimits = noLogRecordLimits)
             provider.getLogger("test").emit(body = "once-log")
-            runBlocking { provider.forceFlush() }
+            runBlocking { (provider as LoggerProviderAdapter).forceFlush() }
         }
         assertEquals(1, output.lines().count { it.contains("once-log") })
     }
