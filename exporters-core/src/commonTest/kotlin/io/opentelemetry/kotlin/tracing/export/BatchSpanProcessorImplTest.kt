@@ -105,6 +105,70 @@ internal class BatchSpanProcessorImplTest {
     }
 
     @Test
+    fun testBehaviorFieldTestPositiveExportTimeout() {
+        val processor = BatchSpanProcessorImpl(
+            exporter = StdoutSpanExporter(sdkErrorHandler = errorHandler),
+            maxQueueSize = -1,
+            scheduleDelay = Duration.INFINITE,
+            exportTimeout = 5_000.milliseconds,
+            maxExportBatchSize = -10,
+            sdkErrorHandler = errorHandler,
+        )
+        assertEquals(
+            5_000,
+            processor.behavior.batch?.exportTimeout
+        )
+    }
+
+    @Test
+    fun testBehaviorFieldTestPositiveSubSecondExportTimeout() {
+        val processor = BatchSpanProcessorImpl(
+            exporter = StdoutSpanExporter(sdkErrorHandler = errorHandler),
+            maxQueueSize = -1,
+            scheduleDelay = Duration.INFINITE,
+            exportTimeout = 5.milliseconds,
+            maxExportBatchSize = -10,
+            sdkErrorHandler = errorHandler,
+        )
+        assertEquals(
+            1,
+            processor.behavior.batch?.exportTimeout
+        )
+    }
+
+    @Test
+    fun testBehaviorFieldTestNegativeExportTimeout() {
+        val processor = BatchSpanProcessorImpl(
+            exporter = StdoutSpanExporter(sdkErrorHandler = errorHandler),
+            maxQueueSize = -1,
+            scheduleDelay = Duration.INFINITE,
+            exportTimeout = (-5_000).milliseconds,
+            maxExportBatchSize = -10,
+            sdkErrorHandler = errorHandler,
+        )
+        assertEquals(
+            BatchTelemetryDefaults.EXPORT_TIMEOUT_MS,
+            processor.behavior.batch?.exportTimeout
+        )
+    }
+
+    @Test
+    fun testBehaviorFieldTestInfiniteExportTimeout() {
+        val processor = BatchSpanProcessorImpl(
+            exporter = StdoutSpanExporter(sdkErrorHandler = errorHandler),
+            maxQueueSize = -1,
+            scheduleDelay = Duration.INFINITE,
+            exportTimeout = Duration.INFINITE,
+            maxExportBatchSize = -10,
+            sdkErrorHandler = errorHandler,
+        )
+        assertEquals(
+            0L,
+            processor.behavior.batch?.exportTimeout
+        )
+    }
+
+    @Test
     fun testOnlyOnEndIsRequired() = runTest(dispatcher) {
         assertFalse(processor.isStartRequired())
         assertTrue(processor.isEndRequired())

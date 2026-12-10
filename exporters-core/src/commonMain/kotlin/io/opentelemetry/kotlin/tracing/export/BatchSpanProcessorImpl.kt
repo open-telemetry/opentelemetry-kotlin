@@ -34,8 +34,8 @@ internal class BatchSpanProcessorImpl(
         ).inWholeMilliseconds
         val effectiveExportTimeout = when {
             exportTimeout.isNegative() -> BatchTelemetryDefaults.EXPORT_TIMEOUT_MS
-            !exportTimeout.isFinite() -> 0L
-            else -> exportTimeout.inWholeMilliseconds
+            exportTimeout == Duration.ZERO || exportTimeout.isInfinite() -> 0L
+            else -> exportTimeout.inWholeMilliseconds.coerceAtLeast(1L)
         }
         val effectiveMaxQueueSize = maxQueueSize.takeIf { it > 0 } ?: BatchTelemetryDefaults.MAX_QUEUE_SIZE
         val effectiveRequestedQueueSize = maxExportBatchSize.takeIf { it > 0 }
