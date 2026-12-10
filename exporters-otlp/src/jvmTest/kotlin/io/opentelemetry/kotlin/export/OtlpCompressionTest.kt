@@ -28,7 +28,7 @@ internal class OtlpCompressionTest {
         }
         val httpClient = createDefaultHttpClient(requestTimeoutMs = 5_000, engine = engine)
         try {
-            val client = OtlpClient("http://localhost", httpClient, NoopSdkErrorHandler)
+            val client = OtlpClient("http://localhost", KtorOtlpHttpTransport(httpClient), NoopSdkErrorHandler)
             assertIs<OtlpResponse.Success>(client.exportTraces(spans))
             val (encoding, body) = captured.await()
             assertEquals("gzip", encoding)

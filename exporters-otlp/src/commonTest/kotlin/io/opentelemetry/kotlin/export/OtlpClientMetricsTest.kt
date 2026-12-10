@@ -46,7 +46,7 @@ internal class OtlpClientMetricsTest {
         }
         client = OtlpClient(
             baseUrl = baseUrl,
-            httpClient = createDefaultHttpClient(250L, server),
+            transport = KtorOtlpHttpTransport(createDefaultHttpClient(250L, server)),
             sdkErrorHandler = FakeSdkErrorHandler(),
         )
     }

@@ -55,7 +55,7 @@ internal class HttpClientInstanceTest {
                     }
                 }
                 val port = (server.localAddress as InetSocketAddress).port
-                val client = OtlpClient("http://127.0.0.1:$port", httpClient, NoopSdkErrorHandler)
+                val client = OtlpClient("http://127.0.0.1:$port", KtorOtlpHttpTransport(httpClient), NoopSdkErrorHandler)
                 assertIs<OtlpResponse.Success>(client.exportTraces(spans))
                 assertIs<OtlpResponse.Success>(client.exportLogs(logs))
                 receiver.join()
