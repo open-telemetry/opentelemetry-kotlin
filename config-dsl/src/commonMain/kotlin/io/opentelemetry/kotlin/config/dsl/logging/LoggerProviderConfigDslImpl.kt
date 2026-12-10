@@ -5,8 +5,6 @@ import io.opentelemetry.kotlin.behavior.BehaviorSupplier
 import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
-import io.opentelemetry.kotlin.init.ExportConfigDsl
-import io.opentelemetry.kotlin.logging.export.LogRecordProcessor
 
 /**
  * Captures logger provider configuration and maps it onto a behavior.
@@ -14,21 +12,14 @@ import io.opentelemetry.kotlin.logging.export.LogRecordProcessor
 @OptIn(ExperimentalApi::class)
 class LoggerProviderConfigDslImpl : BehaviorSupplier<LoggerProviderBehavior> {
 
-    private var processor: LogRecordProcessorBehavior? = null
+    private var processors: MutableList<LogRecordProcessorBehavior> = mutableListOf()
 
     private var limits: LogRecordLimitsBehavior? = null
-
-    @Suppress("UnusedParameter")
-    fun export(action: ExportConfigDsl.() -> LogRecordProcessor) {
-        if (processor == null) {
-            processor = LogRecordProcessorBehavior()
-        }
-    }
 
     fun processor(action: LogRecordProcessorConfigDslImpl.() -> Unit) {
         val impl = LogRecordProcessorConfigDslImpl()
         impl.action()
-        processor = impl.toBehavior()
+        processors += impl.toBehavior()
     }
 
     fun limits(action: LogRecordLimitsConfigDslImpl.() -> Unit) {
@@ -38,5 +29,5 @@ class LoggerProviderConfigDslImpl : BehaviorSupplier<LoggerProviderBehavior> {
     }
 
     override fun toBehavior(): LoggerProviderBehavior =
-        LoggerProviderBehavior(processor = processor, logRecordLimits = limits)
+        LoggerProviderBehavior(processors = processors, logRecordLimits = limits)
 }

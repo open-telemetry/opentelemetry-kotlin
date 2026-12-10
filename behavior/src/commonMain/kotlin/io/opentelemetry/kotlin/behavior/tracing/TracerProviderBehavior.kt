@@ -20,7 +20,7 @@ data class TracerProviderBehavior(
     val spanLimits: SpanLimitsBehavior? = null,
 
     /**
-     * Processor used by the tracer provider.
+     * Processors used by the tracer provider.
      */
     val processors: List<SpanProcessorBehavior> = emptyList(),
 

@@ -6,6 +6,7 @@ import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
 import io.opentelemetry.kotlin.config.dsl.ExportConfigDslImpl
 import io.opentelemetry.kotlin.config.dsl.ResourceConfigDslImpl
 import io.opentelemetry.kotlin.config.dsl.logging.LogRecordLimitsConfigDslImpl
+import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
@@ -16,6 +17,7 @@ import io.opentelemetry.kotlin.logging.LoggerConfigImpl
 import io.opentelemetry.kotlin.logging.LoggerConfigurator
 import io.opentelemetry.kotlin.logging.export.LogRecordProcessor
 import io.opentelemetry.kotlin.logging.export.batchLogRecordProcessor
+import io.opentelemetry.kotlin.logging.export.compositeLogRecordProcessor
 import io.opentelemetry.kotlin.logging.export.simpleLogRecordProcessor
 import io.opentelemetry.kotlin.logging.export.stdoutLogRecordExporter
 import io.opentelemetry.kotlin.resource.Resource
@@ -56,15 +58,25 @@ internal class LoggerProviderConfigImpl(
         loggerConfigurator = configurator
     }
 
+    @Suppress("SpreadOperator")
     fun generateLoggingConfig(
         base: Resource,
-        processorBehavior: LogRecordProcessorBehavior? = null,
-    ): LoggingConfig = LoggingConfig(
-        processor = processor ?: processorFromBehavior(processorBehavior),
-        resource = base.merge(resourceConfig.toBehavior().toResource()),
-        sdkErrorHandler = sdkErrorHandler,
-        loggerConfigurator = loggerConfigurator,
-    )
+        processorBehaviors: List<LogRecordProcessorBehavior> = emptyList(),
+    ): LoggingConfig {
+        val resolvedProcessor = processor ?: run {
+            val processors = processorBehaviors.mapNotNull { processorFromBehavior(it) }
+
+            val errorHandler = if (processors.isEmpty()) { NoopSdkErrorHandler } else { sdkErrorHandler }
+            ExportConfigDslImpl(clock, errorHandler)
+                .compositeLogRecordProcessor(*processors.toTypedArray())
+        }
+        return LoggingConfig(
+            processor = resolvedProcessor,
+            resource = base.merge(resourceConfig.toBehavior().toResource()),
+            sdkErrorHandler = sdkErrorHandler,
+            loggerConfigurator = loggerConfigurator,
+        )
+    }
 
     fun toBehavior(): LoggerProviderBehavior =
         LoggerProviderBehavior(

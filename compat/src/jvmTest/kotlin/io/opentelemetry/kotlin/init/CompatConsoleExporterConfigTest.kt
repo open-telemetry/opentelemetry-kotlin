@@ -122,10 +122,12 @@ internal class CompatConsoleExporterConfigTest {
         val dslProcessor = FakeLogRecordProcessor()
         val provider = CompatLoggerProviderConfig(clock, NoopSdkErrorHandler).apply {
             export { dslProcessor }
-            applyResolvedProcessor(
-                LogRecordProcessorBehavior(
-                    simple = SimpleLogRecordProcessorBehavior(
-                        exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
+            applyResolvedProcessors(
+                listOf(
+                    LogRecordProcessorBehavior(
+                        simple = SimpleLogRecordProcessorBehavior(
+                            exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
+                        )
                     )
                 )
             )
