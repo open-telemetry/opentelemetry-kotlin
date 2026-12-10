@@ -82,7 +82,7 @@ jobs:
         with:
           cache-disabled: true
 
-      # macOS runners have 3 CPUs and ~7 GB of RAM, less than the 8 GB heaps gradle.properties sets
+      # macOS runners have 3 CPUs and ~7 GB of RAM, less than the 8 GB + 4 GB heaps gradle.properties sets
       # for the Gradle and Kotlin daemons. Shrink the Gradle daemon, compile Kotlin/JVM inside it
       # rather than in a second daemon, and run Kotlin/Native in separate processes.
       - name: iOS simulator tests
