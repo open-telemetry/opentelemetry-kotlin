@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.init
 
 import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_LIMIT
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
+import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
@@ -54,6 +55,21 @@ internal class LoggerProviderConfigImplTest {
             ),
         )
         assertSame(dslProcessor, cfg.processor)
+    }
+
+    @Test
+    fun testConsoleSimpleWithEmptyBatchInstallsSimpleProcessor() {
+        // Shape produced by OTEL_LOGS_EXPORTER=console: console on simple, no console on batch.
+        val cfg = LoggerProviderConfigImpl(clock, NoopSdkErrorHandler).generateLoggingConfig(
+            base,
+            LogRecordProcessorBehavior(
+                simple = SimpleLogRecordProcessorBehavior(
+                    exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
+                ),
+                batch = BatchLogRecordProcessorBehavior(exporter = LogRecordExporterBehavior()),
+            ),
+        )
+        assertEquals("SimpleLogRecordProcessor", cfg.processor?.let { it::class.simpleName })
     }
 
     @Test

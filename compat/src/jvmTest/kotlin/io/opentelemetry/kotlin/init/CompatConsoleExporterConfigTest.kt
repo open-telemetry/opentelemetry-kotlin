@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.init
 
 import io.opentelemetry.exporter.logging.LoggingSpanExporter
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
+import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
@@ -19,6 +20,8 @@ import io.opentelemetry.kotlin.tracing.TracerProviderAdapter
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
+import java.io.ByteArrayOutputStream
+import java.io.PrintStream
 import java.util.logging.Handler
 import java.util.logging.Level
 import java.util.logging.LogRecord
@@ -132,6 +135,41 @@ internal class CompatConsoleExporterConfigTest {
         }.build(clock, logRecordLimits = noLogRecordLimits)
         provider.getLogger("test").emit(body = "dsl-log")
         assertEquals(1, dslProcessor.logs.size)
+    }
+
+    @Test
+    fun testConsoleLogSimpleWithEmptyBatchWritesEachRecordOnce() {
+        val output = captureStdout {
+            val provider = CompatLoggerProviderConfig(clock, NoopSdkErrorHandler).apply {
+                // Shape produced by OTEL_LOGS_EXPORTER=console: batch is present but has no console exporter.
+                applyResolvedProcessor(
+                    LogRecordProcessorBehavior(
+                        simple = SimpleLogRecordProcessorBehavior(
+                            exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior()),
+                        ),
+                        batch = BatchLogRecordProcessorBehavior(
+                            scheduleDelay = 60_000,
+                            exporter = LogRecordExporterBehavior(),
+                        ),
+                    )
+                )
+            }.build(clock, logRecordLimits = noLogRecordLimits)
+            provider.getLogger("test").emit(body = "once-log")
+            runBlocking { provider.forceFlush() }
+        }
+        assertEquals(1, output.lines().count { it.contains("once-log") })
+    }
+
+    private fun captureStdout(block: () -> Unit): String {
+        val original = System.out
+        val buffer = ByteArrayOutputStream()
+        System.setOut(PrintStream(buffer, true))
+        try {
+            block()
+        } finally {
+            System.setOut(original)
+        }
+        return buffer.toString()
     }
 
     private fun provider(behavior: SpanProcessorBehavior): TracerProviderAdapter =
