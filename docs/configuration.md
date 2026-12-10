@@ -353,8 +353,10 @@ logger uses the default config, which is enabled.
 
 ### Error handling and disabling the SDK
 
-The SDK never throws into your app. When something goes wrong, such as an invalid value or an
-exporter that throws, it reports an `SdkError` to its **error handler** instead:
+The SDK never throws into your app once it is running. When something goes wrong, such as an
+invalid value or an exporter that throws, it reports an `SdkError` to its **error handler** instead.
+The one exception is a [configuration file](#part-4-configuration-files) that can't be used, which
+fails `createOpenTelemetry`:
 
 ```kotlin configuration-diagnostics
 fun initWithDiagnostics(isDebugBuild: Boolean, userOptedOut: Boolean): OpenTelemetrySdk = createOpenTelemetry {
@@ -449,6 +451,10 @@ fun initFromExplicitConfigFile(): OpenTelemetrySdk = createOpenTelemetry {
 Without a `path`, the SDK reads the file named by the `OTEL_CONFIG_FILE` environment variable. If
 you set `OTEL_CONFIG_FILE` but don't call `configFile`, the SDK reports an error and ignores the
 file. Files can be read on the JVM, Android and native platforms, but not on JS.
+
+A file that is missing, can't be read or isn't valid configuration fails `createOpenTelemetry` with
+an `IllegalStateException`, after the error is reported to the error handler. This follows the
+spec, which asks the SDK to fail fast on a bad configuration file.
 
 Here's an example file:
 
