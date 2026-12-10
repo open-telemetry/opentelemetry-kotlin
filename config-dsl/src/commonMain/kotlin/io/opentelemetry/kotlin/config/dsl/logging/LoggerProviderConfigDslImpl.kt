@@ -29,5 +29,5 @@ class LoggerProviderConfigDslImpl : BehaviorSupplier<LoggerProviderBehavior> {
     }
 
     override fun toBehavior(): LoggerProviderBehavior =
-        LoggerProviderBehavior(processors = processors, logRecordLimits = limits)
+        LoggerProviderBehavior(processors = processors.toList(), logRecordLimits = limits)
 }
