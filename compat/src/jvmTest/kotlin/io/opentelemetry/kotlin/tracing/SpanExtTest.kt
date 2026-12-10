@@ -46,7 +46,6 @@ internal class SpanExtTest {
         )
         val span = SpanAdapter(
             OtelJavaSpan.wrap(spanContext),
-            SpanContext.invalid,
             SpanKind.INTERNAL,
             NoopSdkErrorHandler,
         )

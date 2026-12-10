@@ -9,15 +9,13 @@ import io.opentelemetry.kotlin.tracing.data.SpanLinkData
 class FakeSpan private constructor(
     name: String,
     override val spanContext: SpanContext,
-    override val parent: SpanContext,
     private val attrs: FakeAttributesMutator,
 ) : Span, AttributesMutator by attrs {
 
     constructor(
         name: String = "",
         spanContext: SpanContext = FakeSpanContext.INVALID,
-        parent: SpanContext = FakeSpanContext.INVALID,
-    ) : this(name, spanContext, parent, FakeAttributesMutator())
+    ) : this(name, spanContext, FakeAttributesMutator())
 
     private var nameImpl: String = name
     val name: String get() = nameImpl

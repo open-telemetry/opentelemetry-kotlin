@@ -65,7 +65,6 @@ internal class TracerAdapter(
 
         return SpanAdapter(
             impl = builder.startSpan(),
-            parent = OtelJavaSpan.fromContext(parentCtx).spanContext.toOtelKotlinSpanContext(),
             spanKind = spanKind,
             sdkErrorHandler = sdkErrorHandler,
         )
@@ -73,7 +72,6 @@ internal class TracerAdapter(
 
     private fun fallbackSpan(parentCtx: OtelJavaContext): Span =
         sdkErrorHandler.sdkGuardOrDefault(invalidSpan) {
-            val parent = OtelJavaSpan.fromContext(parentCtx).spanContext.toOtelKotlinSpanContext()
-            Span.nonRecording(parent, parent = parent)
+            Span.nonRecording(OtelJavaSpan.fromContext(parentCtx).spanContext.toOtelKotlinSpanContext())
         }
 }

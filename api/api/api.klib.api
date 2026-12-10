@@ -319,8 +319,6 @@ abstract interface io.opentelemetry.kotlin.propagation/TextMapPropagator { // io
 }
 
 abstract interface io.opentelemetry.kotlin.tracing/Span : io.opentelemetry.kotlin.attributes/AttributesMutator, io.opentelemetry.kotlin.tracing/SpanEventCreator, io.opentelemetry.kotlin.tracing/SpanLinkCreator { // io.opentelemetry.kotlin.tracing/Span|null[0]
-    abstract val parent // io.opentelemetry.kotlin.tracing/Span.parent|{}parent[0]
-        abstract fun <get-parent>(): io.opentelemetry.kotlin.tracing/SpanContext // io.opentelemetry.kotlin.tracing/Span.parent.<get-parent>|<get-parent>(){}[0]
     abstract val spanContext // io.opentelemetry.kotlin.tracing/Span.spanContext|{}spanContext[0]
         abstract fun <get-spanContext>(): io.opentelemetry.kotlin.tracing/SpanContext // io.opentelemetry.kotlin.tracing/Span.spanContext.<get-spanContext>|<get-spanContext>(){}[0]
 
@@ -331,7 +329,7 @@ abstract interface io.opentelemetry.kotlin.tracing/Span : io.opentelemetry.kotli
     abstract fun setStatus(io.opentelemetry.kotlin.tracing/StatusData) // io.opentelemetry.kotlin.tracing/Span.setStatus|setStatus(io.opentelemetry.kotlin.tracing.StatusData){}[0]
 
     final object Companion { // io.opentelemetry.kotlin.tracing/Span.Companion|null[0]
-        final fun nonRecording(io.opentelemetry.kotlin.tracing/SpanContext, io.opentelemetry.kotlin.tracing/SpanContext = ...): io.opentelemetry.kotlin.tracing/Span // io.opentelemetry.kotlin.tracing/Span.Companion.nonRecording|nonRecording(io.opentelemetry.kotlin.tracing.SpanContext;io.opentelemetry.kotlin.tracing.SpanContext){}[0]
+        final fun nonRecording(io.opentelemetry.kotlin.tracing/SpanContext): io.opentelemetry.kotlin.tracing/Span // io.opentelemetry.kotlin.tracing/Span.Companion.nonRecording|nonRecording(io.opentelemetry.kotlin.tracing.SpanContext){}[0]
     }
 }
 

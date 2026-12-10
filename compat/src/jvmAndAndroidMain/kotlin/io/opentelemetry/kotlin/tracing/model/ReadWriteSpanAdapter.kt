@@ -30,7 +30,7 @@ internal class ReadWriteSpanAdapter(
      * [spanContext] override is not reflected, because opentelemetry-java's span context is immutable.
      */
     override val createdSpan: Span
-        get() = SpanAdapter(impl, readableSpan.parent, readableSpan.spanKind, sdkErrorHandler)
+        get() = SpanAdapter(impl, readableSpan.spanKind, sdkErrorHandler)
 
     override fun setName(name: String) {
         impl.updateName(name)

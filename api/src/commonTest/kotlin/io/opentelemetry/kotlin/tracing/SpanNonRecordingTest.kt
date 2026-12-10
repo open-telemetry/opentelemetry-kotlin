@@ -21,19 +21,6 @@ internal class SpanNonRecordingTest {
     fun testWrapsSpanContext() {
         val span = Span.nonRecording(spanContext)
         assertSame(spanContext, span.spanContext)
-        assertSame(SpanContext.invalid, span.parent)
-        assertFalse(span.isRecording())
-    }
-
-    @Test
-    fun testWrapsSpanContextWithParent() {
-        val parent = SpanContext.create(
-            traceId = "0af7651916cd43dd8448eb211c80319c",
-            spanId = "00f067aa0ba902b7",
-        )
-        val span = Span.nonRecording(spanContext, parent = parent)
-        assertSame(spanContext, span.spanContext)
-        assertSame(parent, span.parent)
         assertFalse(span.isRecording())
     }
 

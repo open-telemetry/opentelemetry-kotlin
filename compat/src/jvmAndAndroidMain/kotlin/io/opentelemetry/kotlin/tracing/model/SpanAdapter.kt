@@ -26,7 +26,6 @@ import java.util.concurrent.TimeUnit
 
 internal class SpanAdapter(
     val impl: OtelJavaSpan,
-    override val parent: SpanContext,
     val spanKind: SpanKind,
     private val sdkErrorHandler: SdkErrorHandler,
 ) : Span,

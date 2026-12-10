@@ -13,6 +13,4 @@ internal class CreatedSpan(private val model: SpanModel) : Span by model, Readab
 
     override val spanContext: SpanContext
         get() = model.spanContext
-
-    override val parent: SpanContext = model.parent
 }

@@ -4,6 +4,7 @@ import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.integration.test.IntegrationTestHarness
 import io.opentelemetry.kotlin.tracing.FakeSpanContext
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
+import io.opentelemetry.kotlin.tracing.toReadableSpan
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -69,7 +70,7 @@ internal class SpanProcessorSpanIdentityTest {
         val parent = harness.tracer.startSpan("parent")
         val child = harness.tracer.startSpan("child", parentContext = Context.root().storeSpan(parent))
 
-        assertEquals(FakeSpanContext.VALID, child.parent)
+        assertEquals(FakeSpanContext.VALID, child.toReadableSpan().parent)
         child.end()
         parent.end()
     }
