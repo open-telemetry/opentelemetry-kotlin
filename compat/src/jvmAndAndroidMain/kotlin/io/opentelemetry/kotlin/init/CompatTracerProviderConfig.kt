@@ -42,9 +42,9 @@ import io.opentelemetry.kotlin.tracing.sampling.OtelJavaSamplerAdapter
 import io.opentelemetry.kotlin.tracing.sampling.Sampler
 import io.opentelemetry.kotlin.tracing.sampling.SamplerAdapter
 import io.opentelemetry.kotlin.tracing.sampling.toSampler
+import java.util.concurrent.TimeUnit
 import io.opentelemetry.sdk.trace.export.BatchSpanProcessor as OtelJavaBatchSpanProcessor
 import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor as OtelJavaSimpleSpanProcessor
-import java.util.concurrent.TimeUnit
 
 @OptIn(ExperimentalApi::class)
 internal class CompatTracerProviderConfig(
