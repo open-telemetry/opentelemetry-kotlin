@@ -74,26 +74,23 @@ internal class CompatLoggerProviderConfig(
     }
 
     internal fun applyResolvedProcessor(behavior: LogRecordProcessorBehavior?) {
-        val simple = behavior?.simple
-        val batch = behavior?.batch
-        val console = batch?.exporter?.console ?: simple?.exporter?.console
-        if (exportConfigured || console == null) {
+        // Only a node whose own exporter is the console feeds it. An explicit simple one wins over batch settings.
+        val simple = behavior?.simple?.takeIf { it.exporter?.console != null }
+        val batch = behavior?.batch?.takeIf { it.exporter?.console != null }
+        if (exportConfigured || (simple == null && batch == null)) {
             return
         }
         exportConfigured = true
         val exporter = SystemOutLogRecordExporter.create()
-        if (batch != null) {
+        if (simple != null) {
+            builder.addLogRecordProcessor(OtelJavaSimpleLogRecordProcessor.create(exporter))
+        } else if (batch != null) {
             val batchBuilder = OtelJavaBatchLogRecordProcessor.builder(exporter)
             batch.scheduleDelay?.let { batchBuilder.setScheduleDelay(it, TimeUnit.MILLISECONDS) }
             batch.exportTimeout?.let { batchBuilder.setExporterTimeout(it, TimeUnit.MILLISECONDS) }
             batch.maxQueueSize?.let { batchBuilder.setMaxQueueSize(it) }
             batch.maxExportBatchSize?.let { batchBuilder.setMaxExportBatchSize(it) }
             builder.addLogRecordProcessor(batchBuilder.build())
-        }
-        if (simple != null) {
-            builder.addLogRecordProcessor(
-                OtelJavaSimpleLogRecordProcessor.create(exporter)
-            )
         }
     }
 

@@ -2,8 +2,10 @@ package io.opentelemetry.kotlin.init
 
 import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_LIMIT
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
+import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
+import io.opentelemetry.kotlin.behavior.logging.OtlpHttpLogsExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
@@ -54,6 +56,27 @@ internal class LoggerProviderConfigImplTest {
             ),
         )
         assertSame(dslProcessor, cfg.processor)
+    }
+
+    @Test
+    fun testOnlyTheNodeWithAConsoleExporterIsUsed() {
+        val consoleOnSimple = LogRecordProcessorBehavior(
+            simple = SimpleLogRecordProcessorBehavior(
+                exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
+            ),
+            batch = BatchLogRecordProcessorBehavior(
+                exporter = LogRecordExporterBehavior(http = OtlpHttpLogsExporterBehavior())
+            ),
+        )
+        val processor = LoggerProviderConfigImpl(clock, NoopSdkErrorHandler)
+            .generateLoggingConfig(base, consoleOnSimple).processor
+        assertEquals("SimpleLogRecordProcessor", processor?.let { it::class.simpleName })
+
+        val noConsole = LogRecordProcessorBehavior(
+            batch = BatchLogRecordProcessorBehavior(exporter = LogRecordExporterBehavior()),
+        )
+        val noProcessor = LoggerProviderConfigImpl(clock, NoopSdkErrorHandler).generateLoggingConfig(base, noConsole)
+        assertNull(noProcessor.processor)
     }
 
     @Test

@@ -72,13 +72,12 @@ internal class LoggerProviderConfigImpl(
         )
 
     private fun processorFromBehavior(processorBehavior: LogRecordProcessorBehavior?): LogRecordProcessor? {
-        val simple = processorBehavior?.simple
-        val batch = processorBehavior?.batch
-        if (simple?.exporter?.console == null && batch?.exporter?.console == null) {
-            return null
-        }
+        // Only a node whose own exporter is the console feeds it. An explicit simple one wins over batch settings.
+        val simple = processorBehavior?.simple?.takeIf { it.exporter?.console != null }
+        val batch = processorBehavior?.batch?.takeIf { it.exporter?.console != null }
         return ExportConfigDslImpl(clock, sdkErrorHandler).run {
             when {
+                simple != null -> simpleLogRecordProcessor(stdoutLogRecordExporter())
                 batch != null -> batchLogRecordProcessor(
                     exporter = stdoutLogRecordExporter(),
                     scheduleDelay = (batch.scheduleDelay ?: BatchTelemetryDefaults.LOG_SCHEDULE_DELAY_MS).milliseconds,
@@ -86,7 +85,6 @@ internal class LoggerProviderConfigImpl(
                     maxQueueSize = batch.maxQueueSize ?: BatchTelemetryDefaults.MAX_QUEUE_SIZE,
                     maxExportBatchSize = batch.maxExportBatchSize ?: BatchTelemetryDefaults.MAX_EXPORT_BATCH_SIZE
                 )
-                simple != null -> simpleLogRecordProcessor(stdoutLogRecordExporter())
                 else -> null
             }
         }
