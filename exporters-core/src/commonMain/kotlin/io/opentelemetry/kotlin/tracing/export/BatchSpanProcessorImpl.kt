@@ -31,7 +31,7 @@ internal class BatchSpanProcessorImpl(
     internal val behavior: SpanProcessorBehavior = run {
         val effectiveScheduleDelay = (
             scheduleDelay.takeIf { !it.isNegative() } ?: BatchTelemetryDefaults.SPAN_SCHEDULE_DELAY_MS.milliseconds
-        ).inWholeMilliseconds
+            ).inWholeMilliseconds
         val effectiveExportTimeout = when {
             exportTimeout.isNegative() -> BatchTelemetryDefaults.EXPORT_TIMEOUT_MS
             exportTimeout == Duration.ZERO || exportTimeout.isInfinite() -> 0L
