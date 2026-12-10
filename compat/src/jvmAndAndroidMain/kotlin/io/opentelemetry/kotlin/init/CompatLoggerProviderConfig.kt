@@ -23,6 +23,7 @@ import io.opentelemetry.kotlin.config.dsl.logging.LogRecordLimitsConfigDslImpl
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.logging.LoggerConfigurator
 import io.opentelemetry.kotlin.logging.LoggerProvider
@@ -58,7 +59,9 @@ internal class CompatLoggerProviderConfig(
     private val resourceAttrs = CompatAttributesModel()
     private var resourceSchemaUrl: String? = null
     private val logRecordLimitsDsl = LogRecordLimitsConfigDslImpl()
-    private val processors = mutableListOf<LogRecordProcessor>()
+    // Only the last export {} call is used, so its processor is built when the provider is built.
+    // Building earlier calls' processors would leave them without a shutdown.
+    private var exportAction: (ExportConfigDsl.() -> LogRecordProcessor)? = null
     private var exportConfigured = false
 
     override fun resource(schemaUrl: String?, attributes: AttributesMutator.() -> Unit) {
@@ -72,7 +75,7 @@ internal class CompatLoggerProviderConfig(
 
     override fun export(action: ExportConfigDsl.() -> LogRecordProcessor) {
         exportConfigured = true
-        if (processors.isNotEmpty()) {
+        if (exportAction != null) {
             sdkErrorHandler.reportError(
                 SdkError.ApiMisuse(
                     api = "LoggerProviderConfigDsl.export",
@@ -80,10 +83,8 @@ internal class CompatLoggerProviderConfig(
                     severity = SdkErrorSeverity.WARNING,
                 )
             )
-            processors.clear()
         }
-        val processor = ExportConfigDslImpl(clock, sdkErrorHandler).action()
-        processors.add(processor)
+        exportAction = action
     }
 
     internal fun applyResolvedProcessor(behavior: LogRecordProcessorBehavior?) {
@@ -150,8 +151,10 @@ internal class CompatLoggerProviderConfig(
             builder.setResource(OtelJavaResource.create(attrs, merged.schemaUrl))
         }
         builder.setClock(clock.toOtelJavaClock())
-        processors.forEach {
-            builder.addLogRecordProcessor(OtelJavaLogRecordProcessorAdapter(it, sdkErrorHandler, timeoutMs))
+        exportAction?.let { action ->
+            sdkErrorHandler.guardOrDefault(null, EXPORT_FAILED) { ExportConfigDslImpl(clock, sdkErrorHandler).action() }
+        }?.let { processor ->
+            builder.addLogRecordProcessor(OtelJavaLogRecordProcessorAdapter(processor, sdkErrorHandler, timeoutMs))
         }
         return LoggerProviderAdapter(builder.build(), sdkErrorHandler, timeoutMs)
     }

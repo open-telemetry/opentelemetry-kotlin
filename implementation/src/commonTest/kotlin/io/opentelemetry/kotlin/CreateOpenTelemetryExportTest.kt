@@ -51,4 +51,45 @@ internal class CreateOpenTelemetryExportTest {
         assertEquals(listOf("second"), calls)
         assertEquals(listOf("LoggerProviderConfigDsl.export"), handler.apiMisuses.map { it.api })
     }
+
+    @Test
+    fun `an earlier export call never builds its processor`() {
+        var builds = 0
+        createOpenTelemetry {
+            tracerProvider {
+                export {
+                    builds++
+                    FakeSpanProcessor()
+                }
+                export { FakeSpanProcessor() }
+            }
+            loggerProvider {
+                export {
+                    builds++
+                    FakeLogRecordProcessor()
+                }
+                export { FakeLogRecordProcessor() }
+            }
+        }.also(sdks::track)
+
+        // A superseded processor that was built would never be shut down.
+        assertEquals(0, builds)
+    }
+
+    @Test
+    fun `a throwing export call is reported and does not stop initialization`() {
+        val handler = FakeSdkErrorHandler()
+        val api = createOpenTelemetry {
+            errorHandler(handler)
+            tracerProvider {
+                export { error("boom") }
+            }
+        }.also(sdks::track)
+
+        api.tracerProvider.getTracer("test").startSpan("span").end()
+
+        val error = handler.userCodeErrors.single()
+        assertEquals("Failed to create the processor from export(), continuing without it", error.message)
+        assertEquals("boom", error.cause.message)
+    }
 }
