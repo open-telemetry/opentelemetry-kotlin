@@ -34,7 +34,7 @@ internal class SdkConfigFactory(
 
     private val spanProcessors: List<SpanProcessorBehavior> = behavior.tracerProvider?.processors ?: emptyList()
 
-    private val logProcessor: LogRecordProcessorBehavior? = behavior.loggerProvider?.processor
+    private val logProcessors: List<LogRecordProcessorBehavior> = behavior.loggerProvider?.processors ?: emptyList()
 
     private val baseResource = resourceFactory.sdkDefaultResource(SdkMode.REGULAR)
         .merge(cfg.resourceDetectionConfig.detectors.detectResource(resourceFactory, cfg.sdkErrorHandler))
@@ -46,7 +46,7 @@ internal class SdkConfigFactory(
     }
 
     fun generateLoggingConfig(): LoggingConfig =
-        cfg.loggingConfig.generateLoggingConfig(baseResource, logProcessor)
+        cfg.loggingConfig.generateLoggingConfig(baseResource, logProcessors)
 
     fun generateMetricsConfig(): MetricsConfig =
         cfg.metricsConfig.generateMetricsConfig(baseResource)

@@ -3,6 +3,7 @@ package io.opentelemetry.kotlin.behavior.logging
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 internal class LoggerProviderBehaviorTest {
 
@@ -25,25 +26,25 @@ internal class LoggerProviderBehaviorTest {
 
     @Test
     fun processorStartsUnset() {
-        assertNull(LoggerProviderBehavior().processor)
+        assertTrue(LoggerProviderBehavior().processors.isEmpty())
     }
 
     @Test
     fun staysUnsetWhenNeitherLayerConfiguredProcessor() {
-        assertNull(LoggerProviderBehavior().mergeWith(LoggerProviderBehavior()).processor)
+        assertTrue(LoggerProviderBehavior().mergeWith(LoggerProviderBehavior()).processors.isEmpty())
     }
 
     @Test
     fun adoptsProcessorFromWhicheverLayerSuppliedIt() {
-        val processor = LogRecordProcessorBehavior()
+        val processors = listOf(LogRecordProcessorBehavior())
 
         assertEquals(
-            processor,
-            LoggerProviderBehavior().mergeWith(LoggerProviderBehavior(processor = processor)).processor,
+            processors,
+            LoggerProviderBehavior().mergeWith(LoggerProviderBehavior(processors = processors)).processors,
         )
         assertEquals(
-            processor,
-            LoggerProviderBehavior(processor = processor).mergeWith(LoggerProviderBehavior()).processor,
+            processors,
+            LoggerProviderBehavior(processors = processors).mergeWith(LoggerProviderBehavior()).processors,
         )
     }
 }

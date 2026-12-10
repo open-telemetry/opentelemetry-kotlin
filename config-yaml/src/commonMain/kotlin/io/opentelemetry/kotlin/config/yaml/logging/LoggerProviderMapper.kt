@@ -10,9 +10,8 @@ import io.opentelemetry.kotlin.config.schema.model.LoggerProvider
 @OptIn(ExperimentalApi::class)
 fun LoggerProvider.toBehavior(): LoggerProviderBehavior {
     val limits = limits?.toBehavior()
-    val processor = processors.toBehavior()
     return LoggerProviderBehavior(
         logRecordLimits = limits,
-        processor = processor,
+        processors = processors.toBehavior(),
     )
 }

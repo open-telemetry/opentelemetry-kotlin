@@ -47,7 +47,7 @@ internal class CompatSdkConfigFactory(
 
     private val spanProcessors: List<SpanProcessorBehavior> = behavior.tracerProvider?.processors ?: emptyList()
 
-    private val logProcessor: LogRecordProcessorBehavior? = behavior.loggerProvider?.processor
+    private val logProcessors: List<LogRecordProcessorBehavior> = behavior.loggerProvider?.processors ?: emptyList()
 
     val baseResource: Resource = CompatResourceFactory.sdkDefaultResource(SdkMode.COMPAT)
         .merge(cfg.resourceDetectionConfig.detectors.detectResource(CompatResourceFactory, cfg.sdkErrorHandler))
@@ -60,7 +60,7 @@ internal class CompatSdkConfigFactory(
     }
 
     fun buildLoggerProvider(): LoggerProvider {
-        cfg.loggerProviderConfig.applyResolvedProcessor(logProcessor)
+        cfg.loggerProviderConfig.applyResolvedProcessors(logProcessors)
         return cfg.loggerProviderConfig.build(clock, baseResource, logRecordLimits, cfg.shutdownTimeoutMs)
     }
 

@@ -16,6 +16,7 @@ import io.opentelemetry.kotlin.logging.LoggerConfigImpl
 import io.opentelemetry.kotlin.logging.LoggerConfigurator
 import io.opentelemetry.kotlin.logging.export.LogRecordProcessor
 import io.opentelemetry.kotlin.logging.export.batchLogRecordProcessor
+import io.opentelemetry.kotlin.logging.export.compositeLogRecordProcessor
 import io.opentelemetry.kotlin.logging.export.simpleLogRecordProcessor
 import io.opentelemetry.kotlin.logging.export.stdoutLogRecordExporter
 import io.opentelemetry.kotlin.resource.Resource
@@ -56,15 +57,26 @@ internal class LoggerProviderConfigImpl(
         loggerConfigurator = configurator
     }
 
+    @Suppress("SpreadOperator")
     fun generateLoggingConfig(
         base: Resource,
-        processorBehavior: LogRecordProcessorBehavior? = null,
-    ): LoggingConfig = LoggingConfig(
-        processor = processor ?: processorFromBehavior(processorBehavior),
-        resource = base.merge(resourceConfig.toBehavior().toResource()),
-        sdkErrorHandler = sdkErrorHandler,
-        loggerConfigurator = loggerConfigurator,
-    )
+        processorBehaviors: List<LogRecordProcessorBehavior> = emptyList(),
+    ): LoggingConfig {
+        val resolvedProcessor = processor
+            ?: processorBehaviors
+                .mapNotNull(::processorFromBehavior)
+                .takeIf { it.isNotEmpty() }
+                ?.let { processors ->
+                    ExportConfigDslImpl(clock, sdkErrorHandler)
+                        .compositeLogRecordProcessor(*processors.toTypedArray())
+                }
+        return LoggingConfig(
+            processor = resolvedProcessor,
+            resource = base.merge(resourceConfig.toBehavior().toResource()),
+            sdkErrorHandler = sdkErrorHandler,
+            loggerConfigurator = loggerConfigurator,
+        )
+    }
 
     fun toBehavior(): LoggerProviderBehavior =
         LoggerProviderBehavior(
