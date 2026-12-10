@@ -74,7 +74,7 @@ names an unknown snippet, if a file doesn't contain exactly one snippet, or if t
 snippet id. Edit the sample, not the markdown: the next sync overwrites edits made inside a synced
 fence.
 
-The snippet task's own tests live in `buildSrc` and run with `./gradlew :buildSrc:test`.
+The snippet task's own tests live in the `build-logic` included build and run with `./gradlew :build-logic:test`.
 
 ### Running the full build including the integration test
 
