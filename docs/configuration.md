@@ -114,8 +114,9 @@ standard resource attribute names, which can be found in the optional `semconv` 
 
 ### Resource detection
 
-A **resource detector** fills in resource attributes from the environment the SDK runs in. The
-SDK includes detectors for the host and the device, and you can also write your own:
+A **resource detector** fills in resource attributes from the environment the SDK runs in. To use
+the host and device detectors, add `implementation("io.opentelemetry.kotlin:resource-detectors")`
+alongside the SDK dependency when using the BOM. You can also register your own detector:
 
 ```kotlin configuration-resource-detection
 // A custom detector. It runs once, while the SDK is being created.
