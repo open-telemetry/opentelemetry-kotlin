@@ -20,6 +20,8 @@ import io.opentelemetry.kotlin.logging.LoggerProviderAdapter
 import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
 import io.opentelemetry.kotlin.tracing.TracerProviderAdapter
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
+import kotlinx.coroutines.runBlocking
+import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
 import java.util.logging.Handler
@@ -29,8 +31,6 @@ import java.util.logging.Logger
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlinx.coroutines.runBlocking
-import org.junit.Test
 
 internal class CompatConsoleExporterConfigTest {
 
