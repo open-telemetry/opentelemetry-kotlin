@@ -62,15 +62,14 @@ internal class LoggerProviderConfigImpl(
         base: Resource,
         processorBehaviors: List<LogRecordProcessorBehavior> = emptyList(),
     ): LoggingConfig {
-        val resolvedProcessor = when {
-            processor != null -> processor
-            processorBehaviors.isNotEmpty() -> {
-                val processors = processorBehaviors.mapNotNull(::processorFromBehavior)
-                ExportConfigDslImpl(clock, sdkErrorHandler)
-                    .compositeLogRecordProcessor(*processors.toTypedArray())
-            }
-            else -> null
-        }
+        val resolvedProcessor = processor
+            ?: processorBehaviors
+                .mapNotNull(::processorFromBehavior)
+                .takeIf { it.isNotEmpty() }
+                ?.let { processors ->
+                    ExportConfigDslImpl(clock, sdkErrorHandler)
+                        .compositeLogRecordProcessor(*processors.toTypedArray())
+                }
         return LoggingConfig(
             processor = resolvedProcessor,
             resource = base.merge(resourceConfig.toBehavior().toResource()),
