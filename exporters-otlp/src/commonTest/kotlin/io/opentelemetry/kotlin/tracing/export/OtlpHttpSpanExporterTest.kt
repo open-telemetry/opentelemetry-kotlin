@@ -79,6 +79,7 @@ internal class OtlpHttpSpanExporterTest {
 
     private fun exporter() = OtlpHttpSpanExporter(
         client,
+        maxConcurrentRequests = 5,
         initialDelayMs = 3,
         maxAttemptIntervalMs = 5,
         maxAttempts = 3,

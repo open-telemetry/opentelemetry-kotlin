@@ -25,7 +25,6 @@ import kotlin.time.ComparableTimeMark
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
-private const val EXPORT_WORKER_COUNT = 5
 private const val DRAIN_TIMEOUT_MS = 5000L
 private const val CANCELLATION_TIMEOUT_MS = 500L
 
@@ -83,6 +82,7 @@ internal class TelemetryExporter<T>(
     coroutineContext: CoroutineContext = ioDispatcher,
     private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
     private val random: Random = Random.Default,
+    private val workerCount: Int = DEFAULT_OTLP_HTTP_MAX_CONCURRENT_REQUESTS,
     private val exportAction: suspend (telemetry: List<T>) -> OtlpResponse,
 ) : TelemetryCloseable {
 
@@ -109,13 +109,13 @@ internal class TelemetryExporter<T>(
     private val semaphore = Semaphore(MAX_QUEUE_ENTRIES)
 
     // Wakes idle workers; redundant signals are skipped when the buffer is full.
-    private val workAvailable = Channel<Unit>(EXPORT_WORKER_COUNT)
+    private val workAvailable = Channel<Unit>(workerCount)
 
     // Protects queue mutations, sequence numbering, flush waiters, endpoint state, and shutdown transitions.
     private val mutex = Mutex()
 
     init {
-        repeat(EXPORT_WORKER_COUNT) {
+        repeat(workerCount) {
             scope.launch {
                 // Guard each iteration so that an unexpected failure is reported without stopping the worker.
                 // Wait before the next iteration after a failure, so a failure that keeps recurring cannot

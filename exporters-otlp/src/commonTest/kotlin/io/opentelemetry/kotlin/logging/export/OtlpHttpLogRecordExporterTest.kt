@@ -71,6 +71,7 @@ internal class OtlpHttpLogRecordExporterTest {
 
     private fun exporter() = OtlpHttpLogRecordExporter(
         client,
+        maxConcurrentRequests = 5,
         initialDelayMs = 3,
         maxAttemptIntervalMs = 5,
         maxAttempts = 3,
