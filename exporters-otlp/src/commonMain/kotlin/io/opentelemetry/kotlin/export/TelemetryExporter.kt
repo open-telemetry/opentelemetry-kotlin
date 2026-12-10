@@ -286,8 +286,12 @@ internal class TelemetryExporter<T>(
         }
     }
 
-    private fun jitteredBackoffMs(backoffMs: Long): Long =
-        if (backoffMs < 2) backoffMs else random.nextLong(backoffMs / 2, backoffMs + 1)
+    private fun jitteredBackoffMs(backoffMs: Long): Long {
+        if (backoffMs < 2) {
+            return backoffMs
+        }
+        return random.nextLong(backoffMs / 2, backoffMs + 1)
+    }
 
     private suspend fun onExportError(telemetry: QueuedTelemetry<T>, epoch: Long, retryAfterMs: Long?) {
         mutex.withLock {
