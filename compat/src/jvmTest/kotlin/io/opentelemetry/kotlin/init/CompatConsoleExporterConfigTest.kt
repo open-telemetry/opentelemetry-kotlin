@@ -14,6 +14,7 @@ import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
 import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
+import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.factory.CompatIdGenerator
 import io.opentelemetry.kotlin.logging.LoggerProviderAdapter
 import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
@@ -164,7 +165,12 @@ internal class CompatConsoleExporterConfigTest {
 
             provider.getLogger("test").emit(body = "multi-console-log")
             assertEquals(1, outputOccurrences(output, "multi-console-log"))
-            runTest { (provider as LoggerProviderAdapter).forceFlush() }
+            runTest {
+                assertEquals(
+                    OperationResultCode.Success,
+                    (provider as LoggerProviderAdapter).forceFlush(),
+                )
+            }
             assertEquals(2, outputOccurrences(output, "multi-console-log"))
         }
     }
