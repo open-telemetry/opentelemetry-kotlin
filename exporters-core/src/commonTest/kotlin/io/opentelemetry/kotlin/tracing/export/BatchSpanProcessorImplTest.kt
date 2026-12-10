@@ -126,7 +126,7 @@ internal class BatchSpanProcessorImplTest {
             exporter = StdoutSpanExporter(sdkErrorHandler = errorHandler),
             maxQueueSize = -1,
             scheduleDelay = Duration.INFINITE,
-            exportTimeout = 5.milliseconds,
+            exportTimeout = 0.5.milliseconds,
             maxExportBatchSize = -10,
             sdkErrorHandler = errorHandler,
         )
