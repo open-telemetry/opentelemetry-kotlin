@@ -190,6 +190,15 @@ internal class W3CTraceContextPropagatorTest {
     }
 
     @Test
+    fun `extract continues a higher-version trace with uppercase unknown fields`() {
+        val carrier = mapOf("traceparent" to "01-$traceId-$spanId-01-SomeFutureField")
+        val sc = propagator.extract(Context.root(), carrier, MapTextMapGetter).span.spanContext
+        assertEquals(traceId, sc.traceId)
+        assertEquals(spanId, sc.spanId)
+        assertTrue(sc.traceFlags.isSampled)
+    }
+
+    @Test
     fun `extract reads sampled flag from traceparent flags byte`() {
         val sampledCarrier = mapOf("traceparent" to "00-$traceId-$spanId-01")
         val unsampledCarrier = mapOf("traceparent" to "00-$traceId-$spanId-00")
