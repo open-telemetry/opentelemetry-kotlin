@@ -6,6 +6,7 @@ import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanExporterBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
+import io.opentelemetry.kotlin.export.BatchTelemetryDefaults
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.tracing.FakeReadWriteSpan
 import io.opentelemetry.kotlin.tracing.FakeSpanContext
@@ -71,6 +72,30 @@ internal class BatchSpanProcessorImplTest {
                     exportTimeout = 1000,
                     maxQueueSize = 100,
                     requestedQueueSize = 10,
+                    exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()),
+                )
+            ),
+            processor.behavior
+        )
+    }
+
+    @Test
+    fun testBehaviorFieldInvalidValuesFallbackToDefaults() {
+        val processor = BatchSpanProcessorImpl(
+            exporter = StdoutSpanExporter(sdkErrorHandler = errorHandler),
+            maxQueueSize = -1,
+            scheduleDelay = (-1).milliseconds,
+            exportTimeout = (-1000).milliseconds,
+            maxExportBatchSize = -10,
+            sdkErrorHandler = errorHandler,
+        )
+        assertEquals(
+            SpanProcessorBehavior(
+                batch = BatchSpanProcessorBehavior(
+                    scheduleDelay = BatchTelemetryDefaults.SPAN_SCHEDULE_DELAY_MS,
+                    exportTimeout = BatchTelemetryDefaults.EXPORT_TIMEOUT_MS,
+                    maxQueueSize = BatchTelemetryDefaults.MAX_QUEUE_SIZE,
+                    requestedQueueSize = BatchTelemetryDefaults.MAX_EXPORT_BATCH_SIZE,
                     exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()),
                 )
             ),

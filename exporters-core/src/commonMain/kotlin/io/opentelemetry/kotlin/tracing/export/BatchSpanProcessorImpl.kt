@@ -30,10 +30,14 @@ internal class BatchSpanProcessorImpl(
 
     internal val behavior: SpanProcessorBehavior = SpanProcessorBehavior(
         batch = BatchSpanProcessorBehavior(
-            scheduleDelay = scheduleDelay.toExactMilliseconds(),
-            exportTimeout = exportTimeout.toExactMilliseconds(),
-            maxQueueSize = maxQueueSize,
-            requestedQueueSize = maxExportBatchSize,
+            scheduleDelay = (
+                scheduleDelay.takeIf { !it.isNegative() } ?: BatchTelemetryDefaults.SPAN_SCHEDULE_DELAY_MS.milliseconds
+            ).toExactMilliseconds(),
+            exportTimeout = (
+                exportTimeout.takeIf { !it.isNegative() } ?: BatchTelemetryDefaults.EXPORT_TIMEOUT_MS.milliseconds
+            ).toExactMilliseconds(),
+            maxQueueSize = maxQueueSize.takeIf { it > 0 } ?: BatchTelemetryDefaults.MAX_QUEUE_SIZE,
+            requestedQueueSize = maxExportBatchSize.takeIf { it > 0 } ?: BatchTelemetryDefaults.MAX_EXPORT_BATCH_SIZE,
             exporter = exporter.toSpanExporterBehaviorOrNull(),
         ),
     )
