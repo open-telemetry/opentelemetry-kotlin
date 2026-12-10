@@ -6,7 +6,6 @@ import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
 import io.opentelemetry.kotlin.config.dsl.ExportConfigDslImpl
 import io.opentelemetry.kotlin.config.dsl.ResourceConfigDslImpl
 import io.opentelemetry.kotlin.config.dsl.logging.LogRecordLimitsConfigDslImpl
-import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
@@ -63,12 +62,14 @@ internal class LoggerProviderConfigImpl(
         base: Resource,
         processorBehaviors: List<LogRecordProcessorBehavior> = emptyList(),
     ): LoggingConfig {
-        val resolvedProcessor = processor ?: run {
-            val processors = processorBehaviors.mapNotNull { processorFromBehavior(it) }
-
-            val errorHandler = if (processors.isEmpty()) { NoopSdkErrorHandler } else { sdkErrorHandler }
-            ExportConfigDslImpl(clock, errorHandler)
-                .compositeLogRecordProcessor(*processors.toTypedArray())
+        val resolvedProcessor = when {
+            processor != null -> processor
+            processorBehaviors.isNotEmpty() -> {
+                val processors = processorBehaviors.mapNotNull(::processorFromBehavior)
+                ExportConfigDslImpl(clock, sdkErrorHandler)
+                    .compositeLogRecordProcessor(*processors.toTypedArray())
+            }
+            else -> null
         }
         return LoggingConfig(
             processor = resolvedProcessor,
