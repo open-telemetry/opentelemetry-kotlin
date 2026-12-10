@@ -3,11 +3,11 @@ package io.opentelemetry.kotlin.config.envar.tracing
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
 import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.OtlpHttpSpanExporterBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanExporterBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
 import io.opentelemetry.kotlin.config.envar.Exporter
 import io.opentelemetry.kotlin.config.envar.reader.reportingEnvVarReader
-import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

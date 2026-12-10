@@ -5,6 +5,7 @@ import io.opentelemetry.kotlin.ioDispatcher
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
@@ -34,10 +35,13 @@ internal class BatchTelemetryProcessor<T>(
 
     private val queue = Channel<T>(capacity = config.maxQueueSize)
     private val flushRequests = Channel<CompletableDeferred<OperationResultCode>>(Channel.UNLIMITED)
-    private val worker = scope.launch { runWorker() }
+    // Do not keep a worker alive if SDK initialization fails after creating a processor but before
+    // the processor can be used. The first telemetry operation starts it.
+    private val worker = scope.launch(start = CoroutineStart.LAZY) { runWorker() }
 
     fun processTelemetry(telemetry: T) {
         shutdownState.execute {
+            worker.start()
             queue.trySend(telemetry)
         }
     }
@@ -46,6 +50,7 @@ internal class BatchTelemetryProcessor<T>(
         if (shutdownState.isShutdown) {
             return OperationResultCode.Success
         }
+        worker.start()
         val request = CompletableDeferred<OperationResultCode>()
         if (flushRequests.trySend(request).isFailure) {
             // closed by the worker exiting: fine once shut down, a failure otherwise
