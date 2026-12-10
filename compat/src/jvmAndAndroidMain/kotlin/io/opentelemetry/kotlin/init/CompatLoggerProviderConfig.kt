@@ -20,7 +20,10 @@ import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
 import io.opentelemetry.kotlin.config.dsl.ExportConfigDslImpl
 import io.opentelemetry.kotlin.config.dsl.logging.LogRecordLimitsConfigDslImpl
+import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.logging.LoggerConfigurator
 import io.opentelemetry.kotlin.logging.LoggerProvider
 import io.opentelemetry.kotlin.logging.LoggerProviderAdapter
@@ -31,9 +34,9 @@ import io.opentelemetry.kotlin.resource.Resource
 import io.opentelemetry.kotlin.resource.ResourceAdapter
 import io.opentelemetry.kotlin.scope.toOtelKotlinInstrumentationScopeInfo
 import io.opentelemetry.kotlin.semconv.ServiceAttributes
-import java.util.concurrent.TimeUnit
 import io.opentelemetry.sdk.logs.export.BatchLogRecordProcessor as OtelJavaBatchLogRecordProcessor
 import io.opentelemetry.sdk.logs.export.SimpleLogRecordProcessor as OtelJavaSimpleLogRecordProcessor
+import java.util.concurrent.TimeUnit
 
 @OptIn(ExperimentalApi::class)
 internal class CompatLoggerProviderConfig(
@@ -69,6 +72,16 @@ internal class CompatLoggerProviderConfig(
 
     override fun export(action: ExportConfigDsl.() -> LogRecordProcessor) {
         exportConfigured = true
+        if (processors.isNotEmpty()) {
+            sdkErrorHandler.reportError(
+                SdkError.ApiMisuse(
+                    api = "LoggerProviderConfigDsl.export",
+                    message = EXPORT_CALLED_AGAIN,
+                    severity = SdkErrorSeverity.WARNING,
+                )
+            )
+            processors.clear()
+        }
         val processor = ExportConfigDslImpl(clock, sdkErrorHandler).action()
         processors.add(processor)
     }

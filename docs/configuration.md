@@ -147,13 +147,22 @@ to a backend. You create both inside `export { }`:
 ```kotlin configuration-export
 fun initWithSeveralProcessors(): OpenTelemetrySdk = createOpenTelemetry {
     tracerProvider {
-        // Each export {} call adds a processor. They run in the order they're declared.
-        export { batchSpanProcessor(otlpHttpSpanExporter()) }
-        export { simpleSpanProcessor(stdoutSpanExporter()) }
+        // Only the last export {} call is used, so combine processors explicitly.
+        export {
+            compositeSpanProcessor(
+                batchSpanProcessor(otlpHttpSpanExporter()),
+                simpleSpanProcessor(stdoutSpanExporter()),
+            )
+        }
     }
     loggerProvider {
-        export { batchLogRecordProcessor(otlpHttpLogRecordExporter()) }
-        export { simpleLogRecordProcessor(stdoutLogRecordExporter()) }
+        // The same applies here.
+        export {
+            compositeLogRecordProcessor(
+                batchLogRecordProcessor(otlpHttpLogRecordExporter()),
+                simpleLogRecordProcessor(stdoutLogRecordExporter()),
+            )
+        }
     }
 }
 ```
@@ -205,6 +214,8 @@ The OTLP exporter's settings are:
 - `headers`: a `suspend` function that returns headers for each export request. Because it's
   called for every request, it's a good place to refresh an authentication token.
 - `timeoutMs`: how long a request can take. Defaults to 10 seconds (0 means no limit).
+- `maxRequestBodyBytes`: maximum encoded request body size before compression, in bytes. Defaults
+  to `64 * 1024 * 1024` (64 MiB).
 - `httpClient` or `httpClientEngine`: a Ktor client or engine to send requests with, if you need
   to customize TLS, proxies or authentication.
 

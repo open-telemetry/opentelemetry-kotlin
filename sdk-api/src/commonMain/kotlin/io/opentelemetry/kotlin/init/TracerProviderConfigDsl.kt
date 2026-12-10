@@ -18,8 +18,8 @@ public interface TracerProviderConfigDsl : ResourceConfigDsl {
     public fun spanLimits(action: SpanLimitsConfigDsl.() -> Unit)
 
     /**
-     * Configures how spans should be processed and exported. Each call adds a processor, and processors are
-     * invoked in the order in which they were added.
+     * Configures how spans should be processed and exported. If this is called more than once, the last call is
+     * used and a warning is reported. Combine several processors with `compositeSpanProcessor`.
      */
     public fun export(action: ExportConfigDsl.() -> SpanProcessor)
 

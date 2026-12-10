@@ -1,5 +1,6 @@
 package io.opentelemetry.kotlin
 
+import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.framework.SdkTracker
 import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
@@ -16,9 +17,11 @@ internal class CreateOpenTelemetryExportTest {
     fun tearDown() = sdks.shutdownAll()
 
     @Test
-    fun `each export call adds a span processor and they run in the order added`() {
+    fun `the last export call wins for spans and a warning is reported`() {
         val calls = mutableListOf<String>()
+        val handler = FakeSdkErrorHandler()
         val api = createOpenTelemetry {
+            errorHandler(handler)
             tracerProvider {
                 export { FakeSpanProcessor(endAction = { calls += "first" }) }
                 export { FakeSpanProcessor(endAction = { calls += "second" }) }
@@ -27,13 +30,16 @@ internal class CreateOpenTelemetryExportTest {
 
         api.tracerProvider.getTracer("test").startSpan("span").end()
 
-        assertEquals(listOf("first", "second"), calls)
+        assertEquals(listOf("second"), calls)
+        assertEquals(listOf("TracerProviderConfigDsl.export"), handler.apiMisuses.map { it.api })
     }
 
     @Test
-    fun `each export call adds a log record processor and they run in the order added`() {
+    fun `the last export call wins for log records and a warning is reported`() {
         val calls = mutableListOf<String>()
+        val handler = FakeSdkErrorHandler()
         val api = createOpenTelemetry {
+            errorHandler(handler)
             loggerProvider {
                 export { FakeLogRecordProcessor(action = { _, _ -> calls += "first" }) }
                 export { FakeLogRecordProcessor(action = { _, _ -> calls += "second" }) }
@@ -42,6 +48,7 @@ internal class CreateOpenTelemetryExportTest {
 
         api.loggerProvider.getLogger("test").emit("message")
 
-        assertEquals(listOf("first", "second"), calls)
+        assertEquals(listOf("second"), calls)
+        assertEquals(listOf("LoggerProviderConfigDsl.export"), handler.apiMisuses.map { it.api })
     }
 }

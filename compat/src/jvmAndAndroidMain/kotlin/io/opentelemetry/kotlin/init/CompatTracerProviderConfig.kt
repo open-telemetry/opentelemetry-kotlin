@@ -21,8 +21,11 @@ import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
 import io.opentelemetry.kotlin.config.dsl.ExportConfigDslImpl
 import io.opentelemetry.kotlin.config.dsl.tracing.SpanLimitsConfigDslImpl
+import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.guardOrDefault
+import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.factory.IdGenerator
 import io.opentelemetry.kotlin.factory.OtelJavaIdGeneratorAdapter
 import io.opentelemetry.kotlin.resource.Resource
@@ -39,9 +42,9 @@ import io.opentelemetry.kotlin.tracing.sampling.OtelJavaSamplerAdapter
 import io.opentelemetry.kotlin.tracing.sampling.Sampler
 import io.opentelemetry.kotlin.tracing.sampling.SamplerAdapter
 import io.opentelemetry.kotlin.tracing.sampling.toSampler
-import java.util.concurrent.TimeUnit
 import io.opentelemetry.sdk.trace.export.BatchSpanProcessor as OtelJavaBatchSpanProcessor
 import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor as OtelJavaSimpleSpanProcessor
+import java.util.concurrent.TimeUnit
 
 @OptIn(ExperimentalApi::class)
 internal class CompatTracerProviderConfig(
@@ -78,6 +81,16 @@ internal class CompatTracerProviderConfig(
     }
 
     override fun export(action: ExportConfigDsl.() -> SpanProcessor) {
+        if (processors.isNotEmpty()) {
+            sdkErrorHandler.reportError(
+                SdkError.ApiMisuse(
+                    api = "TracerProviderConfigDsl.export",
+                    message = EXPORT_CALLED_AGAIN,
+                    severity = SdkErrorSeverity.WARNING,
+                )
+            )
+            processors.clear()
+        }
         val processor = ExportConfigDslImpl(clock, sdkErrorHandler).action()
         processors.add(processor)
     }

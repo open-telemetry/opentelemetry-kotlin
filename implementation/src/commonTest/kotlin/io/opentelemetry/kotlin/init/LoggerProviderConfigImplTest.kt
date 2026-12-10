@@ -10,7 +10,10 @@ import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.factory.ResourceFactoryImpl
 import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
+import io.opentelemetry.kotlin.logging.export.LogRecordProcessor
 import io.opentelemetry.kotlin.logging.export.compositeLogRecordProcessor
+import io.opentelemetry.kotlin.logging.export.simpleLogRecordProcessor
+import io.opentelemetry.kotlin.logging.export.stdoutLogRecordExporter
 import io.opentelemetry.kotlin.resource.SdkMode
 import io.opentelemetry.kotlin.resource.sdkDefaultResource
 import io.opentelemetry.kotlin.sdkDefaultAttributes
@@ -20,9 +23,9 @@ import io.opentelemetry.kotlin.semconv.TelemetryAttributes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
-import kotlin.test.assertTrue
 
 internal class LoggerProviderConfigImplTest {
 
@@ -73,20 +76,35 @@ internal class LoggerProviderConfigImplTest {
     }
 
     @Test
-    fun testEachExportAddsAProcessor() {
-        val first = FakeLogRecordProcessor()
-        val handler = FakeSdkErrorHandler()
-        val single = LoggerProviderConfigImpl(clock, handler).apply {
-            export { first }
+    fun testDoubleExportConfigKeepsLast() {
+        var first: LogRecordProcessor? = null
+        var second: LogRecordProcessor? = null
+        val cfg = LoggerProviderConfigImpl(clock, NoopSdkErrorHandler).apply {
+            export {
+                simpleLogRecordProcessor(stdoutLogRecordExporter()).apply {
+                    first = this
+                }
+            }
+            export {
+                simpleLogRecordProcessor(stdoutLogRecordExporter()).apply {
+                    second = this
+                }
+            }
         }.generateLoggingConfig(base)
-        assertSame(first, single.processor)
+        assertSame(second, cfg.processor)
+        assertNotSame(first, cfg.processor)
+    }
 
-        val multiple = LoggerProviderConfigImpl(clock, handler).apply {
-            export { first }
-            export { FakeLogRecordProcessor() }
+    @Test
+    fun testDoubleExportReportsApiMisuse() {
+        val handler = FakeSdkErrorHandler()
+        LoggerProviderConfigImpl(clock, handler).apply {
+            export { simpleLogRecordProcessor(stdoutLogRecordExporter()) }
+            export { simpleLogRecordProcessor(stdoutLogRecordExporter()) }
         }.generateLoggingConfig(base)
-        assertEquals("CompositeLogRecordProcessor", multiple.processor?.let { it::class.simpleName })
-        assertTrue(handler.apiMisuses.isEmpty())
+        assertEquals(1, handler.apiMisuses.size)
+        assertEquals("LoggerProviderConfigDsl.export", handler.apiMisuses.single().api)
+        assertEquals(EXPORT_CALLED_AGAIN, handler.apiMisuses.single().message)
     }
 
     @Test
