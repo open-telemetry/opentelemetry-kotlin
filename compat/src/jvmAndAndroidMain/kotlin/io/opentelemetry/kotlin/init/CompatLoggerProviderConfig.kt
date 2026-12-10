@@ -77,7 +77,7 @@ internal class CompatLoggerProviderConfig(
         }
         for ((simple, batch) in behaviors) {
             val console = batch?.exporter?.console ?: simple?.exporter?.console
-            if (console != null) {
+            if (console == null) {
                 continue
             }
             val exporter = SystemOutLogRecordExporter.create()
