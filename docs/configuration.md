@@ -488,6 +488,10 @@ logger_provider:
           console: {}
 ```
 
+Component entries with default settings can use an empty mapping (`console: {}`) or a null value
+(`console:` or `console: null`). Omitting the entry leaves that component unconfigured. The same
+applies to samplers such as `always_on` and `always_off`.
+
 The SDK supports the following part of the format so far:
 
 - `file_format`, `disabled` and `log_level`.
