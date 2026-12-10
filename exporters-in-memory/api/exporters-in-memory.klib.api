@@ -13,6 +13,13 @@ abstract interface io.opentelemetry.kotlin.logging.export/InMemoryLogRecordExpor
     abstract fun reset() // io.opentelemetry.kotlin.logging.export/InMemoryLogRecordExporter.reset|reset(){}[0]
 }
 
+abstract interface io.opentelemetry.kotlin.metrics.export/InMemoryMetricExporter : io.opentelemetry.kotlin.metrics.export/MetricExporter { // io.opentelemetry.kotlin.metrics.export/InMemoryMetricExporter|null[0]
+    abstract val exportedMetrics // io.opentelemetry.kotlin.metrics.export/InMemoryMetricExporter.exportedMetrics|{}exportedMetrics[0]
+        abstract fun <get-exportedMetrics>(): kotlin.collections/List<io.opentelemetry.kotlin.metrics.data/MetricData> // io.opentelemetry.kotlin.metrics.export/InMemoryMetricExporter.exportedMetrics.<get-exportedMetrics>|<get-exportedMetrics>(){}[0]
+
+    abstract fun reset() // io.opentelemetry.kotlin.metrics.export/InMemoryMetricExporter.reset|reset(){}[0]
+}
+
 abstract interface io.opentelemetry.kotlin.tracing.export/InMemorySpanExporter : io.opentelemetry.kotlin.tracing.export/SpanExporter { // io.opentelemetry.kotlin.tracing.export/InMemorySpanExporter|null[0]
     abstract val exportedSpans // io.opentelemetry.kotlin.tracing.export/InMemorySpanExporter.exportedSpans|{}exportedSpans[0]
         abstract fun <get-exportedSpans>(): kotlin.collections/List<io.opentelemetry.kotlin.tracing.data/SpanData> // io.opentelemetry.kotlin.tracing.export/InMemorySpanExporter.exportedSpans.<get-exportedSpans>|<get-exportedSpans>(){}[0]
@@ -21,4 +28,5 @@ abstract interface io.opentelemetry.kotlin.tracing.export/InMemorySpanExporter :
 }
 
 final fun (io.opentelemetry.kotlin.init/ExportConfigDsl).io.opentelemetry.kotlin.logging.export/inMemoryLogRecordExporter(): io.opentelemetry.kotlin.logging.export/InMemoryLogRecordExporter // io.opentelemetry.kotlin.logging.export/inMemoryLogRecordExporter|inMemoryLogRecordExporter@io.opentelemetry.kotlin.init.ExportConfigDsl(){}[0]
+final fun (io.opentelemetry.kotlin.init/ExportConfigDsl).io.opentelemetry.kotlin.metrics.export/inMemoryMetricExporter(kotlin/Function1<io.opentelemetry.kotlin.metrics.instrument/InstrumentKind, io.opentelemetry.kotlin.metrics.data/AggregationTemporality> = ..., kotlin/Function1<io.opentelemetry.kotlin.metrics.instrument/InstrumentKind, io.opentelemetry.kotlin.metrics.export/DefaultAggregation> = ...): io.opentelemetry.kotlin.metrics.export/InMemoryMetricExporter // io.opentelemetry.kotlin.metrics.export/inMemoryMetricExporter|inMemoryMetricExporter@io.opentelemetry.kotlin.init.ExportConfigDsl(kotlin.Function1<io.opentelemetry.kotlin.metrics.instrument.InstrumentKind,io.opentelemetry.kotlin.metrics.data.AggregationTemporality>;kotlin.Function1<io.opentelemetry.kotlin.metrics.instrument.InstrumentKind,io.opentelemetry.kotlin.metrics.export.DefaultAggregation>){}[0]
 final fun (io.opentelemetry.kotlin.init/ExportConfigDsl).io.opentelemetry.kotlin.tracing.export/inMemorySpanExporter(): io.opentelemetry.kotlin.tracing.export/InMemorySpanExporter // io.opentelemetry.kotlin.tracing.export/inMemorySpanExporter|inMemorySpanExporter@io.opentelemetry.kotlin.init.ExportConfigDsl(){}[0]

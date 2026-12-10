@@ -42,6 +42,7 @@ internal class OtlpClient(
     private val headers: suspend () -> Map<String, String> = { emptyMap() },
     private val httpClientLease: HttpClientLease? = null,
     private val headersTimeoutMs: Long = EXPORT_REQUEST_TIMEOUT_MS,
+    private val maxRequestBodyBytes: Int = DEFAULT_MAX_REQUEST_BODY_BYTES,
 ) {
 
     /** Releases an SDK-owned HTTP client; caller-supplied clients are not owned here. */
@@ -81,6 +82,13 @@ internal class OtlpClient(
         val body = sdkErrorHandler.sdkGuardOrDefault(null, "OTLP request encoding failed") {
             requestSerializer()
         } ?: return EncodingFailed
+        if (body.size > maxRequestBodyBytes) {
+            sdkErrorHandler.reportUserCodeError(
+                IllegalStateException("OTLP request body exceeded $maxRequestBodyBytes bytes (size=${body.size})"),
+                "OTLP request discarded",
+            )
+            return OtlpResponse.RequestTooLarge
+        }
         return sendRequest(endpoint, body, parsePartialSuccess)
     }
 

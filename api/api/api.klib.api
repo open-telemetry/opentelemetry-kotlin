@@ -225,7 +225,7 @@ abstract interface io.opentelemetry.kotlin.logging/LoggerProvider { // io.opente
 }
 
 abstract interface io.opentelemetry.kotlin.metrics/DoubleGauge : io.opentelemetry.kotlin.metrics/SynchronousInstrument { // io.opentelemetry.kotlin.metrics/DoubleGauge|null[0]
-    abstract fun record(kotlin/Double, kotlin/Function1<io.opentelemetry.kotlin.attributes/AttributesMutator, kotlin/Unit>? = ...) // io.opentelemetry.kotlin.metrics/DoubleGauge.record|record(kotlin.Double;kotlin.Function1<io.opentelemetry.kotlin.attributes.AttributesMutator,kotlin.Unit>?){}[0]
+    abstract fun record(kotlin/Double, io.opentelemetry.kotlin.context/Context? = ..., kotlin/Function1<io.opentelemetry.kotlin.attributes/AttributesMutator, kotlin/Unit>? = ...) // io.opentelemetry.kotlin.metrics/DoubleGauge.record|record(kotlin.Double;io.opentelemetry.kotlin.context.Context?;kotlin.Function1<io.opentelemetry.kotlin.attributes.AttributesMutator,kotlin.Unit>?){}[0]
 }
 
 abstract interface io.opentelemetry.kotlin.metrics/DoubleHistogram : io.opentelemetry.kotlin.metrics/SynchronousInstrument { // io.opentelemetry.kotlin.metrics/DoubleHistogram|null[0]
@@ -233,7 +233,7 @@ abstract interface io.opentelemetry.kotlin.metrics/DoubleHistogram : io.opentele
 }
 
 abstract interface io.opentelemetry.kotlin.metrics/DoubleUpDownCounter : io.opentelemetry.kotlin.metrics/SynchronousInstrument { // io.opentelemetry.kotlin.metrics/DoubleUpDownCounter|null[0]
-    abstract fun add(kotlin/Double, kotlin/Function1<io.opentelemetry.kotlin.attributes/AttributesMutator, kotlin/Unit>? = ...) // io.opentelemetry.kotlin.metrics/DoubleUpDownCounter.add|add(kotlin.Double;kotlin.Function1<io.opentelemetry.kotlin.attributes.AttributesMutator,kotlin.Unit>?){}[0]
+    abstract fun add(kotlin/Double, io.opentelemetry.kotlin.context/Context? = ..., kotlin/Function1<io.opentelemetry.kotlin.attributes/AttributesMutator, kotlin/Unit>? = ...) // io.opentelemetry.kotlin.metrics/DoubleUpDownCounter.add|add(kotlin.Double;io.opentelemetry.kotlin.context.Context?;kotlin.Function1<io.opentelemetry.kotlin.attributes.AttributesMutator,kotlin.Unit>?){}[0]
 }
 
 abstract interface io.opentelemetry.kotlin.metrics/Instrument { // io.opentelemetry.kotlin.metrics/Instrument|null[0]
@@ -246,7 +246,7 @@ abstract interface io.opentelemetry.kotlin.metrics/Instrument { // io.openteleme
 }
 
 abstract interface io.opentelemetry.kotlin.metrics/LongGauge : io.opentelemetry.kotlin.metrics/SynchronousInstrument { // io.opentelemetry.kotlin.metrics/LongGauge|null[0]
-    abstract fun record(kotlin/Long, kotlin/Function1<io.opentelemetry.kotlin.attributes/AttributesMutator, kotlin/Unit>? = ...) // io.opentelemetry.kotlin.metrics/LongGauge.record|record(kotlin.Long;kotlin.Function1<io.opentelemetry.kotlin.attributes.AttributesMutator,kotlin.Unit>?){}[0]
+    abstract fun record(kotlin/Long, io.opentelemetry.kotlin.context/Context? = ..., kotlin/Function1<io.opentelemetry.kotlin.attributes/AttributesMutator, kotlin/Unit>? = ...) // io.opentelemetry.kotlin.metrics/LongGauge.record|record(kotlin.Long;io.opentelemetry.kotlin.context.Context?;kotlin.Function1<io.opentelemetry.kotlin.attributes.AttributesMutator,kotlin.Unit>?){}[0]
 }
 
 abstract interface io.opentelemetry.kotlin.metrics/LongHistogram : io.opentelemetry.kotlin.metrics/SynchronousInstrument { // io.opentelemetry.kotlin.metrics/LongHistogram|null[0]
@@ -254,7 +254,7 @@ abstract interface io.opentelemetry.kotlin.metrics/LongHistogram : io.openteleme
 }
 
 abstract interface io.opentelemetry.kotlin.metrics/LongUpDownCounter : io.opentelemetry.kotlin.metrics/SynchronousInstrument { // io.opentelemetry.kotlin.metrics/LongUpDownCounter|null[0]
-    abstract fun add(kotlin/Long, kotlin/Function1<io.opentelemetry.kotlin.attributes/AttributesMutator, kotlin/Unit>? = ...) // io.opentelemetry.kotlin.metrics/LongUpDownCounter.add|add(kotlin.Long;kotlin.Function1<io.opentelemetry.kotlin.attributes.AttributesMutator,kotlin.Unit>?){}[0]
+    abstract fun add(kotlin/Long, io.opentelemetry.kotlin.context/Context? = ..., kotlin/Function1<io.opentelemetry.kotlin.attributes/AttributesMutator, kotlin/Unit>? = ...) // io.opentelemetry.kotlin.metrics/LongUpDownCounter.add|add(kotlin.Long;io.opentelemetry.kotlin.context.Context?;kotlin.Function1<io.opentelemetry.kotlin.attributes.AttributesMutator,kotlin.Unit>?){}[0]
 }
 
 abstract interface io.opentelemetry.kotlin.metrics/Meter { // io.opentelemetry.kotlin.metrics/Meter|null[0]

@@ -95,6 +95,16 @@ internal sealed class OtlpResponse(val statusCode: Int) {
     }
 
     /**
+     * The request body exceeded the client's size limit before compression, so it was not sent.
+     * Retrying the same telemetry would exceed the limit again.
+     */
+    object RequestTooLarge : UnretryableError(0) {
+        override fun toString(): String {
+            return "RequestTooLarge(statusCode=$statusCode)"
+        }
+    }
+
+    /**
      * No HTTP response was received (e.g. a network failure or timeout). This SHOULD be retried.
      */
     object Unknown : OtlpResponse(-1) {

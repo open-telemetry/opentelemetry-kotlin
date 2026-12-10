@@ -9,6 +9,7 @@ import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 internal class OpenTelemetryBehaviorTest {
@@ -44,15 +45,30 @@ internal class OpenTelemetryBehaviorTest {
     }
 
     @Test
-    fun fileFormatRejectsUnsupportedVersions() {
+    fun fileFormatRejectsAnotherMajorVersion() {
         listOf(
-            "1.3",
+            "0.4",
             "2.0",
             "2.1-rc.1",
         ).forEach { version ->
             assertFailsWith<IllegalArgumentException> {
                 OpenTelemetryBehavior(fileFormat = version)
             }
+        }
+    }
+
+    @Test
+    fun fileFormatAcceptsANewerMinorVersionWithAWarning() {
+        listOf("1.3", "1.10", "1.3-rc.1").forEach { version ->
+            assertEquals(version, OpenTelemetryBehavior(fileFormat = version).fileFormat)
+            assertNotNull(OpenTelemetryBehavior.newerFileFormatWarning(version))
+        }
+    }
+
+    @Test
+    fun supportedFileFormatsGiveNoWarning() {
+        listOf(null, "1.0", "1.2", "1.2-beta.1", "2.0", "not a version").forEach { version ->
+            assertNull(OpenTelemetryBehavior.newerFileFormatWarning(version))
         }
     }
 

@@ -373,9 +373,10 @@ internal class OtlpClientTest {
         val createdClient = createOtlpHttpClient(fakeHandler, OtlpEndpoint.Traces, getEnvVar = { null }) {
             endpoint = ""
             timeoutMs = -1
+            maxRequestBodyBytes = -1
         }
         assertEquals(DEFAULT_OTLP_HTTP_ENDPOINT, createdClient.baseUrl)
-        assertEquals(2, fakeHandler.apiMisuses.size)
+        assertEquals(3, fakeHandler.apiMisuses.size)
     }
 
     @Test

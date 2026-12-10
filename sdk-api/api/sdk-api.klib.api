@@ -21,8 +21,29 @@ final enum class io.opentelemetry.kotlin.metrics.data/AggregationTemporality : k
     final fun values(): kotlin/Array<io.opentelemetry.kotlin.metrics.data/AggregationTemporality> // io.opentelemetry.kotlin.metrics.data/AggregationTemporality.values|values#static(){}[0]
 }
 
+final enum class io.opentelemetry.kotlin.metrics.export/DefaultAggregation : kotlin/Enum<io.opentelemetry.kotlin.metrics.export/DefaultAggregation> { // io.opentelemetry.kotlin.metrics.export/DefaultAggregation|null[0]
+    enum entry BASE2_EXPONENTIAL_BUCKET_HISTOGRAM // io.opentelemetry.kotlin.metrics.export/DefaultAggregation.BASE2_EXPONENTIAL_BUCKET_HISTOGRAM|null[0]
+    enum entry DEFAULT // io.opentelemetry.kotlin.metrics.export/DefaultAggregation.DEFAULT|null[0]
+    enum entry DROP // io.opentelemetry.kotlin.metrics.export/DefaultAggregation.DROP|null[0]
+    enum entry EXPLICIT_BUCKET_HISTOGRAM // io.opentelemetry.kotlin.metrics.export/DefaultAggregation.EXPLICIT_BUCKET_HISTOGRAM|null[0]
+    enum entry LAST_VALUE // io.opentelemetry.kotlin.metrics.export/DefaultAggregation.LAST_VALUE|null[0]
+    enum entry SUM // io.opentelemetry.kotlin.metrics.export/DefaultAggregation.SUM|null[0]
+
+    final val entries // io.opentelemetry.kotlin.metrics.export/DefaultAggregation.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.opentelemetry.kotlin.metrics.export/DefaultAggregation> // io.opentelemetry.kotlin.metrics.export/DefaultAggregation.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.opentelemetry.kotlin.metrics.export/DefaultAggregation // io.opentelemetry.kotlin.metrics.export/DefaultAggregation.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.opentelemetry.kotlin.metrics.export/DefaultAggregation> // io.opentelemetry.kotlin.metrics.export/DefaultAggregation.values|values#static(){}[0]
+}
+
 final enum class io.opentelemetry.kotlin.metrics.instrument/InstrumentKind : kotlin/Enum<io.opentelemetry.kotlin.metrics.instrument/InstrumentKind> { // io.opentelemetry.kotlin.metrics.instrument/InstrumentKind|null[0]
+    enum entry COUNTER // io.opentelemetry.kotlin.metrics.instrument/InstrumentKind.COUNTER|null[0]
+    enum entry GAUGE // io.opentelemetry.kotlin.metrics.instrument/InstrumentKind.GAUGE|null[0]
     enum entry HISTOGRAM // io.opentelemetry.kotlin.metrics.instrument/InstrumentKind.HISTOGRAM|null[0]
+    enum entry OBSERVABLE_COUNTER // io.opentelemetry.kotlin.metrics.instrument/InstrumentKind.OBSERVABLE_COUNTER|null[0]
+    enum entry OBSERVABLE_GAUGE // io.opentelemetry.kotlin.metrics.instrument/InstrumentKind.OBSERVABLE_GAUGE|null[0]
+    enum entry OBSERVABLE_UP_DOWN_COUNTER // io.opentelemetry.kotlin.metrics.instrument/InstrumentKind.OBSERVABLE_UP_DOWN_COUNTER|null[0]
+    enum entry UP_DOWN_COUNTER // io.opentelemetry.kotlin.metrics.instrument/InstrumentKind.UP_DOWN_COUNTER|null[0]
 
     final val entries // io.opentelemetry.kotlin.metrics.instrument/InstrumentKind.entries|#static{}entries[0]
         final fun <get-entries>(): kotlin.enums/EnumEntries<io.opentelemetry.kotlin.metrics.instrument/InstrumentKind> // io.opentelemetry.kotlin.metrics.instrument/InstrumentKind.entries.<get-entries>|<get-entries>#static(){}[0]
@@ -343,6 +364,8 @@ abstract interface io.opentelemetry.kotlin.metrics.data/MetricData { // io.opent
 
 abstract interface io.opentelemetry.kotlin.metrics.export/MetricExporter : io.opentelemetry.kotlin.export/TelemetryCloseable { // io.opentelemetry.kotlin.metrics.export/MetricExporter|null[0]
     abstract suspend fun export(kotlin.collections/List<io.opentelemetry.kotlin.metrics.data/MetricData>): io.opentelemetry.kotlin.export/OperationResultCode // io.opentelemetry.kotlin.metrics.export/MetricExporter.export|export(kotlin.collections.List<io.opentelemetry.kotlin.metrics.data.MetricData>){}[0]
+    open fun aggregationTemporality(io.opentelemetry.kotlin.metrics.instrument/InstrumentKind): io.opentelemetry.kotlin.metrics.data/AggregationTemporality // io.opentelemetry.kotlin.metrics.export/MetricExporter.aggregationTemporality|aggregationTemporality(io.opentelemetry.kotlin.metrics.instrument.InstrumentKind){}[0]
+    open fun defaultAggregation(io.opentelemetry.kotlin.metrics.instrument/InstrumentKind): io.opentelemetry.kotlin.metrics.export/DefaultAggregation // io.opentelemetry.kotlin.metrics.export/MetricExporter.defaultAggregation|defaultAggregation(io.opentelemetry.kotlin.metrics.instrument.InstrumentKind){}[0]
 }
 
 abstract interface io.opentelemetry.kotlin.resource/Entity { // io.opentelemetry.kotlin.resource/Entity|null[0]

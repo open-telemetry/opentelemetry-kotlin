@@ -75,6 +75,23 @@ internal class OpenTelemetryConfigurationMapperTest {
     }
 
     @Test
+    fun usesAFileOfANewerMinorFormatWithAWarning() {
+        val handler = FakeSdkErrorHandler()
+        val behavior = OpenTelemetryConfiguration(fileFormat = "1.3", disabled = true).toBehavior(handler)
+        assertEquals(OpenTelemetryBehavior(fileFormat = "1.3", disabled = true), behavior)
+        val warning = handler.apiMisuses.single()
+        assertEquals("file_format", warning.api)
+        assertTrue(warning.message.contains("'1.3'"))
+    }
+
+    @Test
+    fun aSupportedFormatGivesNoWarning() {
+        val handler = FakeSdkErrorHandler()
+        OpenTelemetryConfiguration(fileFormat = FILE_FORMAT).toBehavior(handler)
+        assertTrue(handler.errors.isEmpty())
+    }
+
+    @Test
     fun leavesLimitsTheSpecDisallowsUnset() {
         val config = SpanLimits(attributeCountLimit = -1)
         assertEquals(

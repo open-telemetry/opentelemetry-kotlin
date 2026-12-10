@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.metrics
 
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.attributes.FakeAttributesMutator
+import io.opentelemetry.kotlin.context.Context
 
 class FakeLongUpDownCounter(
     override val name: String,
@@ -14,7 +15,7 @@ class FakeLongUpDownCounter(
 
     override fun enabled(): Boolean = enabledResult()
 
-    override fun add(value: Long, attributes: (AttributesMutator.() -> Unit)?) {
+    override fun add(value: Long, context: Context?, attributes: (AttributesMutator.() -> Unit)?) {
         adds.add(value to FakeAttributesMutator().apply { attributes?.invoke(this) }.attributes)
     }
 }

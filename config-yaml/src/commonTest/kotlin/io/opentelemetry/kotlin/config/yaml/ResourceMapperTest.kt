@@ -35,6 +35,23 @@ internal class ResourceMapperTest {
     }
 
     @Test
+    fun mapsAttributesListWithRawAndPercentEncodedUtf8() {
+        val resource = Resource(
+            attributesList = "raw=café,encoded=caf%C3%A9,mixed=café%20bar,clé%3D1=🚀%20你好",
+        )
+        val behavior = resource.toBehavior()
+        assertEquals(
+            mapOf(
+                "raw" to "café",
+                "encoded" to "café",
+                "mixed" to "café bar",
+                "clé=1" to "🚀 你好",
+            ),
+            behavior.attributes,
+        )
+    }
+
+    @Test
     fun mapsAttributesListWithValueContainingEquals() {
         // Values are split on the FIRST '=' only, so '=' inside a value is allowed.
         val resource = Resource(attributesList = "key=a=b=c")
