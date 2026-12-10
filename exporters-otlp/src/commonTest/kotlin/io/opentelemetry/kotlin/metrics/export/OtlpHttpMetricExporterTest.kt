@@ -50,6 +50,7 @@ internal class OtlpHttpMetricExporterTest {
     private lateinit var client: OtlpClient
     private lateinit var server: MockEngine
     private lateinit var mockResponseStatus: HttpStatusCode
+    private val mockResponseStatuses = ArrayDeque<HttpStatusCode>()
     private var serverDelayMs: Long = 0
     private val requestBody = CompletableDeferred<ByteArray>()
     private val dispatcher = StandardTestDispatcher()
@@ -58,9 +59,12 @@ internal class OtlpHttpMetricExporterTest {
     fun setUp() {
         server = testMockEngine(dispatcher) {
             delay(serverDelayMs)
-            val response = respond(content = ByteReadChannel(""), status = mockResponseStatus)
-            // Body transformations are tied to the request context, so capture the body here.
-            requestBody.complete(it.body.toByteArray())
+            val status = mockResponseStatuses.removeFirstOrNull() ?: mockResponseStatus
+            val response = respond(content = ByteReadChannel(""), status = status)
+            if (status == HttpStatusCode.OK) {
+                // Body transformations are tied to the request context, so capture the body here.
+                requestBody.complete(it.body.toByteArray())
+            }
             response
         }
         val httpClient = createTestHttpClient(INFINITE_TIMEOUT_MS, server, dispatcher)
@@ -114,10 +118,18 @@ internal class OtlpHttpMetricExporterTest {
     @Test
     fun testExportRetryAttempts() = runTest(dispatcher) {
         exporter().withShutdown { exporter ->
-            mockResponseStatus = HttpStatusCode.OK
-            serverDelayMs = 2
+            mockResponseStatuses.addAll(
+                listOf(
+                    HttpStatusCode.ServiceUnavailable,
+                    HttpStatusCode.ServiceUnavailable,
+                    HttpStatusCode.OK,
+                ),
+            )
             assertEquals(OperationResultCode.Success, exporter.export(metrics))
-            waitAndAssertExportedTelemetry(metrics)
+            val body = requestBody.await()
+            assertEquals(3, server.requestHistory.size)
+            val bytes = decodeOtlpRequestBody(server.requestHistory.last(), body)
+            assertContentEquals(metrics.toProtobufByteArray(), bytes)
         }
     }
 
