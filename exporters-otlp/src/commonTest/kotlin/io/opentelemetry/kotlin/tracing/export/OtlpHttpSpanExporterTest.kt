@@ -16,6 +16,7 @@ import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.export.EXPORT_REQUEST_TIMEOUT_MS
 import io.opentelemetry.kotlin.export.HttpClientRegistry
+import io.opentelemetry.kotlin.export.KtorOtlpHttpTransport
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.OtlpClient
 import io.opentelemetry.kotlin.export.createTestHttpClient
@@ -74,7 +75,7 @@ internal class OtlpHttpSpanExporterTest {
             response
         }
         val httpClient = createTestHttpClient(INFINITE_TIMEOUT_MS, server, dispatcher)
-        client = OtlpClient(baseUrl, httpClient = httpClient, sdkErrorHandler = NoopSdkErrorHandler)
+        client = OtlpClient(baseUrl, transport = KtorOtlpHttpTransport(httpClient), sdkErrorHandler = NoopSdkErrorHandler)
     }
 
     private fun exporter() = OtlpHttpSpanExporter(

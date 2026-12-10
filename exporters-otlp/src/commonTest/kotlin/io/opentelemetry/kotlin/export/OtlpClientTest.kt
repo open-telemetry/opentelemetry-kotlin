@@ -32,6 +32,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -76,7 +77,7 @@ internal class OtlpClientTest {
             )
         }
         val httpClient = createDefaultHttpClient(INFINITE_TIMEOUT_MS, server)
-        client = OtlpClient(baseUrl, httpClient = httpClient, sdkErrorHandler = errorHandler)
+        client = OtlpClient(baseUrl, transport = KtorOtlpHttpTransport(httpClient), sdkErrorHandler = errorHandler)
     }
 
     @Test
@@ -130,7 +131,8 @@ internal class OtlpClientTest {
     @Test
     fun testBaseEndpointPreservesPathAndTrailingSlash() = runTest {
         mockResponseStatus = HttpStatusCode.OK
-        client = OtlpClient("$baseUrl/collector/", createDefaultHttpClient(INFINITE_TIMEOUT_MS, server), errorHandler)
+        val transport = KtorOtlpHttpTransport(createDefaultHttpClient(INFINITE_TIMEOUT_MS, server))
+        client = OtlpClient("$baseUrl/collector/", transport, errorHandler)
 
         client.exportTraces(spans)
 
@@ -141,7 +143,7 @@ internal class OtlpClientTest {
     fun testSignalEndpointUsedAsIsForLogs() = runTest {
         mockResponseStatus = HttpStatusCode.OK
         val url = "$baseUrl/custom/logs/"
-        client = OtlpClient(baseUrl, createDefaultHttpClient(INFINITE_TIMEOUT_MS, server), errorHandler, url)
+        client = OtlpClient(baseUrl, KtorOtlpHttpTransport(createDefaultHttpClient(INFINITE_TIMEOUT_MS, server)), errorHandler, url)
 
         client.exportLogs(logRecords)
 
@@ -151,7 +153,7 @@ internal class OtlpClientTest {
     @Test
     fun testSignalEndpointWithoutPathUsesRootForTraces() = runTest {
         mockResponseStatus = HttpStatusCode.OK
-        client = OtlpClient(baseUrl, createDefaultHttpClient(INFINITE_TIMEOUT_MS, server), errorHandler, baseUrl)
+        client = OtlpClient(baseUrl, KtorOtlpHttpTransport(createDefaultHttpClient(INFINITE_TIMEOUT_MS, server)), errorHandler, baseUrl)
 
         client.exportTraces(spans)
 
@@ -266,6 +268,22 @@ internal class OtlpClientTest {
         assertEquals("Bearer first", server.requestHistory[0].headers[HttpHeaders.Authorization])
         assertEquals("Bearer second", server.requestHistory[1].headers[HttpHeaders.Authorization])
         assertEquals(expectedUserAgent, server.requestHistory[0].headers[HttpHeaders.UserAgent])
+    }
+
+    @Test
+    fun testUserSuppliedHeadersOverrideDefaults() = runTest {
+        mockResponseStatus = HttpStatusCode.OK
+        client = createOtlpHttpClient(errorHandler, OtlpEndpoint.Traces, getEnvVar = { null }) {
+            httpClient = createDefaultHttpClient(INFINITE_TIMEOUT_MS, server)
+            headers = { mapOf("user-agent" to "custom-agent", "Content-Type" to "application/custom") }
+        }
+
+        assertEquals(OtlpResponse.Success, client.exportTraces(spans))
+
+        val request = server.requestHistory.single()
+        assertEquals(listOf("custom-agent"), request.headers.getAll(HttpHeaders.UserAgent))
+        assertEquals("application/custom", request.body.contentType.toString())
+        assertFalse(errorHandler.hasErrors())
     }
 
     @Test
@@ -716,6 +734,6 @@ internal class OtlpClientTest {
 
     private fun useRequestTimeout() {
         val httpClient = createDefaultHttpClient(requestTimeoutMs, server)
-        client = OtlpClient(baseUrl, httpClient = httpClient, sdkErrorHandler = NoopSdkErrorHandler)
+        client = OtlpClient(baseUrl, transport = KtorOtlpHttpTransport(httpClient), sdkErrorHandler = NoopSdkErrorHandler)
     }
 }
