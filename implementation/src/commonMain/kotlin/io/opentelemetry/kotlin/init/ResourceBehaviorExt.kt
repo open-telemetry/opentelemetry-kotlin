@@ -38,7 +38,9 @@ internal fun detectConfiguredResource(
     errorHandler: SdkErrorHandler,
 ): Resource {
     val detectorsToRun = when (val names = detection?.detectorNames) {
-        null -> registeredDetectors
+        null -> {
+            registeredDetectors
+        }
         else -> {
             val byName = registeredDetectors.groupBy { it.name }
             names.flatMap { name ->
