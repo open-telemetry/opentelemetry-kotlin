@@ -241,7 +241,12 @@ internal class TelemetryExporterTest {
         val random = object : Random() {
             override fun nextBits(bitCount: Int): Int = 0
 
-            override fun nextLong(from: Long, until: Long): Long = if (from == 0L) 0L else pick(from, until)
+            override fun nextLong(from: Long, until: Long): Long {
+                if (from == 0L) {
+                    return 0L
+                }
+                return pick(from, until)
+            }
         }
         val timestamps = mutableListOf<Long>()
         val exporter = initTelemetryExporter(
