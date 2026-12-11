@@ -59,7 +59,7 @@ private fun ExperimentalResourceDetection.toBehavior(
 ): ResourceDetectionBehavior = ResourceDetectionBehavior(
     includedAttributes = attributes?.included,
     excludedAttributes = attributes?.excluded,
-    detectorNames = detectors?.mapNotNull { it.toDetectorName(sdkErrorHandler) },
+    detectorNames = detectors?.mapNotNull { it.toDetectorName(sdkErrorHandler) } ?: emptyList(),
 )
 
 private fun ExperimentalResourceDetector.toDetectorName(

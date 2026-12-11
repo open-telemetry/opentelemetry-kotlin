@@ -14,6 +14,7 @@ import io.opentelemetry.kotlin.init.config.LoggingConfig
 import io.opentelemetry.kotlin.init.config.MetricsConfig
 import io.opentelemetry.kotlin.init.config.TracingConfig
 import io.opentelemetry.kotlin.resource.SdkMode
+import io.opentelemetry.kotlin.resource.detectResource
 import io.opentelemetry.kotlin.resource.sdkDefaultResource
 
 /**
@@ -37,11 +38,12 @@ internal class SdkConfigFactory(
 
     private val baseResource = resourceFactory.sdkDefaultResource(SdkMode.REGULAR)
         .merge(
-            detectConfiguredResource(
-                registeredDetectors = cfg.resourceDetectionConfig.detectors,
-                detection = behavior.resource?.detection,
-                resourceFactory = resourceFactory,
+            cfg.resourceDetectionConfig.detectors.detectResource(
+                factory = resourceFactory,
                 errorHandler = cfg.sdkErrorHandler,
+                detectorNames = behavior.resource?.detection?.detectorNames,
+                includedAttributes = behavior.resource?.detection?.includedAttributes,
+                excludedAttributes = behavior.resource?.detection?.excludedAttributes,
             )
         )
         .merge(behavior.resource?.toResource() ?: resourceFactory.empty)

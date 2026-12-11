@@ -50,7 +50,15 @@ internal class CompatSdkConfigFactory(
     private val logProcessor: LogRecordProcessorBehavior? = behavior.loggerProvider?.processor
 
     val baseResource: Resource = CompatResourceFactory.sdkDefaultResource(SdkMode.COMPAT)
-        .merge(cfg.resourceDetectionConfig.detectors.detectResource(CompatResourceFactory, cfg.sdkErrorHandler))
+        .merge(
+            cfg.resourceDetectionConfig.detectors.detectResource(
+                factory = CompatResourceFactory,
+                errorHandler = cfg.sdkErrorHandler,
+                detectorNames = behavior.resource?.detection?.detectorNames,
+                includedAttributes = behavior.resource?.detection?.includedAttributes,
+                excludedAttributes = behavior.resource?.detection?.excludedAttributes,
+            )
+        )
         .merge(behavior.resource?.toResource() ?: CompatResourceFactory.empty)
 
     fun buildTracerProvider(): TracerProvider {

@@ -344,4 +344,17 @@ internal class ResourceMapperTest {
         assertEquals(2, handler.apiMisuses.size)
         assertTrue(handler.apiMisuses.all { it.api == "resource.detection/development.detectors" })
     }
+
+    @Test
+    fun omittedDetectorsMapsToEmptyList() {
+        val resource = Resource(
+            detectionDevelopment = ExperimentalResourceDetection(
+                attributes = IncludeExclude(included = listOf("host.*")),
+            ),
+        )
+        val behavior = resource.toBehavior()
+
+        assertEquals(emptyList(), behavior.detection?.detectorNames)
+        assertEquals(listOf("host.*"), behavior.detection?.includedAttributes)
+    }
 }
