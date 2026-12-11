@@ -172,7 +172,7 @@ These functions are available inside `export { }`:
 | `compositeSpanProcessor`, `compositeLogRecordProcessor`   | Pass telemetry to several processors, in order.                                    | `implementation`        |
 | `compositeSpanExporter`, `compositeLogRecordExporter`, `compositeMetricExporter` | Pass each batch to several exporters. |  `implementation`        |
 | `stdoutSpanExporter`, `stdoutLogRecordExporter`           | Print telemetry to the platform log (Java logging on JVM).                                               | `implementation`        |
-| `otlpHttpSpanExporter`, `otlpHttpLogRecordExporter`       | Send telemetry to an OTLP/HTTP endpoint.                                           | `exporters-otlp`        |
+| `otlpHttpSpanExporter`, `otlpHttpLogRecordExporter`, `otlpHttpMetricExporter` | Send telemetry to an OTLP/HTTP endpoint. | `exporters-otlp` |
 | `persistingSpanProcessor`, `persistingLogRecordProcessor` | Write telemetry to disk before exporting, so it survives the process being killed. | `exporters-persistence` |
 | `inMemorySpanExporter`, `inMemoryLogRecordExporter`       | Keep telemetry in memory, for tests.                                               | `exporters-in-memory`   |
 
@@ -205,8 +205,8 @@ fun initWithTunedExport(fetchToken: suspend () -> String): OpenTelemetrySdk = cr
 
 The OTLP exporter's settings are:
 
-- `endpoint`: the collector's base URL. The exporter appends `/v1/traces` or `/v1/logs`.
-  Defaults to `http://localhost:4318`.
+- `endpoint`: the collector's base URL. The exporter appends `/v1/traces`, `/v1/logs`, or
+  `/v1/metrics`. Defaults to `http://localhost:4318`.
 - `headers`: a `suspend` function that returns headers for each export request. Because it's
   called for every request, it's a good place to refresh an authentication token.
 - `timeoutMs`: how long a request can take. Defaults to 10 seconds (0 means no limit).
@@ -214,6 +214,13 @@ The OTLP exporter's settings are:
   to `64 * 1024 * 1024` (64 MiB).
 - `httpClient` or `httpClientEngine`: a Ktor client or engine to send requests with, if you need
   to customize TLS, proxies or authentication.
+- `temporalityPreference` (`otlpHttpMetricExporter` only): preferred aggregation temporality
+  (`CUMULATIVE`, `DELTA`, or `LOW_MEMORY`). Defaults to `CUMULATIVE`, or
+  `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE` if set.
+- `defaultHistogramAggregation` (`otlpHttpMetricExporter` only): default aggregation for
+  histogram instruments (`EXPLICIT_BUCKET_HISTOGRAM` or `BASE2_EXPONENTIAL_BUCKET_HISTOGRAM`).
+  Defaults to `EXPLICIT_BUCKET_HISTOGRAM`, or
+  `OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION` if set.
 
 The batch processor's settings are:
 
