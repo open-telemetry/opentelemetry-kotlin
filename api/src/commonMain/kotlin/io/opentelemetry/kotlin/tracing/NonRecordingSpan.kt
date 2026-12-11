@@ -11,7 +11,6 @@ import io.opentelemetry.kotlin.attributes.AttributesMutator
  */
 @OptIn(ExperimentalApi::class)
 internal class NonRecordingSpan(
-    override val parent: SpanContext,
     override val spanContext: SpanContext,
 ) : Span {
 

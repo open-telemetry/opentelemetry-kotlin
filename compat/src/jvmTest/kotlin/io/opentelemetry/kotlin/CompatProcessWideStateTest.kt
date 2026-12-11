@@ -18,7 +18,6 @@ import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.error.setProcessSdkErrorHandler
 import io.opentelemetry.kotlin.framework.SdkTracker
-import io.opentelemetry.kotlin.tracing.model.OtelJavaSpanAdapter
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -52,7 +51,6 @@ internal class CompatProcessWideStateTest {
             parent.end()
         }
         assertEquals(parent.spanContext.traceId, child.spanContext.traceId)
-        assertEquals(parent.spanContext.spanId, (child as OtelJavaSpanAdapter).span.parent.spanId)
         assertSame(OtelJavaContext.root(), OtelJavaContext.current())
     }
 

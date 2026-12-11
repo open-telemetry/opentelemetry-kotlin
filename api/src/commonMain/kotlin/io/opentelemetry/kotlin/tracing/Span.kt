@@ -19,11 +19,6 @@ public interface Span : AttributesMutator, SpanLinkCreator, SpanEventCreator {
     public val spanContext: SpanContext
 
     /**
-     * The parent span context, or an invalid SpanContext if this is a root span.
-     */
-    public val parent: SpanContext
-
-    /**
      * Returns true if the span is currently recording.
      */
     public fun isRecording(): Boolean
@@ -55,15 +50,10 @@ public interface Span : AttributesMutator, SpanLinkCreator, SpanEventCreator {
          * are no-ops and [Span.isRecording] returns false. This is useful for propagating a [SpanContext]
          * (e.g. one extracted from a remote parent) where a [Span] is required.
          *
-         * [parent] is reported as the span's parent and defaults to the invalid [SpanContext].
-         *
          * This does not require an [io.opentelemetry.kotlin.OpenTelemetry] instance.
          *
          * https://opentelemetry.io/docs/specs/otel/trace/api/#wrapping-a-spancontext-in-a-span
          */
-        public fun nonRecording(
-            spanContext: SpanContext,
-            parent: SpanContext = SpanContext.invalid,
-        ): Span = NonRecordingSpan(parent, spanContext)
+        public fun nonRecording(spanContext: SpanContext): Span = NonRecordingSpan(spanContext)
     }
 }

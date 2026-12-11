@@ -3,4 +3,4 @@ package io.opentelemetry.kotlin.tracing
 import io.opentelemetry.kotlin.ExperimentalApi
 
 @OptIn(ExperimentalApi::class)
-internal object NoopSpan : Span by Span.nonRecording(SpanContext.invalid, SpanContext.invalid)
+internal object NoopSpan : Span by Span.nonRecording(SpanContext.invalid)

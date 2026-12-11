@@ -83,7 +83,6 @@ internal class NoopTests {
         val span = tracer.startSpan("span", parentContext = parent)
         assertEquals(FakeSpanContext.VALID.traceId, span.spanContext.traceId)
         assertEquals(FakeSpanContext.VALID.spanId, span.spanContext.spanId)
-        assertFalse(span.parent.isValid)
         assertFalse(span.isRecording())
     }
 
@@ -281,7 +280,6 @@ internal class NoopTests {
         assertTrue(span is NoopSpan)
         assertFalse(span.isRecording())
         assertSame(SpanContext.invalid, span.spanContext)
-        assertSame(SpanContext.invalid, span.parent)
         verifySpanOperationsAreNoop(span)
         span.setByteArrayAttribute("bytes", byteArrayOf(1))
         span.setName("name")

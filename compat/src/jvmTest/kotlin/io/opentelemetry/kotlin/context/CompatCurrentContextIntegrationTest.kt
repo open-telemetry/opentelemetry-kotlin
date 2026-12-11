@@ -15,6 +15,7 @@ import io.opentelemetry.kotlin.toOtelJavaApi
 import io.opentelemetry.kotlin.toOtelKotlinApi
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import io.opentelemetry.kotlin.tracing.model.OtelJavaSpanAdapter
+import io.opentelemetry.kotlin.tracing.parent
 import org.junit.After
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -167,7 +168,7 @@ internal class CompatCurrentContextIntegrationTest {
         } finally {
             parent.end()
         }
-        assertEquals(parent.spanContext.spanId, child.parent.spanId)
+        assertEquals(parent.spanContext.traceId, child.spanContext.traceId)
     }
 
     @Test

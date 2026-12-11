@@ -129,7 +129,7 @@ internal class TracerImpl(
             )
 
             if (decision == SamplingResult.Decision.DROP) {
-                return@sdkGuardOrDefault Span.nonRecording(spanContext, parent = parentSpanContext)
+                return@sdkGuardOrDefault Span.nonRecording(spanContext)
             }
 
             val spanModel = SpanModel(

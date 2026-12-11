@@ -421,7 +421,6 @@ public abstract interface class io/opentelemetry/kotlin/tracing/Span : io/opente
 	public static final field Companion Lio/opentelemetry/kotlin/tracing/Span$Companion;
 	public abstract fun end ()V
 	public abstract fun end (J)V
-	public abstract fun getParent ()Lio/opentelemetry/kotlin/tracing/SpanContext;
 	public abstract fun getSpanContext ()Lio/opentelemetry/kotlin/tracing/SpanContext;
 	public abstract fun isRecording ()Z
 	public abstract fun setName (Ljava/lang/String;)V
@@ -429,8 +428,7 @@ public abstract interface class io/opentelemetry/kotlin/tracing/Span : io/opente
 }
 
 public final class io/opentelemetry/kotlin/tracing/Span$Companion {
-	public final fun nonRecording (Lio/opentelemetry/kotlin/tracing/SpanContext;Lio/opentelemetry/kotlin/tracing/SpanContext;)Lio/opentelemetry/kotlin/tracing/Span;
-	public static synthetic fun nonRecording$default (Lio/opentelemetry/kotlin/tracing/Span$Companion;Lio/opentelemetry/kotlin/tracing/SpanContext;Lio/opentelemetry/kotlin/tracing/SpanContext;ILjava/lang/Object;)Lio/opentelemetry/kotlin/tracing/Span;
+	public final fun nonRecording (Lio/opentelemetry/kotlin/tracing/SpanContext;)Lio/opentelemetry/kotlin/tracing/Span;
 }
 
 public abstract interface class io/opentelemetry/kotlin/tracing/SpanContext {
