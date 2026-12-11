@@ -157,8 +157,12 @@ internal class OtelJavaMetricExporterAdapterTest {
     @Test
     fun `selector exceptions are reported and use safe defaults`() {
         val impl = object : MetricExporter by FakeMetricExporter() {
-            override fun aggregationTemporality(instrumentKind: InstrumentKind): AggregationTemporality = error("temporality")
-            override fun defaultAggregation(instrumentKind: InstrumentKind): DefaultAggregation = error("aggregation")
+            override fun aggregationTemporality(
+                instrumentKind: InstrumentKind
+            ): AggregationTemporality = error("temporality")
+            override fun defaultAggregation(
+                instrumentKind: InstrumentKind,
+            ): DefaultAggregation = error("aggregation")
         }
         val adapter = OtelJavaMetricExporterAdapter(impl, errorHandler)
         assertEquals(OtelJavaAggregationTemporality.CUMULATIVE, adapter.getAggregationTemporality(OtelJavaInstrumentType.COUNTER))
