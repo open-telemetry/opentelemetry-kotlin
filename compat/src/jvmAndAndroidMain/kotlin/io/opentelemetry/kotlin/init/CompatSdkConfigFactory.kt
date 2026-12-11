@@ -7,6 +7,7 @@ import io.opentelemetry.kotlin.behavior.OpenTelemetryBehavior
 import io.opentelemetry.kotlin.behavior.ResourceBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
+import io.opentelemetry.kotlin.behavior.metrics.MetricReaderBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
@@ -49,6 +50,8 @@ internal class CompatSdkConfigFactory(
 
     private val logProcessor: LogRecordProcessorBehavior? = behavior.loggerProvider?.processor
 
+    private val metricReaders: List<MetricReaderBehavior> = behavior.meterProvider?.readers ?: emptyList()
+
     val baseResource: Resource = CompatResourceFactory.sdkDefaultResource(SdkMode.COMPAT)
         .merge(cfg.resourceDetectionConfig.detectors.detectResource(CompatResourceFactory, cfg.sdkErrorHandler))
         .merge(behavior.resource?.toResource() ?: CompatResourceFactory.empty)
@@ -64,7 +67,10 @@ internal class CompatSdkConfigFactory(
         return cfg.loggerProviderConfig.build(clock, baseResource, logRecordLimits, cfg.shutdownTimeoutMs)
     }
 
-    fun buildMeterProvider(): MeterProvider = cfg.meterProviderConfig.build()
+    fun buildMeterProvider(): MeterProvider {
+        cfg.meterProviderConfig.applyResolvedReaders(metricReaders)
+        return cfg.meterProviderConfig.build(clock, baseResource)
+    }
 }
 
 private fun ResourceBehavior.toResource(): Resource = CompatResourceFactory.create(schemaUrl) {

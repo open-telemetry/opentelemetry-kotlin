@@ -77,7 +77,7 @@ internal class CompatOpenTelemetryConfig : OpenTelemetryConfigDsl, BehaviorSuppl
 
     internal val tracerProviderConfig = CompatTracerProviderConfig(forwardingClock, sdkErrorHandler)
     internal val loggerProviderConfig = CompatLoggerProviderConfig(forwardingClock, sdkErrorHandler)
-    internal val meterProviderConfig = CompatMeterProviderConfig(sdkErrorHandler)
+    internal val meterProviderConfig = CompatMeterProviderConfig(forwardingClock, sdkErrorHandler)
     private val globalAttributeLimits = AttributeLimitsConfigDslImpl()
 
     @Volatile private var propagatorSupplier: (() -> TextMapPropagator)? = null
