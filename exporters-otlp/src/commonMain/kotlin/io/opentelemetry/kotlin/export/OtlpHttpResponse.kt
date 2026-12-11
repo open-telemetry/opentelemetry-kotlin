@@ -5,7 +5,7 @@ package io.opentelemetry.kotlin.export
  *
  * [retryAfterMs] is the Retry-After delay normalized by the transport, or null when the header is
  * absent or malformed. [OtlpResponseProcessor] only uses it for retryable responses.
- * [body] is capped by the transport at [OtlpHttpRequest.maxResponseBodyBytes] + 1 bytes so that a
+ * [body] is capped by the transport at [MAX_RESPONSE_BODY_BYTES] + 1 bytes so that a
  * hostile server cannot exhaust memory; [OtlpResponseProcessor] rejects anything larger.
  */
 internal class OtlpHttpResponse(

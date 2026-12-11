@@ -45,25 +45,25 @@ internal class KtorOtlpHttpTransport private constructor(
             request.headers.forEach { (name, value) -> header(name, value) }
             setBody(request.body)
         }
-        return response.toOtlpHttpResponse(request.maxResponseBodyBytes)
+        return response.toOtlpHttpResponse()
     }
 
     override fun release() {
         httpClientLease?.release()
     }
 
-    private suspend fun HttpResponse.toOtlpHttpResponse(maxBodyBytes: Long) = OtlpHttpResponse(
+    private suspend fun HttpResponse.toOtlpHttpResponse() = OtlpHttpResponse(
         statusCode = status.value,
         retryAfterMs = parseRetryAfterMs(),
-        body = readBoundedBody(maxBodyBytes),
+        body = readBoundedBody(),
     )
 
     /**
-     * Reads the response body, capping it at [maxBodyBytes] + 1 so that an oversized
+     * Reads the response body, capping it at [MAX_RESPONSE_BODY_BYTES] + 1 so that an oversized
      * body can be detected without buffering it all.
      */
-    private suspend fun HttpResponse.readBoundedBody(maxBodyBytes: Long): ByteArray =
-        bodyAsChannel().readRemaining(maxBodyBytes + 1).use { packet ->
+    private suspend fun HttpResponse.readBoundedBody(): ByteArray =
+        bodyAsChannel().readRemaining(MAX_RESPONSE_BODY_BYTES + 1).use { packet ->
             packet.readByteArray()
         }
 
