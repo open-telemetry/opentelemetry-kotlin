@@ -25,6 +25,11 @@ data class ResourceBehavior(
      * Attributes describing the service producing telemetry.
      */
     val attributes: Map<String, Any>? = null,
+
+    /**
+     * Resource detection configuration (attribute filters and enabled detectors).
+     */
+    val detection: ResourceDetectionBehavior? = null,
 ) : Behavior<ResourceBehavior> {
 
     override fun mergeWith(higher: ResourceBehavior): ResourceBehavior = copy(
@@ -35,6 +40,7 @@ data class ResourceBehavior(
         },
         schemaUrl = higher.schemaUrl ?: schemaUrl,
         attributes = mergeMap(attributes, higher.attributes),
+        detection = mergeNode(detection, higher.detection),
     )
 
     private companion object {

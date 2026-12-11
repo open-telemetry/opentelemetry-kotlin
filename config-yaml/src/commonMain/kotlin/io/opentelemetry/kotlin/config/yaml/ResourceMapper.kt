@@ -2,8 +2,11 @@ package io.opentelemetry.kotlin.config.yaml
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.behavior.ResourceBehavior
+import io.opentelemetry.kotlin.behavior.ResourceDetectionBehavior
 import io.opentelemetry.kotlin.config.schema.model.AttributeNameValue
 import io.opentelemetry.kotlin.config.schema.model.AttributeType
+import io.opentelemetry.kotlin.config.schema.model.ExperimentalResourceDetection
+import io.opentelemetry.kotlin.config.schema.model.ExperimentalResourceDetector
 import io.opentelemetry.kotlin.config.schema.model.Resource
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkError
@@ -46,7 +49,43 @@ fun Resource.toBehavior(
     return ResourceBehavior(
         schemaUrl = schemaUrl,
         attributes = merged,
+        detection = detectionDevelopment?.toBehavior(sdkErrorHandler),
     )
+}
+
+@OptIn(ExperimentalApi::class)
+private fun ExperimentalResourceDetection.toBehavior(
+    sdkErrorHandler: SdkErrorHandler,
+): ResourceDetectionBehavior = ResourceDetectionBehavior(
+    includedAttributes = attributes?.included,
+    excludedAttributes = attributes?.excluded,
+    detectorNames = detectors?.mapNotNull { it.toDetectorName(sdkErrorHandler) },
+)
+
+private fun ExperimentalResourceDetector.toDetectorName(
+    sdkErrorHandler: SdkErrorHandler,
+): String? {
+    val configured = listOfNotNull(
+        container?.let { "container" },
+        host?.let { "host" },
+        process?.let { "process" },
+        service?.let { "service" },
+    )
+    return when {
+        configured.isEmpty() -> {
+            sdkErrorHandler.reportDetectionError(
+                "Resource detector entry is empty or unsupported; ignoring entry."
+            )
+            null
+        }
+        configured.size > 1 -> {
+            sdkErrorHandler.reportDetectionError(
+                "Resource detector entry configures multiple detectors (${configured.joinToString()}); ignoring entry."
+            )
+            null
+        }
+        else -> configured.single()
+    }
 }
 
 /**
@@ -164,6 +203,16 @@ private fun SdkErrorHandler.reportAttributeEntryError(message: String) {
     onError(
         SdkError.ApiMisuse(
             api = "resource.attributes",
+            message = message,
+            severity = SdkErrorSeverity.WARNING,
+        )
+    )
+}
+
+private fun SdkErrorHandler.reportDetectionError(message: String) {
+    onError(
+        SdkError.ApiMisuse(
+            api = "resource.detection/development.detectors",
             message = message,
             severity = SdkErrorSeverity.WARNING,
         )

@@ -14,7 +14,6 @@ import io.opentelemetry.kotlin.init.config.LoggingConfig
 import io.opentelemetry.kotlin.init.config.MetricsConfig
 import io.opentelemetry.kotlin.init.config.TracingConfig
 import io.opentelemetry.kotlin.resource.SdkMode
-import io.opentelemetry.kotlin.resource.detectResource
 import io.opentelemetry.kotlin.resource.sdkDefaultResource
 
 /**
@@ -37,7 +36,14 @@ internal class SdkConfigFactory(
     private val logProcessor: LogRecordProcessorBehavior? = behavior.loggerProvider?.processor
 
     private val baseResource = resourceFactory.sdkDefaultResource(SdkMode.REGULAR)
-        .merge(cfg.resourceDetectionConfig.detectors.detectResource(resourceFactory, cfg.sdkErrorHandler))
+        .merge(
+            detectConfiguredResource(
+                registeredDetectors = cfg.resourceDetectionConfig.detectors,
+                detection = behavior.resource?.detection,
+                resourceFactory = resourceFactory,
+                errorHandler = cfg.sdkErrorHandler,
+            )
+        )
         .merge(behavior.resource?.toResource() ?: resourceFactory.empty)
 
     fun generateTracingConfig(): TracingConfig {
