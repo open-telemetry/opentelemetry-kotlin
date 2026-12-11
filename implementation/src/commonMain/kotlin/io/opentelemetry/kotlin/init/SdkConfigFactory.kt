@@ -37,7 +37,15 @@ internal class SdkConfigFactory(
     private val logProcessor: LogRecordProcessorBehavior? = behavior.loggerProvider?.processor
 
     private val baseResource = resourceFactory.sdkDefaultResource(SdkMode.REGULAR)
-        .merge(cfg.resourceDetectionConfig.detectors.detectResource(resourceFactory, cfg.sdkErrorHandler))
+        .merge(
+            cfg.resourceDetectionConfig.detectors.detectResource(
+                factory = resourceFactory,
+                errorHandler = cfg.sdkErrorHandler,
+                detectorNames = behavior.resource?.detection?.detectorNames,
+                includedAttributes = behavior.resource?.detection?.includedAttributes,
+                excludedAttributes = behavior.resource?.detection?.excludedAttributes,
+            )
+        )
         .merge(behavior.resource?.toResource() ?: resourceFactory.empty)
 
     fun generateTracingConfig(): TracingConfig {

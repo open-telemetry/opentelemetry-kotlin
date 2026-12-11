@@ -1,10 +1,15 @@
 package io.opentelemetry.kotlin.config.yaml
 
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.behavior.ResourceBehavior
 import io.opentelemetry.kotlin.config.schema.model.AttributeNameValue
 import io.opentelemetry.kotlin.config.schema.model.AttributeType
+import io.opentelemetry.kotlin.config.schema.model.ExperimentalContainerResourceDetector
+import io.opentelemetry.kotlin.config.schema.model.ExperimentalHostResourceDetector
+import io.opentelemetry.kotlin.config.schema.model.ExperimentalProcessResourceDetector
 import io.opentelemetry.kotlin.config.schema.model.ExperimentalResourceDetection
+import io.opentelemetry.kotlin.config.schema.model.ExperimentalResourceDetector
+import io.opentelemetry.kotlin.config.schema.model.ExperimentalServiceResourceDetector
+import io.opentelemetry.kotlin.config.schema.model.IncludeExclude
 import io.opentelemetry.kotlin.config.schema.model.Resource
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import kotlin.test.Test
@@ -288,16 +293,84 @@ internal class ResourceMapperTest {
         assertEquals("resource.attributes_list", handler.apiMisuses.single().api)
     }
 
+    // -------------------------------------------------------------------------
+    // detection/development
+    // -------------------------------------------------------------------------
+
     @Test
-    fun reportsResourceDetection() {
+    fun mapsDetectionIncludeExcludeAndDetectors() {
         val handler = FakeSdkErrorHandler()
         val resource = Resource(
-            schemaUrl = "https://example.com",
-            detectionDevelopment = ExperimentalResourceDetection(),
+            detectionDevelopment = ExperimentalResourceDetection(
+                attributes = IncludeExclude(
+                    included = listOf("host.*", "os.*"),
+                    excluded = listOf("host.id"),
+                ),
+                detectors = listOf(
+                    ExperimentalResourceDetector(host = ExperimentalHostResourceDetector()),
+                    ExperimentalResourceDetector(service = ExperimentalServiceResourceDetector()),
+                    ExperimentalResourceDetector(container = ExperimentalContainerResourceDetector()),
+                    ExperimentalResourceDetector(process = ExperimentalProcessResourceDetector()),
+                ),
+            ),
         )
-        assertEquals(ResourceBehavior(schemaUrl = "https://example.com"), resource.toBehavior(handler))
-        val warning = handler.apiMisuses.single()
-        assertEquals("resource", warning.api)
-        assertTrue(warning.message.startsWith("detection/development"))
+        val behavior = resource.toBehavior(handler)
+        val detection = behavior.detection
+
+        assertEquals(listOf("host.*", "os.*"), detection?.includedAttributes)
+        assertEquals(listOf("host.id"), detection?.excludedAttributes)
+        assertEquals(listOf("host", "service", "container", "process"), detection?.detectorNames)
+        assertTrue(handler.errors.isEmpty())
+    }
+
+    @Test
+    fun reportsEmptyAndMultipleDetectorEntries() {
+        val handler = FakeSdkErrorHandler()
+        val resource = Resource(
+            detectionDevelopment = ExperimentalResourceDetection(
+                detectors = listOf(
+                    ExperimentalResourceDetector(),
+                    ExperimentalResourceDetector(
+                        host = ExperimentalHostResourceDetector(),
+                        process = ExperimentalProcessResourceDetector(),
+                    ),
+                    ExperimentalResourceDetector(host = ExperimentalHostResourceDetector()),
+                ),
+            ),
+        )
+        val behavior = resource.toBehavior(handler)
+
+        assertEquals(listOf("host"), behavior.detection?.detectorNames)
+        assertEquals(2, handler.apiMisuses.size)
+        assertTrue(handler.apiMisuses.all { it.api == "resource.detection/development.detectors" })
+    }
+
+    @Test
+    fun omittedDetectorsMapsToEmptyList() {
+        val resource = Resource(
+            detectionDevelopment = ExperimentalResourceDetection(
+                attributes = IncludeExclude(included = listOf("host.*")),
+            ),
+        )
+        val behavior = resource.toBehavior()
+
+        assertEquals(emptyList(), behavior.detection?.detectorNames)
+        assertEquals(listOf("host.*"), behavior.detection?.includedAttributes)
+    }
+
+    @Test
+    fun throwingErrorHandlerDoesNotAbortDetectorMapping() {
+        val throwingHandler = io.opentelemetry.kotlin.error.SdkErrorHandler { error("handler failed") }
+        val resource = Resource(
+            detectionDevelopment = ExperimentalResourceDetection(
+                detectors = listOf(
+                    ExperimentalResourceDetector(),
+                    ExperimentalResourceDetector(host = ExperimentalHostResourceDetector()),
+                ),
+            ),
+        )
+        val behavior = resource.toBehavior(throwingHandler)
+
+        assertEquals(listOf("host"), behavior.detection?.detectorNames)
     }
 }
