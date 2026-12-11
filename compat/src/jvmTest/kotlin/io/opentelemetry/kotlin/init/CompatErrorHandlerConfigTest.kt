@@ -1,5 +1,6 @@
 package io.opentelemetry.kotlin.init
 
+import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
@@ -46,8 +47,9 @@ internal class CompatErrorHandlerConfigTest {
     }
 
     /**
-     * Builds a compat config, capturing the [SdkErrorHandler] handed to the `export` block. When
-     * [configureHandlerFirst] is false the handler is configured after that block has already run.
+     * Builds a compat config and its tracer provider, capturing the [SdkErrorHandler] handed to the
+     * `export` block. When [configureHandlerFirst] is false the handler is configured after that block
+     * is declared.
      */
     private fun captureExportErrorHandler(
         configureHandlerFirst: Boolean = true,
@@ -67,6 +69,8 @@ internal class CompatErrorHandlerConfigTest {
         if (!configureHandlerFirst) {
             cfg.configure()
         }
+        // The export block runs when the provider is built.
+        CompatSdkConfigFactory(cfg, cfg.toBehavior(), FakeClock()).buildTracerProvider()
         return assertNotNull(captured)
     }
 

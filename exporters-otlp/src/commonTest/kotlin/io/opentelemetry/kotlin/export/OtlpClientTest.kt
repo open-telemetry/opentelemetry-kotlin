@@ -450,6 +450,16 @@ internal class OtlpClientTest {
     }
 
     @Test
+    fun testExportLogRequestTimeoutIsRetryableAndHonoursRetryAfter() = runTest {
+        mockResponseStatus = HttpStatusCode.RequestTimeout
+        mockResponseHeaders = headersOf(HttpHeaders.RetryAfter, "3")
+        val response = client.exportLogs(logRecords)
+        assertIs<OtlpResponse.RetryableError>(response)
+        assertEquals(408, response.statusCode)
+        assertEquals(3000L, response.retryAfterMs)
+    }
+
+    @Test
     fun testExportLogRetryableErrorHonoursRetryAfter() = runTest {
         mockResponseStatus = HttpStatusCode.TooManyRequests
         mockResponseHeaders = headersOf(HttpHeaders.RetryAfter, "5")

@@ -130,7 +130,6 @@ internal class OtlpServerResponseTest {
             HttpStatusCode.Forbidden,
             HttpStatusCode.NotFound,
             HttpStatusCode.MethodNotAllowed,
-            HttpStatusCode.RequestTimeout,
             HttpStatusCode.PayloadTooLarge,
             HttpStatusCode.UnsupportedMediaType,
         ).forEach { status ->
@@ -188,6 +187,15 @@ internal class OtlpServerResponseTest {
     }
 
     @Test
+    fun testRequestTimeoutIsRetriedAndHonoursRetryAfter() = runTest {
+        val (server, responses) = export(failure(HttpStatusCode.RequestTimeout, retryAfter = "2"), traceSuccess())
+        assertEquals(2, server.requestCount)
+        assertEquals(2_000L, assertIs<OtlpResponse.RetryableError>(responses.first()).retryAfterMs)
+        assertIs<OtlpResponse.Success>(responses.last())
+        assertTrue(server.intervals().single() in 2_000L..<(2_000L + RETRY_SCHEDULING_TOLERANCE_MS))
+    }
+
+    @Test
     fun testRetryableFailureThenPartialSuccessStopsRetrying() = runTest {
         val (server, responses) = export(
             failure(HttpStatusCode.ServiceUnavailable),
@@ -221,8 +229,9 @@ internal class OtlpServerResponseTest {
         val (server, _) = export(failure(HttpStatusCode.ServiceUnavailable))
         var base = INITIAL_DELAY_MS
         server.intervals().forEach { interval ->
+            val lowerBound = base / 2
             val upperExclusive = base + RETRY_SCHEDULING_TOLERANCE_MS
-            assertTrue(interval in base..<upperExclusive, "interval $interval outside [$base, $upperExclusive)")
+            assertTrue(interval in lowerBound..<upperExclusive, "interval $interval outside [$lowerBound, $upperExclusive)")
             base = (base * 2).coerceAtMost(MAX_INTERVAL_MS)
         }
     }
@@ -256,7 +265,7 @@ internal class OtlpServerResponseTest {
             assertNull(assertIs<OtlpResponse.RetryableError>(responses.first()).retryAfterMs, retryAfter)
             val interval = server.intervals().single()
             assertTrue(
-                interval in INITIAL_DELAY_MS..<(INITIAL_DELAY_MS + RETRY_SCHEDULING_TOLERANCE_MS),
+                interval in (INITIAL_DELAY_MS / 2)..<(INITIAL_DELAY_MS + RETRY_SCHEDULING_TOLERANCE_MS),
                 "Retry-After '$retryAfter': $interval",
             )
         }

@@ -21,8 +21,11 @@ import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
 import io.opentelemetry.kotlin.config.dsl.ExportConfigDslImpl
 import io.opentelemetry.kotlin.config.dsl.tracing.SpanLimitsConfigDslImpl
+import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.guardOrDefault
+import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.factory.IdGenerator
 import io.opentelemetry.kotlin.factory.OtelJavaIdGeneratorAdapter
 import io.opentelemetry.kotlin.resource.Resource
@@ -56,7 +59,10 @@ internal class CompatTracerProviderConfig(
     private var resourceSchemaUrl: String? = null
     private val spanLimitsDsl = SpanLimitsConfigDslImpl()
     private var sampler: Sampler? = null
-    private val processors = mutableListOf<SpanProcessor>()
+
+    // Only the last export {} call is used, so its processor is built when the provider is built.
+    // Building earlier calls' processors would leave them without a shutdown.
+    private var exportAction: (ExportConfigDsl.() -> SpanProcessor)? = null
 
     override var serviceName: String? = null
         set(value) {
@@ -78,8 +84,16 @@ internal class CompatTracerProviderConfig(
     }
 
     override fun export(action: ExportConfigDsl.() -> SpanProcessor) {
-        val processor = ExportConfigDslImpl(clock, sdkErrorHandler).action()
-        processors.add(processor)
+        if (exportAction != null) {
+            sdkErrorHandler.reportError(
+                SdkError.ApiMisuse(
+                    api = "TracerProviderConfigDsl.export",
+                    message = EXPORT_CALLED_AGAIN,
+                    severity = SdkErrorSeverity.WARNING,
+                )
+            )
+        }
+        exportAction = action
     }
 
     override fun sampler(action: SamplerConfigDsl.() -> Sampler) {
@@ -99,7 +113,7 @@ internal class CompatTracerProviderConfig(
         }
 
     internal fun applyResolvedProcessors(behaviors: List<SpanProcessorBehavior>) {
-        if (processors.isNotEmpty()) {
+        if (exportAction != null) {
             return
         }
         for (behavior in behaviors) {
@@ -182,8 +196,10 @@ internal class CompatTracerProviderConfig(
         }
         builder.setClock(clock.toOtelJavaClock())
         sampler?.let(::setSampler)
-        processors.forEach {
-            builder.addSpanProcessor(OtelJavaSpanProcessorAdapter(it, sdkErrorHandler, timeoutMs))
+        exportAction?.let { action ->
+            sdkErrorHandler.guardOrDefault(null, EXPORT_FAILED) { ExportConfigDslImpl(clock, sdkErrorHandler).action() }
+        }?.let { processor ->
+            builder.addSpanProcessor(OtelJavaSpanProcessorAdapter(processor, sdkErrorHandler, timeoutMs))
         }
         return TracerProviderAdapter(builder.build(), sdkErrorHandler, timeoutMs)
     }
