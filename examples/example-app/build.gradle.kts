@@ -1,3 +1,4 @@
+import io.opentelemetry.kotlin.useSettingsJsToolchainRepositories
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
@@ -8,6 +9,8 @@ plugins {
     alias(libs.plugins.compose.compiler)
     id("com.android.kotlin.multiplatform.library")
 }
+
+useSettingsJsToolchainRepositories()
 
 kotlin {
     jvmToolchain(11)
