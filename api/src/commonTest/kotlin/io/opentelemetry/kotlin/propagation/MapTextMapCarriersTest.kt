@@ -49,7 +49,7 @@ internal class MapTextMapCarriersTest {
     @Test
     fun traceContextRoundTripsThroughMapCarriers() {
         val spanContext = SpanContext.create("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331")
-        val context = Context.root().storeSpanContext(spanContext)
+        val context = SpanContext.storeInContext(Context.root(), spanContext)
         val carrier = mutableMapOf<String, String>()
         val propagator = TextMapPropagator.w3cTraceContext
 
@@ -57,7 +57,7 @@ internal class MapTextMapCarriersTest {
         val headers = carrier.mapKeys { (key, _) -> key.uppercase() }
         val extracted = propagator.extract(Context.root(), headers, TextMapGetter.forStringMap)
 
-        val extractedSpanContext = extracted.span.spanContext
+        val extractedSpanContext = SpanContext.fromContext(extracted)
         assertEquals(spanContext.traceId, extractedSpanContext.traceId)
         assertEquals(spanContext.spanId, extractedSpanContext.spanId)
         assertEquals(spanContext.traceFlags, extractedSpanContext.traceFlags)

@@ -78,7 +78,7 @@ internal class NoopTests {
     @Test
     fun testNoopTracerPropagatesValidParent() {
         val tracer = NoopOpenTelemetry.tracerProvider.getTracer("test-tracer")
-        val parent = FakeContext(span = FakeSpan(spanContext = FakeSpanContext.VALID))
+        val parent = Span.storeInContext(FakeContext(), FakeSpan(spanContext = FakeSpanContext.VALID))
 
         val span = tracer.startSpan("span", parentContext = parent)
         assertEquals(FakeSpanContext.VALID.traceId, span.spanContext.traceId)
@@ -97,7 +97,7 @@ internal class NoopTests {
     @Test
     fun testNoopTracerPropagatesImplicitParent() {
         val tracer = NoopOpenTelemetry.tracerProvider.getTracer("test-tracer")
-        val remoteParent = Context.root().storeSpanContext(FakeSpanContext.VALID)
+        val remoteParent = SpanContext.storeInContext(Context.root(), FakeSpanContext.VALID)
         val storage = FakeCurrentContextStorage()
         assertTrue(installContextStorage(storage))
         try {
@@ -119,7 +119,7 @@ internal class NoopTests {
     fun testNoopTracerReturnsNonRecordingParentDirectly() {
         val tracer = NoopOpenTelemetry.tracerProvider.getTracer("test-tracer")
         val parentSpan = Span.nonRecording(FakeSpanContext.VALID)
-        val span = tracer.startSpan("span", parentContext = Context.root().storeSpan(parentSpan))
+        val span = tracer.startSpan("span", parentContext = Span.storeInContext(Context.root(), parentSpan))
         assertSame(parentSpan, span)
     }
 
@@ -127,8 +127,7 @@ internal class NoopTests {
     fun testNoopTracerSurvivesThrowingParentContext() {
         val tracer = NoopOpenTelemetry.tracerProvider.getTracer("test-tracer")
         val parent = object : Context by Context.root() {
-            override val span: Span
-                get() = error("hostile")
+            override fun <T> get(key: ContextKey<T>): T? = error("hostile")
         }
         assertSame(NoopSpan, tracer.startSpan("span", parentContext = parent))
     }
@@ -241,16 +240,16 @@ internal class NoopTests {
     fun testStoreSpan() {
         val otel = NoopOpenTelemetry
         val span = otel.tracerProvider.getTracer("tracer").startSpan("span")
-        val ctx = Context.root().storeSpan(span)
-        assertSame(span, ctx.span)
+        val ctx = Span.storeInContext(Context.root(), span)
+        assertSame(span, Span.fromContext(ctx))
     }
 
     @Test
     fun testStoreSpanContext() {
         val root = Context.root()
-        val ctx = root.storeSpanContext(FakeSpanContext.VALID)
-        assertSame(FakeSpanContext.VALID, ctx.span.spanContext)
-        assertFalse(root.span.spanContext.isValid)
+        val ctx = SpanContext.storeInContext(root, FakeSpanContext.VALID)
+        assertSame(FakeSpanContext.VALID, SpanContext.fromContext(ctx))
+        assertFalse(SpanContext.fromContext(root).isValid)
     }
 
     @Test
@@ -263,7 +262,7 @@ internal class NoopTests {
         val carrier = mapOf("traceparent" to traceparent, "baggage" to "key=value")
 
         val extracted = propagator.extract(Context.root(), carrier, MapGetter)
-        assertEquals("0af7651916cd43dd8448eb211c80319c", extracted.span.spanContext.traceId)
+        assertEquals("0af7651916cd43dd8448eb211c80319c", SpanContext.fromContext(extracted).traceId)
         assertEquals("value", extracted.baggage.getValue("key"))
 
         val injected = mutableMapOf<String, String>()
@@ -272,7 +271,7 @@ internal class NoopTests {
         assertEquals("key=value", injected["baggage"])
 
         val span = NoopOpenTelemetry.tracerProvider.getTracer("").startSpan("x", parentContext = extracted)
-        assertEquals(extracted.span.spanContext, span.spanContext)
+        assertEquals(SpanContext.fromContext(extracted), span.spanContext)
     }
 
     @Test

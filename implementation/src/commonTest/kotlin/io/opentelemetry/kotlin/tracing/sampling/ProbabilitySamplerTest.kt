@@ -79,7 +79,7 @@ internal class ProbabilitySamplerTest {
             isRemote = true
             traceState { put("ot", otTraceStateValue) }
         }
-        return Context.root().storeSpanContext(parentSpanContext)
+        return SpanContext.storeInContext(Context.root(), parentSpanContext)
     }
 
     @Test

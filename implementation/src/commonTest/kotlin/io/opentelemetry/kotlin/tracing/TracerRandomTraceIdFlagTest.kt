@@ -61,7 +61,7 @@ internal class TracerRandomTraceIdFlagTest {
         val propagator = TextMapPropagator.w3cTraceContext
         val span = buildTracer(idGenerator).startSpan("test")
         val carrier = mutableMapOf<String, String>()
-        propagator.inject(Context.root().storeSpan(span), carrier, FakeTextMapSetter)
+        propagator.inject(Span.storeInContext(Context.root(), span), carrier, FakeTextMapSetter)
 
         val spanContext = span.spanContext
         assertEquals("00-${spanContext.traceId}-${spanContext.spanId}-03", carrier["traceparent"])
@@ -87,7 +87,7 @@ internal class TracerRandomTraceIdFlagTest {
             isRandom = parentIsRandom
             isRemote = true
         }
-        val parentContext = Context.root().storeSpanContext(parent)
+        val parentContext = SpanContext.storeInContext(Context.root(), parent)
         return buildTracer(idGenerator).startSpan("test", parentContext = parentContext)
     }
 

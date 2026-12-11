@@ -15,6 +15,7 @@ import io.opentelemetry.kotlin.semconv.HttpAttributes
 import io.opentelemetry.kotlin.semconv.IncubatingApi
 import io.opentelemetry.kotlin.semconv.UrlAttributes
 import io.opentelemetry.kotlin.semconv.UserAttributes
+import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanKind
 import io.opentelemetry.kotlin.tracing.Tracer
 
@@ -113,7 +114,7 @@ private fun demonstrateSpanNesting(tracer: Tracer) {
         SpanKind.INTERNAL,
         0
     ) { setStringAttribute("operation.type", "database-transaction") }
-    val parentContext = Context.current().storeSpan(parentSpan)
+    val parentContext = Span.storeInContext(Context.current(), parentSpan)
 
     // Create first child span (database query)
     val childSpan1 =

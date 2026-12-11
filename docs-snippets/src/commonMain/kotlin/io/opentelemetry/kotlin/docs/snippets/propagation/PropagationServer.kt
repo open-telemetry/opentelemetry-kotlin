@@ -3,6 +3,7 @@ package io.opentelemetry.kotlin.docs.snippets.propagation
 import io.opentelemetry.kotlin.OpenTelemetry
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.runWithContext
+import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanKind
 
 // region propagation-server
@@ -17,7 +18,7 @@ fun handleRequest(otel: OpenTelemetry, request: IncomingRequest) {
         tracer.startSpan("GET /orders", parentContext = remoteCtx, spanKind = SpanKind.SERVER)
 
     // 3. Make the span, plus any baggage the caller sent, current while handling the request.
-    remoteCtx.storeSpan(span).runWithContext {
+    Span.storeInContext(remoteCtx, span).runWithContext {
         val tier = Context.current().baggage.getValue("user.tier")
         println("handling request for a $tier user")
     }

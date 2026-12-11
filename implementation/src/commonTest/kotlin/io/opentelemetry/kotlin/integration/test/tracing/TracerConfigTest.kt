@@ -57,7 +57,7 @@ internal class TracerConfigTest {
         harness.config.tracerProvider = {
             tracerConfigurator { TracerConfigImpl(false) }
         }
-        val parent = Context.root().storeSpanContext(FakeSpanContext.VALID)
+        val parent = SpanContext.storeInContext(Context.root(), FakeSpanContext.VALID)
 
         val span = harness.tracerProvider.getTracer("disabled").startSpan("span", parentContext = parent)
         assertSameSpanContext(FakeSpanContext.VALID, span.spanContext)
@@ -66,7 +66,7 @@ internal class TracerConfigTest {
 
     @Test
     fun testTracerPropagatesParentAfterShutdown() = runTest {
-        val parent = Context.root().storeSpanContext(FakeSpanContext.VALID)
+        val parent = SpanContext.storeInContext(Context.root(), FakeSpanContext.VALID)
         val existing = harness.tracerProvider.getTracer("existing")
         (harness.tracerProvider as TelemetryCloseable).shutdown()
 

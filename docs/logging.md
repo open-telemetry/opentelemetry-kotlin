@@ -166,7 +166,7 @@ fun checkout(otel: OpenTelemetry) {
     val tracer = otel.tracerProvider.getTracer("com.example.checkout")
     val logger = otel.loggerProvider.getLogger("com.example.checkout")
     val span = tracer.startSpan("checkout")
-    val ctx = Context.current().storeSpan(span)
+    val ctx = Span.storeInContext(Context.current(), span)
 
     // Logs emitted while the span is current get its trace and span IDs.
     ctx.runWithContext {

@@ -2,40 +2,30 @@ package io.opentelemetry.kotlin.context
 
 import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.baggage.FakeBaggage
-import io.opentelemetry.kotlin.tracing.FakeSpan
-import io.opentelemetry.kotlin.tracing.Span
-import io.opentelemetry.kotlin.tracing.SpanContext
 
 class FakeContext(
     val attrs: Map<ContextKey<*>, Any?> = emptyMap(),
     private val onAttach: () -> Unit = {},
     private val onDetach: () -> Boolean = { true },
-    override val span: Span = FakeSpan(),
 ) : Context {
 
     override fun <T> set(key: ContextKey<T>, value: T?): Context {
-        return FakeContext(attrs + (key to value), onAttach, onDetach, span)
+        return FakeContext(attrs + (key to value), onAttach, onDetach)
     }
 
-    override fun <T> get(key: ContextKey<T>): T? {
-        return null
-    }
+    @Suppress("UNCHECKED_CAST")
+    override fun <T> get(key: ContextKey<T>): T? = attrs[key] as T?
 
     override fun attach(): Scope {
         onAttach()
         return FakeScope(onDetach)
     }
 
-    override fun storeSpan(span: Span): Context = FakeContext(attrs, onAttach, onDetach, span)
-
-    override fun storeSpanContext(spanContext: SpanContext): Context =
-        storeSpan(FakeSpan(spanContext = spanContext))
-
     override fun storeBaggage(baggage: Baggage): Context =
-        FakeContext(attrs, onAttach, onDetach, span)
+        FakeContext(attrs, onAttach, onDetach)
 
     override val baggage: Baggage
         get() = FakeBaggage()
 
-    override fun clearBaggage(): Context = FakeContext(attrs, onAttach, onDetach, span)
+    override fun clearBaggage(): Context = FakeContext(attrs, onAttach, onDetach)
 }

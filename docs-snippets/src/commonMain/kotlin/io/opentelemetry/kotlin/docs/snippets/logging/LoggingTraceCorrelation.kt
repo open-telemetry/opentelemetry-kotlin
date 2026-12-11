@@ -4,13 +4,14 @@ import io.opentelemetry.kotlin.OpenTelemetry
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.runWithContext
 import io.opentelemetry.kotlin.logging.SeverityNumber
+import io.opentelemetry.kotlin.tracing.Span
 
 // region logging-trace-correlation
 fun checkout(otel: OpenTelemetry) {
     val tracer = otel.tracerProvider.getTracer("com.example.checkout")
     val logger = otel.loggerProvider.getLogger("com.example.checkout")
     val span = tracer.startSpan("checkout")
-    val ctx = Context.current().storeSpan(span)
+    val ctx = Span.storeInContext(Context.current(), span)
 
     // Logs emitted while the span is current get its trace and span IDs.
     ctx.runWithContext {

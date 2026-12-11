@@ -33,7 +33,7 @@ internal class CompatSpanProcessorSpanIdentityTest {
 
         val tracer = api.tracerProvider.getTracer("test")
         val parent = tracer.startSpan("parent")
-        val span = tracer.startSpan("span", parentContext = Context.root().storeSpan(parent))
+        val span = tracer.startSpan("span", parentContext = Span.storeInContext(Context.root(), parent))
         span.end()
 
         val onStart = processor.startCalls.last().createdSpan

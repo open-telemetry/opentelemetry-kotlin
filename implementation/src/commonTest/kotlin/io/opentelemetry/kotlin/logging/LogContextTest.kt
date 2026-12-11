@@ -11,6 +11,7 @@ import io.opentelemetry.kotlin.export.MutableShutdownState
 import io.opentelemetry.kotlin.factory.FakeIdGenerator
 import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
 import io.opentelemetry.kotlin.resource.FakeResource
+import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.TracerImpl
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
@@ -73,7 +74,7 @@ internal class LogContextTest {
     @Test
     fun testOverrideContext() {
         val span = tracer.startSpan("span")
-        val ctx = Context.root().storeSpan(span)
+        val ctx = Span.storeInContext(Context.root(), span)
         logger.emit(
             context = ctx,
         )
@@ -85,7 +86,7 @@ internal class LogContextTest {
     @Test
     fun testCurrentContext() {
         val span = tracer.startSpan("span")
-        val ctx = Context.root().storeSpan(span)
+        val ctx = Span.storeInContext(Context.root(), span)
         val scope = ctx.attach()
         logger.emit()
 
