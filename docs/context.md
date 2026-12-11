@@ -115,39 +115,40 @@ see, such as a top-level `val` or a companion object.
 
 ### Spans and baggage in a context
 
-OpenTelemetry provides syntactic sugar to store `Span` and `Baggage` values in a context object:
+OpenTelemetry provides syntactic sugar to store `Span` and `Baggage` values in a context object.
+Span operations are members of `Context`, while baggage operations are functions on `Baggage` that
+take the context as an argument:
 
-| Value   | Store                                              | Read               | Remove           |
-|---------|----------------------------------------------------|--------------------|------------------|
-| Span    | `storeSpan(span)`, `storeSpanContext(spanContext)` | `span`             |                  |
-| Baggage | `storeBaggage(baggage)`                            | `baggage`          | `clearBaggage()` |
+| Value   | Store                                             | Read                                            | Remove                          |
+|---------|---------------------------------------------------|-------------------------------------------------|---------------------------------|
+| Span    | `ctx.storeSpan(span)`, `ctx.storeSpanContext(sc)` | `ctx.span`                                      |                                 |
+| Baggage | `Baggage.storeInContext(ctx, baggage)`            | `Baggage.fromContext(ctx)`, `Baggage.current()` | `Baggage.clearFromContext(ctx)` |
 
 ```kotlin context-span-and-baggage
 fun spanAndBaggage(otel: OpenTelemetry) {
     val span = otel.tracerProvider.getTracer("checkout").startSpan("checkout")
     val baggage = Baggage.create { put("user.tier", "gold") }
 
-    val ctx = Context.root()
-        .storeSpan(span)
-        .storeBaggage(baggage)
+    val ctx = Baggage.storeInContext(Context.root().storeSpan(span), baggage)
 
     println(ctx.span === span) // true
-    println(ctx.baggage.getValue("user.tier")) // gold
+    println(Baggage.fromContext(ctx).getValue("user.tier")) // gold
 
     // If nothing is stored you get a safe placeholder, never null.
     val empty = Context.root()
     println(empty.span.spanContext.isValid) // false: an invalid, non-recording span
-    println(empty.baggage.asMap()) // {}: empty baggage
+    println(Baggage.fromContext(empty).asMap()) // {}: empty baggage
 
-    // clearBaggage() returns a context without any baggage.
-    println(ctx.clearBaggage().baggage.asMap()) // {}
+    // Baggage.clearFromContext() returns a context without any baggage.
+    println(Baggage.fromContext(Baggage.clearFromContext(ctx)).asMap()) // {}
 
     span.end()
 }
 ```
 
-The read properties never return null. If nothing is stored, `span` returns an invalid,
-non-recording span and `baggage` returns empty baggage.
+The read operations never return null. If nothing is stored, `span` returns an invalid,
+non-recording span and `Baggage.fromContext` returns empty baggage. `Baggage.current()` is shorthand
+for `Baggage.fromContext(Context.current())`.
 
 `storeSpanContext()` wraps a `SpanContext` (just the IDs, without a live span) in a non-recording
 span. This is mostly used for spans that originate from another process/machine.

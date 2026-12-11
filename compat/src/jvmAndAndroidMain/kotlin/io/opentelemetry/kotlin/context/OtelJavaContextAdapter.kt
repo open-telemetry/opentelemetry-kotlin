@@ -8,6 +8,7 @@ import io.opentelemetry.kotlin.aliases.OtelJavaContext
 import io.opentelemetry.kotlin.aliases.OtelJavaContextKey
 import io.opentelemetry.kotlin.aliases.OtelJavaScope
 import io.opentelemetry.kotlin.aliases.OtelJavaSpan
+import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.baggage.toOtelJavaBaggage
 import io.opentelemetry.kotlin.baggage.toOtelKotlinBaggage
 import io.opentelemetry.kotlin.tracing.Span
@@ -41,8 +42,8 @@ internal class OtelJavaContextAdapter(
         val ctx = when {
             key === otelJavaSpanContextKey -> impl.storeSpan((value as? OtelJavaSpan).toOtelKotlinSpan())
             key === otelJavaBaggageContextKey -> when (value) {
-                is OtelJavaBaggage -> impl.storeBaggage(value.toOtelKotlinBaggage())
-                else -> impl.clearBaggage()
+                is OtelJavaBaggage -> Baggage.storeInContext(impl, value.toOtelKotlinBaggage())
+                else -> Baggage.clearFromContext(impl)
             }
             else -> impl.set(key.toKotlinKey(), value)
         }
@@ -63,7 +64,7 @@ internal class OtelJavaContextAdapter(
     }
 
     private fun getBaggage(): OtelJavaBaggage? {
-        val baggage = impl.baggage
+        val baggage = Baggage.fromContext(impl)
         return when {
             baggage.asMap().isEmpty() -> null
             else -> baggage.toOtelJavaBaggage()

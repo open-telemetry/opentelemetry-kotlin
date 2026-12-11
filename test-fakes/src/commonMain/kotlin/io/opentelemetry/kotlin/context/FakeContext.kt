@@ -1,7 +1,5 @@
 package io.opentelemetry.kotlin.context
 
-import io.opentelemetry.kotlin.baggage.Baggage
-import io.opentelemetry.kotlin.baggage.FakeBaggage
 import io.opentelemetry.kotlin.tracing.FakeSpan
 import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanContext
@@ -30,12 +28,4 @@ class FakeContext(
 
     override fun storeSpanContext(spanContext: SpanContext): Context =
         storeSpan(FakeSpan(spanContext = spanContext))
-
-    override fun storeBaggage(baggage: Baggage): Context =
-        FakeContext(attrs, onAttach, onDetach, span)
-
-    override val baggage: Baggage
-        get() = FakeBaggage()
-
-    override fun clearBaggage(): Context = FakeContext(attrs, onAttach, onDetach, span)
 }

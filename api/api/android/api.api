@@ -104,9 +104,13 @@ public abstract interface class io/opentelemetry/kotlin/baggage/Baggage {
 }
 
 public final class io/opentelemetry/kotlin/baggage/Baggage$Companion {
+	public final fun clearFromContext (Lio/opentelemetry/kotlin/context/Context;)Lio/opentelemetry/kotlin/context/Context;
 	public final fun create (Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/kotlin/baggage/Baggage;
 	public static synthetic fun create$default (Lio/opentelemetry/kotlin/baggage/Baggage$Companion;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/opentelemetry/kotlin/baggage/Baggage;
+	public final fun current ()Lio/opentelemetry/kotlin/baggage/Baggage;
+	public final fun fromContext (Lio/opentelemetry/kotlin/context/Context;)Lio/opentelemetry/kotlin/baggage/Baggage;
 	public final fun getEmpty ()Lio/opentelemetry/kotlin/baggage/Baggage;
+	public final fun storeInContext (Lio/opentelemetry/kotlin/context/Context;Lio/opentelemetry/kotlin/baggage/Baggage;)Lio/opentelemetry/kotlin/context/Context;
 }
 
 public final class io/opentelemetry/kotlin/baggage/Baggage$DefaultImpls {
@@ -152,12 +156,9 @@ public abstract interface class io/opentelemetry/kotlin/config/ConfigProvider {
 public abstract interface class io/opentelemetry/kotlin/context/Context {
 	public static final field Companion Lio/opentelemetry/kotlin/context/Context$Companion;
 	public abstract fun attach ()Lio/opentelemetry/kotlin/context/Scope;
-	public abstract fun clearBaggage ()Lio/opentelemetry/kotlin/context/Context;
 	public abstract fun get (Lio/opentelemetry/kotlin/context/ContextKey;)Ljava/lang/Object;
-	public abstract fun getBaggage ()Lio/opentelemetry/kotlin/baggage/Baggage;
 	public abstract fun getSpan ()Lio/opentelemetry/kotlin/tracing/Span;
 	public abstract fun set (Lio/opentelemetry/kotlin/context/ContextKey;Ljava/lang/Object;)Lio/opentelemetry/kotlin/context/Context;
-	public abstract fun storeBaggage (Lio/opentelemetry/kotlin/baggage/Baggage;)Lio/opentelemetry/kotlin/context/Context;
 	public abstract fun storeSpan (Lio/opentelemetry/kotlin/tracing/Span;)Lio/opentelemetry/kotlin/context/Context;
 	public abstract fun storeSpanContext (Lio/opentelemetry/kotlin/tracing/SpanContext;)Lio/opentelemetry/kotlin/context/Context;
 }

@@ -116,7 +116,7 @@ internal class CompatCurrentContextIntegrationTest {
     @Test
     fun `kotlin baggage is visible to java`() {
         val baggage = Baggage.create { put("key", "value") }
-        val scope = Context.current().storeBaggage(baggage).attach()
+        val scope = Baggage.storeInContext(Context.current(), baggage).attach()
         try {
             assertEquals("value", OtelJavaBaggage.current().getEntryValue("key"))
         } finally {
@@ -128,9 +128,9 @@ internal class CompatCurrentContextIntegrationTest {
     @Test
     fun `java baggage is visible to kotlin`() {
         OtelJavaBaggage.builder().put("key", "value").build().makeCurrent().use {
-            assertEquals("value", Context.current().baggage.getValue("key"))
+            assertEquals("value", Baggage.fromContext(Context.current()).getValue("key"))
         }
-        assertTrue(Context.current().baggage.asMap().isEmpty())
+        assertTrue(Baggage.fromContext(Context.current()).asMap().isEmpty())
     }
 
     @Test

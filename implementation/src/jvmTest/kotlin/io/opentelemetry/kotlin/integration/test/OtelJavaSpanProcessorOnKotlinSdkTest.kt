@@ -105,9 +105,7 @@ internal class OtelJavaSpanProcessorOnKotlinSdkTest {
         val processor = RecordingOtelJavaSpanProcessor()
         harness.config.spanProcessors.add(processor.toOtelKotlinSpanProcessor())
         val parent = harness.tracer.startSpan("parent")
-        val parentContext = Context.root()
-            .storeSpan(parent)
-            .storeBaggage(Baggage.create { put("key", "value") })
+        val parentContext = Baggage.storeInContext(Context.root().storeSpan(parent), Baggage.create { put("key", "value") })
         harness.tracer.startSpan("child", parentContext = parentContext).end()
         parent.end()
 

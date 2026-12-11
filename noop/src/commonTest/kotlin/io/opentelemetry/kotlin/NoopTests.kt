@@ -1,5 +1,6 @@
 package io.opentelemetry.kotlin
 
+import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.config.NoopConfigProperties
 import io.opentelemetry.kotlin.config.NoopConfigProvider
 import io.opentelemetry.kotlin.context.Context
@@ -264,7 +265,7 @@ internal class NoopTests {
 
         val extracted = propagator.extract(Context.root(), carrier, MapGetter)
         assertEquals("0af7651916cd43dd8448eb211c80319c", extracted.span.spanContext.traceId)
-        assertEquals("value", extracted.baggage.getValue("key"))
+        assertEquals("value", Baggage.fromContext(extracted).getValue("key"))
 
         val injected = mutableMapOf<String, String>()
         propagator.inject(extracted, injected, TextMapSetter { map, key, value -> map[key] = value })

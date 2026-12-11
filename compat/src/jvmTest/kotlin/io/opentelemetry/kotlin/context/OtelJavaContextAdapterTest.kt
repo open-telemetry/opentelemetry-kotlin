@@ -134,7 +134,7 @@ internal class OtelJavaContextAdapterTest {
     @Test
     fun `java reads baggage stored in kotlin context`() {
         val baggage = Baggage.create { put("key", "value") }
-        val ctx = OtelJavaContextAdapter(Context.root().storeBaggage(baggage))
+        val ctx = OtelJavaContextAdapter(Baggage.storeInContext(Context.root(), baggage))
         assertEquals("value", OtelJavaBaggage.fromContext(ctx).getEntryValue("key"))
         assertTrue(OtelJavaBaggage.fromContext(OtelJavaContextAdapter(Context.root())).isEmpty)
     }
@@ -143,10 +143,10 @@ internal class OtelJavaContextAdapterTest {
     fun `kotlin reads baggage stored by java`() {
         val baggage = OtelJavaBaggage.builder().put("key", "value").build()
         val ctx = baggage.storeInContext(OtelJavaContextAdapter(Context.root()))
-        assertEquals("value", ctx.toOtelKotlinContext().baggage.getValue("key"))
+        assertEquals("value", Baggage.fromContext(ctx.toOtelKotlinContext()).getValue("key"))
 
         val cleared = ctx.with(OtelJavaBaggage.empty())
-        assertTrue(cleared.toOtelKotlinContext().baggage.asMap().isEmpty())
+        assertTrue(Baggage.fromContext(cleared.toOtelKotlinContext()).asMap().isEmpty())
     }
 
     @Test

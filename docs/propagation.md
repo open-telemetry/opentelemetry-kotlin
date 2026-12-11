@@ -282,7 +282,7 @@ fun handleRequest(otel: OpenTelemetry, request: IncomingRequest) {
 
     // 3. Make the span, plus any baggage the caller sent, current while handling the request.
     remoteCtx.storeSpan(span).runWithContext {
-        val tier = Context.current().baggage.getValue("user.tier")
+        val tier = Baggage.current().getValue("user.tier")
         println("handling request for a $tier user")
     }
     span.end()
@@ -297,8 +297,8 @@ the W3C Baggage propagator:
 ```kotlin propagation-baggage
 fun sendWithBaggage(otel: OpenTelemetry, request: OutgoingRequest) {
     // Add to the baggage that is already current rather than replacing it.
-    val baggage = Context.current().baggage.put("user.tier", "gold")
-    val ctx = Context.current().storeBaggage(baggage)
+    val baggage = Baggage.current().put("user.tier", "gold")
+    val ctx = Baggage.storeInContext(Context.current(), baggage)
 
     otel.propagator.inject(ctx, request, outgoingRequestSetter)
     println(request.headers()["baggage"]) // user.tier=gold

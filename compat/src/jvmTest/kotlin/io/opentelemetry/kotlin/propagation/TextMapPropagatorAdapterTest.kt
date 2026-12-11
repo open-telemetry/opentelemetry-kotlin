@@ -6,6 +6,7 @@ import io.opentelemetry.kotlin.aliases.OtelJavaBaggage
 import io.opentelemetry.kotlin.aliases.OtelJavaContext
 import io.opentelemetry.kotlin.aliases.OtelJavaTextMapGetter
 import io.opentelemetry.kotlin.aliases.OtelJavaTextMapPropagator
+import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.context.FakeContext
 import io.opentelemetry.kotlin.context.toOtelJavaContext
 import io.opentelemetry.kotlin.context.toOtelKotlinContext
@@ -60,7 +61,7 @@ internal class TextMapPropagatorAdapterTest {
             mapOf("baggage" to "k=v"),
             MapGetter
         )
-        assertEquals("v", extracted.baggage.getValue("k"))
+        assertEquals("v", Baggage.fromContext(extracted).getValue("k"))
     }
 
     @Test
