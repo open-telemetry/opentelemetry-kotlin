@@ -1,5 +1,10 @@
 package io.opentelemetry.kotlin.tracing.export
 
+import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
+import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanExporterBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
 import io.opentelemetry.kotlin.context.FakeContext
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.export.FakeExportConfig
@@ -21,8 +26,28 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 internal class SimpleSpanProcessorTest {
+
+    @Test
+    fun testBehaviorField() = runTest {
+        val processor = SimpleSpanProcessor(
+            exporter = StdoutSpanExporter(sdkErrorHandler = FakeSdkErrorHandler()),
+            scope = CoroutineScope(StandardTestDispatcher(testScheduler)),
+            sdkErrorHandler = FakeSdkErrorHandler(),
+        )
+        assertEquals(
+            SpanProcessorBehavior(
+                simple = SimpleSpanProcessorBehavior(
+                    exporter = SpanExporterBehavior(
+                        console = ConsoleExporterBehavior()
+                    )
+                )
+            ),
+            processor.behavior
+        )
+    }
 
     @Test
     fun testSpanProcessorDefaults() = runTest {

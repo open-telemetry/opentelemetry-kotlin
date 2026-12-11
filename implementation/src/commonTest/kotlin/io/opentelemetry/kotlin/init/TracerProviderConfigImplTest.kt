@@ -25,7 +25,10 @@ import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.SpanKind
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
+import io.opentelemetry.kotlin.tracing.export.batchSpanProcessor
 import io.opentelemetry.kotlin.tracing.export.compositeSpanProcessor
+import io.opentelemetry.kotlin.tracing.export.simpleSpanProcessor
+import io.opentelemetry.kotlin.tracing.export.stdoutSpanExporter
 import io.opentelemetry.kotlin.tracing.sampling.FakeSampler
 import io.opentelemetry.kotlin.tracing.sampling.ParentBasedSampler
 import io.opentelemetry.kotlin.tracing.sampling.Sampler
@@ -37,6 +40,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
+import kotlin.time.Duration.Companion.milliseconds
 
 internal class TracerProviderConfigImplTest {
 
@@ -96,6 +100,94 @@ internal class TracerProviderConfigImplTest {
             }
         }.generateTracingConfig(base)
         assertSame(sampler, cfg.samplerFactory())
+    }
+
+    @Test
+    fun testSimpleSpanProcessorDslBehaviorIsCaptured() {
+        val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).apply {
+            export {
+                simpleSpanProcessor(stdoutSpanExporter())
+            }
+        }
+
+        assertEquals(
+            listOf(
+                SpanProcessorBehavior(
+                    simple = SimpleSpanProcessorBehavior(
+                        exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()),
+                    ),
+                ),
+            ),
+            cfg.toBehavior().processors,
+        )
+    }
+
+    @Test
+    fun testBatchSpanProcessorDslBehaviorIsCaptured() {
+        val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).apply {
+            export {
+                batchSpanProcessor(
+                    exporter = stdoutSpanExporter(),
+                    maxQueueSize = 128,
+                    scheduleDelay = 50.milliseconds,
+                    exportTimeout = 150.milliseconds,
+                    maxExportBatchSize = 32,
+                )
+            }
+        }
+
+        assertEquals(
+            listOf(
+                SpanProcessorBehavior(
+                    batch = BatchSpanProcessorBehavior(
+                        scheduleDelay = 50,
+                        exportTimeout = 150,
+                        maxQueueSize = 128,
+                        requestedQueueSize = 32,
+                        exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()),
+                    ),
+                ),
+            ),
+            cfg.toBehavior().processors,
+        )
+    }
+
+    @Test
+    fun testCompositeSpanProcessorDslBehaviorIsCaptured() {
+        val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).apply {
+            export {
+                compositeSpanProcessor(
+                    batchSpanProcessor(
+                        exporter = stdoutSpanExporter(),
+                        maxQueueSize = 128,
+                        scheduleDelay = 50.milliseconds,
+                        exportTimeout = 150.milliseconds,
+                        maxExportBatchSize = 32,
+                    ),
+                    simpleSpanProcessor(stdoutSpanExporter()),
+                )
+            }
+        }
+
+        assertEquals(
+            listOf(
+                SpanProcessorBehavior(
+                    batch = BatchSpanProcessorBehavior(
+                        scheduleDelay = 50,
+                        exportTimeout = 150,
+                        maxQueueSize = 128,
+                        requestedQueueSize = 32,
+                        exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()),
+                    ),
+                ),
+                SpanProcessorBehavior(
+                    simple = SimpleSpanProcessorBehavior(
+                        exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()),
+                    ),
+                ),
+            ),
+            cfg.toBehavior().processors,
+        )
     }
 
     @Test

@@ -1,5 +1,7 @@
 package io.opentelemetry.kotlin.tracing.export
 
+import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.export.BatchTelemetryDefaults
@@ -25,6 +27,9 @@ internal class SimpleSpanProcessor(
     private val sdkErrorHandler: SdkErrorHandler,
 ) : SpanProcessor {
 
+    internal val behavior: SpanProcessorBehavior = SpanProcessorBehavior(
+        simple = SimpleSpanProcessorBehavior(exporter = exporter.toSpanExporterBehaviorOrNull()),
+    )
     private val exportMutex = Mutex()
     private val shutdownState = MutableShutdownState()
 

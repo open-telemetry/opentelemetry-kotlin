@@ -11,6 +11,7 @@ kotlin {
         commonMain {
             dependencies {
                 api(project(":sdk-api"))
+                implementation(project(":behavior"))
                 implementation(project(":sdk-common"))
                 implementation(project(":platform-implementations"))
                 implementation(project(":platform-io"))

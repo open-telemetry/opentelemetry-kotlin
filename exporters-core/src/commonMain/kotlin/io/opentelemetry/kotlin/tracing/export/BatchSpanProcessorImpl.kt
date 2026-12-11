@@ -1,5 +1,7 @@
 package io.opentelemetry.kotlin.tracing.export
 
+import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.export.BatchTelemetryConfig
@@ -12,8 +14,9 @@ import io.opentelemetry.kotlin.export.guardExporterCode
 import io.opentelemetry.kotlin.ioDispatcher
 import io.opentelemetry.kotlin.tracing.model.ReadWriteSpan
 import io.opentelemetry.kotlin.tracing.model.ReadableSpan
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CoroutineDispatcher
 
 internal class BatchSpanProcessorImpl(
     private val exporter: SpanExporter,
@@ -24,6 +27,24 @@ internal class BatchSpanProcessorImpl(
     private val sdkErrorHandler: SdkErrorHandler,
     dispatcher: CoroutineDispatcher = ioDispatcher,
 ) : SpanProcessor {
+
+    internal val behavior: SpanProcessorBehavior = SpanProcessorBehavior(
+        batch = BatchSpanProcessorBehavior(
+            scheduleDelay = scheduleDelay.toExactMilliseconds(),
+            exportTimeout = exportTimeout.toExactMilliseconds(),
+            maxQueueSize = maxQueueSize,
+            requestedQueueSize = maxExportBatchSize,
+            exporter = exporter.toSpanExporterBehaviorOrNull(),
+        ),
+    )
+
+    private fun Duration.toExactMilliseconds(): Long? {
+        if (!isFinite()) {
+            return null
+        }
+        val milliseconds = inWholeMilliseconds
+        return milliseconds.takeIf { this == it.milliseconds }
+    }
 
     private val shutdownState: MutableShutdownState = MutableShutdownState()
     private val processor =
