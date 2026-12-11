@@ -105,6 +105,7 @@ import io.opentelemetry.sdk.metrics.data.MetricDataType
 import io.opentelemetry.sdk.metrics.data.SumData
 import io.opentelemetry.sdk.metrics.data.SummaryData
 import io.opentelemetry.sdk.metrics.export.MetricExporter
+import io.opentelemetry.sdk.metrics.export.PeriodicMetricReader
 import io.opentelemetry.sdk.metrics.internal.data.ImmutableMetricData
 import io.opentelemetry.sdk.resources.Resource
 import io.opentelemetry.sdk.resources.ResourceBuilder
@@ -216,6 +217,7 @@ typealias OtelJavaMetricDataType = MetricDataType
 typealias OtelJavaSumData<T> = SumData<T>
 typealias OtelJavaSummaryData = SummaryData
 typealias OtelJavaMetricExporter = MetricExporter
+typealias OtelJavaPeriodicMetricReader = PeriodicMetricReader
 typealias OtelJavaInstrumentType = InstrumentType
 typealias OtelJavaAggregation = Aggregation
 typealias OtelJavaSdkTracerProvider = SdkTracerProvider
