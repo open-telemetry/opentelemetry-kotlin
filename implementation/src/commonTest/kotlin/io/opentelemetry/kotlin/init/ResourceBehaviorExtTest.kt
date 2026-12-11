@@ -70,7 +70,7 @@ internal class ResourceBehaviorExtTest {
             ),
             FakeResourceDetector(
                 name = "process",
-                attributes = mapOf("process.pid" to 123L),
+                attributes = mapOf("process.pid" to "123"),
             ),
         )
         val detection = ResourceDetectionBehavior(
