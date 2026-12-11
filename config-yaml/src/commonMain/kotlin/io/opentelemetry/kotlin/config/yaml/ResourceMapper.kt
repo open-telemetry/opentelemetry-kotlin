@@ -84,7 +84,9 @@ private fun ExperimentalResourceDetector.toDetectorName(
             )
             null
         }
-        else -> configured.single()
+        else -> {
+            configured.single()
+        }
     }
 }
 
