@@ -51,6 +51,9 @@ public interface OtlpHttpExporterConfigDsl {
     /**
      * Headers supplied for each export request. The provider may suspend, for example to refresh
      * an authentication token. Defaults to no additional headers.
+     *
+     * Header names are case-insensitive. A supplied header replaces the SDK's default for the same
+     * name, such as User-Agent or Content-Type.
      */
     public var headers: suspend () -> Map<String, String>
 
@@ -209,26 +212,27 @@ internal fun createOtlpHttpClient(
     if (sdkOwnedEngine != null && (suppliedClient != null || !ownsEngine)) {
         sdkErrorHandler.sdkGuard("Failed to close unused OTLP HTTP engine") { sdkOwnedEngine.close() }
     }
-    val httpClientLease = if (suppliedClient == null) {
-        HttpClientRegistry.lease(
-            engine = engine,
-            requestTimeoutMs = if (httpConfig.timeoutMs == 0L) {
-                INFINITE_TIMEOUT_MS
-            } else {
-                httpConfig.timeoutMs
-            },
-            ownsEngine = ownsEngine,
-        )
+    val transport = if (suppliedClient != null) {
+        KtorOtlpHttpTransport(suppliedClient)
     } else {
-        null
+        KtorOtlpHttpTransport(
+            HttpClientRegistry.lease(
+                engine = engine,
+                requestTimeoutMs = if (httpConfig.timeoutMs == 0L) {
+                    INFINITE_TIMEOUT_MS
+                } else {
+                    httpConfig.timeoutMs
+                },
+                ownsEngine = ownsEngine,
+            )
+        )
     }
     return OtlpClient(
         baseUrl = httpConfig.baseUrl,
-        httpClient = suppliedClient ?: checkNotNull(httpClientLease).client,
+        transport = transport,
         sdkErrorHandler = sdkErrorHandler,
         signalEndpoint = httpConfig.signalEndpoint,
         headers = httpConfig.headers,
-        httpClientLease = httpClientLease,
         headersTimeoutMs = httpConfig.timeoutMs,
         maxRequestBodyBytes = httpConfig.maxRequestBodyBytes,
     )

@@ -350,7 +350,7 @@ internal class OtlpServerResponseTest {
         val server = FakeOtlpServer(testScheduler, dispatcher, *replies)
         val client = OtlpClient(
             baseUrl = "http://localhost:4318",
-            httpClient = createDefaultHttpClient(REQUEST_TIMEOUT_MS, server.engine),
+            transport = KtorOtlpHttpTransport(createDefaultHttpClient(REQUEST_TIMEOUT_MS, server.engine)),
             sdkErrorHandler = errorHandler,
         )
         val responses = mutableListOf<OtlpResponse>()

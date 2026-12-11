@@ -1,20 +1,5 @@
 package io.opentelemetry.kotlin.export
 
-import io.ktor.client.HttpClient
-import io.ktor.client.plugins.compression.compress
-import io.ktor.client.request.header
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
-import io.ktor.client.statement.HttpResponse
-import io.ktor.client.statement.bodyAsChannel
-import io.ktor.http.ContentType
-import io.ktor.http.HttpHeaders
-import io.ktor.http.URLBuilder
-import io.ktor.http.contentType
-import io.ktor.http.encodedPath
-import io.ktor.http.fromHttpToGmtDate
-import io.ktor.util.AttributeKey
-import io.ktor.utils.io.readRemaining
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.guardOrDefaultSuspend
 import io.opentelemetry.kotlin.error.reportUserCodeError
@@ -32,27 +17,24 @@ import io.opentelemetry.kotlin.tracing.data.SpanData
 import io.opentelemetry.kotlin.tracing.export.deserializeTraceRecordPartialSuccess
 import io.opentelemetry.kotlin.tracing.export.toProtobufByteArray
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.io.readByteArray
 
 internal class OtlpClient(
     val baseUrl: String,
-    private val httpClient: HttpClient,
+    private val transport: OtlpHttpTransport,
     private val sdkErrorHandler: SdkErrorHandler,
     internal val signalEndpoint: String? = null,
     private val headers: suspend () -> Map<String, String> = { emptyMap() },
-    private val httpClientLease: HttpClientLease? = null,
     private val headersTimeoutMs: Long = EXPORT_REQUEST_TIMEOUT_MS,
     private val maxRequestBodyBytes: Int = DEFAULT_MAX_REQUEST_BODY_BYTES,
 ) {
 
-    /** Releases an SDK-owned HTTP client; caller-supplied clients are not owned here. */
+    /** Releases resources owned by the transport, such as an SDK-owned HTTP client. */
     internal fun release() {
         sdkErrorHandler.sdkGuard("Failed to release OTLP HTTP client") {
-            httpClientLease?.release()
+            transport.release()
         }
     }
 
-    private val contentType = ContentType.parse("application/x-protobuf")
     private val userAgent = "OTel-OTLP-Exporter-Kotlin/${BuildKonfig.VERSION}"
     private val responseProcessor = OtlpResponseProcessor(sdkErrorHandler)
 
@@ -97,17 +79,7 @@ internal class OtlpClient(
         body: ByteArray,
         parsePartialSuccess: (body: ByteArray) -> OtlpPartialSuccess?,
     ): OtlpResponse = sdkErrorHandler.guardOrDefaultSuspend(Unknown, "OTLP export failed") {
-        val url = signalEndpoint?.let {
-            val builder = URLBuilder(it)
-            if (builder.encodedPath.isEmpty()) {
-                builder.encodedPath = "/"
-            }
-            builder.buildString()
-        } ?: if (baseUrl.endsWith('/')) {
-            "$baseUrl${endpoint.path}"
-        } else {
-            "$baseUrl/${endpoint.path}"
-        }
+        val url = signalEndpoint ?: "${baseUrl.removeSuffix("/")}/${endpoint.path}"
         // A hung provider would otherwise hold an export worker indefinitely.
         val requestHeaders = if (headersTimeoutMs == 0L) {
             headers()
@@ -120,58 +92,31 @@ internal class OtlpClient(
                 emptyMap()
             }
         }
-        val response = httpClient.post(url) {
-            attributes.put(suppressInstrumentationAttribute, true)
-            if (supportsHttpCompression) {
-                compress("gzip")
-            }
-            contentType(contentType)
-            header(HttpHeaders.UserAgent, userAgent)
-            requestHeaders.forEach { (name, value) -> header(name, value) }
-            setBody(body)
-        }
-        responseProcessor.classify(response.toOtlpHttpResponse(), parsePartialSuccess)
-    }
-
-    private suspend fun HttpResponse.toOtlpHttpResponse(): OtlpHttpResponse {
-        val code = status.value
-        return OtlpHttpResponse(
-            statusCode = code,
-            retryAfterMs = if (isRetryableStatus(code)) {
-                parseRetryAfterMs()
-            } else {
-                null
-            },
-            body = readBoundedBody(),
+        val mergedHeaders = mergeHeaders(requestHeaders)
+        val request = OtlpHttpRequest(
+            url = url,
+            contentType = mergedHeaders.remove(CONTENT_TYPE_KEY)?.second ?: PROTOBUF_CONTENT_TYPE,
+            headers = mergedHeaders.values.toMap(),
+            body = body,
         )
+        responseProcessor.classify(transport.send(request), parsePartialSuccess)
     }
 
     /**
-     * Reads the response body, capping it at [MAX_RESPONSE_BODY_BYTES] + 1 so that an oversized
-     * body can be detected without buffering it all.
+     * Merges the SDK defaults with [userHeaders], keyed by lowercase name because HTTP header names
+     * are case-insensitive. A user-supplied header overrides an SDK default or an earlier user header
+     * of the same name.
      */
-    private suspend fun HttpResponse.readBoundedBody(): ByteArray =
-        bodyAsChannel().readRemaining(MAX_RESPONSE_BODY_BYTES + 1).use { packet ->
-            packet.readByteArray()
-        }
-
-    /**
-     * Parses the Retry-After header as milliseconds. The header is either a number of seconds or an
-     * HTTP-date relative to when the response was received. Returns null if the header is absent or malformed.
-     */
-    private fun HttpResponse.parseRetryAfterMs(): Long? {
-        val header = headers[HttpHeaders.RetryAfter]?.trim() ?: return null
-        if (header.isNotEmpty() && header.all { it in '0'..'9' }) {
-            val seconds = header.toLongOrNull() ?: return null
-            return seconds.coerceAtMost(Long.MAX_VALUE / 1000L) * 1000L
-        }
-        val date = runCatching { header.fromHttpToGmtDate() }.getOrNull() ?: return null
-        return (date.timestamp - responseTime.timestamp).coerceAtLeast(0)
+    private fun mergeHeaders(userHeaders: Map<String, String>): MutableMap<String, Pair<String, String>> {
+        val merged = linkedMapOf(USER_AGENT_KEY to (USER_AGENT_HEADER to userAgent))
+        userHeaders.forEach { (name, value) -> merged[name.lowercase()] = name to value }
+        return merged
     }
 
     private companion object {
-        // Keep in sync with OpenTelemetryKtorClientPluginApi.kt
-        val suppressInstrumentationAttribute: AttributeKey<Boolean> =
-            AttributeKey("opentelemetry-kotlin.suppress-instrumentation")
+        const val PROTOBUF_CONTENT_TYPE = "application/x-protobuf"
+        const val USER_AGENT_HEADER = "User-Agent"
+        const val USER_AGENT_KEY = "user-agent"
+        const val CONTENT_TYPE_KEY = "content-type"
     }
 }
