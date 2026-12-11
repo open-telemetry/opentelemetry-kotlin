@@ -79,11 +79,8 @@ internal class OtlpClient(
         body: ByteArray,
         parsePartialSuccess: (body: ByteArray) -> OtlpPartialSuccess?,
     ): OtlpResponse = sdkErrorHandler.guardOrDefaultSuspend(Unknown, "OTLP export failed") {
-        val url = signalEndpoint ?: if (baseUrl.endsWith('/')) {
-            "$baseUrl${endpoint.path}"
-        } else {
-            "$baseUrl/${endpoint.path}"
-        }
+        val sep = if (baseUrl.endsWith('/')) "" else "/"
+        val url = signalEndpoint ?: "${baseUrl}${sep}${endpoint.path}"
         // A hung provider would otherwise hold an export worker indefinitely.
         val requestHeaders = if (headersTimeoutMs == 0L) {
             headers()
