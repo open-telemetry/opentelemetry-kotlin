@@ -13,6 +13,27 @@ import io.opentelemetry.kotlin.init.ConfigDsl
 
 internal const val DEFAULT_OTLP_HTTP_ENDPOINT = "http://localhost:4318"
 internal const val DEFAULT_MAX_REQUEST_BODY_BYTES: Int = 64 * 1024 * 1024
+internal const val DEFAULT_OTLP_HTTP_MAX_CONCURRENT_REQUESTS = 5
+
+internal class OtlpHttpConfig(
+    val httpConfig: OtlpHttpClientConfig,
+    val exporterSettings: OtlpHttpExporterSettings,
+)
+
+internal class OtlpHttpClientConfig(
+    val baseUrl: String,
+    val signalEndpoint: String?,
+    val headers: suspend () -> Map<String, String>,
+    val timeoutMs: Long,
+    val maxRequestBodyBytes: Int,
+    val suppliedClient: HttpClient?,
+    val engine: HttpClientEngine?,
+    val sdkOwnedEngine: HttpClientEngine?,
+)
+
+internal class OtlpHttpExporterSettings(
+    val maxConcurrentRequests: Int,
+)
 
 /**
  * Configures an OTLP HTTP exporter.
@@ -48,6 +69,13 @@ public interface OtlpHttpExporterConfigDsl {
     public var maxRequestBodyBytes: Int
 
     /**
+     * Maximum number of telemetry export requests that may be sent concurrently. Defaults to 5.
+     * Must be positive and no greater than the exporter's queue capacity; out-of-range values
+     * are reported and replaced with the default.
+     */
+    public var maxConcurrentRequests: Int
+
+    /**
      * Optional Ktor engine. When unset, exporters with the same [timeoutMs] share an SDK-created
      * engine that is closed when the last of them shuts down. An engine you supply is never closed
      * by the SDK; one installed by `configureTls` is SDK-created and closed on shutdown.
@@ -77,23 +105,38 @@ internal class OtlpHttpExporterConfig : OtlpHttpExporterConfigDsl {
     override var headers: suspend () -> Map<String, String> = { emptyMap() }
     override var timeoutMs: Long = EXPORT_REQUEST_TIMEOUT_MS
     override var maxRequestBodyBytes: Int = DEFAULT_MAX_REQUEST_BODY_BYTES
+    override var maxConcurrentRequests: Int = DEFAULT_OTLP_HTTP_MAX_CONCURRENT_REQUESTS
     override var httpClientEngine: HttpClientEngine? = null
     override var httpClient: HttpClient? = null
     internal var sdkOwnedEngine: HttpClientEngine? = null
 }
 
-internal fun createOtlpHttpClient(
+internal fun buildOtlpHttpConfig(
     sdkErrorHandler: SdkErrorHandler,
     signal: OtlpEndpoint,
     getEnvVar: (String) -> String? = ::getEnvVarValue,
     block: (OtlpHttpExporterConfigDsl.() -> Unit)?,
-): OtlpClient {
+): OtlpHttpConfig {
     val config = OtlpHttpExporterConfig()
     if (block != null) {
         sdkErrorHandler.guard("Failed to apply OTLP HTTP exporter config, continuing with partial config") {
             config.block()
         }
     }
+    return createOtlpHttpClient(
+        sdkErrorHandler = sdkErrorHandler,
+        signal = signal,
+        config = config,
+        getEnvVar = getEnvVar,
+    )
+}
+
+internal fun createOtlpHttpClient(
+    sdkErrorHandler: SdkErrorHandler,
+    signal: OtlpEndpoint,
+    config: OtlpHttpExporterConfig,
+    getEnvVar: (String) -> String? = ::getEnvVarValue,
+): OtlpClient {
     val signalEndpoint = if (config.endpointConfigured) {
         null
     } else {
@@ -132,9 +175,36 @@ internal fun createOtlpHttpClient(
         value = config.maxRequestBodyBytes,
         default = DEFAULT_MAX_REQUEST_BODY_BYTES,
     ) { it > 0 }
-    val suppliedClient = config.httpClient
-    val engine = config.httpClientEngine
-    val sdkOwnedEngine = config.sdkOwnedEngine.also { config.sdkOwnedEngine = null }
+    val maxConcurrentRequests = validateOrUseDefault(
+        sdkErrorHandler = sdkErrorHandler,
+        api = "OtlpHttpExporterConfig",
+        configParameterName = "maxConcurrentRequests",
+        value = config.maxConcurrentRequests,
+        default = DEFAULT_OTLP_HTTP_MAX_CONCURRENT_REQUESTS,
+    ) { it in 1..MAX_QUEUE_ENTRIES }
+    return OtlpHttpConfig(
+        httpConfig = OtlpHttpClientConfig(
+            baseUrl = endpoint,
+            signalEndpoint = signalEndpoint,
+            headers = config.headers,
+            timeoutMs = timeoutMs,
+            maxRequestBodyBytes = maxRequestBodyBytes,
+            suppliedClient = config.httpClient,
+            engine = config.httpClientEngine,
+            sdkOwnedEngine = config.sdkOwnedEngine,
+        ),
+        exporterSettings = OtlpHttpExporterSettings(maxConcurrentRequests),
+    )
+}
+
+internal fun createOtlpHttpClient(
+    sdkErrorHandler: SdkErrorHandler,
+    config: OtlpHttpConfig,
+): OtlpClient {
+    val httpConfig = config.httpConfig
+    val suppliedClient = httpConfig.suppliedClient
+    val engine = httpConfig.engine
+    val sdkOwnedEngine = httpConfig.sdkOwnedEngine
     val ownsEngine = sdkOwnedEngine != null && sdkOwnedEngine === engine
     if (sdkOwnedEngine != null && (suppliedClient != null || !ownsEngine)) {
         sdkErrorHandler.sdkGuard("Failed to close unused OTLP HTTP engine") { sdkOwnedEngine.close() }
@@ -142,10 +212,10 @@ internal fun createOtlpHttpClient(
     val httpClientLease = if (suppliedClient == null) {
         HttpClientRegistry.lease(
             engine = engine,
-            requestTimeoutMs = if (timeoutMs == 0L) {
+            requestTimeoutMs = if (httpConfig.timeoutMs == 0L) {
                 INFINITE_TIMEOUT_MS
             } else {
-                timeoutMs
+                httpConfig.timeoutMs
             },
             ownsEngine = ownsEngine,
         )
@@ -153,16 +223,26 @@ internal fun createOtlpHttpClient(
         null
     }
     return OtlpClient(
-        baseUrl = endpoint,
+        baseUrl = httpConfig.baseUrl,
         httpClient = suppliedClient ?: checkNotNull(httpClientLease).client,
         sdkErrorHandler = sdkErrorHandler,
-        signalEndpoint = signalEndpoint,
-        headers = config.headers,
+        signalEndpoint = httpConfig.signalEndpoint,
+        headers = httpConfig.headers,
         httpClientLease = httpClientLease,
-        headersTimeoutMs = timeoutMs,
-        maxRequestBodyBytes = maxRequestBodyBytes,
+        headersTimeoutMs = httpConfig.timeoutMs,
+        maxRequestBodyBytes = httpConfig.maxRequestBodyBytes,
     )
 }
+
+internal fun createOtlpHttpClient(
+    sdkErrorHandler: SdkErrorHandler,
+    signal: OtlpEndpoint,
+    getEnvVar: (String) -> String? = ::getEnvVarValue,
+    block: (OtlpHttpExporterConfigDsl.() -> Unit)?,
+): OtlpClient = createOtlpHttpClient(
+    sdkErrorHandler,
+    buildOtlpHttpConfig(sdkErrorHandler, signal, getEnvVar, block),
+)
 
 private fun readEndpointEnvVar(name: String, getEnvVar: (String) -> String?): String? = try {
     getEnvVar(name)?.takeUnless { it.isBlank() }

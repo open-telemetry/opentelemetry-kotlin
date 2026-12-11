@@ -7,7 +7,6 @@ import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
 import io.opentelemetry.kotlin.config.dsl.ExportConfigDslImpl
 import io.opentelemetry.kotlin.config.dsl.ResourceConfigDslImpl
 import io.opentelemetry.kotlin.config.dsl.tracing.SpanLimitsConfigDslImpl
-import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
@@ -74,13 +73,16 @@ internal class TracerProviderConfigImpl(
         processorBehaviors: List<SpanProcessorBehavior> = emptyList(),
     ): TracingConfig {
         val action = samplerAction ?: { parentBased(root = alwaysOn()) }
-
-        val resolvedProcessor = if (exportAction != null) buildExportedProcessor() else run {
-            val processors = processorBehaviors.mapNotNull { processorFromBehavior(it) }
-
-            val errorHandler = if (processors.isEmpty()) { NoopSdkErrorHandler } else { sdkErrorHandler }
-            ExportConfigDslImpl(clock, errorHandler)
-                .compositeSpanProcessor(*processors.toTypedArray())
+        val resolvedProcessor = if (exportAction != null) {
+            buildExportedProcessor()
+        } else {
+            processorBehaviors
+                .mapNotNull(::processorFromBehavior)
+                .takeIf { it.isNotEmpty() }
+                ?.let { processors ->
+                    ExportConfigDslImpl(clock, sdkErrorHandler)
+                        .compositeSpanProcessor(*processors.toTypedArray())
+                }
         }
 
         return TracingConfig(
