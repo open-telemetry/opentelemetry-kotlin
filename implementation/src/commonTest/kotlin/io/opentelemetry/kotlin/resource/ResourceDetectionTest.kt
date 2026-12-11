@@ -372,4 +372,28 @@ internal class ResourceDetectionTest {
         assertEquals(1, errorHandler.apiMisuses.size)
         assertEquals("resource.detection/development.detectors", errorHandler.apiMisuses.single().api)
     }
+
+    @Test
+    fun testDetectResourceDeduplicatesDetectorNames() {
+        var invocations = 0
+        val countingDetector = object : ResourceDetector {
+            override val name: String = "host"
+            override fun ResourceFactory.detect(): Resource {
+                invocations++
+                return create { setStringAttribute("host.name", "my-host") }
+            }
+        }
+
+        val resource = listOf(countingDetector).detectResource(
+            factory = factory,
+            errorHandler = errorHandler,
+            detectorNames = listOf("host", "host"),
+            includedAttributes = null,
+            excludedAttributes = null,
+        )
+
+        assertEquals(1, invocations)
+        assertEquals(mapOf("host.name" to "my-host"), resource.attributes)
+        assertFalse(errorHandler.hasErrors())
+    }
 }

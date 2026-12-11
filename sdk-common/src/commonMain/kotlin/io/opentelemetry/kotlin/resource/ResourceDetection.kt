@@ -53,7 +53,7 @@ public fun List<ResourceDetector>.detectResource(
                 keySelector = { (name, _) -> name },
                 valueTransform = { (_, detector) -> detector },
             )
-            detectorNames.flatMap { name ->
+            detectorNames.distinct().flatMap { name ->
                 val matches = byName[name]
                 if (matches == null) {
                     errorHandler.reportError(

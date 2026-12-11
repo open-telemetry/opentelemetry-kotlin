@@ -212,11 +212,13 @@ private fun SdkErrorHandler.reportAttributeEntryError(message: String) {
 }
 
 private fun SdkErrorHandler.reportDetectionError(message: String) {
-    onError(
-        SdkError.ApiMisuse(
-            api = "resource.detection/development.detectors",
-            message = message,
-            severity = SdkErrorSeverity.WARNING,
+    runCatching {
+        onError(
+            SdkError.ApiMisuse(
+                api = "resource.detection/development.detectors",
+                message = message,
+                severity = SdkErrorSeverity.WARNING,
+            )
         )
-    )
+    }
 }

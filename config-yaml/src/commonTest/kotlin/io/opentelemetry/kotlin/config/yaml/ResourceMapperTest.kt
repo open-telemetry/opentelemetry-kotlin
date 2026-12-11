@@ -357,4 +357,20 @@ internal class ResourceMapperTest {
         assertEquals(emptyList(), behavior.detection?.detectorNames)
         assertEquals(listOf("host.*"), behavior.detection?.includedAttributes)
     }
+
+    @Test
+    fun throwingErrorHandlerDoesNotAbortDetectorMapping() {
+        val throwingHandler = io.opentelemetry.kotlin.error.SdkErrorHandler { error("handler failed") }
+        val resource = Resource(
+            detectionDevelopment = ExperimentalResourceDetection(
+                detectors = listOf(
+                    ExperimentalResourceDetector(),
+                    ExperimentalResourceDetector(host = ExperimentalHostResourceDetector()),
+                ),
+            ),
+        )
+        val behavior = resource.toBehavior(throwingHandler)
+
+        assertEquals(listOf("host"), behavior.detection?.detectorNames)
+    }
 }
