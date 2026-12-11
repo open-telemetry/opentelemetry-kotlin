@@ -70,6 +70,8 @@ public interface OtlpHttpExporterConfigDsl {
 
     /**
      * Maximum number of telemetry export requests that may be sent concurrently. Defaults to 5.
+     * Must be positive and no greater than the exporter's queue capacity; out-of-range values
+     * are reported and replaced with the default.
      */
     public var maxConcurrentRequests: Int
 
@@ -165,7 +167,7 @@ internal fun buildOtlpHttpConfig(
         configParameterName = "maxConcurrentRequests",
         value = config.maxConcurrentRequests,
         default = DEFAULT_OTLP_HTTP_MAX_CONCURRENT_REQUESTS,
-    ) { it > 0 }
+    ) { it in 1..MAX_QUEUE_ENTRIES }
     return OtlpHttpConfig(
         httpConfig = OtlpHttpClientConfig(
             baseUrl = endpoint,

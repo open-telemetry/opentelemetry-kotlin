@@ -213,7 +213,8 @@ The OTLP exporter's settings are:
 - `timeoutMs`: how long a request can take. Defaults to 10 seconds (0 means no limit).
 - `maxRequestBodyBytes`: maximum encoded request body size before compression, in bytes. Defaults
   to `64 * 1024 * 1024` (64 MiB).
-- `maxConcurrentRequests`: maximum number of concurrent export requests. Defaults to 5.
+- `maxConcurrentRequests`: maximum number of concurrent export requests. Defaults to 5. Must be
+  positive and no greater than the queue capacity (2048).
 - `httpClient` or `httpClientEngine`: a Ktor client or engine to send requests with, if you need
   to customize TLS, proxies or authentication.
 
