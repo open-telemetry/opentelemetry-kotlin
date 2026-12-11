@@ -24,24 +24,22 @@ internal sealed interface Aggregation {
     /**
      * Records the arithmetic sum of the measurements in the stream.
      *
+     * The specification defines this aggregation without configuration parameters.
+     *
      * https://opentelemetry.io/docs/specs/otel/metrics/sdk/#sum-aggregation
      */
-    data class Sum(
-        /** Whether the aggregation collects the minimum and maximum measurements. */
-        val recordMinMax: Boolean = true,
-    ) : Aggregation {
+    data object Sum : Aggregation {
         override val name: String = "sum"
     }
 
     /**
      * Records the most recent measurement in the stream.
      *
+     * The specification defines this aggregation without configuration parameters.
+     *
      * https://opentelemetry.io/docs/specs/otel/metrics/sdk/#last-value-aggregation
      */
-    data class LastValue(
-        /** Whether the aggregation collects the minimum and maximum measurements. */
-        val recordMinMax: Boolean = true,
-    ) : Aggregation {
+    data object LastValue : Aggregation {
         override val name: String = "last_value"
     }
 
@@ -51,23 +49,43 @@ internal sealed interface Aggregation {
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/sdk/#explicit-bucket-histogram-aggregation
      */
-    data class ExplicitBucketHistogram(
+    class ExplicitBucketHistogram private constructor(
         /**
-         * Strictly increasing upper bounds for the histogram buckets. Every value must be finite
-         * because NaN and infinities cannot delimit a bucket.
+         * Strictly increasing upper bounds for the histogram buckets. This is a snapshot of the
+         * list supplied at construction, so later changes to that list cannot bypass validation.
+         * Every value is finite because NaN and infinities cannot delimit a bucket.
          */
-        val boundaries: List<Double> = DEFAULT_EXPLICIT_BUCKET_BOUNDARIES,
+        val boundaries: List<Double>,
         /** Whether the aggregation collects the minimum and maximum measurements. */
-        val recordMinMax: Boolean = true,
+        val recordMinMax: Boolean,
     ) : Aggregation {
         override val name: String = "explicit_bucket_histogram"
 
-        init {
-            require(boundaries.all(Double::isFinite)) {
-                "Explicit bucket histogram boundaries must be finite, got $boundaries"
-            }
-            require(boundaries.zipWithNext().all { (lower, upper) -> lower < upper }) {
-                "Explicit bucket histogram boundaries must be strictly increasing, got $boundaries"
+        override fun equals(other: Any?): Boolean =
+            this === other ||
+                other is ExplicitBucketHistogram &&
+                boundaries == other.boundaries &&
+                recordMinMax == other.recordMinMax
+
+        override fun hashCode(): Int = 31 * boundaries.hashCode() + recordMinMax.hashCode()
+
+        override fun toString(): String =
+            "ExplicitBucketHistogram(boundaries=$boundaries, recordMinMax=$recordMinMax)"
+
+        companion object {
+            /** Snapshots and validates [boundaries] before exposing them. */
+            operator fun invoke(
+                boundaries: List<Double> = DEFAULT_EXPLICIT_BUCKET_BOUNDARIES,
+                recordMinMax: Boolean = true,
+            ): ExplicitBucketHistogram {
+                val snapshot = boundaries.toList()
+                require(snapshot.all(Double::isFinite)) {
+                    "Explicit bucket histogram boundaries must be finite, got $snapshot"
+                }
+                require(snapshot.zipWithNext().all { (lower, upper) -> lower < upper }) {
+                    "Explicit bucket histogram boundaries must be strictly increasing, got $snapshot"
+                }
+                return ExplicitBucketHistogram(snapshot, recordMinMax)
             }
         }
     }

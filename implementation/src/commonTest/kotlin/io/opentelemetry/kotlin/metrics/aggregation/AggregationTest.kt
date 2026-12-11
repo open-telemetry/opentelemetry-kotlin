@@ -15,17 +15,15 @@ internal class AggregationTest {
     }
 
     @Test
-    fun `sum records min and max by default`() {
-        assertTrue(Aggregation.Sum().recordMinMax)
-        assertFalse(Aggregation.Sum(recordMinMax = false).recordMinMax)
-        assertEquals("sum", Aggregation.Sum().name)
+    fun `sum has no configuration`() {
+        assertEquals("sum", Aggregation.Sum.name)
+        assertEquals(Aggregation.Sum, Aggregation.Sum)
     }
 
     @Test
-    fun `last value records min and max by default`() {
-        assertTrue(Aggregation.LastValue().recordMinMax)
-        assertFalse(Aggregation.LastValue(recordMinMax = false).recordMinMax)
-        assertEquals("last_value", Aggregation.LastValue().name)
+    fun `last value has no configuration`() {
+        assertEquals("last_value", Aggregation.LastValue.name)
+        assertEquals(Aggregation.LastValue, Aggregation.LastValue)
     }
 
     @Test
@@ -54,6 +52,23 @@ internal class AggregationTest {
         )
         assertTrue(aggregation.recordMinMax)
         assertEquals("explicit_bucket_histogram", aggregation.name)
+    }
+
+    @Test
+    fun `explicit bucket histogram snapshots caller supplied boundaries`() {
+        val boundaries = mutableListOf(1.0, 2.0)
+        val aggregation = Aggregation.ExplicitBucketHistogram(boundaries)
+        val hashCode = aggregation.hashCode()
+
+        boundaries[0] = Double.NaN
+        boundaries.add(3.0)
+
+        assertEquals(listOf(1.0, 2.0), aggregation.boundaries)
+        assertEquals(hashCode, aggregation.hashCode())
+        assertEquals(
+            Aggregation.ExplicitBucketHistogram(listOf(1.0, 2.0)),
+            aggregation,
+        )
     }
 
     @Test
@@ -136,8 +151,7 @@ internal class AggregationTest {
 
     @Test
     fun `aggregations with different configuration are not equal`() {
-        assertTrue(Aggregation.Sum() != Aggregation.Sum(recordMinMax = false))
-        assertTrue(Aggregation.LastValue() != Aggregation.LastValue(recordMinMax = false))
+        assertTrue(Aggregation.Sum != Aggregation.LastValue)
         assertTrue(
             Aggregation.ExplicitBucketHistogram() !=
                 Aggregation.ExplicitBucketHistogram(boundaries = listOf(1.0))
