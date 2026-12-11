@@ -83,3 +83,14 @@ runtime and opens Simulator (DeviceHub on Xcode 27 and newer):
 ```sh
 ./gradlew :examples:example-app:runIosExampleApp
 ```
+
+### tvOS
+
+Build and run the tvOS app in the simulator. This requires macOS with Xcode 26 or newer and an
+Apple TV simulator running tvOS 15 or newer. Compose Multiplatform doesn't support tvOS, so this app
+has a SwiftUI screen with a button that runs the shared examples and then flushes and shuts down the
+SDK.
+
+```sh
+./gradlew :examples:example-app:runTvosExampleApp
+```

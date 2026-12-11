@@ -9,6 +9,7 @@ kotlin {
         commonMain {
             dependencies {
                 implementation(project(":implementation"))
+                implementation(project(":resource-detectors"))
                 implementation(project(":exporters-otlp"))
                 implementation(project(":semconv"))
                 implementation(project(":config-declarative"))

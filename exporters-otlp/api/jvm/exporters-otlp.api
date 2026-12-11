@@ -8,12 +8,14 @@ public abstract interface class io/opentelemetry/kotlin/export/OtlpHttpExporterC
 	public abstract fun getHeaders ()Lkotlin/jvm/functions/Function1;
 	public abstract fun getHttpClient ()Lio/ktor/client/HttpClient;
 	public abstract fun getHttpClientEngine ()Lio/ktor/client/engine/HttpClientEngine;
+	public abstract fun getMaxConcurrentRequests ()I
 	public abstract fun getMaxRequestBodyBytes ()I
 	public abstract fun getTimeoutMs ()J
 	public abstract fun setEndpoint (Ljava/lang/String;)V
 	public abstract fun setHeaders (Lkotlin/jvm/functions/Function1;)V
 	public abstract fun setHttpClient (Lio/ktor/client/HttpClient;)V
 	public abstract fun setHttpClientEngine (Lio/ktor/client/engine/HttpClientEngine;)V
+	public abstract fun setMaxConcurrentRequests (I)V
 	public abstract fun setMaxRequestBodyBytes (I)V
 	public abstract fun setTimeoutMs (J)V
 }
@@ -41,6 +43,11 @@ public abstract interface class io/opentelemetry/kotlin/metrics/export/OtlpHttpM
 	public abstract fun getTemporalityPreference ()Lio/opentelemetry/kotlin/metrics/export/OtlpMetricTemporalityPreference;
 	public abstract fun setDefaultHistogramAggregation (Lio/opentelemetry/kotlin/metrics/export/OtlpDefaultHistogramAggregation;)V
 	public abstract fun setTemporalityPreference (Lio/opentelemetry/kotlin/metrics/export/OtlpMetricTemporalityPreference;)V
+}
+
+public final class io/opentelemetry/kotlin/metrics/export/OtlpMetricExporterApiKt {
+	public static final fun otlpHttpMetricExporter (Lio/opentelemetry/kotlin/init/ExportConfigDsl;Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/kotlin/metrics/export/MetricExporter;
+	public static synthetic fun otlpHttpMetricExporter$default (Lio/opentelemetry/kotlin/init/ExportConfigDsl;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/opentelemetry/kotlin/metrics/export/MetricExporter;
 }
 
 public final class io/opentelemetry/kotlin/metrics/export/OtlpMetricTemporalityPreference : java/lang/Enum {

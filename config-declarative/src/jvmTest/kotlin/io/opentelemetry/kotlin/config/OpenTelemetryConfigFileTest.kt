@@ -12,6 +12,7 @@ import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -23,23 +24,29 @@ internal class OpenTelemetryConfigFileTest {
     fun tearDown() = sdks.shutdownAll()
 
     @Test
-    fun `a config file that does not exist is reported`() {
+    fun `a config file that does not exist fails initialization and is reported`() {
         val handler = FakeSdkErrorHandler()
-        create {
-            errorHandler(handler)
-            configFile(yamlConfigReader(), "does-not-exist.yaml")
+        val error = assertFailsWith<IllegalStateException> {
+            create {
+                errorHandler(handler)
+                configFile(yamlConfigReader(), "does-not-exist.yaml")
+            }
         }
+        assertTrue(error.message.orEmpty().contains("Failed to read declarative config file"))
         assertEquals(1, handler.errors.size)
         assertEquals("OTEL_CONFIG_FILE", handler.apiMisuses.single().api)
     }
 
     @Test
-    fun `a config file that is not valid is reported`() {
+    fun `a config file that is not valid fails initialization and is reported`() {
         val handler = FakeSdkErrorHandler()
-        create {
-            errorHandler(handler)
-            configFile(yamlConfigReader(), writeConfigFile("file_format: [not, a, string"))
+        val error = assertFailsWith<IllegalStateException> {
+            create {
+                errorHandler(handler)
+                configFile(yamlConfigReader(), writeConfigFile("file_format: [not, a, string"))
+            }
         }
+        assertTrue(error.message.orEmpty().contains("Failed to read declarative config file"))
         assertEquals(1, handler.errors.size)
         assertEquals("OTEL_CONFIG_FILE", handler.apiMisuses.single().api)
     }
