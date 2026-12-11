@@ -379,7 +379,7 @@ internal class OpenTelemetryConfigImplTest {
     fun testCustomErrorHandlerReceivesReportsWhenConfiguredLast() {
         val handler = FakeSdkErrorHandler()
         var captured: SdkErrorHandler? = null
-        OpenTelemetryConfigImpl().apply {
+        val cfg = OpenTelemetryConfigImpl().apply {
             tracerProvider {
                 export {
                     captured = sdkErrorHandler
@@ -388,7 +388,10 @@ internal class OpenTelemetryConfigImplTest {
             }
             errorHandler(handler)
         }
-        // the processor above was built before the handler was configured
+        // the export block above was declared before the handler was configured, and runs when the
+        // tracing config is generated
+        val behavior = defaultBehaviorReader().read(cfg.configFilePath, cfg::toBehavior)
+        SdkConfigFactory(cfg, behavior).generateTracingConfig()
         assertNotNull(captured).onError(sdkError())
         assertEquals(1, handler.apiMisuses.size)
     }
