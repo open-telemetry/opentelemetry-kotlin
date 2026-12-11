@@ -63,6 +63,15 @@ internal class ReportingEnvVarReaderTest {
         assertEquals(name, warnings.single().name)
     }
 
+    @Test
+    fun `should split comma-separated lists and drop empty items`() {
+        assertEquals(
+            listOf("a", "b", "c"),
+            reader(" a, b,,c ").readStringListAndTransform(name) { Value(it) },
+        )
+        assertNull(reader(null).readStringListAndTransform<List<String>>(name) { Value(it) })
+    }
+
     private fun reader(
         rawValue: String?,
         onWarning: (EnvVarReadWarning) -> Unit = {},

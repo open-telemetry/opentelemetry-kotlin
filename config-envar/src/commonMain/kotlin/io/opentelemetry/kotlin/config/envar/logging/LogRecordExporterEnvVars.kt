@@ -4,7 +4,7 @@ import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.behavior.BehaviorSupplier
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
-import io.opentelemetry.kotlin.config.envar.Exporter
+import io.opentelemetry.kotlin.config.envar.selectExporters
 import io.opentelemetry.kotlin.config.envar.reader.EnvVarReadResult.Invalid
 import io.opentelemetry.kotlin.config.envar.reader.EnvVarReadResult.Value
 import io.opentelemetry.kotlin.config.envar.reader.EnvVarReadWarning
@@ -19,16 +19,11 @@ class LogRecordExporterEnvVars(
     private val reader: ReportingEnvVarReader
 ) : BehaviorSupplier<LogRecordExporterBehavior> {
     override fun toBehavior(): LogRecordExporterBehavior {
-        return reader.readStringAndTransform(LOGS_EXPORTER) { value ->
-            val names = value.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
-            val console = if (Exporter.CONSOLE.value in names) ConsoleExporterBehavior() else null
-            val http = if (Exporter.OTLP.value in names) {
-                OtlpHttpLogRecordExporterEnvVars(reader).toBehavior()
-            } else {
-                null
-            }
-            val unknown = names.firstOrNull { Exporter.fromValue(it) == null }
-            val warning = unknown?.let { EnvVarReadWarning(LOGS_EXPORTER, "Unknown value '$it'; ignoring") }
+        return reader.readStringListAndTransform(LOGS_EXPORTER) { names ->
+            val selection = selectExporters(names)
+            val console = if (selection.console) ConsoleExporterBehavior() else null
+            val http = if (selection.otlp) OtlpHttpLogRecordExporterEnvVars(reader).toBehavior() else null
+            val warning = selection.firstUnknown?.let { EnvVarReadWarning(LOGS_EXPORTER, "Unknown value '$it'; ignoring") }
             when {
                 console != null || http != null ->
                     Value(LogRecordExporterBehavior(console = console, http = http), warning)

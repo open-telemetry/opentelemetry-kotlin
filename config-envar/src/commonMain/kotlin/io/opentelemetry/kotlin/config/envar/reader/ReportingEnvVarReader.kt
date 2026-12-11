@@ -46,6 +46,17 @@ class ReportingEnvVarReader(
             .flatMap(transform)
             .resolveNullable()
 
+    /**
+     * Reads a comma-separated list. Each item is trimmed and empty items are dropped before [transform]
+     * is applied.
+     */
+    internal fun <T> readStringListAndTransform(
+        name: String,
+        transform: (List<String>) -> EnvVarReadResult<T?>,
+    ): T? = readStringAndTransform(name) { value ->
+        transform(value.split(',').map { it.trim() }.filter { it.isNotEmpty() })
+    }
+
     private fun <T> EnvVarReadResult<T>.resolveNullable(): T? =
         when (this) {
             is Value -> {

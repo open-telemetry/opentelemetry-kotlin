@@ -4,7 +4,7 @@ import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.behavior.BehaviorSupplier
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanExporterBehavior
-import io.opentelemetry.kotlin.config.envar.Exporter
+import io.opentelemetry.kotlin.config.envar.selectExporters
 import io.opentelemetry.kotlin.config.envar.reader.EnvVarReadResult.Invalid
 import io.opentelemetry.kotlin.config.envar.reader.EnvVarReadResult.Value
 import io.opentelemetry.kotlin.config.envar.reader.EnvVarReadWarning
@@ -20,12 +20,11 @@ import io.opentelemetry.kotlin.config.envar.reader.ReportingEnvVarReader
 class SpanExporterEnvVars(
     private val reader: ReportingEnvVarReader,
 ) : BehaviorSupplier<SpanExporterBehavior> {
-    override fun toBehavior(): SpanExporterBehavior = reader.readStringAndTransform(TRACES_EXPORTER) { value ->
-        val names = value.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
-        val console = if (Exporter.CONSOLE.value in names) ConsoleExporterBehavior() else null
-        val http = if (Exporter.OTLP.value in names) OtlpHttpSpanExporterEnvVars(reader).toBehavior() else null
-        val unknown = names.firstOrNull { Exporter.fromValue(it) == null }
-        val warning = unknown?.let { EnvVarReadWarning(TRACES_EXPORTER, "Unknown value '$it'; ignoring") }
+    override fun toBehavior(): SpanExporterBehavior = reader.readStringListAndTransform(TRACES_EXPORTER) { names ->
+        val selection = selectExporters(names)
+        val console = if (selection.console) ConsoleExporterBehavior() else null
+        val http = if (selection.otlp) OtlpHttpSpanExporterEnvVars(reader).toBehavior() else null
+        val warning = selection.firstUnknown?.let { EnvVarReadWarning(TRACES_EXPORTER, "Unknown value '$it'; ignoring") }
         when {
             console != null || http != null -> Value(SpanExporterBehavior(console = console, http = http), warning)
             warning != null -> Invalid(warning)
