@@ -62,8 +62,11 @@ internal class LoggerProviderConfigImpl(
         base: Resource,
         processorBehavior: LogRecordProcessorBehavior? = null,
     ): LoggingConfig = LoggingConfig(
-        processor = buildExportedProcessor()
-            ?: processorFromBehavior(processorBehavior),
+        processor = if (exportAction != null) {
+            buildExportedProcessor()
+        } else {
+            processorFromBehavior(processorBehavior)
+        },
         resource = base.merge(resourceConfig.toBehavior().toResource()),
         sdkErrorHandler = sdkErrorHandler,
         loggerConfigurator = loggerConfigurator,

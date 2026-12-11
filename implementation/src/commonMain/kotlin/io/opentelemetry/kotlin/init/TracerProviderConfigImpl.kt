@@ -75,7 +75,7 @@ internal class TracerProviderConfigImpl(
     ): TracingConfig {
         val action = samplerAction ?: { parentBased(root = alwaysOn()) }
 
-        val resolvedProcessor = buildExportedProcessor() ?: run {
+        val resolvedProcessor = if (exportAction != null) buildExportedProcessor() else run {
             val processors = processorBehaviors.mapNotNull { processorFromBehavior(it) }
 
             val errorHandler = if (processors.isEmpty()) { NoopSdkErrorHandler } else { sdkErrorHandler }
