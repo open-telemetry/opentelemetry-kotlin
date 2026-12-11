@@ -4,6 +4,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeoutConfig.Companion.INFINITE_TIMEOUT_MS
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.config.validateOrUseDefault
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.guard
@@ -17,6 +18,7 @@ internal const val DEFAULT_MAX_REQUEST_BODY_BYTES: Int = 64 * 1024 * 1024
 /**
  * Configures an OTLP HTTP exporter.
  */
+@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 @ConfigDsl
 public interface OtlpHttpExporterConfigDsl {

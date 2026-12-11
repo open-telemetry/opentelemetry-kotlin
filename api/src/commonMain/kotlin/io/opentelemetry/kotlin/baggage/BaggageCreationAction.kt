@@ -1,6 +1,7 @@
 package io.opentelemetry.kotlin.baggage
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.OpenTelemetryDsl
 
 /**
@@ -11,6 +12,7 @@ import io.opentelemetry.kotlin.OpenTelemetryDsl
  *
  * https://opentelemetry.io/docs/specs/otel/baggage/api/#baggage-builder
  */
+@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 @OpenTelemetryDsl
 public interface BaggageCreationAction {

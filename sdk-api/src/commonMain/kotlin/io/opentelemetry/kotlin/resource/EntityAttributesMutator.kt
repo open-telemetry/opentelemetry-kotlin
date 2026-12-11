@@ -1,6 +1,7 @@
 package io.opentelemetry.kotlin.resource
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 
 /**
@@ -8,6 +9,7 @@ import io.opentelemetry.kotlin.attributes.AttributesMutator
  *
  * https://opentelemetry.io/docs/specs/otel/entities/data-model/
  */
+@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 public interface EntityAttributesMutator {
 

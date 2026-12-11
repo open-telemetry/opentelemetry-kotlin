@@ -1,6 +1,7 @@
 package io.opentelemetry.kotlin.metrics.export
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
@@ -91,6 +92,7 @@ public enum class OtlpDefaultHistogramAggregation {
 /**
  * Configures an OTLP HTTP metric exporter.
  */
+@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 @ConfigDsl
 public interface OtlpHttpMetricExporterConfigDsl : OtlpHttpExporterConfigDsl {
