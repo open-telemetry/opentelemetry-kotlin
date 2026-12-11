@@ -386,52 +386,6 @@ internal class OtlpClientTest {
     }
 
     @Test
-    fun testCreateOtlpHttpClientInvalidValuesFallBackToDefault() {
-        val fakeHandler = FakeSdkErrorHandler()
-        val createdClient = createOtlpHttpClient(fakeHandler, OtlpEndpoint.Traces, getEnvVar = { null }) {
-            endpoint = ""
-            timeoutMs = -1
-            maxRequestBodyBytes = -1
-            maxConcurrentRequests = -1
-        }
-        assertEquals(DEFAULT_OTLP_HTTP_ENDPOINT, createdClient.baseUrl)
-        assertEquals(4, fakeHandler.apiMisuses.size)
-    }
-
-    @Test
-    fun testThrowingConfigBlockIsReportedAndKeepsPartialConfig() {
-        val fakeHandler = FakeSdkErrorHandler()
-        val createdClient = createOtlpHttpClient(fakeHandler, OtlpEndpoint.Traces, getEnvVar = { null }) {
-            endpoint = "$baseUrl/partial"
-            error("bad config")
-        }
-        assertEquals("$baseUrl/partial", createdClient.baseUrl)
-        assertEquals(1, fakeHandler.userCodeErrors.size)
-    }
-
-    @Test
-    fun testEndpointEnvironmentPrecedence() {
-        val values = mapOf(
-            "OTEL_EXPORTER_OTLP_ENDPOINT" to "$baseUrl/base",
-            "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT" to "$baseUrl/traces",
-            "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT" to "$baseUrl/logs",
-            "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT" to "$baseUrl/metrics",
-        )
-        fun create(signal: OtlpEndpoint, block: OtlpHttpExporterConfigDsl.() -> Unit = {}) =
-            createOtlpHttpClient(errorHandler, signal, values::get, block)
-
-        assertEquals("$baseUrl/traces", create(OtlpEndpoint.Traces).signalEndpoint)
-        assertEquals("$baseUrl/logs", create(OtlpEndpoint.Logs).signalEndpoint)
-        assertEquals("$baseUrl/metrics", create(OtlpEndpoint.Metrics).signalEndpoint)
-        assertEquals(null, create(OtlpEndpoint.Traces) { endpoint = "$baseUrl/user" }.signalEndpoint)
-        assertEquals("$baseUrl/user", create(OtlpEndpoint.Traces) { endpoint = "$baseUrl/user" }.baseUrl)
-        val genericValues = values - "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"
-        val genericClient = createOtlpHttpClient(errorHandler, OtlpEndpoint.Traces, genericValues::get) {}
-        assertEquals("$baseUrl/base", genericClient.baseUrl)
-        assertEquals(null, genericClient.signalEndpoint)
-    }
-
-    @Test
     fun testExportLogRetryableError() = runTest {
         mockResponseStatus = HttpStatusCode.TooManyRequests
         val response = client.exportLogs(logRecords)

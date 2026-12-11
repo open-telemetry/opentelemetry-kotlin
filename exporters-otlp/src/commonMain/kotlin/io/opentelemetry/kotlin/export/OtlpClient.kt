@@ -98,7 +98,6 @@ internal class OtlpClient(
             contentType = mergedHeaders.remove(CONTENT_TYPE_KEY)?.second ?: PROTOBUF_CONTENT_TYPE,
             headers = mergedHeaders.values.toMap(),
             body = body,
-            maxResponseBodyBytes = MAX_RESPONSE_BODY_BYTES,
         )
         responseProcessor.classify(transport.send(request), parsePartialSuccess)
     }

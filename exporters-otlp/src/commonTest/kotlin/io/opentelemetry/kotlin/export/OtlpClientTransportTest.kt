@@ -51,7 +51,6 @@ internal class OtlpClientTransportTest {
             request.headers,
         )
         assertContentEquals(spans.toProtobufByteArray(), request.body)
-        assertEquals(MAX_RESPONSE_BODY_BYTES, request.maxResponseBodyBytes)
     }
 
     @Test
