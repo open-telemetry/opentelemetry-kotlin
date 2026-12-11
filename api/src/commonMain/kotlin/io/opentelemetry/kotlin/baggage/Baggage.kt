@@ -1,6 +1,5 @@
 package io.opentelemetry.kotlin.baggage
 
-import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.ThreadSafe
 
 /**
@@ -12,7 +11,6 @@ import io.opentelemetry.kotlin.ThreadSafe
  *
  * https://opentelemetry.io/docs/specs/otel/baggage/api/
  */
-@ExperimentalApi
 @ThreadSafe
 public interface Baggage {
 
@@ -52,7 +50,6 @@ public interface Baggage {
          *
          * https://opentelemetry.io/docs/specs/otel/baggage/api/
          */
-        @ExperimentalApi
         public val empty: Baggage
             get() = emptyBaggage()
 
@@ -66,7 +63,6 @@ public interface Baggage {
          *
          * https://opentelemetry.io/docs/specs/otel/baggage/api/
          */
-        @ExperimentalApi
         public fun create(action: (BaggageCreationAction.() -> Unit)? = null): Baggage =
             createBaggageImpl(action)
     }
