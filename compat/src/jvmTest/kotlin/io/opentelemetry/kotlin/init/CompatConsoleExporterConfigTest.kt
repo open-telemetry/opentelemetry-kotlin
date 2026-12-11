@@ -2,9 +2,11 @@ package io.opentelemetry.kotlin.init
 
 import io.opentelemetry.exporter.logging.LoggingSpanExporter
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
+import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
+import io.opentelemetry.kotlin.behavior.logging.OtlpHttpLogsExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
@@ -14,11 +16,14 @@ import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
 import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.factory.CompatIdGenerator
+import io.opentelemetry.kotlin.logging.LoggerProviderAdapter
 import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
 import io.opentelemetry.kotlin.tracing.TracerProviderAdapter
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
+import java.io.ByteArrayOutputStream
+import java.io.PrintStream
 import java.util.logging.Handler
 import java.util.logging.Level
 import java.util.logging.LogRecord
@@ -115,6 +120,33 @@ internal class CompatConsoleExporterConfigTest {
         }.build(clock, idGenerator, spanLimits = noSpanLimits)
         provider.getTracer("test").startSpan("dsl-span").end()
         assertEquals(1, dslProcessor.endCalls.size)
+    }
+
+    @Test
+    fun testOnlyTheLogNodeWithAConsoleExporterIsUsed() {
+        val out = ByteArrayOutputStream()
+        val original = System.out
+        System.setOut(PrintStream(out, true))
+        try {
+            val provider = CompatLoggerProviderConfig(clock, NoopSdkErrorHandler).apply {
+                applyResolvedProcessor(
+                    LogRecordProcessorBehavior(
+                        simple = SimpleLogRecordProcessorBehavior(
+                            exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
+                        ),
+                        batch = BatchLogRecordProcessorBehavior(
+                            scheduleDelay = 60_000,
+                            exporter = LogRecordExporterBehavior(http = OtlpHttpLogsExporterBehavior()),
+                        ),
+                    )
+                )
+            }.build(clock, logRecordLimits = noLogRecordLimits) as LoggerProviderAdapter
+            provider.getLogger("test").emit(body = "console-once")
+            runBlocking { provider.forceFlush() }
+        } finally {
+            System.setOut(original)
+        }
+        assertEquals(1, Regex("console-once").findAll(out.toString()).count())
     }
 
     @Test

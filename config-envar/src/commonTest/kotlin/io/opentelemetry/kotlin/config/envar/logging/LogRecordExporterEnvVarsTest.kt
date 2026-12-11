@@ -77,6 +77,17 @@ internal class LogRecordExporterEnvVarsTest {
         assertEquals(emptyList(), warnings)
     }
 
+    @Test
+    fun `should map a comma-separated list of exporters`() {
+        val configs = mapOf(LogRecordExporterEnvVars.LOGS_EXPORTER to "otlp,console,$unknownExporter")
+        val warnings = mutableListOf<EnvVarReadWarning>()
+        assertEquals(
+            LogRecordExporterBehavior(console = ConsoleExporterBehavior(), http = OtlpHttpLogsExporterBehavior()),
+            LogRecordExporterEnvVars(reportingEnvVarReader(configs::get, warnings::add)).toBehavior(),
+        )
+        assertEquals(LogRecordExporterEnvVars.LOGS_EXPORTER, warnings.single().name)
+    }
+
     private fun toBehavior(getEnvVar: (String) -> String?) =
         LogRecordExporterEnvVars(
             reportingEnvVarReader(getEnvVar),

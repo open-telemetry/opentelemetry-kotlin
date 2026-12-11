@@ -12,8 +12,10 @@ import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
+import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanExporterBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
@@ -127,11 +129,12 @@ internal class OpenTelemetryEnvVarsTest {
                 ),
                 processors = listOf(
                     SpanProcessorBehavior(
-                        batch = BatchSpanProcessorBehavior(
+                        simple = SimpleSpanProcessorBehavior(
                             exporter = SpanExporterBehavior(
                                 console = ConsoleExporterBehavior()
                             )
-                        )
+                        ),
+                        batch = BatchSpanProcessorBehavior(exporter = SpanExporterBehavior()),
                     )
                 )
             ),
@@ -141,9 +144,10 @@ internal class OpenTelemetryEnvVarsTest {
                     attributeValueLengthLimit = 10,
                 ),
                 processor = LogRecordProcessorBehavior(
-                    batch = BatchLogRecordProcessorBehavior(
+                    simple = SimpleLogRecordProcessorBehavior(
                         exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
-                    )
+                    ),
+                    batch = BatchLogRecordProcessorBehavior(exporter = LogRecordExporterBehavior()),
                 ),
             ),
         )

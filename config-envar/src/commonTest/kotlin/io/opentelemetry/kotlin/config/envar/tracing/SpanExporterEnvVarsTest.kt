@@ -84,6 +84,29 @@ class SpanExporterEnvVarsTest {
         assertEquals(emptyList(), warnings)
     }
 
+    @Test
+    fun `should map a comma-separated list of exporters`() {
+        val configs = mapOf(SpanExporterEnvVars.TRACES_EXPORTER to " OTLP , console ")
+        assertEquals(
+            SpanExporterBehavior(console = ConsoleExporterBehavior(), http = OtlpHttpSpanExporterBehavior()),
+            toBehavior(configs::get)
+        )
+    }
+
+    @Test
+    fun `should keep known exporters and warn once about unknown ones in a list`() {
+        val configs = mapOf(SpanExporterEnvVars.TRACES_EXPORTER to "console,$unknownExporter,other,none")
+        val warnings = mutableListOf<EnvVarReadWarning>()
+        assertEquals(
+            SpanExporterBehavior(console = ConsoleExporterBehavior()),
+            SpanExporterEnvVars(reportingEnvVarReader(configs::get, warnings::add)).toBehavior(),
+        )
+        assertEquals(
+            listOf(EnvVarReadWarning(SpanExporterEnvVars.TRACES_EXPORTER, "Unknown values '$unknownExporter', 'other'; ignoring")),
+            warnings,
+        )
+    }
+
     private fun toBehavior(getEnvVar: (String) -> String?) =
         SpanExporterEnvVars(reportingEnvVarReader(getEnvVar)).toBehavior()
 }
