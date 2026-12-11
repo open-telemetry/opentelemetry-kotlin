@@ -1,24 +1,41 @@
 package io.opentelemetry.kotlin.config.yaml
 
 import io.opentelemetry.kotlin.behavior.AttributeLimitsBehavior
+import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
 import io.opentelemetry.kotlin.behavior.IdGeneratorBehavior
 import io.opentelemetry.kotlin.behavior.OpenTelemetryBehavior
 import io.opentelemetry.kotlin.behavior.ResourceBehavior
 import io.opentelemetry.kotlin.behavior.SeverityLevel
+import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
 import io.opentelemetry.kotlin.behavior.toSeverityLevel
 import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanExporterBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
 import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
 import io.opentelemetry.kotlin.config.schema.model.AlwaysOffSampler
+import io.opentelemetry.kotlin.config.schema.model.BatchLogRecordProcessor
+import io.opentelemetry.kotlin.config.schema.model.BatchSpanProcessor
+import io.opentelemetry.kotlin.config.schema.model.ConsoleExporter
+import io.opentelemetry.kotlin.config.schema.model.ExperimentalOtlpFileExporter
 import io.opentelemetry.kotlin.config.schema.model.IdGenerator
+import io.opentelemetry.kotlin.config.schema.model.LogRecordExporter
+import io.opentelemetry.kotlin.config.schema.model.LogRecordProcessor
+import io.opentelemetry.kotlin.config.schema.model.LoggerProvider
 import io.opentelemetry.kotlin.config.schema.model.OpenTelemetryConfiguration
+import io.opentelemetry.kotlin.config.schema.model.OtlpGrpcExporter
+import io.opentelemetry.kotlin.config.schema.model.Propagator
 import io.opentelemetry.kotlin.config.schema.model.RandomIdGenerator
 import io.opentelemetry.kotlin.config.schema.model.Sampler
 import io.opentelemetry.kotlin.config.schema.model.SeverityNumber
+import io.opentelemetry.kotlin.config.schema.model.SimpleSpanProcessor
+import io.opentelemetry.kotlin.config.schema.model.SpanExporter
 import io.opentelemetry.kotlin.config.schema.model.SpanLimits
+import io.opentelemetry.kotlin.config.schema.model.SpanProcessor
+import io.opentelemetry.kotlin.config.schema.model.TextMapPropagator
+import io.opentelemetry.kotlin.config.schema.model.TraceContextPropagator
 import io.opentelemetry.kotlin.config.schema.model.TracerProvider
 import io.opentelemetry.kotlin.config.yaml.tracing.toBehavior
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
@@ -170,6 +187,93 @@ internal class OpenTelemetryConfigurationMapperTest {
         config.toBehavior(handler)
 
         assertTrue(handler.errors.isEmpty())
+    }
+
+    @Test
+    fun reportsUnsupportedExportersNestedUnderBothProviders() {
+        val handler = FakeSdkErrorHandler()
+        val config = OpenTelemetryConfiguration(
+            fileFormat = FILE_FORMAT,
+            tracerProvider = TracerProvider(
+                processors = listOf(
+                    SpanProcessor(
+                        simple = SimpleSpanProcessor(
+                            exporter = SpanExporter(console = ConsoleExporter(), otlpGrpc = OtlpGrpcExporter()),
+                        )
+                    ),
+                    SpanProcessor(
+                        batch = BatchSpanProcessor(
+                            exporter = SpanExporter(otlpFileDevelopment = ExperimentalOtlpFileExporter()),
+                        )
+                    ),
+                ),
+            ),
+            loggerProvider = LoggerProvider(
+                processors = listOf(
+                    LogRecordProcessor(
+                        batch = BatchLogRecordProcessor(
+                            exporter = LogRecordExporter(console = ConsoleExporter(), otlpGrpc = OtlpGrpcExporter()),
+                        )
+                    ),
+                ),
+            ),
+        )
+
+        val behavior = config.toBehavior(handler)
+
+        assertEquals(
+            listOf(
+                "logger_provider.processors.exporter" to "otlp_grpc",
+                "tracer_provider.processors.exporter" to "otlp_grpc",
+                "tracer_provider.processors.exporter" to "otlp_file/development",
+            ),
+            handler.apiMisuses.map { it.api to it.message.substringBefore(' ') },
+        )
+        val consoleSpans = SpanExporterBehavior(console = ConsoleExporterBehavior())
+        assertEquals(consoleSpans, behavior.tracerProvider?.processors?.first()?.simple?.exporter)
+        val consoleLogs = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
+        assertEquals(consoleLogs, behavior.loggerProvider?.processor?.batch?.exporter)
+    }
+
+    @Test
+    fun aThrowingErrorHandlerDoesNotStopMapping() {
+        val config = OpenTelemetryConfiguration(
+            fileFormat = FILE_FORMAT,
+            tracerProvider = TracerProvider(
+                processors = listOf(
+                    SpanProcessor(
+                        simple = SimpleSpanProcessor(
+                            exporter = SpanExporter(console = ConsoleExporter(), otlpGrpc = OtlpGrpcExporter()),
+                        )
+                    ),
+                ),
+            ),
+        )
+
+        val behavior = config.toBehavior { error("boom") }
+
+        assertEquals(
+            SpanExporterBehavior(console = ConsoleExporterBehavior()),
+            behavior.tracerProvider?.processors?.single()?.simple?.exporter,
+        )
+    }
+
+    @Test
+    fun reportsEachConfiguredPropagator() {
+        val handler = FakeSdkErrorHandler()
+        val config = OpenTelemetryConfiguration(
+            fileFormat = FILE_FORMAT,
+            propagator = Propagator(
+                composite = listOf(TextMapPropagator(tracecontext = TraceContextPropagator())),
+                compositeList = "tracecontext, b3",
+            ),
+        )
+        assertEquals(OpenTelemetryBehavior(fileFormat = FILE_FORMAT), config.toBehavior(handler))
+        assertEquals(
+            listOf("Propagator 'tracecontext'", "Propagator 'b3'"),
+            handler.apiMisuses.map { it.message.substringBefore(" is not") },
+        )
+        assertTrue(handler.apiMisuses.all { it.api == "propagator" })
     }
 
     private companion object {

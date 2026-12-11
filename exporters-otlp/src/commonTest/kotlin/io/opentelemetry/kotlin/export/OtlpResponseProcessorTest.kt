@@ -46,7 +46,7 @@ internal class OtlpResponseProcessorTest {
 
     @Test
     fun testRetryableStatusCodes() {
-        listOf(429, 502, 503, 504).forEach { code ->
+        listOf(408, 429, 502, 503, 504).forEach { code ->
             val result = processor.classify(
                 response(code, statusBody("retry later"), retryAfterMs = 5_000),
                 { error("partial success must not be parsed for $code") },

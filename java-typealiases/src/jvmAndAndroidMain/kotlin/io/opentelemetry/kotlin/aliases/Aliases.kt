@@ -87,6 +87,8 @@ import io.opentelemetry.sdk.logs.data.LogRecordData
 import io.opentelemetry.sdk.logs.export.LogRecordExporter
 import io.opentelemetry.sdk.logs.internal.LoggerConfig
 import io.opentelemetry.sdk.logs.internal.SdkLoggerProviderUtil
+import io.opentelemetry.sdk.metrics.Aggregation
+import io.opentelemetry.sdk.metrics.InstrumentType
 import io.opentelemetry.sdk.metrics.SdkMeterProvider
 import io.opentelemetry.sdk.metrics.SdkMeterProviderBuilder
 import io.opentelemetry.sdk.metrics.data.AggregationTemporality
@@ -102,6 +104,7 @@ import io.opentelemetry.sdk.metrics.data.MetricData
 import io.opentelemetry.sdk.metrics.data.MetricDataType
 import io.opentelemetry.sdk.metrics.data.SumData
 import io.opentelemetry.sdk.metrics.data.SummaryData
+import io.opentelemetry.sdk.metrics.export.MetricExporter
 import io.opentelemetry.sdk.metrics.internal.data.ImmutableMetricData
 import io.opentelemetry.sdk.resources.Resource
 import io.opentelemetry.sdk.resources.ResourceBuilder
@@ -212,6 +215,9 @@ typealias OtelJavaMetricData = MetricData
 typealias OtelJavaMetricDataType = MetricDataType
 typealias OtelJavaSumData<T> = SumData<T>
 typealias OtelJavaSummaryData = SummaryData
+typealias OtelJavaMetricExporter = MetricExporter
+typealias OtelJavaInstrumentType = InstrumentType
+typealias OtelJavaAggregation = Aggregation
 typealias OtelJavaSdkTracerProvider = SdkTracerProvider
 typealias OtelJavaSdkTracerProviderBuilder = SdkTracerProviderBuilder
 typealias OtelJavaSdkTracerProviderUtil = SdkTracerProviderUtil

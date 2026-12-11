@@ -148,12 +148,16 @@ to a backend. You create both inside `export { }`:
 ```kotlin configuration-export
 fun initWithSeveralProcessors(): OpenTelemetrySdk = createOpenTelemetry {
     tracerProvider {
-        // Each export {} call adds a processor. They run in the order they're declared.
-        export { batchSpanProcessor(otlpHttpSpanExporter()) }
-        export { simpleSpanProcessor(stdoutSpanExporter()) }
+        // Only the last export {} call is used, so combine processors explicitly.
+        export {
+            compositeSpanProcessor(
+                batchSpanProcessor(otlpHttpSpanExporter()),
+                simpleSpanProcessor(stdoutSpanExporter()),
+            )
+        }
     }
     loggerProvider {
-        // export {} can only be called once here, so combine processors explicitly.
+        // The same applies here.
         export {
             compositeLogRecordProcessor(
                 batchLogRecordProcessor(otlpHttpLogRecordExporter()),

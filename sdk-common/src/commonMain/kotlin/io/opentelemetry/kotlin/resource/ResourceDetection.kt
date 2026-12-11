@@ -131,7 +131,7 @@ internal fun matchesGlob(pattern: String, value: String): Boolean {
     var matchIdx = 0
 
     while (v < value.length) {
-        if (p < pattern.length && (pattern[p] == '?' || (pattern[p] != '*' && pattern[p] == value[v]))) {
+        if (p < pattern.length && matchesSingleChar(pattern[p], value[v])) {
             p++
             v++
         } else if (p < pattern.length && pattern[p] == '*') {
@@ -151,6 +151,9 @@ internal fun matchesGlob(pattern: String, value: String): Boolean {
     }
     return p == pattern.length
 }
+
+private fun matchesSingleChar(patternChar: Char, valueChar: Char): Boolean =
+    patternChar == '?' || (patternChar != '*' && patternChar == valueChar)
 
 /**
  * The OTel specification requires that detector names are unique, so that they can be referenced

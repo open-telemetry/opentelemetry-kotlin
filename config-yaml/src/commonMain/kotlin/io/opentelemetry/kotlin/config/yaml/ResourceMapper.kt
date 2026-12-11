@@ -20,12 +20,15 @@ import io.opentelemetry.kotlin.propagation.utils.parseResourceAttributes
  * `attributes` entries take precedence over `attributes_list` entries for the same key.
  * Invalid `attributes_list` values cause the entire field to be discarded and an error to be
  * reported through [sdkErrorHandler]. Invalid typed entries inside `attributes[]` are skipped
- * individually and reported as errors.
+ * individually and reported as errors. `detection/development` is not supported yet: it is ignored and reported as a
+ * warning.
  */
 @OptIn(ExperimentalApi::class)
 fun Resource.toBehavior(
     sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
 ): ResourceBehavior {
+    detectionDevelopment?.let { sdkErrorHandler.reportUnsupported("resource", "detection/development") }
+
     // Parse attributes_list first (lower priority). Discard the whole field on parse failure.
     val listAttributes: Map<String, Any> = attributesList?.let { raw ->
         parseResourceAttributes(raw) ?: run {
