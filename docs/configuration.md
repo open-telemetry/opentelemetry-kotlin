@@ -191,6 +191,7 @@ fun initWithTunedExport(fetchToken: suspend () -> String): OpenTelemetrySdk = cr
                 exporter = otlpHttpSpanExporter {
                     endpoint = "https://collector.example.com" // /v1/traces is appended
                     timeoutMs = 5_000
+                    maxConcurrentRequests = 3 // defaults to 5
                     headers = { mapOf("Authorization" to "Bearer ${fetchToken()}") } // called per export
                 },
                 maxQueueSize = 4096, // spans buffered before new ones are dropped
@@ -212,6 +213,8 @@ The OTLP exporter's settings are:
 - `timeoutMs`: how long a request can take. Defaults to 10 seconds (0 means no limit).
 - `maxRequestBodyBytes`: maximum encoded request body size before compression, in bytes. Defaults
   to `64 * 1024 * 1024` (64 MiB).
+- `maxConcurrentRequests`: maximum number of concurrent export requests. Defaults to 5. Must be
+  positive and no greater than the queue capacity (2048).
 - `httpClient` or `httpClientEngine`: a Ktor client or engine to send requests with, if you need
   to customize TLS, proxies or authentication.
 - `temporalityPreference` (`otlpHttpMetricExporter` only): preferred aggregation temporality
