@@ -7,6 +7,7 @@ import io.opentelemetry.kotlin.export.EXPORT_MAX_ATTEMPTS
 import io.opentelemetry.kotlin.export.EXPORT_MAX_ATTEMPT_INTERVAL_MS
 import io.opentelemetry.kotlin.export.OtlpEndpoint
 import io.opentelemetry.kotlin.export.OtlpHttpExporterConfig
+import io.opentelemetry.kotlin.export.buildOtlpHttpConfig
 import io.opentelemetry.kotlin.export.createOtlpHttpClient
 import io.opentelemetry.kotlin.getEnvVarValue
 import io.opentelemetry.kotlin.init.ExportConfigDsl
@@ -37,9 +38,12 @@ internal fun createOtlpHttpMetricExporter(
     )
     val client = createOtlpHttpClient(
         sdkErrorHandler = sdkErrorHandler,
-        signal = OtlpEndpoint.Metrics,
-        config = baseConfig,
-        getEnvVar = getEnvVar,
+        config = buildOtlpHttpConfig(
+            sdkErrorHandler = sdkErrorHandler,
+            signal = OtlpEndpoint.Metrics,
+            config = baseConfig,
+            getEnvVar = getEnvVar,
+        ),
     )
     return OtlpHttpMetricExporter(
         otlpClient = client,
