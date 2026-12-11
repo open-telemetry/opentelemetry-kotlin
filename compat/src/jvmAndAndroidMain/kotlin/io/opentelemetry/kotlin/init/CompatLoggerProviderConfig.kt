@@ -59,6 +59,7 @@ internal class CompatLoggerProviderConfig(
     private val resourceAttrs = CompatAttributesModel()
     private var resourceSchemaUrl: String? = null
     private val logRecordLimitsDsl = LogRecordLimitsConfigDslImpl()
+
     // Only the last export {} call is used, so its processor is built when the provider is built.
     // Building earlier calls' processors would leave them without a shutdown.
     private var exportAction: (ExportConfigDsl.() -> LogRecordProcessor)? = null

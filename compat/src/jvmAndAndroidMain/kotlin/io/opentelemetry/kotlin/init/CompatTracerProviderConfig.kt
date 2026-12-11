@@ -59,6 +59,7 @@ internal class CompatTracerProviderConfig(
     private var resourceSchemaUrl: String? = null
     private val spanLimitsDsl = SpanLimitsConfigDslImpl()
     private var sampler: Sampler? = null
+
     // Only the last export {} call is used, so its processor is built when the provider is built.
     // Building earlier calls' processors would leave them without a shutdown.
     private var exportAction: (ExportConfigDsl.() -> SpanProcessor)? = null
