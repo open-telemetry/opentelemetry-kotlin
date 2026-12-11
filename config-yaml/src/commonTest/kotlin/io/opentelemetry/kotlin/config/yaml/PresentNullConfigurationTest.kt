@@ -38,6 +38,74 @@ internal class PresentNullConfigurationTest {
     }
 
     @Test
+    fun multilineFlowValuesAtTheSameIndentationArePreserved() {
+        val config = parser.parse(
+            """
+            file_format: "1.0"
+            tracer_provider: {
+              processors:
+              []
+            }
+            """.trimIndent()
+        )
+
+        assertEquals(emptyList(), assertNotNull(config.tracerProvider).processors)
+    }
+
+    @Test
+    fun multilineFlowCollectionsAndNullComponentsCanCoexist() {
+        val config = parser.parse(
+            """
+            file_format: "1.0"
+            tracer_provider: {
+              processors:
+              [],
+              sampler:
+              {always_on: null}
+            }
+            """.trimIndent()
+        )
+
+        assertEquals(emptyList(), assertNotNull(config.tracerProvider).processors)
+        assertEquals(SamplerBehavior.AlwaysOn, config.tracerProvider?.sampler?.toBehavior())
+    }
+
+    @Test
+    fun multilineFlowScalarsArePreserved() {
+        val config = parser.parse(
+            """
+            {
+            file_format:
+            "1.0",
+            tracer_provider: {processors: []}
+            }
+            """.trimIndent()
+        )
+
+        assertEquals("1.0", config.fileFormat)
+        assertEquals(emptyList(), assertNotNull(config.tracerProvider).processors)
+    }
+
+    @Test
+    fun indentedNullScalarsCreateComponents() {
+        for (nullValue in listOf("null", "~")) {
+            val config = parser.parse(
+                """
+                file_format: "1.0"
+                tracer_provider:
+                  processors: []
+                  sampler:
+                    always_on: # use the defaults
+                      # Keep comments containing a mapping:
+                      $nullValue # explicit null
+                """.trimIndent()
+            )
+
+            assertEquals(SamplerBehavior.AlwaysOn, config.tracerProvider?.sampler?.toBehavior())
+        }
+    }
+
+    @Test
     fun absentComponentsStayUnset() {
         val config = parser.parse(
             """
