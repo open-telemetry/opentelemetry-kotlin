@@ -3,6 +3,7 @@ package io.opentelemetry.kotlin.metrics
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.aliases.OtelJavaAttributes
 import io.opentelemetry.kotlin.aliases.OtelJavaContext
+import io.opentelemetry.kotlin.aliases.OtelJavaContextKey
 import io.opentelemetry.kotlin.aliases.OtelJavaDoubleUpDownCounter
 import io.opentelemetry.kotlin.aliases.OtelJavaDoubleUpDownCounterBuilder
 import io.opentelemetry.kotlin.aliases.OtelJavaLongUpDownCounter
@@ -11,10 +12,15 @@ import io.opentelemetry.kotlin.aliases.OtelJavaMeter
 import io.opentelemetry.kotlin.aliases.OtelJavaMeterProvider
 import io.opentelemetry.kotlin.aliases.OtelJavaObservableDoubleMeasurement
 import io.opentelemetry.kotlin.aliases.OtelJavaObservableLongMeasurement
+import io.opentelemetry.kotlin.attributes.AttributesMutator
+import io.opentelemetry.kotlin.context.Context
+import io.opentelemetry.kotlin.context.toOtelJavaContext
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import java.util.function.Consumer
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalApi::class)
@@ -100,39 +106,94 @@ internal class MeterAdapterUpDownCounterTest {
         assertEquals(listOf(1.0 to emptyMap()), javaMeter.doubleCounter.adds)
     }
 
+    @Test
+    fun longUpDownCounterForwardsContext() {
+        val javaMeter = RecordingJavaMeter()
+        val counter = MeterAdapter(javaMeter, NoopSdkErrorHandler).createLongUpDownCounter("grocery.customers")
+        counter.add(1)
+        counter.add(2, Context.root())
+        counter.add(3, Context.root()) { setStringAttribute("account.type", "commercial") }
+        assertEquals(listOf(false, true, true), javaMeter.longCounter.contexts.map { it != null })
+        assertEquals(
+            listOf(1L to emptyMap(), 2L to emptyMap(), 3L to mapOf("account.type" to "commercial")),
+            javaMeter.longCounter.adds,
+        )
+    }
+
+    @Test
+    fun doubleUpDownCounterForwardsContext() {
+        val javaMeter = RecordingJavaMeter()
+        val counter = MeterAdapter(javaMeter, NoopSdkErrorHandler).createDoubleUpDownCounter("queue.depth")
+        counter.add(1.0)
+        counter.add(2.0, Context.root())
+        counter.add(3.0, Context.root()) { setStringAttribute("account.type", "residential") }
+        assertEquals(listOf(false, true, true), javaMeter.doubleCounter.contexts.map { it != null })
+        assertEquals(
+            listOf(1.0 to emptyMap(), 2.0 to emptyMap(), 3.0 to mapOf("account.type" to "residential")),
+            javaMeter.doubleCounter.adds,
+        )
+    }
+
+    @Test
+    fun javaUpDownCounterAdapterForwardsContext() {
+        val recorded = mutableListOf<Context?>()
+        val adapter = OtelJavaLongUpDownCounterAdapter(object : LongUpDownCounter {
+            override val name: String = "grocery.customers"
+            override val unit: String? = null
+            override val description: String? = null
+            override fun enabled(): Boolean = true
+            override fun add(value: Long, context: Context?, attributes: (AttributesMutator.() -> Unit)?) {
+                recorded += context
+            }
+        })
+        val javaContext = OtelJavaContext.root().with(OtelJavaContextKey.named<String>("test"), "value")
+        adapter.add(1, OtelJavaAttributes.empty())
+        adapter.add(2, OtelJavaAttributes.empty(), javaContext)
+        assertNull(recorded[0])
+        assertSame(javaContext, recorded[1]?.toOtelJavaContext())
+    }
+
     private class RecordingJavaLongUpDownCounter : OtelJavaLongUpDownCounter {
         val adds = mutableListOf<Pair<Long, Map<String, Any>>>()
+        val contexts = mutableListOf<OtelJavaContext?>()
 
         override fun isEnabled(): Boolean = true
 
         override fun add(value: Long) {
             adds.add(value to emptyMap())
+            contexts.add(null)
         }
 
         override fun add(value: Long, attributes: OtelJavaAttributes) {
             adds.add(value to attributes.asMap().mapKeys { it.key.key })
+            contexts.add(null)
         }
 
         override fun add(value: Long, attributes: OtelJavaAttributes, context: OtelJavaContext) {
-            add(value, attributes)
+            adds.add(value to attributes.asMap().mapKeys { it.key.key })
+            contexts.add(context)
         }
     }
 
     private class RecordingJavaDoubleUpDownCounter : OtelJavaDoubleUpDownCounter {
         val adds = mutableListOf<Pair<Double, Map<String, Any>>>()
+        val contexts = mutableListOf<OtelJavaContext?>()
 
         override fun isEnabled(): Boolean = true
 
         override fun add(value: Double) {
             adds.add(value to emptyMap())
+            contexts.add(null)
         }
 
         override fun add(value: Double, attributes: OtelJavaAttributes) {
             adds.add(value to attributes.asMap().mapKeys { it.key.key })
+            contexts.add(null)
         }
 
         override fun add(value: Double, attributes: OtelJavaAttributes, context: OtelJavaContext) {
-            add(value, attributes)
+            adds.add(value to attributes.asMap().mapKeys { it.key.key })
+            contexts.add(context)
         }
     }
 

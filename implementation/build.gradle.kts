@@ -37,6 +37,7 @@ kotlin {
         getByName("linuxTest") {
             dependencies {
                 implementation(project(":exporters-in-memory"))
+                implementation(project(":resource-detectors"))
             }
         }
         jvmTest {

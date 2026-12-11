@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.metrics
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.attributes.AttributesMutator
+import io.opentelemetry.kotlin.context.Context
 
 /**
  * No-op implementation of [LongUpDownCounter].
@@ -13,5 +14,5 @@ internal object NoopLongUpDownCounter : LongUpDownCounter {
     override val description: String? = null
 
     override fun enabled(): Boolean = false
-    override fun add(value: Long, attributes: (AttributesMutator.() -> Unit)?) = Unit
+    override fun add(value: Long, context: Context?, attributes: (AttributesMutator.() -> Unit)?) = Unit
 }

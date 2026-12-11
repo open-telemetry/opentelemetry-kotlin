@@ -92,6 +92,49 @@ jobs:
             -Pkotlin.compiler.execution.strategy=in-process \
             -Pkotlin.native.disableCompilerDaemon=true
 
+  # Builds the iOS and tvOS example apps with xcodebuild. Linking the Kotlin framework and
+  # compiling the Swift code need a macOS host. Neither needs a simulator runtime: the scripts
+  # build for a generic simulator when none is installed.
+  apple-example-apps:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout Branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-disabled: true
+
+      # Same memory settings as apple-simulator-test. The build scripts and the Xcode projects'
+      # build phases call Gradle themselves, so set them in the user gradle.properties, which
+      # overrides the project's, rather than on the command line.
+      - name: Configure Gradle for macOS runner
+        run: |
+          mkdir -p ~/.gradle
+          {
+            echo "org.gradle.jvmargs=-Xmx3g -XX:+UseParallelGC -XX:MaxMetaspaceSize=2g -Dfile.encoding=UTF-8"
+            echo "kotlin.compiler.execution.strategy=in-process"
+            echo "kotlin.native.disableCompilerDaemon=true"
+          } >> ~/.gradle/gradle.properties
+
+      - name: Build iOS example app
+        run: ./examples/example-app/build-ios.sh
+
+      - name: Build tvOS example app
+        run: ./examples/example-app/build-tvos.sh
+
   # Runs on Linux: Kotlin/Native cross-compiles and publishes the Apple klibs from a Linux host
   # (as release.yml does), and the klib fixture only compiles klibs without linking Apple binaries.
   integration-test:
@@ -205,11 +248,12 @@ jobs:
     needs:
       - gradle-test
       - apple-simulator-test
+      - apple-example-apps
       - integration-test
     runs-on: ubuntu-latest
     if: always()
     steps:
       - if: |
           needs.gradle-test.result != 'success' || needs.apple-simulator-test.result != 'success' ||
-          needs.integration-test.result != 'success'
+          needs.apple-example-apps.result != 'success' || needs.integration-test.result != 'success'
         run: exit 1
