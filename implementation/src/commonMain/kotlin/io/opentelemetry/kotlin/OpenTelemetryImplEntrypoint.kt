@@ -20,6 +20,7 @@ import io.opentelemetry.kotlin.init.SdkConfigFactory
 import io.opentelemetry.kotlin.init.defaultBehaviorReader
 import io.opentelemetry.kotlin.logging.LoggerProviderImpl
 import io.opentelemetry.kotlin.metrics.MeterProviderImpl
+import io.opentelemetry.kotlin.propagation.toTextMapPropagator
 import io.opentelemetry.kotlin.tracing.TracerProviderImpl
 
 /**
@@ -88,7 +89,7 @@ public fun createOpenTelemetry(
         ),
         configProvider = ConfigProviderImpl { behaviorReader.readInstrumentation(configFilePath) },
         clock = cfg.clock,
-        propagator = cfg.createPropagator(),
+        propagator = behavior.propagator.toTextMapPropagator(cfg.sdkErrorHandler),
         installedStorage = installedStorage,
         ownsErrorSink = ownsErrorSink,
         timeoutMs = cfg.shutdownTimeoutMs,

@@ -433,6 +433,7 @@ The following variables are currently supported:
 | `OTEL_ATTRIBUTE_COUNT_LIMIT`, `OTEL_ATTRIBUTE_VALUE_LENGTH_LIMIT`                          | The global attribute limits.                                                                         |
 | `OTEL_SPAN_*_LIMIT`, `OTEL_EVENT_ATTRIBUTE_COUNT_LIMIT`, `OTEL_LINK_ATTRIBUTE_COUNT_LIMIT` | The span limits.                                                                                     |
 | `OTEL_LOGRECORD_*_LIMIT`                                                                   | The log record limits.                                                                               |
+| `OTEL_PROPAGATORS`                                                                         | The propagators. `tracecontext`, `baggage` and `none` are supported.                                 |
 | `OTEL_CONFIG_FILE`                                                                         | The path of a [configuration file](#part-4-configuration-files).                                     |
 
 An invalid or unknown value is reported to the error handler as a warning and ignored.
