@@ -32,6 +32,13 @@ kotlin {
         baseName = "SharedExampleApp"
     }
 
+    tvosArm64()
+
+    // Compose Multiplatform doesn't support tvOS, so the tvOS app uses a SwiftUI UI instead
+    tvosSimulatorArm64().binaries.framework(listOf(NativeBuildType.DEBUG)) {
+        baseName = "SharedExampleApp"
+    }
+
     applyDefaultHierarchyTemplate()
 
     sourceSets {
@@ -74,6 +81,14 @@ kotlin {
         getByName("iosSimulatorArm64Main")
         iosMain {
             dependsOn(composeMain)
+        }
+
+        tvosMain {
+            dependencies {
+                // tvOS has no Compose UI, but the Compose compiler plugin runs on every native
+                // compilation and fails unless the runtime is on the classpath.
+                implementation(libs.compose.runtime)
+            }
         }
 
         getByName("jsMain")
@@ -134,4 +149,9 @@ tasks.register("runAndroidExampleApp") {
 tasks.register<Exec>("runIosExampleApp") {
     workingDir = file(".")
     commandLine("sh", "-c", "./run-ios.sh")
+}
+
+tasks.register<Exec>("runTvosExampleApp") {
+    workingDir = file(".")
+    commandLine("sh", "-c", "./run-tvos.sh")
 }
