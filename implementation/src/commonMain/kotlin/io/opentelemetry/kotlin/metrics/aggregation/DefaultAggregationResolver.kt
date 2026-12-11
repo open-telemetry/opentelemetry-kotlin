@@ -1,0 +1,36 @@
+package io.opentelemetry.kotlin.metrics.aggregation
+
+import io.opentelemetry.kotlin.metrics.instrument.Advice
+import io.opentelemetry.kotlin.metrics.instrument.InstrumentDescriptor
+import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
+
+/**
+ * Resolves the specification's default aggregation for an instrument when no View matches it.
+ *
+ * https://opentelemetry.io/docs/specs/otel/metrics/sdk/#default-aggregation
+ */
+internal object DefaultAggregationResolver : AggregationResolver {
+
+    override fun resolve(instrument: InstrumentDescriptor): Aggregation = when (instrument.kind) {
+        InstrumentKind.COUNTER,
+        InstrumentKind.OBSERVABLE_COUNTER,
+        InstrumentKind.UP_DOWN_COUNTER,
+        InstrumentKind.OBSERVABLE_UP_DOWN_COUNTER,
+        -> {
+            Aggregation.Sum
+        }
+
+        InstrumentKind.GAUGE,
+        InstrumentKind.OBSERVABLE_GAUGE,
+        -> {
+            Aggregation.LastValue
+        }
+
+        InstrumentKind.HISTOGRAM -> {
+            val advice = instrument.advice as? Advice.Histogram
+            val boundaries = advice?.explicitBucketBoundaries
+                ?: Aggregation.DEFAULT_EXPLICIT_BUCKET_BOUNDARIES
+            Aggregation.ExplicitBucketHistogram(boundaries = boundaries)
+        }
+    }
+}
