@@ -17,13 +17,13 @@ fun List<LogRecordProcessor>.toBehavior(
 ): List<LogRecordProcessorBehavior> {
     val processors = mutableListOf<LogRecordProcessorBehavior>()
     for ((batch, simple, eventToSpanEventBridgeDevelopment) in this) {
+        eventToSpanEventBridgeDevelopment ?: sdkErrorHandler.reportUnsupported(
+            "logger_provider.processors",
+            "event_to_span_event_bridge/development"
+        )
         when {
             batch != null -> processors += LogRecordProcessorBehavior(batch = batch.toBehavior(sdkErrorHandler))
             simple != null -> processors += LogRecordProcessorBehavior(simple = simple.toBehavior(sdkErrorHandler))
-            eventToSpanEventBridgeDevelopment != null -> sdkErrorHandler.reportUnsupported(
-                "logger_provider.processors",
-                "event_to_span_event_bridge/development"
-            )
             else -> Unit
         }
     }
