@@ -20,8 +20,10 @@ import io.opentelemetry.kotlin.logging.LoggerProviderAdapter
 import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
 import io.opentelemetry.kotlin.tracing.TracerProviderAdapter
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
@@ -29,9 +31,6 @@ import java.util.logging.Handler
 import java.util.logging.Level
 import java.util.logging.LogRecord
 import java.util.logging.Logger
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 internal class CompatConsoleExporterConfigTest {
 
@@ -165,7 +164,7 @@ internal class CompatConsoleExporterConfigTest {
 
             provider.getLogger("test").emit(body = "multi-console-log")
             assertEquals(1, outputOccurrences(output, "multi-console-log"))
-            runTest {
+            runBlocking {
                 assertEquals(
                     OperationResultCode.Success,
                     (provider as LoggerProviderAdapter).forceFlush(),
