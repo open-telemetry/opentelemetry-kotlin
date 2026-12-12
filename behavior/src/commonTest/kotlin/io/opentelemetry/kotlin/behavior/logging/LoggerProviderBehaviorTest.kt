@@ -36,7 +36,7 @@ internal class LoggerProviderBehaviorTest {
 
     @Test
     fun adoptsProcessorFromWhicheverLayerSuppliedIt() {
-        val processors = listOf(LogRecordProcessorBehavior())
+        val processors = listOf(SimpleLogRecordProcessorBehavior())
 
         assertEquals(
             processors,

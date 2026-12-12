@@ -24,8 +24,8 @@ fun List<LogRecordProcessor>.toBehavior(
             )
         }
         when {
-            batch != null -> processors += LogRecordProcessorBehavior(batch = batch.toBehavior(sdkErrorHandler))
-            simple != null -> processors += LogRecordProcessorBehavior(simple = simple.toBehavior(sdkErrorHandler))
+            batch != null -> processors += batch.toBehavior(sdkErrorHandler)
+            simple != null -> processors += simple.toBehavior(sdkErrorHandler)
             else -> Unit
         }
     }

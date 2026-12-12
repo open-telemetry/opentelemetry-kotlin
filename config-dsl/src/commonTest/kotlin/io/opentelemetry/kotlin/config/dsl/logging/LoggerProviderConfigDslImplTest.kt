@@ -4,7 +4,6 @@ import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
-import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
 import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
 import kotlin.test.Test
@@ -40,16 +39,8 @@ internal class LoggerProviderConfigDslImplTest {
         assertEquals(
             LoggerProviderBehavior(
                 processors = listOf(
-                    LogRecordProcessorBehavior(
-                        simple = SimpleLogRecordProcessorBehavior(
-                            exporter = LogRecordExporterBehavior(ConsoleExporterBehavior())
-                        )
-                    ),
-                    LogRecordProcessorBehavior(
-                        batch = BatchLogRecordProcessorBehavior(
-                            exporter = LogRecordExporterBehavior(ConsoleExporterBehavior())
-                        )
-                    ),
+                    SimpleLogRecordProcessorBehavior(exporter = LogRecordExporterBehavior(ConsoleExporterBehavior())),
+                    BatchLogRecordProcessorBehavior(exporter = LogRecordExporterBehavior(ConsoleExporterBehavior())),
                 )
             ),
             dsl.toBehavior(),

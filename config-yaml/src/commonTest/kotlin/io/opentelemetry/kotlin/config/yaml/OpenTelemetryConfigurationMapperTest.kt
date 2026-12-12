@@ -6,6 +6,7 @@ import io.opentelemetry.kotlin.behavior.IdGeneratorBehavior
 import io.opentelemetry.kotlin.behavior.OpenTelemetryBehavior
 import io.opentelemetry.kotlin.behavior.ResourceBehavior
 import io.opentelemetry.kotlin.behavior.SeverityLevel
+import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
 import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
@@ -237,7 +238,8 @@ internal class OpenTelemetryConfigurationMapperTest {
         val consoleSpans = SpanExporterBehavior(console = ConsoleExporterBehavior())
         assertEquals(consoleSpans, behavior.tracerProvider?.processors?.first()?.simple?.exporter)
         val consoleLogs = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
-        assertEquals(consoleLogs, behavior.loggerProvider?.processors?.first()?.batch?.exporter)
+        val processor = behavior.loggerProvider?.processors?.first() as BatchLogRecordProcessorBehavior
+        assertEquals(consoleLogs, processor.exporter)
     }
 
     @Test

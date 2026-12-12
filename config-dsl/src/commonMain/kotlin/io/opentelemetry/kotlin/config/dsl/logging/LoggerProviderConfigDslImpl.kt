@@ -19,7 +19,7 @@ class LoggerProviderConfigDslImpl : BehaviorSupplier<LoggerProviderBehavior> {
     fun processor(action: LogRecordProcessorConfigDslImpl.() -> Unit) {
         val impl = LogRecordProcessorConfigDslImpl()
         impl.action()
-        processors += impl.toBehavior()
+        impl.toBehavior()?.let(processors::add)
     }
 
     fun limits(action: LogRecordLimitsConfigDslImpl.() -> Unit) {

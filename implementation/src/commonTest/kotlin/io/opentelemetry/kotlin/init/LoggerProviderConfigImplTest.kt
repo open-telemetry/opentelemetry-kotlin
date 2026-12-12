@@ -4,7 +4,6 @@ import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_LIMIT
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
-import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
@@ -48,15 +47,11 @@ internal class LoggerProviderConfigImplTest {
         val cfg = LoggerProviderConfigImpl(clock, NoopSdkErrorHandler).generateLoggingConfig(
             base,
             listOf(
-                LogRecordProcessorBehavior(
-                    simple = SimpleLogRecordProcessorBehavior(
-                        exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
-                    )
+                SimpleLogRecordProcessorBehavior(
+                    exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
                 ),
-                LogRecordProcessorBehavior(
-                    batch = BatchLogRecordProcessorBehavior(
-                        exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
-                    )
+                BatchLogRecordProcessorBehavior(
+                    exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
                 )
             )
         )
@@ -83,10 +78,8 @@ internal class LoggerProviderConfigImplTest {
         }.generateLoggingConfig(
             base,
             listOf(
-                LogRecordProcessorBehavior(
-                    simple = SimpleLogRecordProcessorBehavior(
-                        exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
-                    )
+                SimpleLogRecordProcessorBehavior(
+                    exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
                 )
             )
         )

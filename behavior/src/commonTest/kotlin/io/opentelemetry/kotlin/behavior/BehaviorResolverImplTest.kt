@@ -2,7 +2,6 @@ package io.opentelemetry.kotlin.behavior
 
 import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
-import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
 import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
@@ -27,29 +26,19 @@ internal class BehaviorResolverImplTest {
             envars = OpenTelemetryBehavior(
                 fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
                 loggerProvider = LoggerProviderBehavior(
-                    processors = listOf(
-                        LogRecordProcessorBehavior(
-                            simple = SimpleLogRecordProcessorBehavior(),
-                        ),
-                    ),
+                    processors = listOf(SimpleLogRecordProcessorBehavior()),
                 ),
             ),
             declarativeFile = OpenTelemetryBehavior(
                 fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
                 loggerProvider = LoggerProviderBehavior(
-                    processors = listOf(
-                        LogRecordProcessorBehavior(
-                            batch = BatchLogRecordProcessorBehavior(),
-                        )
-                    ),
+                    processors = listOf(BatchLogRecordProcessorBehavior()),
                 ),
             ),
             dsl = OpenTelemetryBehavior(
                 fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
                 loggerProvider = LoggerProviderBehavior(
-                    processors = listOf(
-                        LogRecordProcessorBehavior(batch = BatchLogRecordProcessorBehavior())
-                    ),
+                    processors = listOf(BatchLogRecordProcessorBehavior()),
                 ),
             ),
         )
@@ -59,7 +48,7 @@ internal class BehaviorResolverImplTest {
         assertEquals(2, processors.size)
         for (processor in processors) {
             assertEquals(
-                LogRecordProcessorBehavior(batch = BatchLogRecordProcessorBehavior()),
+                BatchLogRecordProcessorBehavior(),
                 processor
             )
         }

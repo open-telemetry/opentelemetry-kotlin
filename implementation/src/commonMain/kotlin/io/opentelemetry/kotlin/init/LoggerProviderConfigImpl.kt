@@ -1,8 +1,10 @@
 package io.opentelemetry.kotlin.init
 
 import io.opentelemetry.kotlin.Clock
+import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
+import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.config.dsl.ExportConfigDslImpl
 import io.opentelemetry.kotlin.config.dsl.ResourceConfigDslImpl
 import io.opentelemetry.kotlin.config.dsl.logging.LogRecordLimitsConfigDslImpl
@@ -88,23 +90,29 @@ internal class LoggerProviderConfigImpl(
             logRecordLimits = logRecordLimits.toBehavior(),
         )
 
-    private fun processorFromBehavior(processorBehavior: LogRecordProcessorBehavior?): LogRecordProcessor? {
-        val simple = processorBehavior?.simple
-        val batch = processorBehavior?.batch
-        if (simple?.exporter?.console == null && batch?.exporter?.console == null) {
-            return null
-        }
+    private fun processorFromBehavior(behavior: LogRecordProcessorBehavior?): LogRecordProcessor? {
+        behavior ?: return null
         return ExportConfigDslImpl(clock, sdkErrorHandler).run {
-            when {
-                batch != null -> batchLogRecordProcessor(
-                    exporter = stdoutLogRecordExporter(),
-                    scheduleDelay = (batch.scheduleDelay ?: BatchTelemetryDefaults.LOG_SCHEDULE_DELAY_MS).milliseconds,
-                    exportTimeout = (batch.exportTimeout ?: BatchTelemetryDefaults.EXPORT_TIMEOUT_MS).milliseconds,
-                    maxQueueSize = batch.maxQueueSize ?: BatchTelemetryDefaults.MAX_QUEUE_SIZE,
-                    maxExportBatchSize = batch.maxExportBatchSize ?: BatchTelemetryDefaults.MAX_EXPORT_BATCH_SIZE
-                )
-                simple != null -> simpleLogRecordProcessor(stdoutLogRecordExporter())
-                else -> null
+            val exporter = stdoutLogRecordExporter()
+            when (behavior) {
+                is SimpleLogRecordProcessorBehavior -> {
+                    if (behavior.exporter?.console == null) {
+                        return null
+                    }
+                    simpleLogRecordProcessor(exporter)
+                }
+                is BatchLogRecordProcessorBehavior -> {
+                    if (behavior.exporter?.console == null) {
+                        return null
+                    }
+                    batchLogRecordProcessor(
+                        exporter = stdoutLogRecordExporter(),
+                        scheduleDelay = (behavior.scheduleDelay ?: BatchTelemetryDefaults.LOG_SCHEDULE_DELAY_MS).milliseconds,
+                        exportTimeout = (behavior.exportTimeout ?: BatchTelemetryDefaults.EXPORT_TIMEOUT_MS).milliseconds,
+                        maxQueueSize = behavior.maxQueueSize ?: BatchTelemetryDefaults.MAX_QUEUE_SIZE,
+                        maxExportBatchSize = behavior.maxExportBatchSize ?: BatchTelemetryDefaults.MAX_EXPORT_BATCH_SIZE
+                    )
+                }
             }
         }
     }

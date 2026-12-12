@@ -15,9 +15,5 @@ import io.opentelemetry.kotlin.config.envar.reader.ReportingEnvVarReader
 class LogRecordProcessorEnvVars(
     private val reader: ReportingEnvVarReader,
 ) : BehaviorSupplier<LogRecordProcessorBehavior> {
-    override fun toBehavior(): LogRecordProcessorBehavior {
-        return LogRecordProcessorBehavior(
-            batch = BatchLogRecordProcessorEnvVars(reader).toBehavior(),
-        )
-    }
+    override fun toBehavior(): LogRecordProcessorBehavior = BatchLogRecordProcessorEnvVars(reader).toBehavior()
 }
