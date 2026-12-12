@@ -5,7 +5,6 @@ import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.OtlpHttpSpanExporterBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanExporterBehavior
-import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
 import io.opentelemetry.kotlin.config.schema.model.BatchSpanProcessor
 import io.opentelemetry.kotlin.config.schema.model.ConsoleExporter
 import io.opentelemetry.kotlin.config.schema.model.OtlpHttpExporter
@@ -38,14 +37,8 @@ internal class SpanProcessorMapperTest {
         )
         assertEquals(
             listOf(
-                SpanProcessorBehavior(
-                    simple = SimpleSpanProcessorBehavior(
-                        exporter = SpanExporterBehavior(console = ConsoleExporterBehavior())
-                    )
-                ),
-                SpanProcessorBehavior(
-                    batch = BatchSpanProcessorBehavior(exporter = SpanExporterBehavior(http = http))
-                )
+                SimpleSpanProcessorBehavior(exporter = SpanExporterBehavior(console = ConsoleExporterBehavior())),
+                BatchSpanProcessorBehavior(exporter = SpanExporterBehavior(http = http))
             ),
             processors.toBehavior()
         )
@@ -58,11 +51,7 @@ internal class SpanProcessorMapperTest {
         )
         assertEquals(
             listOf(
-                SpanProcessorBehavior(
-                    simple = SimpleSpanProcessorBehavior(
-                        exporter = SpanExporterBehavior(console = ConsoleExporterBehavior())
-                    ),
-                )
+                SimpleSpanProcessorBehavior(exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()))
             ),
             processors.toBehavior(),
         )
@@ -79,15 +68,7 @@ internal class SpanProcessorMapperTest {
             SpanProcessor(simple = SimpleSpanProcessor(exporter = httpExporter())),
         )
         assertEquals(
-            listOf(
-                SpanProcessorBehavior(
-                    simple = SimpleSpanProcessorBehavior(
-                        exporter = SpanExporterBehavior(
-                            http = http
-                        )
-                    ),
-                )
-            ),
+            listOf(SimpleSpanProcessorBehavior(exporter = SpanExporterBehavior(http = http))),
             processors.toBehavior(),
         )
     }
@@ -99,11 +80,7 @@ internal class SpanProcessorMapperTest {
         )
         assertEquals(
             listOf(
-                SpanProcessorBehavior(
-                    batch = BatchSpanProcessorBehavior(
-                        exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()),
-                    ),
-                )
+                BatchSpanProcessorBehavior(exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()))
             ),
             processors.toBehavior(),
         )
@@ -114,15 +91,13 @@ internal class SpanProcessorMapperTest {
         val processors = listOf(SpanProcessor(batch = BatchSpanProcessor(exporter = httpExporter())))
         assertEquals(
             listOf(
-                SpanProcessorBehavior(
-                    batch = BatchSpanProcessorBehavior(
-                        exporter = SpanExporterBehavior(
-                            http = OtlpHttpSpanExporterBehavior(
-                                endpoint = "http://localhost:4317",
-                                timeout = 10_000,
-                                headers = mapOf("key" to "value")
-                            )
-                        ),
+                BatchSpanProcessorBehavior(
+                    exporter = SpanExporterBehavior(
+                        http = OtlpHttpSpanExporterBehavior(
+                            endpoint = "http://localhost:4317",
+                            timeout = 10_000,
+                            headers = mapOf("key" to "value")
+                        )
                     ),
                 )
             ),

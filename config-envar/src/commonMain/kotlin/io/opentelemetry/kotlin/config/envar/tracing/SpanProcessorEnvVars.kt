@@ -15,7 +15,5 @@ import io.opentelemetry.kotlin.config.envar.reader.ReportingEnvVarReader
 class SpanProcessorEnvVars(
     private val reader: ReportingEnvVarReader,
 ) : BehaviorSupplier<SpanProcessorBehavior> {
-    override fun toBehavior(): SpanProcessorBehavior = SpanProcessorBehavior(
-        batch = BatchSpanProcessorEnvVars(reader).toBehavior()
-    )
+    override fun toBehavior(): SpanProcessorBehavior = BatchSpanProcessorEnvVars(reader).toBehavior()
 }

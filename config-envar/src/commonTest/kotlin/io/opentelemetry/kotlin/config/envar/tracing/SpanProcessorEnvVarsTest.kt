@@ -3,7 +3,6 @@ package io.opentelemetry.kotlin.config.envar.tracing
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
 import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanExporterBehavior
-import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
 import io.opentelemetry.kotlin.config.envar.Exporter
 import io.opentelemetry.kotlin.config.envar.reader.reportingEnvVarReader
 import kotlin.test.Test
@@ -13,7 +12,7 @@ internal class SpanProcessorEnvVarsTest {
     @Test
     fun `should leave unset env vars unset`() {
         assertEquals(
-            SpanProcessorBehavior(batch = BatchSpanProcessorBehavior(exporter = SpanExporterBehavior())),
+            BatchSpanProcessorBehavior(exporter = SpanExporterBehavior()),
             toBehavior { null }
         )
     }
@@ -28,15 +27,13 @@ internal class SpanProcessorEnvVarsTest {
             SpanExporterEnvVars.TRACES_EXPORTER to Exporter.CONSOLE.toString(),
         )
         assertEquals(
-            SpanProcessorBehavior(
-                batch = BatchSpanProcessorBehavior(
-                    scheduleDelay = 100,
-                    exportTimeout = 0,
-                    maxQueueSize = 40,
-                    requestedQueueSize = 20,
-                    SpanExporterBehavior(
-                        console = ConsoleExporterBehavior()
-                    )
+            BatchSpanProcessorBehavior(
+                scheduleDelay = 100,
+                exportTimeout = 0,
+                maxQueueSize = 40,
+                requestedQueueSize = 20,
+                SpanExporterBehavior(
+                    console = ConsoleExporterBehavior()
                 )
             ),
             toBehavior(env::get)
