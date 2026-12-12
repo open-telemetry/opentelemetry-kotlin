@@ -65,7 +65,7 @@ internal class InstrumentationScopeInfoImplTest {
             attributes = mapOf("wide" to AnyValue.ListValue(values)),
         )
         val first = scope(List(size) { leaf })
-        val differingAtFirstElement = scope(List(size) { if (it == 0) AnyValue.StringValue("y") else leaf })
+        val differingAtFirstElement = scope(List(size) { if (it == 0) { AnyValue.StringValue("y") } else { leaf } })
         val equal = scope(List(size) { leaf })
 
         assertNotEquals(first, differingAtFirstElement)

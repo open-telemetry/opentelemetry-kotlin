@@ -131,10 +131,10 @@ private fun anyValueHashCode(root: AnyValue): Int {
                     if (frame.index < frame.elements.size) {
                         current = frame.elements[frame.index]
                         resumed = true
-                        break
+                    } else {
+                        frames.removeLast()
+                        hash = frame.acc
                     }
-                    frames.removeLast()
-                    hash = frame.acc
                 }
                 is HashFrame.MapFrame -> {
                     frame.acc += frame.pendingKeyHash xor hash
@@ -144,11 +144,14 @@ private fun anyValueHashCode(root: AnyValue): Int {
                         frame.pendingKeyHash = next.key.hashCode()
                         current = next.value
                         resumed = true
-                        break
+                    } else {
+                        frames.removeLast()
+                        hash = frame.acc
                     }
-                    frames.removeLast()
-                    hash = frame.acc
                 }
+            }
+            if (resumed) {
+                break
             }
         }
         if (!resumed) {
