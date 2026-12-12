@@ -98,21 +98,19 @@ internal class CompatLoggerProviderConfig(
             val exporter = SystemOutLogRecordExporter.create()
             when (behavior) {
                 is SimpleLogRecordProcessorBehavior -> {
-                    if (behavior.exporter?.console == null) {
-                        continue
+                    if (behavior.exporter?.console != null) {
+                        builder.addLogRecordProcessor(OtelJavaSimpleLogRecordProcessor.create(exporter))
                     }
-                    builder.addLogRecordProcessor(OtelJavaSimpleLogRecordProcessor.create(exporter))
                 }
                 is BatchLogRecordProcessorBehavior -> {
-                    if (behavior.exporter?.console == null) {
-                        continue
+                    if (behavior.exporter?.console != null) {
+                        val batchBuilder = OtelJavaBatchLogRecordProcessor.builder(exporter)
+                        behavior.scheduleDelay?.let { batchBuilder.setScheduleDelay(it, TimeUnit.MILLISECONDS) }
+                        behavior.exportTimeout?.let { batchBuilder.setExporterTimeout(it, TimeUnit.MILLISECONDS) }
+                        behavior.maxQueueSize?.let { batchBuilder.setMaxQueueSize(it) }
+                        behavior.maxExportBatchSize?.let { batchBuilder.setMaxExportBatchSize(it) }
+                        builder.addLogRecordProcessor(batchBuilder.build())
                     }
-                    val batchBuilder = OtelJavaBatchLogRecordProcessor.builder(exporter)
-                    behavior.scheduleDelay?.let { batchBuilder.setScheduleDelay(it, TimeUnit.MILLISECONDS) }
-                    behavior.exportTimeout?.let { batchBuilder.setExporterTimeout(it, TimeUnit.MILLISECONDS) }
-                    behavior.maxQueueSize?.let { batchBuilder.setMaxQueueSize(it) }
-                    behavior.maxExportBatchSize?.let { batchBuilder.setMaxExportBatchSize(it) }
-                    builder.addLogRecordProcessor(batchBuilder.build())
                 }
             }
         }
