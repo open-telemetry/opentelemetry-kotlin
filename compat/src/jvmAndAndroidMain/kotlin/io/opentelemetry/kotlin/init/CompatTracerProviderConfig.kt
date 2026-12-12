@@ -122,21 +122,19 @@ internal class CompatTracerProviderConfig(
             val exporter = LoggingSpanExporter.create()
             when (behavior) {
                 is SimpleSpanProcessorBehavior -> {
-                    if (behavior.exporter?.console == null) {
-                        continue
+                    if (behavior.exporter?.console != null) {
+                        builder.addSpanProcessor(OtelJavaSimpleSpanProcessor.create(exporter))
                     }
-                    builder.addSpanProcessor(OtelJavaSimpleSpanProcessor.create(exporter))
                 }
                 is BatchSpanProcessorBehavior -> {
-                    if (behavior.exporter?.console == null) {
-                        continue
+                    if (behavior.exporter?.console != null) {
+                        val batchBuilder = OtelJavaBatchSpanProcessor.builder(exporter)
+                        behavior.scheduleDelay?.let { batchBuilder.setScheduleDelay(it, TimeUnit.MILLISECONDS) }
+                        behavior.exportTimeout?.let { batchBuilder.setExporterTimeout(it, TimeUnit.MILLISECONDS) }
+                        behavior.maxQueueSize?.let { batchBuilder.setMaxQueueSize(it) }
+                        behavior.maxExportBatchSize?.let { batchBuilder.setMaxExportBatchSize(it) }
+                        builder.addSpanProcessor(batchBuilder.build())
                     }
-                    val batchBuilder = OtelJavaBatchSpanProcessor.builder(exporter)
-                    behavior.scheduleDelay?.let { batchBuilder.setScheduleDelay(it, TimeUnit.MILLISECONDS) }
-                    behavior.exportTimeout?.let { batchBuilder.setExporterTimeout(it, TimeUnit.MILLISECONDS) }
-                    behavior.maxQueueSize?.let { batchBuilder.setMaxQueueSize(it) }
-                    behavior.maxExportBatchSize?.let { batchBuilder.setMaxExportBatchSize(it) }
-                    builder.addSpanProcessor(batchBuilder.build())
                 }
             }
         }
