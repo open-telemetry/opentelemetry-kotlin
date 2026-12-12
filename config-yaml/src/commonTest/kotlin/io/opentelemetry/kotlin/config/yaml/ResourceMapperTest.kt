@@ -1,8 +1,10 @@
 package io.opentelemetry.kotlin.config.yaml
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.behavior.ResourceBehavior
 import io.opentelemetry.kotlin.config.schema.model.AttributeNameValue
 import io.opentelemetry.kotlin.config.schema.model.AttributeType
+import io.opentelemetry.kotlin.config.schema.model.ExperimentalResourceDetection
 import io.opentelemetry.kotlin.config.schema.model.Resource
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import kotlin.test.Test
@@ -284,5 +286,18 @@ internal class ResourceMapperTest {
 
         assertEquals(1, handler.apiMisuses.size)
         assertEquals("resource.attributes_list", handler.apiMisuses.single().api)
+    }
+
+    @Test
+    fun reportsResourceDetection() {
+        val handler = FakeSdkErrorHandler()
+        val resource = Resource(
+            schemaUrl = "https://example.com",
+            detectionDevelopment = ExperimentalResourceDetection(),
+        )
+        assertEquals(ResourceBehavior(schemaUrl = "https://example.com"), resource.toBehavior(handler))
+        val warning = handler.apiMisuses.single()
+        assertEquals("resource", warning.api)
+        assertTrue(warning.message.startsWith("detection/development"))
     }
 }

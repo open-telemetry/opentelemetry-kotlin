@@ -51,7 +51,7 @@ internal sealed class OtlpResponse(val statusCode: Int) {
     }
 
     /**
-     * A 429, 502, 503 or 504 response, which SHOULD be retried after [retryAfterMs] if the server
+     * A 408, 429, 502, 503 or 504 response, which SHOULD be retried after [retryAfterMs] if the server
      * supplied a Retry-After header.
      */
     class RetryableError(

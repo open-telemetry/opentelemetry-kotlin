@@ -132,12 +132,14 @@ internal class TelemetryExporterTest {
         val random = object : Random() {
             var failuresLeft = 5
 
-            override fun nextBits(bitCount: Int): Int {
-                if (failuresLeft > 0) {
+            override fun nextBits(bitCount: Int): Int = 0
+
+            override fun nextLong(from: Long, until: Long): Long {
+                if (from == 0L && failuresLeft > 0) {
                     failuresLeft--
                     error("unexpected failure")
                 }
-                return 0
+                return from
             }
         }
         val errorHandler = FakeSdkErrorHandler()
@@ -209,13 +211,58 @@ internal class TelemetryExporterTest {
             val maxJitterMs = 100L
             var expectedBackoffMs = initialDelayMs
             timestamps.zipWithNext { previous, next -> next - previous }.forEach { delta ->
+                val lowerBound = expectedBackoffMs / 2
                 val upperExclusive = expectedBackoffMs + pollingIntervalMs + maxJitterMs
                 assertTrue(
-                    delta in expectedBackoffMs..<upperExclusive,
-                    "backoff delta $delta outside [$expectedBackoffMs, $upperExclusive)",
+                    delta in lowerBound..<upperExclusive,
+                    "backoff delta $delta outside [$lowerBound, $upperExclusive)",
                 )
                 expectedBackoffMs = (expectedBackoffMs * 2).coerceAtMost(maxIntervalMs)
             }
+        }
+    }
+
+    @Test
+    fun testBackoffIntervalIsRandomised() = runTest {
+        val lowest = firstRetryDelayMs(pick = { from, _ -> from })
+        val highest = firstRetryDelayMs(pick = { _, until -> until - 1 })
+        assertTrue(lowest in 5_000L..<5_300L, "lowest delay $lowest")
+        assertTrue(highest in 10_000L..<10_300L, "highest delay $highest")
+    }
+
+    @Test
+    fun testRetryAfterIsNotRandomised() = runTest {
+        val timestamps = recordRetryAfterAttempts(5_000, maxAttemptIntervalMs = 10_000)
+        assertEquals(2, timestamps.size)
+        assertTrue(timestamps[1] - timestamps[0] in 5_000L..<5_200L)
+    }
+
+    private suspend fun TestScope.firstRetryDelayMs(pick: (from: Long, until: Long) -> Long): Long {
+        val random = object : Random() {
+            override fun nextBits(bitCount: Int): Int = 0
+
+            override fun nextLong(from: Long, until: Long): Long {
+                if (from == 0L) {
+                    return 0L
+                }
+                return pick(from, until)
+            }
+        }
+        val timestamps = mutableListOf<Long>()
+        val exporter = initTelemetryExporter(
+            initialDelayMs = 10_000,
+            maxAttemptIntervalMs = 60_000,
+            maxAttempts = 2,
+            random = random,
+        ) {
+            timestamps += testScheduler.currentTime
+            OtlpResponse.RetryableError(503, retryAfterMs = null, errorMessage = null)
+        }
+        return exporter.withShutdown {
+            exporter.export(listOf("data"))
+            advanceTimeBy(60_000)
+            assertEquals(2, timestamps.size)
+            timestamps[1] - timestamps[0]
         }
     }
 

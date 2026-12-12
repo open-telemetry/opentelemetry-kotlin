@@ -7,11 +7,14 @@ import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.config.schema.model.BatchLogRecordProcessor
 import io.opentelemetry.kotlin.config.schema.model.ConsoleExporter
+import io.opentelemetry.kotlin.config.schema.model.ExperimentalEventToSpanEventBridgeLogRecordProcessor
 import io.opentelemetry.kotlin.config.schema.model.LogRecordExporter
 import io.opentelemetry.kotlin.config.schema.model.LogRecordProcessor
 import io.opentelemetry.kotlin.config.schema.model.SimpleLogRecordProcessor
+import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 internal class LogRecordProcessorMapperTest {
 
@@ -82,5 +85,34 @@ internal class LogRecordProcessorMapperTest {
             ),
             processors.toBehavior()
         )
+    }
+
+    @Test
+    fun reportsUnsupportedProcessors() {
+        val handler = FakeSdkErrorHandler()
+        val first = SimpleLogRecordProcessor(exporter = LogRecordExporter(console = ConsoleExporter()))
+        val processors = listOf(
+            LogRecordProcessor(
+                eventToSpanEventBridgeDevelopment = ExperimentalEventToSpanEventBridgeLogRecordProcessor(),
+            ),
+            LogRecordProcessor(simple = first),
+            LogRecordProcessor(
+                batch = BatchLogRecordProcessor(exporter = LogRecordExporter(console = ConsoleExporter())),
+            ),
+        )
+        assertEquals(
+            listOf(
+                LogRecordProcessorBehavior(simple = first.toBehavior()),
+                LogRecordProcessorBehavior(
+                    batch = BatchLogRecordProcessorBehavior(
+                        exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
+                    )
+                )
+            ),
+            processors.toBehavior(handler),
+        )
+        assertEquals(1, handler.apiMisuses.size)
+        assertTrue(handler.apiMisuses.all { it.api == "logger_provider.processors" })
+        assertTrue(handler.apiMisuses[0].message.startsWith("event_to_span_event_bridge/development"))
     }
 }
