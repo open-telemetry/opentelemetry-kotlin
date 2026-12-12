@@ -123,7 +123,7 @@ internal class LoggerProviderConfigImplTest {
     }
 
     @Test
-    fun testDoubleExportConfigKeepsFirst() {
+    fun testDoubleExportConfigKeepsLast() {
         var first: LogRecordProcessor? = null
         var second: LogRecordProcessor? = null
         val cfg = LoggerProviderConfigImpl(clock, NoopSdkErrorHandler).apply {
@@ -138,8 +138,8 @@ internal class LoggerProviderConfigImplTest {
                 }
             }
         }.generateLoggingConfig(base)
-        assertSame(first, cfg.processor)
-        assertNotSame(second, cfg.processor)
+        assertSame(second, cfg.processor)
+        assertNotSame(first, cfg.processor)
     }
 
     @Test
@@ -151,7 +151,7 @@ internal class LoggerProviderConfigImplTest {
         }.generateLoggingConfig(base)
         assertEquals(1, handler.apiMisuses.size)
         assertEquals("LoggerProviderConfigDsl.export", handler.apiMisuses.single().api)
-        assertEquals("export() should only be called once.", handler.apiMisuses.single().message)
+        assertEquals(EXPORT_CALLED_AGAIN, handler.apiMisuses.single().message)
     }
 
     @Test

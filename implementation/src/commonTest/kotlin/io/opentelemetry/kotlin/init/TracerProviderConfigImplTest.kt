@@ -36,6 +36,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 
 internal class TracerProviderConfigImplTest {
@@ -101,7 +102,7 @@ internal class TracerProviderConfigImplTest {
     @Test
     fun testDefaultTracingConfig() {
         val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).generateTracingConfig(base)
-        assertEquals("NoopSpanProcessor", cfg.processor?.let { it::class.simpleName })
+        assertNull(cfg.processor)
         assertEquals(sdkDefaultAttributes, cfg.resource.attributes)
         assertEquals(sdkDefaultSchemaUrl, cfg.resource.schemaUrl)
     }
@@ -205,8 +206,7 @@ internal class TracerProviderConfigImplTest {
 
     @Test
     fun testSimpleWithoutConsoleInstallsNothing() {
-        assertEquals(
-            "NoopSpanProcessor",
+        assertNull(
             processorClassName(SpanProcessorBehavior(simple = SimpleSpanProcessorBehavior()))
         )
     }

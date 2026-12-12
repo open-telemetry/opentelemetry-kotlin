@@ -7,10 +7,10 @@ import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
 import io.opentelemetry.kotlin.config.dsl.ExportConfigDslImpl
 import io.opentelemetry.kotlin.config.dsl.ResourceConfigDslImpl
 import io.opentelemetry.kotlin.config.dsl.tracing.SpanLimitsConfigDslImpl
-import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.export.BatchTelemetryDefaults
 import io.opentelemetry.kotlin.init.config.TracingConfig
@@ -32,7 +32,9 @@ internal class TracerProviderConfigImpl(
     private val resourceConfig: ResourceConfigDslImpl = ResourceConfigDslImpl()
 ) : TracerProviderConfigDsl, ResourceConfigDsl by resourceConfig {
 
-    private var processor: SpanProcessor? = null
+    // Only the last export {} call is used, so its processor is built when the provider is built.
+    // Building earlier calls' processors would leave them without a shutdown.
+    private var exportAction: (ExportConfigDsl.() -> SpanProcessor)? = null
     private var samplerAction: (SamplerConfigDsl.() -> Sampler)? = null
     private val defaultTracerConfig = TracerConfigImpl(true)
     private var tracerConfigurator: TracerConfigurator = TracerConfigurator {
@@ -45,17 +47,16 @@ internal class TracerProviderConfigImpl(
     }
 
     override fun export(action: ExportConfigDsl.() -> SpanProcessor) {
-        if (processor != null) {
+        if (exportAction != null) {
             sdkErrorHandler.reportError(
                 SdkError.ApiMisuse(
                     api = "TracerProviderConfigDsl.export",
-                    message = "export() should only be called once.",
+                    message = EXPORT_CALLED_AGAIN,
                     severity = SdkErrorSeverity.WARNING,
                 )
             )
-            return
         }
-        processor = ExportConfigDslImpl(clock, sdkErrorHandler).action()
+        exportAction = action
     }
 
     override fun sampler(action: SamplerConfigDsl.() -> Sampler) {
@@ -72,13 +73,16 @@ internal class TracerProviderConfigImpl(
         processorBehaviors: List<SpanProcessorBehavior> = emptyList(),
     ): TracingConfig {
         val action = samplerAction ?: { parentBased(root = alwaysOn()) }
-
-        val resolvedProcessor = processor ?: run {
-            val processors = processorBehaviors.mapNotNull { processorFromBehavior(it) }
-
-            val errorHandler = if (processors.isEmpty()) { NoopSdkErrorHandler } else { sdkErrorHandler }
-            ExportConfigDslImpl(clock, errorHandler)
-                .compositeSpanProcessor(*processors.toTypedArray())
+        val resolvedProcessor = if (exportAction != null) {
+            buildExportedProcessor()
+        } else {
+            processorBehaviors
+                .mapNotNull(::processorFromBehavior)
+                .takeIf { it.isNotEmpty() }
+                ?.let { processors ->
+                    ExportConfigDslImpl(clock, sdkErrorHandler)
+                        .compositeSpanProcessor(*processors.toTypedArray())
+                }
         }
 
         return TracingConfig(
@@ -124,5 +128,9 @@ internal class TracerProviderConfigImpl(
                 simpleSpanProcessor(exporter)
             }
         }
+    }
+
+    private fun buildExportedProcessor(): SpanProcessor? = exportAction?.let { action ->
+        sdkErrorHandler.guardOrDefault(null, EXPORT_FAILED) { ExportConfigDslImpl(clock, sdkErrorHandler).action() }
     }
 }

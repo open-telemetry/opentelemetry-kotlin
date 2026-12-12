@@ -14,6 +14,7 @@ fun initWithTunedExport(fetchToken: suspend () -> String): OpenTelemetrySdk = cr
                 exporter = otlpHttpSpanExporter {
                     endpoint = "https://collector.example.com" // /v1/traces is appended
                     timeoutMs = 5_000
+                    maxConcurrentRequests = 3 // defaults to 5
                     headers = { mapOf("Authorization" to "Bearer ${fetchToken()}") } // called per export
                 },
                 maxQueueSize = 4096, // spans buffered before new ones are dropped

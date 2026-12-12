@@ -9,6 +9,7 @@ import io.opentelemetry.kotlin.config.dsl.logging.LogRecordLimitsConfigDslImpl
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.export.BatchTelemetryDefaults
 import io.opentelemetry.kotlin.init.config.LoggingConfig
@@ -28,7 +29,9 @@ internal class LoggerProviderConfigImpl(
     private val resourceConfig: ResourceConfigDslImpl = ResourceConfigDslImpl()
 ) : LoggerProviderConfigDsl, ResourceConfigDsl by resourceConfig {
 
-    private var processor: LogRecordProcessor? = null
+    // Only the last export {} call is used, so its processor is built when the provider is built.
+    // Building earlier calls' processors would leave them without a shutdown.
+    private var exportAction: (ExportConfigDsl.() -> LogRecordProcessor)? = null
     private val logRecordLimits = LogRecordLimitsConfigDslImpl()
     private val defaultLoggerConfig = LoggerConfigImpl(true)
     private var loggerConfigurator: LoggerConfigurator = LoggerConfigurator {
@@ -36,17 +39,16 @@ internal class LoggerProviderConfigImpl(
     }
 
     override fun export(action: ExportConfigDsl.() -> LogRecordProcessor) {
-        if (processor != null) {
+        if (exportAction != null) {
             sdkErrorHandler.reportError(
                 SdkError.ApiMisuse(
                     api = "LoggerProviderConfigDsl.export",
-                    message = "export() should only be called once.",
+                    message = EXPORT_CALLED_AGAIN,
                     severity = SdkErrorSeverity.WARNING,
                 )
             )
-            return
         }
-        processor = ExportConfigDslImpl(clock, sdkErrorHandler).action()
+        exportAction = action
     }
 
     override fun logRecordLimits(action: LogRecordLimitsConfigDsl.() -> Unit) {
@@ -62,14 +64,17 @@ internal class LoggerProviderConfigImpl(
         base: Resource,
         processorBehaviors: List<LogRecordProcessorBehavior> = emptyList(),
     ): LoggingConfig {
-        val resolvedProcessor = processor
-            ?: processorBehaviors
+        val resolvedProcessor = if (exportAction != null) {
+            buildExportedProcessor()
+        } else {
+            processorBehaviors
                 .mapNotNull(::processorFromBehavior)
                 .takeIf { it.isNotEmpty() }
                 ?.let { processors ->
                     ExportConfigDslImpl(clock, sdkErrorHandler)
                         .compositeLogRecordProcessor(*processors.toTypedArray())
                 }
+        }
         return LoggingConfig(
             processor = resolvedProcessor,
             resource = base.merge(resourceConfig.toBehavior().toResource()),
@@ -102,5 +107,9 @@ internal class LoggerProviderConfigImpl(
                 else -> null
             }
         }
+    }
+
+    private fun buildExportedProcessor(): LogRecordProcessor? = exportAction?.let { action ->
+        sdkErrorHandler.guardOrDefault(null, EXPORT_FAILED) { ExportConfigDslImpl(clock, sdkErrorHandler).action() }
     }
 }

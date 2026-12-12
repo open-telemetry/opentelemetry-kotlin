@@ -35,6 +35,7 @@ include(
     ":config-yaml",
     ":noop",
     ":implementation",
+    ":resource-detectors",
     ":sampler-remote",
     ":model",
     ":compat",
