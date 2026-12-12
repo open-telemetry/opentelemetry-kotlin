@@ -446,7 +446,7 @@ internal class AttributesMutatorImplTest {
             observed = observed.value.single()
             depth++
         }
-        assertEquals(16, depth)
+        assertEquals(64, depth)
         assertSame(AnyValue.NullValue, observed)
     }
 
@@ -467,14 +467,14 @@ internal class AttributesMutatorImplTest {
     @Test
     fun testAnyValueLeafBeyondDepthBecomesNull() {
         var value: AnyValue = AnyValue.StringValue("leaf")
-        repeat(16) { value = AnyValue.ListValue(listOf(value)) }
+        repeat(65) { value = AnyValue.ListValue(listOf(value)) }
         var observed = storedAnyValue("deep", value)
         var depth = 0
         while (observed is AnyValue.ListValue) {
             observed = observed.value.single()
             depth++
         }
-        assertEquals(16, depth)
+        assertEquals(64, depth)
         assertSame(AnyValue.NullValue, observed)
     }
 
@@ -497,12 +497,49 @@ internal class AttributesMutatorImplTest {
 
     @Test
     fun testNegativeLimitsFallBackToDefaults() {
-        val attrs = AttributesModel(-1, attributeValueLengthLimit = -1).apply {
+        val attrs = AttributesModel(-1, attributeValueLengthLimit = -1, attributeValueDepthLimit = -1).apply {
             setStringAttribute("key", "abcdef")
             setByteArrayAttribute("bytes", byteArrayOf(1, 2, 3))
+            setAnyValueAttribute("nested", nestedList(depth = 20))
         }
         assertEquals("abcdef", attrs.attributes["key"])
+        assertEquals(nestedList(depth = 20), attrs.attributes["nested"])
         assertEquals(0, attrs.droppedAttributesCount)
+    }
+
+    @Test
+    fun testAttributeValueDepthLimitReplacesOnlyDeeperContainers() {
+        val nested = AnyValue.MapValue(
+            mapOf(
+                "scalar" to AnyValue.StringValue("ok"),
+                "child" to AnyValue.ListValue(listOf(AnyValue.LongValue(1))),
+            )
+        )
+        val limited = AttributesModel(attributeLimit = attributeLimit, attributeValueDepthLimit = 1).apply {
+            setAnyValueAttribute("map", nested)
+        }.attributes
+        assertEquals(
+            AnyValue.MapValue(
+                mapOf(
+                    "scalar" to AnyValue.StringValue("ok"),
+                    "child" to AnyValue.NullValue,
+                )
+            ),
+            limited["map"],
+        )
+
+        val zeroLimited = AttributesModel(attributeLimit = attributeLimit, attributeValueDepthLimit = 0).apply {
+            setAnyValueAttribute("map", nested)
+            setAnyValueAttribute("scalar", AnyValue.StringValue("keep"))
+        }.attributes
+        assertEquals(AnyValue.NullValue, zeroLimited["map"])
+        assertEquals(AnyValue.StringValue("keep"), zeroLimited["scalar"])
+    }
+
+    private fun nestedList(depth: Int): AnyValue {
+        var value: AnyValue = AnyValue.StringValue("leaf")
+        repeat(depth) { value = AnyValue.ListValue(listOf(value)) }
+        return value
     }
 
     private fun storedAnyValue(key: String, value: AnyValue): Any? =

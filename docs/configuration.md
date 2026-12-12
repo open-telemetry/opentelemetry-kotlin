@@ -303,6 +303,7 @@ fun initWithLimits(): OpenTelemetrySdk = createOpenTelemetry {
     attributeLimits {
         attributeCountLimit = 64 // the default for every signal
         attributeValueLengthLimit = 1024
+        attributeValueDepthLimit = 64 // the default; deeper lists and maps are replaced with null
     }
     tracerProvider {
         spanLimits {
@@ -322,6 +323,10 @@ fun initWithLimits(): OpenTelemetrySdk = createOpenTelemetry {
 `attributeLimits { }` applies to every signal. Limits set on `spanLimits { }` or `logRecordLimits { }`
 override it for that specific signal. The global `attributeCountLimit` also applies to the attributes
 of each span event and link, unless `attributeCountPerEventLimit` or `attributeCountPerLinkLimit` is set.
+
+`attributeValueDepthLimit` caps how deeply a list or map attribute value can nest. It defaults to
+64, and a list or map nested deeper than the limit (the outermost value is nesting level 1) is
+replaced with `null`, while scalar values, strings and byte sequences are kept at every level.
 
 ### Turning tracers and loggers off
 

@@ -9,6 +9,7 @@ internal class CompatSpanLimitsConfig : SpanLimitsConfigDsl {
 
     override var attributeCountLimit: Int? = null
     override var attributeValueLengthLimit: Int? = null
+    override var attributeValueDepthLimit: Int? = null
     override var linkCountLimit: Int? = null
     override var eventCountLimit: Int? = null
     override var attributeCountPerEventLimit: Int? = null

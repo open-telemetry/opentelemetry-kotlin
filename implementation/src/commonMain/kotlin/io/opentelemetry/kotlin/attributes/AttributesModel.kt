@@ -5,11 +5,13 @@ import io.opentelemetry.kotlin.behavior.limitOrUnset
 internal class AttributesModel(
     attributeLimit: Int = DEFAULT_ATTRIBUTE_LIMIT,
     attributeValueLengthLimit: Int = DEFAULT_ATTRIBUTE_VALUE_LENGTH_LIMIT,
+    attributeValueDepthLimit: Int = DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT,
     private val attrs: MutableMap<String, AttributeValue> = mutableMapOf()
 ) : AttributesMutator, TypedAttributeContainer {
 
     private val attributeLimit: Int = limitOrUnset(attributeLimit) ?: DEFAULT_ATTRIBUTE_LIMIT
     private val lengthLimit: Int = limitOrUnset(attributeValueLengthLimit) ?: DEFAULT_ATTRIBUTE_VALUE_LENGTH_LIMIT
+    private val depthLimit: Int = limitOrUnset(attributeValueDepthLimit) ?: DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT
 
     override fun setBooleanAttribute(key: String, value: Boolean) {
         set(key) { AttributeValue.Bool(value) }
@@ -48,7 +50,7 @@ internal class AttributesModel(
     }
 
     override fun setAnyValueAttribute(key: String, value: AnyValue) {
-        set(key) { AttributeValue.Value(value, lengthLimit) }
+        set(key) { AttributeValue.Value(value, lengthLimit, depthLimit) }
     }
 
     fun removeAttribute(key: String) {

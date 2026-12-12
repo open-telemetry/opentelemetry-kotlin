@@ -19,10 +19,16 @@ data class AttributeLimitsBehavior(
      * Maximum length of a recorded attribute value.
      */
     val attributeValueLengthLimit: Int? = null,
+
+    /**
+     * Maximum nesting depth of a recorded complex attribute value.
+     */
+    val attributeValueDepthLimit: Int? = null,
 ) : Behavior<AttributeLimitsBehavior> {
 
     override fun mergeWith(higher: AttributeLimitsBehavior): AttributeLimitsBehavior = copy(
         attributeCountLimit = higher.attributeCountLimit ?: attributeCountLimit,
         attributeValueLengthLimit = higher.attributeValueLengthLimit ?: attributeValueLengthLimit,
+        attributeValueDepthLimit = higher.attributeValueDepthLimit ?: attributeValueDepthLimit,
     )
 }

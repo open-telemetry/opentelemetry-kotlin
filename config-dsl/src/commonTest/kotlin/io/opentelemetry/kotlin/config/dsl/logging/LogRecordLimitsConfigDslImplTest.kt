@@ -16,19 +16,28 @@ internal class LogRecordLimitsConfigDslImplTest {
         val dsl = LogRecordLimitsConfigDslImpl().apply {
             attributeCountLimit = 64
             attributeValueLengthLimit = 256
+            attributeValueDepthLimit = 16
         }
 
         assertEquals(
-            LogRecordLimitsBehavior(attributeCountLimit = 64, attributeValueLengthLimit = 256),
+            LogRecordLimitsBehavior(
+                attributeCountLimit = 64,
+                attributeValueLengthLimit = 256,
+                attributeValueDepthLimit = 16,
+            ),
             dsl.toBehavior(),
         )
     }
 
     @Test
     fun preservesALimitOfZero() {
-        val dsl = LogRecordLimitsConfigDslImpl().apply { attributeCountLimit = 0 }
+        val dsl = LogRecordLimitsConfigDslImpl().apply {
+            attributeCountLimit = 0
+            attributeValueDepthLimit = 0
+        }
 
         assertEquals(0, dsl.toBehavior().attributeCountLimit)
+        assertEquals(0, dsl.toBehavior().attributeValueDepthLimit)
     }
 
     @Test
@@ -36,6 +45,7 @@ internal class LogRecordLimitsConfigDslImplTest {
         val dsl = LogRecordLimitsConfigDslImpl().apply {
             attributeCountLimit = -1
             attributeValueLengthLimit = -1
+            attributeValueDepthLimit = -1
         }
 
         assertEquals(LogRecordLimitsBehavior(), dsl.toBehavior())

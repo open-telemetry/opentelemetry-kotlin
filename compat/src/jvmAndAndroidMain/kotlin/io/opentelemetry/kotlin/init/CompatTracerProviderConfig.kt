@@ -180,6 +180,7 @@ internal class CompatTracerProviderConfig(
         )
         spanLimitsConfig.attributeCountLimit = spanLimits.attributeCountLimit
         spanLimitsConfig.attributeValueLengthLimit = spanLimits.attributeValueLengthLimit
+        spanLimitsConfig.attributeValueDepthLimit = spanLimits.attributeValueDepthLimit
         spanLimitsConfig.linkCountLimit = spanLimits.linkCountLimit
         spanLimitsConfig.eventCountLimit = spanLimits.eventCountLimit
         spanLimitsConfig.attributeCountPerEventLimit = spanLimits.attributeCountPerEventLimit
