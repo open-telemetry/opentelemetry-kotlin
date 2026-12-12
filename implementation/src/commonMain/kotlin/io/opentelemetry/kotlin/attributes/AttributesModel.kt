@@ -5,11 +5,13 @@ import io.opentelemetry.kotlin.behavior.limitOrUnset
 internal class AttributesModel(
     attributeLimit: Int = DEFAULT_ATTRIBUTE_LIMIT,
     attributeValueLengthLimit: Int = DEFAULT_ATTRIBUTE_VALUE_LENGTH_LIMIT,
+    attributeValueDepthLimit: Int = DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT,
     private val attrs: MutableMap<String, AttributeValue> = mutableMapOf()
 ) : AttributesMutator, TypedAttributeContainer {
 
     private val attributeLimit: Int = limitOrUnset(attributeLimit) ?: DEFAULT_ATTRIBUTE_LIMIT
     private val lengthLimit: Int = limitOrUnset(attributeValueLengthLimit) ?: DEFAULT_ATTRIBUTE_VALUE_LENGTH_LIMIT
+    private val depthLimit: Int = limitOrUnset(attributeValueDepthLimit) ?: DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT
 
     override fun setBooleanAttribute(key: String, value: Boolean) {
         set(key) { AttributeValue.Bool(value) }
@@ -28,19 +30,19 @@ internal class AttributesModel(
     }
 
     override fun setBooleanListAttribute(key: String, value: List<Boolean>) {
-        set(key) { AttributeValue.BoolList(value) }
+        setList(key) { AttributeValue.BoolList(value) }
     }
 
     override fun setStringListAttribute(key: String, value: List<String>) {
-        set(key) { AttributeValue.StrList(value, lengthLimit) }
+        setList(key) { AttributeValue.StrList(value, lengthLimit) }
     }
 
     override fun setLongListAttribute(key: String, value: List<Long>) {
-        set(key) { AttributeValue.LongList(value) }
+        setList(key) { AttributeValue.LongList(value) }
     }
 
     override fun setDoubleListAttribute(key: String, value: List<Double>) {
-        set(key) { AttributeValue.DoubleList(value) }
+        setList(key) { AttributeValue.DoubleList(value) }
     }
 
     override fun setByteArrayAttribute(key: String, value: ByteArray) {
@@ -48,7 +50,7 @@ internal class AttributesModel(
     }
 
     override fun setAnyValueAttribute(key: String, value: AnyValue) {
-        set(key) { AttributeValue.Value(value, lengthLimit) }
+        set(key) { AttributeValue.Value(value, lengthLimit, depthLimit) }
     }
 
     fun removeAttribute(key: String) {
@@ -78,6 +80,15 @@ internal class AttributesModel(
      * also being skipped. [value] is only evaluated when the write happens, so dropped values are
      * never copied.
      */
+    private inline fun setList(key: String, value: () -> AttributeValue) {
+        set(key) {
+            when (depthLimit) {
+                0 -> AttributeValue.Value(AnyValue.NullValue)
+                else -> value()
+            }
+        }
+    }
+
     private inline fun set(key: String, value: () -> AttributeValue) {
         if (key.isEmpty()) {
             return

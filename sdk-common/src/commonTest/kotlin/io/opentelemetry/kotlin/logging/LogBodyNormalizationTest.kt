@@ -144,6 +144,58 @@ internal class LogBodyNormalizationTest {
     }
 
     @Test
+    fun testScalarLeafAtTheBoundaryIsTruncatedForBothRepresentations() {
+        var raw: Any = "leaf"
+        repeat(16) { raw = listOf(raw) }
+        var anyValue: AnyValue = AnyValue.StringValue("leaf")
+        repeat(16) { anyValue = AnyValue.ListValue(listOf(anyValue)) }
+
+        var observed = normalizeLogBody(raw)
+        var rawLevels = 0
+        while (observed is AnyValue.ListValue) {
+            observed = observed.value.single()
+            rawLevels++
+        }
+        assertEquals(16, rawLevels)
+        assertSame(AnyValue.NullValue, observed)
+
+        var anyValueObserved = normalizeLogBody(anyValue)
+        var anyValueLevels = 0
+        while (anyValueObserved is AnyValue.ListValue) {
+            anyValueObserved = anyValueObserved.value.single()
+            anyValueLevels++
+        }
+        assertEquals(16, anyValueLevels)
+        assertSame(AnyValue.NullValue, anyValueObserved)
+    }
+
+    @Test
+    fun testScalarLeafInsideTheBoundaryIsPreservedForBothRepresentations() {
+        var raw: Any = "leaf"
+        repeat(15) { raw = listOf(raw) }
+        var anyValue: AnyValue = AnyValue.StringValue("leaf")
+        repeat(15) { anyValue = AnyValue.ListValue(listOf(anyValue)) }
+
+        var observed = normalizeLogBody(raw)
+        var rawLevels = 0
+        while (observed is AnyValue.ListValue) {
+            observed = observed.value.single()
+            rawLevels++
+        }
+        assertEquals(15, rawLevels)
+        assertEquals(AnyValue.StringValue("leaf"), observed)
+
+        var anyValueObserved = normalizeLogBody(anyValue)
+        var anyValueLevels = 0
+        while (anyValueObserved is AnyValue.ListValue) {
+            anyValueObserved = anyValueObserved.value.single()
+            anyValueLevels++
+        }
+        assertEquals(15, anyValueLevels)
+        assertEquals(AnyValue.StringValue("leaf"), anyValueObserved)
+    }
+
+    @Test
     fun testThrowingToStringPropagates() {
         val body = object {
             override fun toString(): String = error("boom")

@@ -1,8 +1,11 @@
 package io.opentelemetry.kotlin
 
+import io.opentelemetry.kotlin.attributes.AnyValue
+import io.opentelemetry.kotlin.attributes.setAttributes
 import io.opentelemetry.kotlin.framework.SdkTracker
 import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
 import io.opentelemetry.kotlin.metrics.MeterImpl
+import io.opentelemetry.kotlin.tracing.FakeSpanContext
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -206,5 +209,131 @@ internal class CreateOpenTelemetryAttributeLimitsTest {
         val resourceAttributes = spanProcessor.endCalls.single().resource.attributes
         assertEquals("abcdef", resourceAttributes.getValue("first"))
         assertEquals("xyz", resourceAttributes.getValue("second"))
+    }
+
+    @Test
+    fun attributeValueDepthLimitConfiguresAllAttributeSurfacesWithoutAffectingLogBody() {
+        val spanProcessor = FakeSpanProcessor()
+        val logProcessor = FakeLogRecordProcessor()
+        val depth2 = AnyValue.ListValue(listOf(AnyValue.ListValue(listOf(AnyValue.StringValue("leaf")))))
+        val truncatedTo1 = AnyValue.ListValue(listOf(AnyValue.NullValue))
+
+        val api = createOpenTelemetry {
+            attributeLimits {
+                attributeValueDepthLimit = 1
+            }
+            tracerProvider {
+                export { spanProcessor }
+            }
+            loggerProvider {
+                logRecordLimits {
+                    attributeValueDepthLimit = 2
+                }
+                export { logProcessor }
+            }
+        }.also(sdks::track)
+
+        val tracer = api.tracerProvider.getTracer("test") {
+            setAnyValueAttribute("scopeDepth", depth2)
+        }
+        val span = tracer.startSpan("span") {
+            setAnyValueAttribute("creationDepth", depth2)
+            addLink(FakeSpanContext()) {
+                setAnyValueAttribute("linkDepth", depth2)
+            }
+        }
+        span.setAnyValueAttribute("spanDepth", depth2)
+        span.addEvent("evt") {
+            setAnyValueAttribute("eventDepth", depth2)
+        }
+        span.end()
+
+        val recordedSpan = spanProcessor.endCalls.single()
+        assertEquals(truncatedTo1, recordedSpan.instrumentationScopeInfo.attributes["scopeDepth"])
+        assertEquals(truncatedTo1, recordedSpan.attributes["creationDepth"])
+        assertEquals(truncatedTo1, recordedSpan.attributes["spanDepth"])
+        assertEquals(truncatedTo1, recordedSpan.events.single().attributes["eventDepth"])
+        assertEquals(truncatedTo1, recordedSpan.links.single().attributes["linkDepth"])
+
+        val logger = api.loggerProvider.getLogger("test") {
+            setAnyValueAttribute("scopeDepth", depth2)
+        }
+        val bodyDepth3 = AnyValue.ListValue(listOf(depth2))
+        logger.emit(body = bodyDepth3) {
+            setAnyValueAttribute("logDepth", depth2)
+        }
+
+        val recordedLog = logProcessor.logs.single()
+        assertEquals(truncatedTo1, recordedLog.instrumentationScopeInfo.attributes["scopeDepth"])
+        assertEquals(depth2, recordedLog.attributes["logDepth"])
+        assertEquals(bodyDepth3, recordedLog.body)
+    }
+
+    @Test
+    fun perSignalSpanAttributeValueDepthLimitOverridesGlobalDepthLimit() {
+        val spanProcessor = FakeSpanProcessor()
+        val depth2 = AnyValue.ListValue(listOf(AnyValue.ListValue(listOf(AnyValue.StringValue("leaf")))))
+
+        val api = createOpenTelemetry {
+            attributeLimits {
+                attributeValueDepthLimit = 1
+            }
+            tracerProvider {
+                spanLimits {
+                    attributeValueDepthLimit = 2
+                }
+                export { spanProcessor }
+            }
+        }.also(sdks::track)
+
+        api.tracerProvider.getTracer("test").startSpan("span") {
+            setAnyValueAttribute("nested", depth2)
+        }.end()
+
+        assertEquals(depth2, spanProcessor.endCalls.single().attributes["nested"])
+    }
+
+    @Test
+    fun rawMapAttributesRespectConfiguredDepthLimitInsteadOfFixed16() {
+        val defaultProcessor = FakeSpanProcessor()
+        val defaultApi = createOpenTelemetry {
+            tracerProvider {
+                export { defaultProcessor }
+            }
+        }.also(sdks::track)
+
+        var rawMap20: Any = "leaf"
+        repeat(20) { rawMap20 = mapOf("next" to rawMap20) }
+        defaultApi.tracerProvider.getTracer("test").startSpan("span") {
+            setAttributes(mapOf("deep20" to rawMap20))
+        }.end()
+
+        var observed20 = defaultProcessor.endCalls.single().attributes["deep20"] as AnyValue
+        repeat(20) {
+            observed20 = checkNotNull((observed20 as AnyValue.MapValue).value["next"])
+        }
+        assertEquals(AnyValue.StringValue("leaf"), observed20)
+
+        val highProcessor = FakeSpanProcessor()
+        val highApi = createOpenTelemetry {
+            tracerProvider {
+                spanLimits {
+                    attributeValueDepthLimit = 128
+                }
+                export { highProcessor }
+            }
+        }.also(sdks::track)
+
+        var rawMap80: Any = "leaf"
+        repeat(80) { rawMap80 = mapOf("next" to rawMap80) }
+        highApi.tracerProvider.getTracer("test").startSpan("span") {
+            setAttributes(mapOf("deep80" to rawMap80))
+        }.end()
+
+        var observed80 = highProcessor.endCalls.single().attributes["deep80"] as AnyValue
+        repeat(80) {
+            observed80 = checkNotNull((observed80 as AnyValue.MapValue).value["next"])
+        }
+        assertEquals(AnyValue.StringValue("leaf"), observed80)
     }
 }
