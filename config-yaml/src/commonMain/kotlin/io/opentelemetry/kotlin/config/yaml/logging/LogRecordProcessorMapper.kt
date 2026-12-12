@@ -21,7 +21,8 @@ fun List<LogRecordProcessor>.toBehavior(
             batch != null -> processors += LogRecordProcessorBehavior(batch = batch.toBehavior(sdkErrorHandler))
             simple != null -> processors += LogRecordProcessorBehavior(simple = simple.toBehavior(sdkErrorHandler))
             eventToSpanEventBridgeDevelopment != null -> sdkErrorHandler.reportUnsupported(
-                "logger_provider.processors", "event_to_span_event_bridge/development"
+                "logger_provider.processors",
+                "event_to_span_event_bridge/development"
             )
             else -> Unit
         }
