@@ -9,6 +9,7 @@ package io.opentelemetry.kotlin.attributes
 internal abstract class LazyAttributesHolder(
     private val attributeLimit: Int,
     private val attributeValueLengthLimit: Int,
+    private val attributeValueDepthLimit: Int = DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT,
 ) : AttributesMutator, AttributeContainer {
 
     private var attrs: AttributesModel? = null
@@ -22,6 +23,7 @@ internal abstract class LazyAttributesHolder(
     private fun model(): AttributesModel = attrs ?: AttributesModel(
         attributeLimit = attributeLimit,
         attributeValueLengthLimit = attributeValueLengthLimit,
+        attributeValueDepthLimit = attributeValueDepthLimit,
     ).also { attrs = it }
 
     override fun setBooleanAttribute(key: String, value: Boolean) {

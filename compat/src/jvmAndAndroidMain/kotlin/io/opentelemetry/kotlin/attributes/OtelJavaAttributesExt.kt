@@ -17,10 +17,11 @@ internal fun OtelJavaAttributes.convertToMap(): Map<String, Any> {
 
 /**
  * Converts an attribute map to Java OTel's [OtelJavaAttributes], inferring each value's type with
- * [AttributeValue.fromPublic].
+ * [AttributeValue.fromPublic]. When [depthLimit] is non-negative, containers nested deeper than it
+ * are truncated by the receiving mutator, exactly like the compat attribute-writing path.
  */
-internal fun attrsFromMap(map: Map<String, Any>): OtelJavaAttributes =
-    buildOtelJavaAttributes { setAttributeMap(map) }
+internal fun attrsFromMap(map: Map<String, Any>, depthLimit: Int = -1): OtelJavaAttributes =
+    buildOtelJavaAttributes(depthLimit) { setAttributeMap(map) }
 
 /**
  * Converts any [AttributeContainer] to [OtelJavaAttributes], avoiding a copy when it is already compat-backed.
@@ -51,9 +52,12 @@ internal fun <T> Map<String, Any>.getOtelJavaAttribute(key: OtelJavaAttributeKey
     return buildOtelJavaAttributes { attributeValue.applyTo(key.key, this) }.get(key)
 }
 
-private inline fun buildOtelJavaAttributes(action: AttributesMutator.() -> Unit): OtelJavaAttributes {
+private inline fun buildOtelJavaAttributes(
+    depthLimit: Int = -1,
+    action: AttributesMutator.() -> Unit,
+): OtelJavaAttributes {
     val builder = OtelJavaAttributes.builder()
-    OtelJavaAttributesMutator(builder.attributeSink()).action()
+    OtelJavaAttributesMutator(builder.attributeSink(), depthLimit = depthLimit).action()
     return builder.build()
 }
 

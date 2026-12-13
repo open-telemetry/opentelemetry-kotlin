@@ -3,6 +3,7 @@ package io.opentelemetry.kotlin.logging.export
 import io.opentelemetry.kotlin.InstrumentationScopeInfo
 import io.opentelemetry.kotlin.aliases.OtelJavaReadWriteLogRecord
 import io.opentelemetry.kotlin.attributes.AttributesMutator
+import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT
 import io.opentelemetry.kotlin.attributes.OtelJavaAttributesMutator
 import io.opentelemetry.kotlin.attributes.attributeSink
 import io.opentelemetry.kotlin.attributes.convertToMap
@@ -23,8 +24,9 @@ import io.opentelemetry.kotlin.tracing.toOtelKotlinSpanContext
 internal class ReadWriteLogRecordAdapter(
     val impl: OtelJavaReadWriteLogRecord,
     private val unsupportedWrites: UnsupportedLogRecordWriteReporter,
+    attributeValueDepthLimit: Int = DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT,
 ) : ReadWriteLogRecord,
-    AttributesMutator by OtelJavaAttributesMutator(impl.attributeSink()) {
+    AttributesMutator by OtelJavaAttributesMutator(impl.attributeSink(), depthLimit = attributeValueDepthLimit) {
 
     override var timestamp: Long?
         get() = impl.timestampEpochNanos.takeIf { it > 0L }

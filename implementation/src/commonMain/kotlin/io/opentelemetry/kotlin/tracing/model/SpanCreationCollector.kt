@@ -22,7 +22,8 @@ internal class SpanCreationCollector(
     private val sdkErrorHandler: SdkErrorHandler,
     private val attrs: AttributesModel = AttributesModel(
         attributeLimit = spanLimitConfig.attributeCountLimit,
-        attributeValueLengthLimit = spanLimitConfig.attributeValueLengthLimit
+        attributeValueLengthLimit = spanLimitConfig.attributeValueLengthLimit,
+        attributeValueDepthLimit = spanLimitConfig.attributeValueDepthLimit,
     )
 ) : SpanCreationAction, AttributesMutator by attrs {
     private val linksList = mutableListOf<SpanLink>()

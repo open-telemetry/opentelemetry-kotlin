@@ -16,17 +16,26 @@ internal class AttributeLimitsConfigDslImplTest {
         val dsl = AttributeLimitsConfigDslImpl().apply {
             attributeCountLimit = 64
             attributeValueLengthLimit = 256
+            attributeValueDepthLimit = 16
         }
         assertEquals(
-            AttributeLimitsBehavior(attributeCountLimit = 64, attributeValueLengthLimit = 256),
+            AttributeLimitsBehavior(
+                attributeCountLimit = 64,
+                attributeValueLengthLimit = 256,
+                attributeValueDepthLimit = 16,
+            ),
             dsl.toBehavior(),
         )
     }
 
     @Test
     fun preservesALimitOfZero() {
-        val dsl = AttributeLimitsConfigDslImpl().apply { attributeCountLimit = 0 }
+        val dsl = AttributeLimitsConfigDslImpl().apply {
+            attributeCountLimit = 0
+            attributeValueDepthLimit = 0
+        }
         assertEquals(0, dsl.toBehavior().attributeCountLimit)
+        assertEquals(0, dsl.toBehavior().attributeValueDepthLimit)
     }
 
     @Test
@@ -34,6 +43,7 @@ internal class AttributeLimitsConfigDslImplTest {
         val dsl = AttributeLimitsConfigDslImpl().apply {
             attributeCountLimit = -1
             attributeValueLengthLimit = -1
+            attributeValueDepthLimit = -1
         }
         assertEquals(AttributeLimitsBehavior(), dsl.toBehavior())
     }

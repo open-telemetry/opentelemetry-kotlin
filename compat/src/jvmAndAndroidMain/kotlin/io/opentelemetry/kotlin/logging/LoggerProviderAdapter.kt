@@ -7,6 +7,7 @@ import io.opentelemetry.kotlin.NoopOpenTelemetry
 import io.opentelemetry.kotlin.aliases.OtelJavaLoggerProvider
 import io.opentelemetry.kotlin.aliases.OtelJavaSdkLoggerProvider
 import io.opentelemetry.kotlin.attributes.AttributesMutator
+import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT
 import io.opentelemetry.kotlin.awaitOperationResultCode
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.guardOrDefaultSuspend
@@ -22,6 +23,7 @@ internal class LoggerProviderAdapter(
     private val impl: OtelJavaLoggerProvider,
     private val sdkErrorHandler: SdkErrorHandler,
     private val timeoutMs: Long = COMPAT_DEFAULT_TIMEOUT_MS,
+    private val attributeValueDepthLimit: Int = DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT,
 ) : LoggerProvider, TelemetryCloseable {
 
     private val map = ConcurrentHashMap<InstrumentationScopeInfo, LoggerAdapter>()
@@ -43,7 +45,7 @@ internal class LoggerProviderAdapter(
             if (version != null) {
                 builder.setInstrumentationVersion(version)
             }
-            LoggerAdapter(builder.build(), sdkErrorHandler)
+            LoggerAdapter(builder.build(), sdkErrorHandler, attributeValueDepthLimit)
         }
     }
 

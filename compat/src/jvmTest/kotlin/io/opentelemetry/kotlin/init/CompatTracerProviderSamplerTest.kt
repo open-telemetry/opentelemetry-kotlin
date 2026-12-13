@@ -1,6 +1,17 @@
 package io.opentelemetry.kotlin.init
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.aliases.OtelJavaAttributeKey
+import io.opentelemetry.kotlin.aliases.OtelJavaAttributes
+import io.opentelemetry.kotlin.aliases.OtelJavaContext
+import io.opentelemetry.kotlin.aliases.OtelJavaLinkData
+import io.opentelemetry.kotlin.aliases.OtelJavaSampler
+import io.opentelemetry.kotlin.aliases.OtelJavaSamplingDecision
+import io.opentelemetry.kotlin.aliases.OtelJavaSamplingResult
+import io.opentelemetry.kotlin.aliases.OtelJavaSpanKind
+import io.opentelemetry.kotlin.aliases.OtelJavaTraceState
+import io.opentelemetry.kotlin.aliases.OtelJavaValue
+import io.opentelemetry.kotlin.attributes.AnyValue
 import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
 import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.createCompatOpenTelemetry
@@ -14,6 +25,7 @@ import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import io.opentelemetry.kotlin.tracing.export.compositeSpanProcessor
 import io.opentelemetry.kotlin.tracing.sampling.FakeSampler
 import io.opentelemetry.kotlin.tracing.sampling.Sampler
+import io.opentelemetry.kotlin.tracing.sampling.SamplerAdapter
 import io.opentelemetry.kotlin.tracing.sampling.SamplingResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -539,6 +551,74 @@ internal class CompatTracerProviderSamplerTest {
         }.also(sdks::track)
         sdk.tracerProvider.getTracer("test").startSpan("span").end()
         assertEquals("sampler.value", processor.endCalls.single().attributes["sampler.key"])
+    }
+
+    @Test
+    fun `sampler attributes honor configured depth limit for kotlin sampler`() {
+        val processor = FakeSpanProcessor()
+        val depth2 = AnyValue.ListValue(listOf(AnyValue.ListValue(listOf(AnyValue.StringValue("leaf")))))
+        val truncatedTo1 = AnyValue.ListValue(listOf(AnyValue.NullValue))
+        val sdk = createCompatOpenTelemetry {
+            attributeLimits {
+                attributeValueDepthLimit = 1
+            }
+            tracerProvider {
+                sampler {
+                    FakeSampler(
+                        decision = SamplingResult.Decision.RECORD_AND_SAMPLE,
+                        samplerAttributes = mapOf("samplerDepth" to depth2)
+                    )
+                }
+                export { processor }
+            }
+        }.also(sdks::track)
+        val span = sdk.tracerProvider.getTracer("test").startSpan("span")
+        assertTrue(span.isRecording())
+        span.end()
+        assertEquals(truncatedTo1, processor.endCalls.single().attributes["samplerDepth"])
+    }
+
+    @Test
+    fun `sampler attributes honor configured depth limit for wrapped java sampler`() {
+        val processor = FakeSpanProcessor()
+        val truncatedTo1 = AnyValue.ListValue(listOf(AnyValue.NullValue))
+        val sdk = createCompatOpenTelemetry {
+            attributeLimits {
+                attributeValueDepthLimit = 1
+            }
+            tracerProvider {
+                sampler { SamplerAdapter(DeepAttributeJavaSampler()) }
+                export { processor }
+            }
+        }.also(sdks::track)
+        val span = sdk.tracerProvider.getTracer("test").startSpan("span")
+        assertTrue(span.isRecording())
+        span.end()
+        assertEquals(truncatedTo1, processor.endCalls.single().attributes["samplerDepth"])
+    }
+
+    private class DeepAttributeJavaSampler : OtelJavaSampler {
+        override fun shouldSample(
+            parentContext: OtelJavaContext,
+            traceId: String,
+            name: String,
+            spanKind: OtelJavaSpanKind,
+            attributes: OtelJavaAttributes,
+            parentLinks: List<OtelJavaLinkData>,
+        ): OtelJavaSamplingResult {
+            val deep = OtelJavaValue.of(listOf(OtelJavaValue.of(listOf(OtelJavaValue.of("leaf")))))
+            val resultAttributes = OtelJavaAttributes.builder()
+                .put(OtelJavaAttributeKey.valueKey("samplerDepth"), deep)
+                .build()
+            return object : OtelJavaSamplingResult {
+                override fun getDecision(): OtelJavaSamplingDecision = OtelJavaSamplingDecision.RECORD_AND_SAMPLE
+                override fun getAttributes(): OtelJavaAttributes = resultAttributes
+                override fun getUpdatedTraceState(parentTraceState: OtelJavaTraceState): OtelJavaTraceState =
+                    parentTraceState
+            }
+        }
+
+        override fun getDescription(): String = "DeepAttributeJavaSampler"
     }
 
     private fun createConfig(

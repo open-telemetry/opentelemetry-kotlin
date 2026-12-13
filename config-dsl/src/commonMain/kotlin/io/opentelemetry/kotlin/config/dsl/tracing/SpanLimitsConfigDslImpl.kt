@@ -14,6 +14,7 @@ class SpanLimitsConfigDslImpl : SpanLimitsConfigDsl, BehaviorSupplier<SpanLimits
 
     override var attributeCountLimit: Int? = null
     override var attributeValueLengthLimit: Int? = null
+    override var attributeValueDepthLimit: Int? = null
     override var linkCountLimit: Int? = null
     override var eventCountLimit: Int? = null
     override var attributeCountPerEventLimit: Int? = null
@@ -22,6 +23,7 @@ class SpanLimitsConfigDslImpl : SpanLimitsConfigDsl, BehaviorSupplier<SpanLimits
     override fun toBehavior(): SpanLimitsBehavior = SpanLimitsBehavior(
         attributeCountLimit = limitOrUnset(attributeCountLimit),
         attributeValueLengthLimit = limitOrUnset(attributeValueLengthLimit),
+        attributeValueDepthLimit = limitOrUnset(attributeValueDepthLimit),
         linkCountLimit = limitOrUnset(linkCountLimit),
         eventCountLimit = limitOrUnset(eventCountLimit),
         attributeCountPerEventLimit = limitOrUnset(attributeCountPerEventLimit),

@@ -73,8 +73,10 @@ public final class io/opentelemetry/kotlin/factory/ResourceFactory$DefaultImpls 
 
 public abstract interface class io/opentelemetry/kotlin/init/AttributeLimitsConfigDsl {
 	public abstract fun getAttributeCountLimit ()Ljava/lang/Integer;
+	public abstract fun getAttributeValueDepthLimit ()Ljava/lang/Integer;
 	public abstract fun getAttributeValueLengthLimit ()Ljava/lang/Integer;
 	public abstract fun setAttributeCountLimit (Ljava/lang/Integer;)V
+	public abstract fun setAttributeValueDepthLimit (Ljava/lang/Integer;)V
 	public abstract fun setAttributeValueLengthLimit (Ljava/lang/Integer;)V
 }
 

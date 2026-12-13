@@ -23,18 +23,29 @@ internal class GlobalAttributeLimitsTest {
 
     @Test
     fun globalLimitsReachEveryAttributeLimitOfEachSignal() {
-        val resolved = resolve(AttributeLimitsBehavior(attributeCountLimit = 64, attributeValueLengthLimit = 8))
+        val resolved = resolve(
+            AttributeLimitsBehavior(
+                attributeCountLimit = 64,
+                attributeValueLengthLimit = 8,
+                attributeValueDepthLimit = 12,
+            )
+        )
         assertEquals(
             SpanLimitsBehavior(
                 attributeCountLimit = 64,
                 attributeValueLengthLimit = 8,
+                attributeValueDepthLimit = 12,
                 attributeCountPerEventLimit = 64,
                 attributeCountPerLinkLimit = 64,
             ),
             resolved.tracerProvider?.spanLimits,
         )
         assertEquals(
-            LogRecordLimitsBehavior(attributeCountLimit = 64, attributeValueLengthLimit = 8),
+            LogRecordLimitsBehavior(
+                attributeCountLimit = 64,
+                attributeValueLengthLimit = 8,
+                attributeValueDepthLimit = 12,
+            ),
             resolved.loggerProvider?.logRecordLimits,
         )
     }

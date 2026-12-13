@@ -5,6 +5,7 @@ import io.opentelemetry.kotlin.aliases.OtelJavaSpanBuilder
 import io.opentelemetry.kotlin.attributes.AttributeContainer
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.attributes.CompatAttributesModel
+import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT
 import io.opentelemetry.kotlin.attributes.compatAttributes
 import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.SpanCreationAction
@@ -17,7 +18,8 @@ import io.opentelemetry.kotlin.tracing.toOtelJavaSpanContext
  */
 @OptIn(ExperimentalApi::class)
 internal class CompatSpanCreationState(
-    private val attrs: CompatAttributesModel = CompatAttributesModel(),
+    private val attributeValueDepthLimit: Int = DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT,
+    private val attrs: CompatAttributesModel = CompatAttributesModel(depthLimit = attributeValueDepthLimit),
 ) : SpanCreationAction, AttributesMutator by attrs, AttributeContainer by attrs {
 
     private val linksImpl = mutableListOf<SpanLinkCompatImpl>()
@@ -26,7 +28,9 @@ internal class CompatSpanCreationState(
         spanContext: SpanContext,
         attributes: (AttributesMutator.() -> Unit)?
     ) {
-        linksImpl.add(SpanLinkCompatImpl(spanContext, compatAttributes(attributes)))
+        linksImpl.add(
+            SpanLinkCompatImpl(spanContext, compatAttributes(depthLimit = attributeValueDepthLimit, block = attributes))
+        )
     }
 
     fun applyTo(builder: OtelJavaSpanBuilder) {

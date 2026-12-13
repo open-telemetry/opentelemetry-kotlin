@@ -12,6 +12,7 @@ internal class SpanLimitsBehaviorTest {
 
         assertNull(behavior.attributeCountLimit)
         assertNull(behavior.attributeValueLengthLimit)
+        assertNull(behavior.attributeValueDepthLimit)
         assertNull(behavior.linkCountLimit)
         assertNull(behavior.eventCountLimit)
         assertNull(behavior.attributeCountPerEventLimit)
@@ -50,6 +51,7 @@ internal class SpanLimitsBehaviorTest {
         val lower = SpanLimitsBehavior(
             attributeCountLimit = 1,
             attributeValueLengthLimit = 2,
+            attributeValueDepthLimit = 7,
             linkCountLimit = 3,
             eventCountLimit = 4,
             attributeCountPerEventLimit = 5,
@@ -61,6 +63,7 @@ internal class SpanLimitsBehaviorTest {
         assertEquals(99, merged.linkCountLimit)
         assertEquals(1, merged.attributeCountLimit)
         assertEquals(2, merged.attributeValueLengthLimit)
+        assertEquals(7, merged.attributeValueDepthLimit)
         assertEquals(4, merged.eventCountLimit)
         assertEquals(5, merged.attributeCountPerEventLimit)
         assertEquals(6, merged.attributeCountPerLinkLimit)
@@ -71,6 +74,7 @@ internal class SpanLimitsBehaviorTest {
         val lower = SpanLimitsBehavior(
             attributeCountLimit = 1,
             attributeValueLengthLimit = 2,
+            attributeValueDepthLimit = 7,
             linkCountLimit = 3,
             eventCountLimit = 4,
             attributeCountPerEventLimit = 5,
@@ -79,6 +83,7 @@ internal class SpanLimitsBehaviorTest {
         val higher = SpanLimitsBehavior(
             attributeCountLimit = 10,
             attributeValueLengthLimit = 20,
+            attributeValueDepthLimit = 70,
             linkCountLimit = 30,
             eventCountLimit = 40,
             attributeCountPerEventLimit = 50,

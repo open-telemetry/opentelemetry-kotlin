@@ -46,6 +46,7 @@ internal class OtelJavaAttributesMutator(
     private val sink: OtelJavaAttributeSink,
     private val sdkErrorHandler: SdkErrorHandler? = null,
     private val errorPrefix: String = "Attributes",
+    private val depthLimit: Int = -1,
 ) : AttributesMutator {
 
     override fun setBooleanAttribute(key: String, value: Boolean) = guard("setBooleanAttribute") {
@@ -65,19 +66,35 @@ internal class OtelJavaAttributesMutator(
     }
 
     override fun setBooleanListAttribute(key: String, value: List<Boolean>) = guard("setBooleanListAttribute") {
-        sink.put(OtelJavaAttributeKey.booleanArrayKey(key), caller { value.toList() })
+        if (depthLimit == 0) {
+            sink.put(OtelJavaAttributeKey.valueKey(key), OtelJavaValue.empty())
+        } else {
+            sink.put(OtelJavaAttributeKey.booleanArrayKey(key), caller { value.toList() })
+        }
     }
 
     override fun setStringListAttribute(key: String, value: List<String>) = guard("setStringListAttribute") {
-        sink.put(OtelJavaAttributeKey.stringArrayKey(key), caller { value.toList() })
+        if (depthLimit == 0) {
+            sink.put(OtelJavaAttributeKey.valueKey(key), OtelJavaValue.empty())
+        } else {
+            sink.put(OtelJavaAttributeKey.stringArrayKey(key), caller { value.toList() })
+        }
     }
 
     override fun setLongListAttribute(key: String, value: List<Long>) = guard("setLongListAttribute") {
-        sink.put(OtelJavaAttributeKey.longArrayKey(key), caller { value.toList() })
+        if (depthLimit == 0) {
+            sink.put(OtelJavaAttributeKey.valueKey(key), OtelJavaValue.empty())
+        } else {
+            sink.put(OtelJavaAttributeKey.longArrayKey(key), caller { value.toList() })
+        }
     }
 
     override fun setDoubleListAttribute(key: String, value: List<Double>) = guard("setDoubleListAttribute") {
-        sink.put(OtelJavaAttributeKey.doubleArrayKey(key), caller { value.toList() })
+        if (depthLimit == 0) {
+            sink.put(OtelJavaAttributeKey.valueKey(key), OtelJavaValue.empty())
+        } else {
+            sink.put(OtelJavaAttributeKey.doubleArrayKey(key), caller { value.toList() })
+        }
     }
 
     override fun setByteArrayAttribute(key: String, value: ByteArray) = guard("setByteArrayAttribute") {
@@ -85,7 +102,10 @@ internal class OtelJavaAttributesMutator(
     }
 
     override fun setAnyValueAttribute(key: String, value: AnyValue) = guard("setAnyValueAttribute") {
-        sink.put(OtelJavaAttributeKey.valueKey(key), caller { value.toOtelJavaValue() })
+        sink.put(
+            OtelJavaAttributeKey.valueKey(key),
+            caller { value.transform(maxDepth = depthLimit).toOtelJavaValue() }
+        )
     }
 
     /**

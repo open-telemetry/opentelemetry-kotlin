@@ -28,6 +28,7 @@ private fun AttributeLimitsBehavior.mergeInto(spanLimits: SpanLimitsBehavior?): 
     return limits.copy(
         attributeCountLimit = limits.attributeCountLimit ?: attributeCountLimit,
         attributeValueLengthLimit = limits.attributeValueLengthLimit ?: attributeValueLengthLimit,
+        attributeValueDepthLimit = limits.attributeValueDepthLimit ?: attributeValueDepthLimit,
         attributeCountPerEventLimit = limits.attributeCountPerEventLimit ?: attributeCountLimit,
         attributeCountPerLinkLimit = limits.attributeCountPerLinkLimit ?: attributeCountLimit,
     )

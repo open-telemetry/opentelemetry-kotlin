@@ -7,8 +7,11 @@ import io.opentelemetry.kotlin.error.userCode
  * Creates a [CompatAttributesModel] populated by the user-supplied [block], which runs inside
  * [userCode] so that its failures are reported as user code errors.
  */
-internal fun compatAttributes(block: (AttributesMutator.() -> Unit)?): CompatAttributesModel {
-    val container = CompatAttributesModel()
+internal fun compatAttributes(
+    block: (AttributesMutator.() -> Unit)?,
+    depthLimit: Int = -1,
+): CompatAttributesModel {
+    val container = CompatAttributesModel(depthLimit = depthLimit)
     if (block != null) {
         userCode { block(container) }
     }
@@ -19,7 +22,10 @@ internal fun compatAttributes(block: (AttributesMutator.() -> Unit)?): CompatAtt
  * Builds [OtelJavaAttributes] from the user-supplied [block], returning the shared empty instance
  * without allocating a container when [block] is null.
  */
-internal fun compatOtelJavaAttributes(block: (AttributesMutator.() -> Unit)?): OtelJavaAttributes = when (block) {
+internal fun compatOtelJavaAttributes(
+    block: (AttributesMutator.() -> Unit)?,
+    depthLimit: Int = -1,
+): OtelJavaAttributes = when (block) {
     null -> OtelJavaAttributes.empty()
-    else -> compatAttributes(block).otelJavaAttributes()
+    else -> compatAttributes(block, depthLimit).otelJavaAttributes()
 }

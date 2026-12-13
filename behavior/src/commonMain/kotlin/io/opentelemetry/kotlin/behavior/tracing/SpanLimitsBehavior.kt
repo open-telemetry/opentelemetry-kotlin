@@ -23,6 +23,11 @@ data class SpanLimitsBehavior(
     val attributeValueLengthLimit: Int? = null,
 
     /**
+     * Maximum nesting depth of a recorded complex attribute value.
+     */
+    val attributeValueDepthLimit: Int? = null,
+
+    /**
      * Maximum number of links that may be recorded on a span.
      */
     val linkCountLimit: Int? = null,
@@ -46,6 +51,7 @@ data class SpanLimitsBehavior(
     override fun mergeWith(higher: SpanLimitsBehavior): SpanLimitsBehavior = copy(
         attributeCountLimit = higher.attributeCountLimit ?: attributeCountLimit,
         attributeValueLengthLimit = higher.attributeValueLengthLimit ?: attributeValueLengthLimit,
+        attributeValueDepthLimit = higher.attributeValueDepthLimit ?: attributeValueDepthLimit,
         linkCountLimit = higher.linkCountLimit ?: linkCountLimit,
         eventCountLimit = higher.eventCountLimit ?: eventCountLimit,
         attributeCountPerEventLimit = higher.attributeCountPerEventLimit ?: attributeCountPerEventLimit,

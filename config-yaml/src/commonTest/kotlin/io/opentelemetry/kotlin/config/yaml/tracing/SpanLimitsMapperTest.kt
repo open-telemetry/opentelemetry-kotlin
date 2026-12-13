@@ -12,6 +12,7 @@ internal class SpanLimitsMapperTest {
         val limits = SpanLimits(
             attributeCountLimit = 1,
             attributeValueLengthLimit = 2,
+            attributeValueDepthLimit = 7,
             linkCountLimit = 3,
             eventCountLimit = 4,
             eventAttributeCountLimit = 5,
@@ -21,6 +22,7 @@ internal class SpanLimitsMapperTest {
             SpanLimitsBehavior(
                 attributeCountLimit = 1,
                 attributeValueLengthLimit = 2,
+                attributeValueDepthLimit = 7,
                 linkCountLimit = 3,
                 eventCountLimit = 4,
                 attributeCountPerEventLimit = 5,
@@ -37,8 +39,9 @@ internal class SpanLimitsMapperTest {
 
     @Test
     fun preservesALimitOfZero() {
-        val behavior = SpanLimits(eventCountLimit = 0).toBehavior()
+        val behavior = SpanLimits(eventCountLimit = 0, attributeValueDepthLimit = 0).toBehavior()
         assertEquals(0, behavior.eventCountLimit)
+        assertEquals(0, behavior.attributeValueDepthLimit)
     }
 
     @Test
@@ -48,6 +51,7 @@ internal class SpanLimitsMapperTest {
             val behavior = SpanLimits(
                 attributeCountLimit = value,
                 attributeValueLengthLimit = value,
+                attributeValueDepthLimit = value,
                 linkCountLimit = value,
                 eventCountLimit = value,
                 eventAttributeCountLimit = value,

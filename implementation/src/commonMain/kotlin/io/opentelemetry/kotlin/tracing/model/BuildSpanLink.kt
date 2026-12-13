@@ -26,6 +26,7 @@ internal fun buildSpanLink(
         spanContext = spanContext,
         attributeLimit = spanLimitConfig.attributeCountPerLinkLimit,
         attributeValueLengthLimit = spanLimitConfig.attributeValueLengthLimit,
+        attributeValueDepthLimit = spanLimitConfig.attributeValueDepthLimit,
     )
     if (attributes != null) {
         sdkErrorHandler.guard("Span link attributes failed") { attributes(link) }

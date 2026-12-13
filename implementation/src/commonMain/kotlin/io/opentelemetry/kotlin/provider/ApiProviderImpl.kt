@@ -6,6 +6,7 @@ import io.opentelemetry.kotlin.ThreadSafe
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_LIMIT
+import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT
 import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_VALUE_LENGTH_LIMIT
 import io.opentelemetry.kotlin.behavior.AttributeLimitsBehavior
 import io.opentelemetry.kotlin.error.userCode
@@ -45,6 +46,7 @@ internal class ApiProviderImpl<T>(
         val container = AttributesModel(
             attributeLimit = attributeLimits.attributeCountLimit ?: DEFAULT_ATTRIBUTE_LIMIT,
             attributeValueLengthLimit = attributeLimits.attributeValueLengthLimit ?: DEFAULT_ATTRIBUTE_VALUE_LENGTH_LIMIT,
+            attributeValueDepthLimit = attributeLimits.attributeValueDepthLimit ?: DEFAULT_ATTRIBUTE_VALUE_DEPTH_LIMIT,
         )
         userCode { attributes(container) }
         return InstrumentationScopeInfoImpl(
