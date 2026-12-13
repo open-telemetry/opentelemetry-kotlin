@@ -46,6 +46,7 @@ internal class IdentitySetTest {
         assertEquals(2, set.size)
     }
 
+    @Suppress("ExceptionRaisedInUnexpectedLocation")
     private class HostileKey {
         override fun equals(other: Any?): Boolean = throw AssertionError("equals must not be called")
 

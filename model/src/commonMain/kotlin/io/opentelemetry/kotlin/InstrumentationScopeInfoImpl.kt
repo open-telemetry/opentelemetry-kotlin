@@ -124,31 +124,36 @@ private fun anyValueHashCode(root: AnyValue): Int {
 
         var resumed = false
         while (frames.isNotEmpty()) {
-            when (val frame = frames.last()) {
+            val nextValue: AnyValue? = when (val frame = frames.last()) {
                 is HashFrame.ListFrame -> {
                     frame.acc = 31 * frame.acc + hash
                     frame.index++
                     if (frame.index < frame.elements.size) {
-                        current = frame.elements[frame.index]
-                        resumed = true
-                        break
+                        frame.elements[frame.index]
+                    } else {
+                        frames.removeLast()
+                        hash = frame.acc
+                        null
                     }
-                    frames.removeLast()
-                    hash = frame.acc
                 }
                 is HashFrame.MapFrame -> {
                     frame.acc += frame.pendingKeyHash xor hash
                     frame.index++
                     if (frame.index < frame.entries.size) {
-                        val next = frame.entries[frame.index]
-                        frame.pendingKeyHash = next.key.hashCode()
-                        current = next.value
-                        resumed = true
-                        break
+                        val nextEntry = frame.entries[frame.index]
+                        frame.pendingKeyHash = nextEntry.key.hashCode()
+                        nextEntry.value
+                    } else {
+                        frames.removeLast()
+                        hash = frame.acc
+                        null
                     }
-                    frames.removeLast()
-                    hash = frame.acc
                 }
+            }
+            if (nextValue != null) {
+                current = nextValue
+                resumed = true
+                break
             }
         }
         if (!resumed) {
