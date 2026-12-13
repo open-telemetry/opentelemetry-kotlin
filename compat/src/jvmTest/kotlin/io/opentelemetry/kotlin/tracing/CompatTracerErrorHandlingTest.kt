@@ -11,12 +11,15 @@ import io.opentelemetry.kotlin.framework.SdkTracker
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import io.opentelemetry.kotlin.tracing.export.compositeSpanProcessor
 import io.opentelemetry.kotlin.tracing.model.SpanLink
+import io.opentelemetry.kotlin.tracing.sampling.ComposableSampler
 import io.opentelemetry.kotlin.tracing.sampling.Sampler
+import io.opentelemetry.kotlin.tracing.sampling.SamplingIntent
 import io.opentelemetry.kotlin.tracing.sampling.SamplingResult
 import org.junit.Test
 import kotlin.test.AfterTest
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalApi::class)
@@ -68,6 +71,51 @@ internal class CompatTracerErrorHandlingTest {
 
         assertFalse(span.isRecording())
         assertSingleError("Tracer.startSpan failed")
+    }
+
+    @Test
+    fun `throwing composable getSamplingIntent does not escape span creation`() {
+        val cause = IllegalStateException("boom")
+        val processor = FakeSpanProcessor()
+        val otel = createOtelWithComposableSampler(
+            composableSampler {
+                throw cause
+            },
+            processor,
+        )
+
+        val span = otel.tracerProvider.getTracer("test").startSpan("span")
+
+        assertFalse(span.isRecording())
+        assertFalse(span.spanContext.isValid)
+        assertTrue(processor.startCalls.isEmpty())
+        assertSingleError("Tracer.startSpan failed", cause)
+    }
+
+    @Test
+    fun `throwing composable trace state provider does not escape span creation`() {
+        val cause = IllegalStateException("boom")
+        val processor = FakeSpanProcessor()
+        val otel = createOtelWithComposableSampler(
+            composableSampler {
+                object : SamplingIntent {
+                    override val threshold: Long? = 0L
+                    override val adjustedCountReliable: Boolean = false
+                    override val attributesProvider: (() -> AttributeContainer)? = null
+                    override val traceStateProvider:
+                        ((TraceState, SamplingResult.Decision) -> TraceState)? =
+                        { _, _ -> throw cause }
+                }
+            },
+            processor,
+        )
+
+        val span = otel.tracerProvider.getTracer("test").startSpan("span")
+
+        assertFalse(span.isRecording())
+        assertFalse(span.spanContext.isValid)
+        assertTrue(processor.startCalls.isEmpty())
+        assertSingleError("Tracer.startSpan failed", cause)
     }
 
     @Test
@@ -149,12 +197,38 @@ internal class CompatTracerErrorHandlingTest {
             }
         }.also(sdks::track)
 
-    private fun assertSingleError(message: String) {
+    private fun createOtelWithComposableSampler(
+        composable: ComposableSampler,
+        processor: FakeSpanProcessor,
+    ): OpenTelemetry = createCompatOpenTelemetry {
+        errorHandler(errorHandler)
+        tracerProvider {
+            sampler { composite { composable } }
+            export { processor }
+        }
+    }.also(sdks::track)
+
+    private fun composableSampler(
+        intentProvider: () -> SamplingIntent,
+    ): ComposableSampler = object : ComposableSampler {
+        override val description: String = "TestComposableSampler"
+
+        override fun getSamplingIntent(
+            context: Context,
+            name: String,
+            spanKind: SpanKind,
+            attributes: AttributeContainer,
+            links: List<SpanLink>,
+        ): SamplingIntent = intentProvider()
+    }
+
+    private fun assertSingleError(message: String, expectedCause: Throwable? = null) {
         assertEquals(1, errorHandler.errors.size)
         val error = errorHandler.userCodeErrors.single()
         assertEquals(message, error.message)
         assertEquals(SdkErrorSeverity.WARNING, error.severity)
         assertEquals("boom", error.cause.message)
+        expectedCause?.let { assertSame(it, error.cause) }
     }
 
     private fun boom(): Nothing = error("boom")
