@@ -9,7 +9,7 @@ import io.opentelemetry.kotlin.OpenTelemetry
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.tracing.SpanKind
 
-// Keep in sync with OtlpClient.kt
+// Keep in sync with KtorOtlpHttpTransport.kt
 private val suppressInstrumentationAttribute: AttributeKey<Boolean> =
     AttributeKey("opentelemetry-kotlin.suppress-instrumentation")
 

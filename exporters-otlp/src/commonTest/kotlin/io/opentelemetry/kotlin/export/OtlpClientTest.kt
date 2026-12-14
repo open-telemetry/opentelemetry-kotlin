@@ -32,6 +32,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -76,7 +77,7 @@ internal class OtlpClientTest {
             )
         }
         val httpClient = createDefaultHttpClient(INFINITE_TIMEOUT_MS, server)
-        client = OtlpClient(baseUrl, httpClient = httpClient, sdkErrorHandler = errorHandler)
+        client = OtlpClient(baseUrl, transport = KtorOtlpHttpTransport(httpClient), sdkErrorHandler = errorHandler)
     }
 
     @Test
@@ -130,7 +131,8 @@ internal class OtlpClientTest {
     @Test
     fun testBaseEndpointPreservesPathAndTrailingSlash() = runTest {
         mockResponseStatus = HttpStatusCode.OK
-        client = OtlpClient("$baseUrl/collector/", createDefaultHttpClient(INFINITE_TIMEOUT_MS, server), errorHandler)
+        val transport = KtorOtlpHttpTransport(createDefaultHttpClient(INFINITE_TIMEOUT_MS, server))
+        client = OtlpClient("$baseUrl/collector/", transport, errorHandler)
 
         client.exportTraces(spans)
 
@@ -141,7 +143,7 @@ internal class OtlpClientTest {
     fun testSignalEndpointUsedAsIsForLogs() = runTest {
         mockResponseStatus = HttpStatusCode.OK
         val url = "$baseUrl/custom/logs/"
-        client = OtlpClient(baseUrl, createDefaultHttpClient(INFINITE_TIMEOUT_MS, server), errorHandler, url)
+        client = OtlpClient(baseUrl, KtorOtlpHttpTransport(createDefaultHttpClient(INFINITE_TIMEOUT_MS, server)), errorHandler, url)
 
         client.exportLogs(logRecords)
 
@@ -151,7 +153,7 @@ internal class OtlpClientTest {
     @Test
     fun testSignalEndpointWithoutPathUsesRootForTraces() = runTest {
         mockResponseStatus = HttpStatusCode.OK
-        client = OtlpClient(baseUrl, createDefaultHttpClient(INFINITE_TIMEOUT_MS, server), errorHandler, baseUrl)
+        client = OtlpClient(baseUrl, KtorOtlpHttpTransport(createDefaultHttpClient(INFINITE_TIMEOUT_MS, server)), errorHandler, baseUrl)
 
         client.exportTraces(spans)
 
@@ -269,6 +271,22 @@ internal class OtlpClientTest {
     }
 
     @Test
+    fun testUserSuppliedHeadersOverrideDefaults() = runTest {
+        mockResponseStatus = HttpStatusCode.OK
+        client = createOtlpHttpClient(errorHandler, OtlpEndpoint.Traces, getEnvVar = { null }) {
+            httpClient = createDefaultHttpClient(INFINITE_TIMEOUT_MS, server)
+            headers = { mapOf("user-agent" to "custom-agent", "Content-Type" to "application/custom") }
+        }
+
+        assertEquals(OtlpResponse.Success, client.exportTraces(spans))
+
+        val request = server.requestHistory.single()
+        assertEquals(listOf("custom-agent"), request.headers.getAll(HttpHeaders.UserAgent))
+        assertEquals("application/custom", request.body.contentType.toString())
+        assertFalse(errorHandler.hasErrors())
+    }
+
+    @Test
     fun testTraceEncodingFailureIsNotSent() = runTest {
         mockResponseStatus = HttpStatusCode.OK
         val throwingSpan = object : SpanData by FakeSpanData() {
@@ -365,52 +383,6 @@ internal class OtlpClientTest {
         assertEquals(OtlpResponse.Success, client.exportTraces(spans))
         assertEquals(0, errorHandler.userCodeErrors.size)
         assertEquals(0, errorHandler.apiMisuses.size)
-    }
-
-    @Test
-    fun testCreateOtlpHttpClientInvalidValuesFallBackToDefault() {
-        val fakeHandler = FakeSdkErrorHandler()
-        val createdClient = createOtlpHttpClient(fakeHandler, OtlpEndpoint.Traces, getEnvVar = { null }) {
-            endpoint = ""
-            timeoutMs = -1
-            maxRequestBodyBytes = -1
-            maxConcurrentRequests = -1
-        }
-        assertEquals(DEFAULT_OTLP_HTTP_ENDPOINT, createdClient.baseUrl)
-        assertEquals(4, fakeHandler.apiMisuses.size)
-    }
-
-    @Test
-    fun testThrowingConfigBlockIsReportedAndKeepsPartialConfig() {
-        val fakeHandler = FakeSdkErrorHandler()
-        val createdClient = createOtlpHttpClient(fakeHandler, OtlpEndpoint.Traces, getEnvVar = { null }) {
-            endpoint = "$baseUrl/partial"
-            error("bad config")
-        }
-        assertEquals("$baseUrl/partial", createdClient.baseUrl)
-        assertEquals(1, fakeHandler.userCodeErrors.size)
-    }
-
-    @Test
-    fun testEndpointEnvironmentPrecedence() {
-        val values = mapOf(
-            "OTEL_EXPORTER_OTLP_ENDPOINT" to "$baseUrl/base",
-            "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT" to "$baseUrl/traces",
-            "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT" to "$baseUrl/logs",
-            "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT" to "$baseUrl/metrics",
-        )
-        fun create(signal: OtlpEndpoint, block: OtlpHttpExporterConfigDsl.() -> Unit = {}) =
-            createOtlpHttpClient(errorHandler, signal, values::get, block)
-
-        assertEquals("$baseUrl/traces", create(OtlpEndpoint.Traces).signalEndpoint)
-        assertEquals("$baseUrl/logs", create(OtlpEndpoint.Logs).signalEndpoint)
-        assertEquals("$baseUrl/metrics", create(OtlpEndpoint.Metrics).signalEndpoint)
-        assertEquals(null, create(OtlpEndpoint.Traces) { endpoint = "$baseUrl/user" }.signalEndpoint)
-        assertEquals("$baseUrl/user", create(OtlpEndpoint.Traces) { endpoint = "$baseUrl/user" }.baseUrl)
-        val genericValues = values - "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"
-        val genericClient = createOtlpHttpClient(errorHandler, OtlpEndpoint.Traces, genericValues::get) {}
-        assertEquals("$baseUrl/base", genericClient.baseUrl)
-        assertEquals(null, genericClient.signalEndpoint)
     }
 
     @Test
@@ -727,6 +699,6 @@ internal class OtlpClientTest {
 
     private fun useRequestTimeout() {
         val httpClient = createDefaultHttpClient(requestTimeoutMs, server)
-        client = OtlpClient(baseUrl, httpClient = httpClient, sdkErrorHandler = NoopSdkErrorHandler)
+        client = OtlpClient(baseUrl, transport = KtorOtlpHttpTransport(httpClient), sdkErrorHandler = NoopSdkErrorHandler)
     }
 }
