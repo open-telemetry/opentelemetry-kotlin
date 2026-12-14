@@ -332,6 +332,10 @@ OpenTelemetry Kotlin ships multiple context storage solutions in their own modul
 
 Each factory call returns a new, independent storage.
 
+The specification expects one current context per thread or coroutine, so the single-slot default
+is a deliberate deviation. See the [spec notes](../SPEC_NOTES.md#the-default-context-storage-is-single-slot)
+for why.
+
 ### Installing a storage
 
 Usually a storage should be installed when the SDK is created. Configure which one in the `context` block:

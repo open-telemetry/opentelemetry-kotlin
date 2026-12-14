@@ -14,6 +14,7 @@ Compat mode is only available on the JVM and Android, because it depends on open
 - [Context](#context)
 - [Error handling](#error-handling)
 - [Log record processors](#log-record-processors)
+- [opentelemetry-java limitations](#opentelemetry-java-limitations)
 
 ## Installing
 
@@ -122,3 +123,16 @@ opentelemetry-java only lets a log record processor change attributes. In compat
 any other `ReadWriteLogRecord` property, such as `body`, `severityNumber` or `spanContext`, are
 ignored. The first write to each property by each processor is reported as a warning to the
 `SdkErrorHandler`.
+
+## opentelemetry-java limitations
+
+Some things that the Kotlin API accepts can't be expressed in opentelemetry-java, so compat mode
+drops them:
+
+- Instrumentation scope attributes passed to `getTracer()`, `getLogger()` and `getMeter()` aren't
+  exported. They're still used to tell scopes apart.
+- The `spanType` passed to `Tracer.startSpan()` is ignored.
+- `Logger.enabled()` doesn't pass `eventName` on to processors.
+
+The `implementation` module isn't affected. See the
+[spec notes](../SPEC_NOTES.md#compat-mode-limitations) for the details.
