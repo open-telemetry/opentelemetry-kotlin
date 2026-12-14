@@ -16,12 +16,8 @@ fun List<SpanProcessor>.toBehavior(
     val processors = mutableListOf<SpanProcessorBehavior>()
     for ((batch, simple) in this) {
         when {
-            batch != null -> processors += SpanProcessorBehavior(
-                batch = batch.toBehavior(sdkErrorHandler)
-            )
-            simple != null -> processors += SpanProcessorBehavior(
-                simple = simple.toBehavior(sdkErrorHandler)
-            )
+            batch != null -> processors += batch.toBehavior(sdkErrorHandler)
+            simple != null -> processors += simple.toBehavior(sdkErrorHandler)
         }
     }
     return processors

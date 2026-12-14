@@ -43,11 +43,9 @@ internal class CompatConsoleExporterConfigTest {
     fun testSimpleBehaviorExportsOnEnd() {
         val messages = captureJul(LoggingSpanExporter::class.java.name) {
             provider(
-                SpanProcessorBehavior(
-                    simple = SimpleSpanProcessorBehavior(
-                        exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()),
-                    ),
-                ),
+                SimpleSpanProcessorBehavior(
+                    exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()),
+                )
             ).getTracer("test").startSpan("simple-span").end()
         }
         assertTrue(messages.any { it.contains("simple-span") })
@@ -58,11 +56,9 @@ internal class CompatConsoleExporterConfigTest {
         val messages = mutableListOf<String>()
         captureJul(LoggingSpanExporter::class.java.name, messages) {
             val tracerProvider = provider(
-                SpanProcessorBehavior(
-                    batch = BatchSpanProcessorBehavior(
-                        scheduleDelay = 60_000,
-                        exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()),
-                    ),
+                BatchSpanProcessorBehavior(
+                    scheduleDelay = 60_000,
+                    exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()),
                 ),
             )
             tracerProvider.getTracer("test").startSpan("batch-span").end()
@@ -73,31 +69,9 @@ internal class CompatConsoleExporterConfigTest {
     }
 
     @Test
-    fun testExplicitSimpleWinsOverBatch() {
-        val messages = captureJul(LoggingSpanExporter::class.java.name) {
-            provider(
-                SpanProcessorBehavior(
-                    simple = SimpleSpanProcessorBehavior(
-                        exporter = SpanExporterBehavior(
-                            console = ConsoleExporterBehavior(),
-                        )
-                    ),
-                    batch = BatchSpanProcessorBehavior(
-                        scheduleDelay = 60_000,
-                        exporter = SpanExporterBehavior(
-                            console = ConsoleExporterBehavior(),
-                        )
-                    ),
-                ),
-            ).getTracer("test").startSpan("simple-wins").end()
-        }
-        assertTrue(messages.any { it.contains("simple-wins") })
-    }
-
-    @Test
     fun testSimpleWithoutConsoleInstallsNothing() {
         val messages = captureJul(LoggingSpanExporter::class.java.name) {
-            provider(SpanProcessorBehavior(simple = SimpleSpanProcessorBehavior()))
+            provider(SimpleSpanProcessorBehavior())
                 .getTracer("test").startSpan("no-console").end()
         }
         assertFalse(messages.any { it.contains("no-console") })
@@ -110,11 +84,7 @@ internal class CompatConsoleExporterConfigTest {
             export { dslProcessor }
             applyResolvedProcessors(
                 listOf(
-                    SpanProcessorBehavior(
-                        simple = SimpleSpanProcessorBehavior(
-                            exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()),
-                        )
-                    )
+                    SimpleSpanProcessorBehavior(exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()))
                 )
             )
         }.build(clock, idGenerator, spanLimits = noSpanLimits)

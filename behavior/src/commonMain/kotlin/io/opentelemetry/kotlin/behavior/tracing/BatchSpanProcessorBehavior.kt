@@ -16,7 +16,7 @@ import io.opentelemetry.kotlin.behavior.mergeNode
 @OptIn(ExperimentalApi::class)
 data class BatchSpanProcessorBehavior(
     val delegate: BatchProcessorDelegate<SpanExporterBehavior> = BatchProcessorDelegate(),
-) : Behavior<BatchSpanProcessorBehavior>, BatchProcessor by delegate {
+) : SpanProcessorBehavior, Behavior<BatchSpanProcessorBehavior>, BatchProcessor by delegate {
 
     constructor(
         scheduleDelay: Long? = null,
@@ -43,7 +43,7 @@ data class BatchSpanProcessorBehavior(
             exportTimeout = higher.exportTimeout ?: exportTimeout,
             maxQueueSize = higher.maxQueueSize ?: maxQueueSize,
             requestedQueueSize = higher.requestedQueueSize ?: requestedQueueSize,
-            exporter = mergeNode(exporter as SpanExporterBehavior?, higher.exporter as SpanExporterBehavior?)
+            exporter = mergeNode(exporter, higher.exporter)
         ),
     )
 }

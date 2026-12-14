@@ -43,7 +43,7 @@ internal class TracerProviderBehaviorTest {
 
     @Test
     fun adoptsProcessorFromWhicheverLayerSuppliedIt() {
-        val processors = listOf(SpanProcessorBehavior())
+        val processors = listOf(SimpleSpanProcessorBehavior())
 
         assertEquals(processors, TracerProviderBehavior().mergeWith(TracerProviderBehavior(processors = processors)).processors)
         assertEquals(processors, TracerProviderBehavior(processors = processors).mergeWith(TracerProviderBehavior()).processors)

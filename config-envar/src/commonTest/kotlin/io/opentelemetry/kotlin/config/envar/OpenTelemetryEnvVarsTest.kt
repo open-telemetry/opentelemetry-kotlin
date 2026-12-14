@@ -18,7 +18,6 @@ import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanExporterBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
-import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
 import io.opentelemetry.kotlin.config.envar.logging.LogRecordExporterEnvVars
 import io.opentelemetry.kotlin.config.envar.logging.LogRecordLimitsEnvVars
@@ -55,11 +54,10 @@ internal class OpenTelemetryEnvVarsTest {
                 tracerProvider = TracerProviderBehavior(
                     spanLimits = SpanLimitsBehavior(),
                     processors = listOf(
-                        SpanProcessorBehavior(
-                            batch = BatchSpanProcessorBehavior(
-                                exporter = SpanExporterBehavior()
-                            )
+                        BatchSpanProcessorBehavior(
+                            exporter = SpanExporterBehavior()
                         )
+
                     )
                 ),
             ),
@@ -132,13 +130,12 @@ internal class OpenTelemetryEnvVarsTest {
                     attributeCountPerLinkLimit = 8,
                 ),
                 processors = listOf(
-                    SpanProcessorBehavior(
-                        batch = BatchSpanProcessorBehavior(
-                            exporter = SpanExporterBehavior(
-                                console = ConsoleExporterBehavior()
-                            )
+                    BatchSpanProcessorBehavior(
+                        exporter = SpanExporterBehavior(
+                            console = ConsoleExporterBehavior()
                         )
                     )
+
                 )
             ),
             loggerProvider = LoggerProviderBehavior(
@@ -168,11 +165,10 @@ internal class OpenTelemetryEnvVarsTest {
             tracerProvider = TracerProviderBehavior(
                 spanLimits = SpanLimitsBehavior(),
                 processors = listOf(
-                    SpanProcessorBehavior(
-                        batch = BatchSpanProcessorBehavior(
-                            exporter = SpanExporterBehavior(),
-                        ),
-                    )
+                    BatchSpanProcessorBehavior(
+                        exporter = SpanExporterBehavior(),
+                    ),
+
                 )
             ),
             loggerProvider = LoggerProviderBehavior(

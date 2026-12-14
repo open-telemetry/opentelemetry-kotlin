@@ -22,7 +22,7 @@ class TracerProviderConfigDslImpl : BehaviorSupplier<TracerProviderBehavior> {
     fun processor(action: SpanProcessorConfigDslImpl.() -> Unit) {
         val impl = SpanProcessorConfigDslImpl()
         impl.action()
-        processors += impl.toBehavior()
+        impl.toBehavior()?.let(processors::add)
     }
 
     fun sampler(action: SamplerConfigDslImpl.() -> Unit) {
