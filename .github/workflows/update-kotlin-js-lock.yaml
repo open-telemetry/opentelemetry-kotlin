@@ -1,27 +1,31 @@
 name: Update Kotlin JS lockfile
 
 # Renovate updates Gradle dependencies, but it does not regenerate the Kotlin/JS
-# Yarn lockfile in kotlin-js-store. Maintainers can use this command on Renovate
-# PRs when dependency updates require lockfile changes by commenting exactly:
+# Yarn lockfile in kotlin-js-store. Maintainers can regenerate it on a Renovate
+# PR by dispatching this workflow with the PR number:
 #
-# /otelbot update-kotlin-js-lock
+# gh workflow run update-kotlin-js-lock.yaml -f pr=<number>
+#
+# Dispatching without a PR number regenerates the lockfile on the default branch
+# and opens a PR, the same as the weekly schedule.
 
 on:
   schedule:
     # weekly at 07:23 UTC on Monday
     - cron: '23 7 * * 1'
   workflow_dispatch:
-  issue_comment:
-    types: [created]
+    inputs:
+      pr:
+        description: 'PR number to update (leave empty to update the default branch)'
+        required: false
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   update-kotlin-js-lock:
-    if: >
-      github.event.issue.pull_request &&
-      github.event.comment.body == '/otelbot update-kotlin-js-lock'
+    if: github.event_name == 'workflow_dispatch' && inputs.pr != ''
     permissions:
       contents: read
       issues: write
@@ -33,21 +37,25 @@ jobs:
         with:
           client-id: ${{ vars.OTELBOT_CLIENT_ID }}
           private-key: ${{ secrets.OTELBOT_PRIVATE_KEY }}
-          permission-issues: write
           permission-members: read
 
       - name: Authorize Kotlin team member
         env:
           GH_TOKEN: ${{ steps.team-auth-token.outputs.token }}
-          COMMENTER: ${{ github.event.comment.user.login }}
-          PR_NUMBER: ${{ github.event.issue.number }}
+          ACTOR: ${{ github.actor }}
+          PR_NUMBER: ${{ inputs.pr }}
         run: |
-          if gh api "orgs/open-telemetry/teams/kotlin-approvers/memberships/${COMMENTER}" --silent ||
-             gh api "orgs/open-telemetry/teams/kotlin-maintainers/memberships/${COMMENTER}" --silent; then
+          if [[ ! "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
+            echo "::error::pr input must be a PR number, got '${PR_NUMBER}'"
+            exit 1
+          fi
+
+          if gh api "orgs/open-telemetry/teams/kotlin-approvers/memberships/${ACTOR}" --silent ||
+             gh api "orgs/open-telemetry/teams/kotlin-maintainers/memberships/${ACTOR}" --silent; then
             exit 0
           fi
 
-          gh issue comment "$PR_NUMBER" --body "Only members of \`@open-telemetry/kotlin-approvers\` or \`@open-telemetry/kotlin-maintainers\` can run \`/otelbot update-kotlin-js-lock\`."
+          echo "::error::Only members of @open-telemetry/kotlin-approvers or @open-telemetry/kotlin-maintainers can update the Kotlin JS lockfile on a PR."
           exit 1
 
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -63,7 +71,7 @@ jobs:
         id: pr
         env:
           GH_TOKEN: ${{ steps.otelbot-token.outputs.token }}
-          PR_NUMBER: ${{ github.event.issue.number }}
+          PR_NUMBER: ${{ inputs.pr }}
         run: |
           pr_json=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}")
           head_repo=$(jq -r '.head.repo.full_name' <<< "$pr_json")
@@ -91,6 +99,8 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
 
       - name: Update Kotlin JS lockfile
         run: ./gradlew kotlinUpgradeYarnLock --no-configuration-cache --warn
@@ -123,7 +133,7 @@ jobs:
       - name: Comment with result
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.issue.number }}
+          PR_NUMBER: ${{ inputs.pr }}
           CHANGED: ${{ steps.changes.outputs.changed }}
         run: |
           if [[ "$CHANGED" == "true" ]]; then
@@ -135,7 +145,7 @@ jobs:
   scheduled-update-kotlin-js-lock:
     if: >
       github.repository == 'open-telemetry/opentelemetry-kotlin' &&
-      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+      (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.pr == ''))
     concurrency:
       group: update-kotlin-js-lock-scheduled
     runs-on: ubuntu-latest

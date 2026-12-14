@@ -13,53 +13,65 @@ import kotlin.test.assertTrue
 internal class BaggageContextStorageTest {
 
     @Test
-    fun `baggage on root returns empty baggage`() {
-        assertSame(Baggage.empty, Context.root().baggage)
+    fun `fromContext on root returns empty baggage`() {
+        assertSame(Baggage.empty, Baggage.fromContext(Context.root()))
     }
 
     @Test
-    fun `storeBaggage then baggage round-trips entries`() {
+    fun `storeInContext then fromContext round-trips entries`() {
         val baggage = Baggage.empty.put("user", "alice").put("region", "eu")
-        val stored = Context.root().storeBaggage(baggage)
+        val stored = Baggage.storeInContext(Context.root(), baggage)
 
-        val extracted = stored.baggage
+        val extracted = Baggage.fromContext(stored)
 
         assertEquals("alice", extracted.getValue("user"))
         assertEquals("eu", extracted.getValue("region"))
     }
 
     @Test
-    fun `clearBaggage on populated context yields empty baggage`() {
-        val populated = Context.root().storeBaggage(Baggage.empty.put("user", "alice"))
+    fun `storeInContext stores a delegating wrapper rather than its delegate`() {
+        val delegate = Baggage.empty.put("user", "alice")
+        val wrapper = DelegatingBaggage(delegate)
 
-        val cleared = populated.clearBaggage()
+        val stored = Baggage.storeInContext(Context.root(), wrapper)
 
-        assertSame(Baggage.empty, cleared.baggage)
-        assertNull(cleared.baggage.getValue("user"))
+        assertSame(wrapper, Baggage.fromContext(stored))
+    }
+
+    @Test
+    fun `clearFromContext on populated context yields empty baggage`() {
+        val populated = Baggage.storeInContext(Context.root(), Baggage.empty.put("user", "alice"))
+
+        val cleared = Baggage.clearFromContext(populated)
+
+        assertSame(Baggage.empty, Baggage.fromContext(cleared))
+        assertNull(Baggage.fromContext(cleared).getValue("user"))
     }
 
     @Test
     fun `storing baggage does not mutate original context`() {
         val root = Context.root()
-        val derived = root.storeBaggage(Baggage.empty.put("user", "alice"))
+        val derived = Baggage.storeInContext(root, Baggage.empty.put("user", "alice"))
 
         assertNotSame(root, derived)
-        assertSame(Baggage.empty, root.baggage)
-        assertEquals("alice", derived.baggage.getValue("user"))
+        assertSame(Baggage.empty, Baggage.fromContext(root))
+        assertEquals("alice", Baggage.fromContext(derived).getValue("user"))
     }
 
     @Test
-    fun `clearBaggage does not mutate original context`() {
-        val populated = Context.root().storeBaggage(Baggage.empty.put("user", "alice"))
+    fun `clearFromContext does not mutate original context`() {
+        val populated = Baggage.storeInContext(Context.root(), Baggage.empty.put("user", "alice"))
 
-        val cleared = populated.clearBaggage()
+        val cleared = Baggage.clearFromContext(populated)
 
         assertNotSame(populated, cleared)
-        assertEquals("alice", populated.baggage.getValue("user"))
+        assertEquals("alice", Baggage.fromContext(populated).getValue("user"))
     }
 
     @Test
-    fun `clearBaggage on root context still yields empty baggage`() {
-        assertTrue(Context.root().clearBaggage().baggage.asMap().isEmpty())
+    fun `clearFromContext on root context still yields empty baggage`() {
+        assertTrue(Baggage.fromContext(Baggage.clearFromContext(Context.root())).asMap().isEmpty())
     }
+
+    private class DelegatingBaggage(delegate: Baggage) : Baggage by delegate
 }

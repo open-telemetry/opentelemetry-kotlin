@@ -68,7 +68,7 @@ public fun createCompatOpenTelemetry(
         loggerProvider = loggerProvider,
         meterProvider = meterProvider,
         clock = clock,
-        propagator = cfg.createPropagator(),
+        propagator = cfg.createPropagator(behavior.propagator),
         sdkErrorHandler = cfg.sdkErrorHandler,
         processWideState = processWideState,
         timeoutMs = cfg.shutdownTimeoutMs,

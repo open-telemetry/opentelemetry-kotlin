@@ -4,6 +4,7 @@ import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.integration.test.IntegrationTestHarness
 import io.opentelemetry.kotlin.logging.LoggerConfigImpl
 import io.opentelemetry.kotlin.logging.SeverityNumber
+import io.opentelemetry.kotlin.tracing.Span
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -81,8 +82,7 @@ internal class LoggerConfigTest {
         }
 
         val logger = harness.loggerProvider.getLogger("test")
-        val unsampled = Context.root()
-            .storeSpan(harness.tracer.startSpan("unsampled"))
+        val unsampled = Span.storeInContext(Context.root(), harness.tracer.startSpan("unsampled"))
 
         assertFalse(logger.enabled(context = unsampled))
         assertTrue(logger.enabled())

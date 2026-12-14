@@ -6,6 +6,7 @@ import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.framework.SdkTracker
 import io.opentelemetry.kotlin.tracing.FakeSpan
+import io.opentelemetry.kotlin.tracing.Span
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.TimeUnit
@@ -41,7 +42,7 @@ internal class CrossThreadDetachReportingTest {
         val first = thread {
             runCatching {
                 repeat(ITERATIONS) {
-                    val scope = Context.root().storeSpan(FakeSpan()).attach()
+                    val scope = Span.storeInContext(Context.root(), FakeSpan()).attach()
                     step()
                     step()
                     scope.detach()
@@ -53,7 +54,7 @@ internal class CrossThreadDetachReportingTest {
             runCatching {
                 repeat(ITERATIONS) {
                     step()
-                    val scope = Context.root().storeSpan(FakeSpan()).attach()
+                    val scope = Span.storeInContext(Context.root(), FakeSpan()).attach()
                     step()
                     step()
                     scope.detach()

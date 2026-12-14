@@ -84,11 +84,11 @@ internal object OtelJavaContextBridge {
 
     private fun build(context: Context, origin: Origin?): OtelJavaContext {
         var java = origin?.java ?: OtelJavaContext.root()
-        val span = context.span
+        val span = Span.fromContext(context)
         if (origin == null || span !== origin.kotlinSpan) {
             java = java.withOrClear(otelJavaSpanContextKey, span.toJavaSpanOrNull(), OtelJavaSpan.getInvalid())
         }
-        val baggage = context.baggage
+        val baggage = Baggage.fromContext(context)
         if (origin == null || baggage !== origin.kotlinBaggage) {
             java = java.withOrClear(otelJavaBaggageContextKey, baggage.toJavaBaggageOrNull(), OtelJavaBaggage.empty())
         }
@@ -133,16 +133,16 @@ internal object OtelJavaContextBridge {
         var context = mirror.kotlin
         val javaSpan = java[otelJavaSpanContextKey]
         if (javaSpan !== mirror.javaSpan) {
-            context = context.storeSpan(javaSpan.toKotlinSpan())
+            context = Span.storeInContext(context, javaSpan.toKotlinSpan())
         }
         val javaBaggage = java[otelJavaBaggageContextKey]
         if (javaBaggage !== mirror.javaBaggage) {
             context = when (javaBaggage) {
-                null -> context.clearBaggage()
-                else -> context.storeBaggage(javaBaggage.toOtelKotlinBaggage())
+                null -> Baggage.clearFromContext(context)
+                else -> Baggage.storeInContext(context, javaBaggage.toOtelKotlinBaggage())
             }
         }
-        return context.set(JAVA_ORIGIN, Origin(java, context.span, context.baggage))
+        return context.set(JAVA_ORIGIN, Origin(java, Span.fromContext(context), Baggage.fromContext(context)))
     }
 
     /**

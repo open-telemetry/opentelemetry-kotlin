@@ -4,6 +4,8 @@ import io.opentelemetry.kotlin.behavior.AttributeLimitsBehavior
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
 import io.opentelemetry.kotlin.behavior.IdGeneratorBehavior
 import io.opentelemetry.kotlin.behavior.OpenTelemetryBehavior
+import io.opentelemetry.kotlin.behavior.PropagatorBehavior
+import io.opentelemetry.kotlin.behavior.PropagatorType
 import io.opentelemetry.kotlin.behavior.ResourceBehavior
 import io.opentelemetry.kotlin.behavior.SeverityLevel
 import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
@@ -15,12 +17,14 @@ import io.opentelemetry.kotlin.behavior.tracing.SpanExporterBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
 import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
 import io.opentelemetry.kotlin.config.schema.model.AlwaysOffSampler
+import io.opentelemetry.kotlin.config.schema.model.AttributeLimits
 import io.opentelemetry.kotlin.config.schema.model.BatchLogRecordProcessor
 import io.opentelemetry.kotlin.config.schema.model.BatchSpanProcessor
 import io.opentelemetry.kotlin.config.schema.model.ConsoleExporter
 import io.opentelemetry.kotlin.config.schema.model.ExperimentalOtlpFileExporter
 import io.opentelemetry.kotlin.config.schema.model.IdGenerator
 import io.opentelemetry.kotlin.config.schema.model.LogRecordExporter
+import io.opentelemetry.kotlin.config.schema.model.LogRecordLimits
 import io.opentelemetry.kotlin.config.schema.model.LogRecordProcessor
 import io.opentelemetry.kotlin.config.schema.model.LoggerProvider
 import io.opentelemetry.kotlin.config.schema.model.OpenTelemetryConfiguration
@@ -264,7 +268,7 @@ internal class OpenTelemetryConfigurationMapperTest {
     }
 
     @Test
-    fun reportsEachConfiguredPropagator() {
+    fun mapsConfiguredPropagators() {
         val handler = FakeSdkErrorHandler()
         val config = OpenTelemetryConfiguration(
             fileFormat = FILE_FORMAT,
@@ -273,12 +277,48 @@ internal class OpenTelemetryConfigurationMapperTest {
                 compositeList = "tracecontext, b3",
             ),
         )
-        assertEquals(OpenTelemetryBehavior(fileFormat = FILE_FORMAT), config.toBehavior(handler))
         assertEquals(
-            listOf("Propagator 'tracecontext'", "Propagator 'b3'"),
-            handler.apiMisuses.map { it.message.substringBefore(" is not") },
+            OpenTelemetryBehavior(
+                fileFormat = FILE_FORMAT,
+                propagator = PropagatorBehavior.Composite(listOf(PropagatorType.TRACE_CONTEXT, PropagatorType.B3)),
+            ),
+            config.toBehavior(handler),
         )
-        assertTrue(handler.apiMisuses.all { it.api == "propagator" })
+        assertTrue(handler.errors.isEmpty())
+    }
+
+    @Test
+    fun sdkErrorHandlerReceivesWarningForEveryInvalidLimitAndProcessorValue() {
+        val handler = FakeSdkErrorHandler()
+        val config = OpenTelemetryConfiguration(
+            fileFormat = FILE_FORMAT,
+            attributeLimits = AttributeLimits(attributeCountLimit = -1),
+            tracerProvider = TracerProvider(
+                limits = SpanLimits(eventCountLimit = -1),
+                processors = listOf(
+                    SpanProcessor(batch = BatchSpanProcessor(maxQueueSize = 0, exporter = SpanExporter())),
+                ),
+            ),
+            loggerProvider = LoggerProvider(
+                limits = LogRecordLimits(attributeValueLengthLimit = -1),
+                processors = listOf(
+                    LogRecordProcessor(batch = BatchLogRecordProcessor(scheduleDelay = -1, exporter = LogRecordExporter())),
+                ),
+            ),
+        )
+        config.toBehavior(handler)
+
+        assertEquals(
+            listOf(
+                "attribute_limits.attribute_count_limit",
+                "logger_provider.limits.attribute_value_length_limit",
+                "logger_provider.processors.batch.schedule_delay",
+                "tracer_provider.limits.event_count_limit",
+                "tracer_provider.processors.batch.max_queue_size",
+            ),
+            handler.apiMisuses.map { it.api }.sorted(),
+        )
+        assertEquals(handler.apiMisuses.size, handler.errors.size)
     }
 
     private companion object {
