@@ -35,9 +35,10 @@ internal abstract class BaseObservableLongInstrument(
 
     override fun close() {
         lifecycleLock.write {
-            if (closed) return
-            closed = true
-            callbackRegistry.unregisterAll(this)
+            if (!closed) {
+                closed = true
+                callbackRegistry.unregisterAll(this)
+            }
         }
     }
 }
@@ -75,9 +76,10 @@ internal abstract class BaseObservableDoubleInstrument(
 
     override fun close() {
         lifecycleLock.write {
-            if (closed) return
-            closed = true
-            callbackRegistry.unregisterAll(this)
+            if (!closed) {
+                closed = true
+                callbackRegistry.unregisterAll(this)
+            }
         }
     }
 }
