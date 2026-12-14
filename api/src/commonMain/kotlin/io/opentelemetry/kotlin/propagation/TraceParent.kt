@@ -67,10 +67,6 @@ internal class TraceParent private constructor(
             if (header.length < LEN_V00) {
                 return null
             }
-            if (header.any { it.isUpperCase() }) {
-                return null
-            }
-
             val parts = header.split(FIELD_SEPARATOR)
             if (parts.size < EXPECTED_FIELD_COUNT) {
                 return null

@@ -6,8 +6,11 @@
 package io.opentelemetry.kotlin.context
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.error.RecordingSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkError
+import io.opentelemetry.kotlin.tracing.Span
+import io.opentelemetry.kotlin.tracing.SpanContext
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -42,6 +45,7 @@ internal class CurrentContextEntrypointTest {
     }
 
     private val key = ContextKey.create<String>("key")
+    private val validSpanContext = SpanContext.create("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331")
     private val installed = mutableListOf<CurrentContextStorage>()
     private var errorHandler: RecordingSdkErrorHandler? = null
 
@@ -111,6 +115,55 @@ internal class CurrentContextEntrypointTest {
             ctx.runWithContext { error("boom") }
         }
         assertSame(Context.root(), Context.current())
+    }
+
+    @Test
+    fun testCurrentBaggageWithoutStorageIsEmpty() {
+        val baggage = Baggage.create { put("user", "alice") }
+        Baggage.storeInContext(Context.root(), baggage).runWithContext {
+            assertSame(Baggage.empty, Baggage.current())
+        }
+    }
+
+    @Test
+    fun testCurrentSpanWithoutStorageIsInvalid() {
+        val span = Span.nonRecording(validSpanContext)
+        Span.storeInContext(Context.root(), span).runWithContext {
+            assertFalse(SpanContext.current().isValid)
+        }
+    }
+
+    @Test
+    fun testCurrentBaggage() {
+        install()
+
+        val baggage = Baggage.create { put("user", "alice") }
+        Baggage.storeInContext(Context.root(), baggage).runWithContext {
+            assertSame(baggage, Baggage.current())
+        }
+        assertSame(Baggage.empty, Baggage.current())
+    }
+
+    @Test
+    fun testCurrentSpan() {
+        install()
+
+        val span = Span.nonRecording(validSpanContext)
+        Span.storeInContext(Context.root(), span).runWithContext {
+            assertSame(span, Span.current())
+        }
+        assertFalse(SpanContext.current().isValid)
+    }
+
+    @Test
+    fun testCurrentSpanFromSpanContext() {
+        install()
+
+        SpanContext.storeInContext(Context.root(), validSpanContext).runWithContext {
+            val current = Span.current()
+            assertSame(validSpanContext, current.spanContext)
+            assertFalse(current.isRecording())
+        }
     }
 
     @Test

@@ -17,8 +17,14 @@ data class MeterProviderBehavior(
      * no readers.
      */
     val readers: List<MetricReaderBehavior>? = null,
+
+    /**
+     * Which measurements are eligible to become exemplars. Null defers to a lower layer or SDK default.
+     */
+    val exemplarFilter: ExemplarFilter? = null,
 ) : Behavior<MeterProviderBehavior> {
     override fun mergeWith(higher: MeterProviderBehavior): MeterProviderBehavior = copy(
         readers = higher.readers ?: readers,
+        exemplarFilter = higher.exemplarFilter ?: exemplarFilter,
     )
 }

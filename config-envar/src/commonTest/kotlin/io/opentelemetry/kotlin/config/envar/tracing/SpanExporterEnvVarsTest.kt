@@ -70,6 +70,17 @@ class SpanExporterEnvVarsTest {
     }
 
     @Test
+    fun `should ignore and warn on prometheus exporter`() {
+        val configs = mapOf(SpanExporterEnvVars.TRACES_EXPORTER to Exporter.PROMETHEUS.value)
+        val warnings = mutableListOf<EnvVarReadWarning>()
+
+        val behavior = SpanExporterEnvVars(reportingEnvVarReader(configs::get, warnings::add)).toBehavior()
+
+        assertEquals(SpanExporterBehavior(), behavior)
+        assertEquals(listOf(SpanExporterEnvVars.TRACES_EXPORTER), warnings.map { it.name })
+    }
+
+    @Test
     fun `should not warn when exporter is unset`() {
         val warnings = mutableListOf<EnvVarReadWarning>()
         SpanExporterEnvVars(reportingEnvVarReader({ null }, warnings::add)).toBehavior()

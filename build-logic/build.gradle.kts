@@ -37,6 +37,12 @@ gradlePlugin {
     }
 }
 
+// AGP and vanniktech publish Java 17 variants. Gradle runs on 17+, so let the Java 11 compile target
+// below consume them.
+java {
+    disableAutoTargetJvm()
+}
+
 // ensure the Kotlin + Java compilers both use the same language level.
 project.tasks.withType(JavaCompile::class.java).configureEach {
     sourceCompatibility = JavaVersion.VERSION_11.toString()

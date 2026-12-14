@@ -235,7 +235,7 @@ internal class LogExportTest {
     fun `test log with decorated parent span in context`() = runTest {
         // a decorating Span is not a SpanAdapter, so storing it must still correlate the log
         val span = DecoratedSpan(harness.tracer.startSpan("span"))
-        val ctx = Context.root().storeSpan(span)
+        val ctx = Span.storeInContext(Context.root(), span)
         harness.logger.emit("test", context = ctx)
 
         harness.assertLogRecords(1, "log_decorated_span_context.json") { logs ->

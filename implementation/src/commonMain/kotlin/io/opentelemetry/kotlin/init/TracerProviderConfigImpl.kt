@@ -1,7 +1,9 @@
 package io.opentelemetry.kotlin.init
 
 import io.opentelemetry.kotlin.Clock
+import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
 import io.opentelemetry.kotlin.config.dsl.ExportConfigDslImpl
@@ -107,25 +109,28 @@ internal class TracerProviderConfigImpl(
         )
 
     private fun processorFromBehavior(behavior: SpanProcessorBehavior?): SpanProcessor? {
-        val simple = behavior?.simple
-        val batch = behavior?.batch
-        val console = batch?.exporter?.console ?: simple?.exporter?.console
-        if (console == null) {
-            return null
-        }
+        behavior ?: return null
         return ExportConfigDslImpl(clock, sdkErrorHandler).run {
             val exporter = stdoutSpanExporter()
-            // An explicit simple processor wins when batch settings were merged from a lower layer.
-            if (batch != null && simple == null) {
-                batchSpanProcessor(
-                    exporter = exporter,
-                    scheduleDelay = (batch.scheduleDelay ?: BatchTelemetryDefaults.SPAN_SCHEDULE_DELAY_MS).milliseconds,
-                    exportTimeout = (batch.exportTimeout ?: BatchTelemetryDefaults.EXPORT_TIMEOUT_MS).milliseconds,
-                    maxQueueSize = batch.maxQueueSize ?: BatchTelemetryDefaults.MAX_QUEUE_SIZE,
-                    maxExportBatchSize = batch.maxExportBatchSize ?: BatchTelemetryDefaults.MAX_EXPORT_BATCH_SIZE,
-                )
-            } else {
-                simpleSpanProcessor(exporter)
+            when (behavior) {
+                is SimpleSpanProcessorBehavior -> {
+                    if (behavior.exporter?.console == null) {
+                        return null
+                    }
+                    simpleSpanProcessor(exporter)
+                }
+                is BatchSpanProcessorBehavior -> {
+                    if (behavior.exporter?.console == null) {
+                        return null
+                    }
+                    batchSpanProcessor(
+                        exporter = exporter,
+                        scheduleDelay = (behavior.scheduleDelay ?: BatchTelemetryDefaults.SPAN_SCHEDULE_DELAY_MS).milliseconds,
+                        exportTimeout = (behavior.exportTimeout ?: BatchTelemetryDefaults.EXPORT_TIMEOUT_MS).milliseconds,
+                        maxQueueSize = behavior.maxQueueSize ?: BatchTelemetryDefaults.MAX_QUEUE_SIZE,
+                        maxExportBatchSize = behavior.maxExportBatchSize ?: BatchTelemetryDefaults.MAX_EXPORT_BATCH_SIZE,
+                    )
+                }
             }
         }
     }

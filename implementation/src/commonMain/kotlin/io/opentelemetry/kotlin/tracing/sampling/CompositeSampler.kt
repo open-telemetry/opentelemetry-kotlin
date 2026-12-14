@@ -5,6 +5,7 @@ import io.opentelemetry.kotlin.attributes.EmptyAttributeContainer
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.guardOrDefault
+import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.SpanKind
 import io.opentelemetry.kotlin.tracing.model.SpanLink
 import kotlin.random.Random
@@ -29,7 +30,7 @@ internal class CompositeSampler(
         attributes: AttributeContainer,
         links: List<SpanLink>
     ): SamplingResult {
-        val traceState = context.span.spanContext.traceState
+        val traceState = SpanContext.fromContext(context).traceState
         val otelTraceState = OtelTraceState.parse(traceState.get(KnownTraceState.OT))
 
         val intent = delegate.getSamplingIntent(context, name, spanKind, attributes, links)

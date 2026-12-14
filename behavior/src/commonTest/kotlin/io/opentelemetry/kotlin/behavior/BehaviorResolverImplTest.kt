@@ -8,7 +8,6 @@ import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
-import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -60,19 +59,19 @@ internal class BehaviorResolverImplTest {
             envars = OpenTelemetryBehavior(
                 fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
                 tracerProvider = TracerProviderBehavior(
-                    processors = listOf(SpanProcessorBehavior(batch = BatchSpanProcessorBehavior())),
+                    processors = listOf(BatchSpanProcessorBehavior()),
                 ),
             ),
             declarativeFile = OpenTelemetryBehavior(
                 fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
                 tracerProvider = TracerProviderBehavior(
-                    processors = listOf(SpanProcessorBehavior(simple = SimpleSpanProcessorBehavior())),
+                    processors = listOf(SimpleSpanProcessorBehavior()),
                 ),
             ),
             dsl = OpenTelemetryBehavior(
                 fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
                 tracerProvider = TracerProviderBehavior(
-                    processors = listOf(SpanProcessorBehavior(simple = SimpleSpanProcessorBehavior())),
+                    processors = listOf(SimpleSpanProcessorBehavior()),
                 ),
             ),
         )
@@ -81,7 +80,7 @@ internal class BehaviorResolverImplTest {
         assertNotNull(processors)
         assertEquals(2, processors.size)
         for (processor in processors) {
-            assertEquals(SpanProcessorBehavior(simple = SimpleSpanProcessorBehavior()), processor)
+            assertEquals(SimpleSpanProcessorBehavior(), processor)
         }
     }
 
