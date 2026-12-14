@@ -29,6 +29,9 @@ import io.opentelemetry.kotlin.resource.ResourceAdapter
 import io.opentelemetry.kotlin.semconv.ServiceAttributes
 import java.util.concurrent.TimeUnit
 
+private const val DEFAULT_EXPORT_INTERVAL_MS = 60_000L
+private const val METRIC_READER_API = "MetricReader"
+
 @OptIn(ExperimentalApi::class)
 internal class CompatMeterProviderConfig(
     private val clock: Clock,
@@ -64,7 +67,7 @@ internal class CompatMeterProviderConfig(
                 behavior.pull != null -> {
                     sdkErrorHandler.reportError(
                         SdkError.ApiMisuse(
-                            api = "MetricReader",
+                            api = METRIC_READER_API,
                             message = "Pull metric readers are not supported by compat yet.",
                             severity = SdkErrorSeverity.WARNING,
                         )
@@ -73,7 +76,7 @@ internal class CompatMeterProviderConfig(
                 periodic?.exporter?.console != null -> {
                     addMetricReader(
                         exporter = exportConfig.stdoutMetricExporter(),
-                        intervalMs = periodic.interval ?: 60_000,
+                        intervalMs = periodic.interval ?: DEFAULT_EXPORT_INTERVAL_MS,
                         timeoutMs = periodic.timeout,
                         maxExportBatchSize = periodic.maxExportBatchSize,
                     )
@@ -81,7 +84,7 @@ internal class CompatMeterProviderConfig(
                 else -> {
                     sdkErrorHandler.reportError(
                         SdkError.ApiMisuse(
-                            api = "MetricReader",
+                            api = METRIC_READER_API,
                             message = "No supported periodic metric reader and exporter were configured.",
                             severity = SdkErrorSeverity.WARNING,
                         )
@@ -94,22 +97,22 @@ internal class CompatMeterProviderConfig(
     /** Callers must supply a separate exporter instance for each reader. */
     internal fun addMetricReader(
         exporter: MetricExporter,
-        intervalMs: Long = 60_000,
+        intervalMs: Long = DEFAULT_EXPORT_INTERVAL_MS,
         timeoutMs: Long? = null,
         maxExportBatchSize: Int? = null,
     ) {
         val interval = validateOrUseDefault(
             sdkErrorHandler = sdkErrorHandler,
-            api = "MetricReader",
+            api = METRIC_READER_API,
             configParameterName = "intervalMs",
             value = intervalMs,
-            default = 60_000L,
+            default = DEFAULT_EXPORT_INTERVAL_MS,
         ) { it > 0 }
         val reader = OtelJavaPeriodicMetricReader.builder(OtelJavaMetricExporterAdapter(exporter, sdkErrorHandler))
             .setInterval(interval, TimeUnit.MILLISECONDS)
         val timeout = validateOrUseDefault(
             sdkErrorHandler = sdkErrorHandler,
-            api = "MetricReader",
+            api = METRIC_READER_API,
             configParameterName = "timeoutMs",
             value = timeoutMs ?: BatchTelemetryDefaults.EXPORT_TIMEOUT_MS,
             default = BatchTelemetryDefaults.EXPORT_TIMEOUT_MS,
@@ -119,7 +122,7 @@ internal class CompatMeterProviderConfig(
             // Leaving the setting unset preserves the Java reader's unbounded default.
             val validated = validateOrUseDefault<Int?>(
                 sdkErrorHandler = sdkErrorHandler,
-                api = "MetricReader",
+                api = METRIC_READER_API,
                 configParameterName = "maxExportBatchSize",
                 value = size,
                 default = null,
