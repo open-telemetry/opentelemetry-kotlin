@@ -1,6 +1,5 @@
 package io.opentelemetry.kotlin.baggage
 
-import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.error.RecordingSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
@@ -14,7 +13,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-@OptIn(ExperimentalApi::class)
 internal class BaggageImplTest {
 
     private val errorHandler = RecordingSdkErrorHandler()

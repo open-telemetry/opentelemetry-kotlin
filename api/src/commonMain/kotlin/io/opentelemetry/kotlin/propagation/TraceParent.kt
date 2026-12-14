@@ -1,6 +1,5 @@
 package io.opentelemetry.kotlin.propagation
 
-import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.propagation.utils.SPAN_ID_HEX_LENGTH
 import io.opentelemetry.kotlin.propagation.utils.TRACE_ID_HEX_LENGTH
 import io.opentelemetry.kotlin.propagation.utils.isValidLowercaseHex
@@ -12,7 +11,6 @@ import io.opentelemetry.kotlin.tracing.TraceFlags
  *
  * https://www.w3.org/TR/trace-context/#traceparent-header
  */
-@OptIn(ExperimentalApi::class)
 internal class TraceParent private constructor(
     val version: String,
     val traceId: String,

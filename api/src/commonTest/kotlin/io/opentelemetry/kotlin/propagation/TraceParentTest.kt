@@ -1,6 +1,5 @@
 package io.opentelemetry.kotlin.propagation
 
-import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.TraceFlags
 import kotlin.test.Test
@@ -14,7 +13,6 @@ import kotlin.test.assertTrue
  * Asserts behaviour against the W3C `traceparent` spec:
  * https://www.w3.org/TR/trace-context/#traceparent-header
  */
-@OptIn(ExperimentalApi::class)
 internal class TraceParentTest {
 
     private val traceId = "0af7651916cd43dd8448eb211c80319c"

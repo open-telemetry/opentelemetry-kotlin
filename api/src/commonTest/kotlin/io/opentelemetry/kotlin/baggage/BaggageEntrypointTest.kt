@@ -1,6 +1,5 @@
 package io.opentelemetry.kotlin.baggage
 
-import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.error.RecordingSdkErrorHandler
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -9,7 +8,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 
-@OptIn(ExperimentalApi::class)
 internal class BaggageEntrypointTest {
 
     private val errorHandler = RecordingSdkErrorHandler()
