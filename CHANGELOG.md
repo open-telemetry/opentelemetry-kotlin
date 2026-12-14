@@ -1,6 +1,6 @@
 # opentelemetry-kotlin changelog
 
-## Unreleased
+## Version 0.12.0 (2026-12-14)
 
 This release targets version [v1.63.0](https://github.com/open-telemetry/opentelemetry-specification/releases/tag/v1.63.0)
 of the OpenTelemetry specification.
