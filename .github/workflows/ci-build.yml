@@ -41,7 +41,7 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       - name: Build logic tests
-        run: ./gradlew :buildSrc:test --warn
+        run: ./gradlew :build-logic:test --warn
 
       # By default Kotlin/Native compiles inside the Gradle daemon, where parallel compiles and links
       # exhaust the daemon heap. Running it in separate processes avoids GC thrashing.

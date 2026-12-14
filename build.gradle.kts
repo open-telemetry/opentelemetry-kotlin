@@ -7,9 +7,9 @@ import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnRootExtension
 
 plugins {
     base
-    id("com.android.kotlin.multiplatform.library") apply false
-    id("org.jetbrains.kotlin.multiplatform") apply false
-    id("com.vanniktech.maven.publish") apply false
+    // Puts build-logic and its AGP, KGP, Detekt and vanniktech dependencies on the classpath shared by all
+    // build scripts, so subprojects can apply those plugins without a version.
+    id("io.opentelemetry.kotlin.build-logic") apply false
     alias(libs.plugins.dokka)
     id("org.jetbrains.kotlinx.kover") version "0.9.11" apply false
 }
@@ -76,7 +76,7 @@ val checkDuplicatePublicApi = tasks.register<CheckDuplicatePublicApiTask>("check
     apiDumps.from(
         fileTree(rootDir) {
             include("**/api/jvm/*.api")
-            exclude("**/build/**", "buildSrc/**")
+            exclude("**/build/**", "build-logic/**")
         }
     )
 }
