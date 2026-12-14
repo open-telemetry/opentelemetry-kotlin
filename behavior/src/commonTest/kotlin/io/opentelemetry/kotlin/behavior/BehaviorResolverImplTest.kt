@@ -70,7 +70,7 @@ internal class BehaviorResolverImplTest {
             envars = OpenTelemetryBehavior(
                 fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
                 tracerProvider = TracerProviderBehavior(
-                    processors = listOf(SpanProcessorBehavior(batch = BatchSpanProcessorBehavior())),
+                    processors = listOf(BatchSpanProcessorBehavior()),
                 ),
             ),
             declarativeFile = OpenTelemetryBehavior(
