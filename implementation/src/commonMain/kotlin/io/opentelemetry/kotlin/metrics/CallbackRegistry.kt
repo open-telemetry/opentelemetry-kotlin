@@ -78,9 +78,7 @@ internal interface SdkObservableInstrument : Instrument {
     fun deactivate()
 }
 
-internal class SdkObservableLongMeasurement(
-    private val attributeFactory: () -> AttributesMutator = { AttributesModel() },
-) : ObservableLongMeasurement {
+internal class SdkObservableLongMeasurement : ObservableLongMeasurement {
     private var activeWriter: ObservableStorageWriter? = null
     private var activeTimestamp: Long = 0L
 
