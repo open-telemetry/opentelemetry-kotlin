@@ -9,12 +9,12 @@ import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.error.sdkGuardOrDefault
 import io.opentelemetry.kotlin.error.sdkGuardOrDefaultSuspend
-import io.opentelemetry.kotlin.export.BatchTelemetryDefaults
-import io.opentelemetry.kotlin.export.CompositeTelemetryCloseable
+import io.opentelemetry.kotlin.export.BatchTelemetryDefaults.FORCE_FLUSH_TIMEOUT_MS
+import io.opentelemetry.kotlin.export.BatchTelemetryDefaults.SHUTDOWN_TIMEOUT_MS
 import io.opentelemetry.kotlin.export.MutableShutdownState
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.TelemetryCloseable
-import io.opentelemetry.kotlin.export.runWithTimeout
+import io.opentelemetry.kotlin.export.batchExportOperationConcurrent
 import io.opentelemetry.kotlin.init.config.MetricsConfig
 import io.opentelemetry.kotlin.metrics.data.MetricData
 import io.opentelemetry.kotlin.metrics.export.MetricCollectionRegistration
@@ -29,7 +29,6 @@ internal class MeterProviderImpl(
     private val sdkErrorHandler = metricsConfig.sdkErrorHandler
     private val shutdownState: MutableShutdownState = MutableShutdownState()
     internal val registeredReaders = metricsConfig.readers.filter(::registerReader)
-    private val closeable: TelemetryCloseable = CompositeTelemetryCloseable(registeredReaders, sdkErrorHandler)
     private val noopMeter = NoopOpenTelemetry.meterProvider.getMeter("")
 
     private val apiProvider by lazy {
@@ -92,11 +91,13 @@ internal class MeterProviderImpl(
 
     override suspend fun forceFlush(): OperationResultCode =
         sdkErrorHandler.sdkGuardOrDefaultSuspend(OperationResultCode.Failure, "MeterProvider.forceFlush failed") {
-            runWithTimeout(BatchTelemetryDefaults.FORCE_FLUSH_TIMEOUT_MS, closeable::forceFlush)
+            batchExportOperationConcurrent(registeredReaders, sdkErrorHandler, FORCE_FLUSH_TIMEOUT_MS, MetricReader::forceFlush)
         }
 
     override suspend fun shutdown(): OperationResultCode =
         sdkErrorHandler.sdkGuardOrDefaultSuspend(OperationResultCode.Failure, "MeterProvider.shutdown failed") {
-            shutdownState.shutdown(BatchTelemetryDefaults.SHUTDOWN_TIMEOUT_MS, closeable::shutdown)
+            shutdownState.shutdown(SHUTDOWN_TIMEOUT_MS) {
+                batchExportOperationConcurrent(registeredReaders, sdkErrorHandler, SHUTDOWN_TIMEOUT_MS, MetricReader::shutdown)
+            }
         }
 }

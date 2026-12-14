@@ -2,10 +2,13 @@ package io.opentelemetry.kotlin
 
 import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
+import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.framework.SdkTracker
 import io.opentelemetry.kotlin.metrics.export.FakeMetricReader
 import io.opentelemetry.kotlin.metrics.export.MetricCollectionRegistration
 import io.opentelemetry.kotlin.metrics.export.MetricReader
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -23,16 +26,19 @@ internal class CreateOpenTelemetryMetricReaderTest {
     @AfterTest
     fun tearDown() = sdks.shutdownAll()
 
+    private fun createSdk(vararg readers: MetricReader, errors: FakeSdkErrorHandler = FakeSdkErrorHandler()) =
+        createOpenTelemetry {
+            errorHandler(errors)
+            meterProvider {
+                readers.forEach { reader -> metricReader { reader } }
+            }
+        }.also(sdks::track)
+
     @Test
     fun readersReceiveSeparateRegistrations() = runTest {
         val first = FakeMetricReader()
         val second = FakeMetricReader()
-        createOpenTelemetry {
-            meterProvider {
-                metricReader { first }
-                metricReader { second }
-            }
-        }.also(sdks::track)
+        createSdk(first, second)
 
         val firstRegistration = assertNotNull(first.registration)
         val secondRegistration = assertNotNull(second.registration)
@@ -45,12 +51,7 @@ internal class CreateOpenTelemetryMetricReaderTest {
     fun forceFlushAndShutdownReachEachRegisteredReaderOnce() = runTest {
         val first = FakeMetricReader()
         val second = FakeMetricReader()
-        val sdk = createOpenTelemetry {
-            meterProvider {
-                metricReader { first }
-                metricReader { second }
-            }
-        }.also(sdks::track)
+        val sdk = createSdk(first, second)
 
         sdk.forceFlush()
         sdk.shutdown()
@@ -60,6 +61,26 @@ internal class CreateOpenTelemetryMetricReaderTest {
             assertEquals(1, reader.forceFlushCalls)
             assertEquals(1, reader.shutdownCalls)
         }
+    }
+
+    @Test
+    fun slowReaderDoesNotDelayOtherReadersUntilTimeout() = runTest {
+        val slow = object : MetricReader by FakeMetricReader() {
+            override suspend fun forceFlush(): OperationResultCode = awaitCancellation()
+            override suspend fun shutdown(): OperationResultCode = awaitCancellation()
+        }
+        val fast = FakeMetricReader()
+        val sdk = createSdk(slow, fast)
+
+        val flush = async { sdk.forceFlush() }
+        testScheduler.runCurrent()
+        assertEquals(1, fast.forceFlushCalls)
+        assertEquals(OperationResultCode.Timeout, flush.await())
+
+        val shutdown = async { sdk.shutdown() }
+        testScheduler.runCurrent()
+        assertEquals(1, fast.shutdownCalls)
+        assertEquals(OperationResultCode.Timeout, shutdown.await())
     }
 
     @Test
@@ -100,15 +121,10 @@ internal class CreateOpenTelemetryMetricReaderTest {
     @Test
     fun secondProviderCannotTakeOverReader() = runTest {
         val reader = FakeMetricReader()
-        val first = createOpenTelemetry {
-            meterProvider { metricReader { reader } }
-        }.also(sdks::track)
+        val first = createSdk(reader)
         val original = assertNotNull(reader.registration)
         val errors = FakeSdkErrorHandler()
-        val second = createOpenTelemetry {
-            errorHandler(errors)
-            meterProvider { metricReader { reader } }
-        }.also(sdks::track)
+        val second = createSdk(reader, errors = errors)
 
         assertSame(original, reader.registration)
         assertTrue(errors.apiMisuses.any { it.api == "MeterProviderConfigDsl.metricReader" })
@@ -144,13 +160,7 @@ internal class CreateOpenTelemetryMetricReaderTest {
             override fun register(registration: MetricCollectionRegistration): Boolean = error("boom")
         }
         val healthy = FakeMetricReader()
-        val sdk = createOpenTelemetry {
-            errorHandler(errors)
-            meterProvider {
-                metricReader { broken }
-                metricReader { healthy }
-            }
-        }.also(sdks::track)
+        val sdk = createSdk(broken, healthy, errors = errors)
 
         assertEquals("boom", errors.userCodeErrors.single().cause.message)
         assertNotNull(healthy.registration)
