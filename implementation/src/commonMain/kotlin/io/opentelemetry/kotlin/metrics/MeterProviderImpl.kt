@@ -5,6 +5,7 @@ import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.behavior.AttributeLimitsBehavior
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.error.sdkGuardOrDefault
 import io.opentelemetry.kotlin.error.sdkGuardOrDefaultSuspend
@@ -15,6 +16,9 @@ import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.TelemetryCloseable
 import io.opentelemetry.kotlin.export.runWithTimeout
 import io.opentelemetry.kotlin.init.config.MetricsConfig
+import io.opentelemetry.kotlin.metrics.data.MetricData
+import io.opentelemetry.kotlin.metrics.export.MetricCollectionRegistration
+import io.opentelemetry.kotlin.metrics.export.MetricReader
 import io.opentelemetry.kotlin.provider.ApiProviderImpl
 
 internal class MeterProviderImpl(
@@ -24,7 +28,8 @@ internal class MeterProviderImpl(
 
     private val sdkErrorHandler = metricsConfig.sdkErrorHandler
     private val shutdownState: MutableShutdownState = MutableShutdownState()
-    private val closeable: TelemetryCloseable = CompositeTelemetryCloseable(emptyList(), sdkErrorHandler)
+    internal val registeredReaders = metricsConfig.readers.filter(::registerReader)
+    private val closeable: TelemetryCloseable = CompositeTelemetryCloseable(registeredReaders, sdkErrorHandler)
     private val noopMeter = NoopOpenTelemetry.meterProvider.getMeter("")
 
     private val apiProvider by lazy {
@@ -35,6 +40,26 @@ internal class MeterProviderImpl(
                 sdkErrorHandler = sdkErrorHandler,
             )
         }
+    }
+
+    private fun registerReader(reader: MetricReader): Boolean =
+        sdkErrorHandler.guardOrDefault(false, "MetricReader.register failed") {
+            val accepted = reader.register(ReaderRegistration())
+            if (!accepted) {
+                sdkErrorHandler.reportError(
+                    SdkError.ApiMisuse(
+                        api = "MeterProviderConfigDsl.metricReader",
+                        message = "MetricReader already belongs to another MeterProvider. Ignoring this reader.",
+                        severity = SdkErrorSeverity.WARNING,
+                    )
+                )
+            }
+            accepted
+        }
+
+    private class ReaderRegistration : MetricCollectionRegistration {
+        // Each registration will collect from its own storage once instruments record measurements.
+        override suspend fun collectAllMetrics(): List<MetricData> = emptyList()
     }
 
     override fun getMeter(

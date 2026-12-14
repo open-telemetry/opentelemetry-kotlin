@@ -5,7 +5,7 @@ import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 
 /**
- * Supplies the SDK dependencies needed to construct processors and exporters for any signal.
+ * Supplies the SDK dependencies needed to construct processors, metric readers and exporters.
  */
 @ExperimentalApi
 @ConfigDsl

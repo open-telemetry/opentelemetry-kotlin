@@ -22,6 +22,7 @@ import io.opentelemetry.kotlin.export.BatchTelemetryDefaults
 import io.opentelemetry.kotlin.metrics.MeterProvider
 import io.opentelemetry.kotlin.metrics.MeterProviderAdapter
 import io.opentelemetry.kotlin.metrics.export.MetricExporter
+import io.opentelemetry.kotlin.metrics.export.MetricReader
 import io.opentelemetry.kotlin.metrics.export.OtelJavaMetricExporterAdapter
 import io.opentelemetry.kotlin.metrics.export.stdoutMetricExporter
 import io.opentelemetry.kotlin.resource.Resource
@@ -48,6 +49,17 @@ internal class CompatMeterProviderConfig(
 
     private val resourceAttrs = CompatAttributesModel()
     private var resourceSchemaUrl: String? = null
+
+    override fun metricReader(action: ExportConfigDsl.() -> MetricReader) {
+        // TODO: Adapt Kotlin MetricReaders to Java MetricReaders and register them with the builder.
+        sdkErrorHandler.reportError(
+            SdkError.ApiMisuse(
+                api = "MeterProviderConfigDsl.metricReader",
+                message = "Compat mode does not support custom Kotlin metric readers. Ignoring this reader.",
+                severity = SdkErrorSeverity.WARNING,
+            )
+        )
+    }
 
     override fun resource(schemaUrl: String?, attributes: AttributesMutator.() -> Unit) {
         resourceSchemaUrl = schemaUrl
