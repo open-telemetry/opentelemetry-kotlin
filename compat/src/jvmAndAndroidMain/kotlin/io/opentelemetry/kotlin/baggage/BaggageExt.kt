@@ -21,7 +21,6 @@ public fun Baggage.toOtelJavaBaggage(): OtelJavaBaggage {
  * Copies opentelemetry-java baggage into the Kotlin [Baggage] implementation, keeping each entry's
  * value and metadata.
  */
-@OptIn(ExperimentalApi::class)
 @ExperimentalApi
 public fun OtelJavaBaggage.toOtelKotlinBaggage(): Baggage = Baggage.create {
     forEach { name, entry ->
