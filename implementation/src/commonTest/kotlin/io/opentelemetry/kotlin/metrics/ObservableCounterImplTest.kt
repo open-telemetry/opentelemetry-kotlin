@@ -28,20 +28,20 @@ internal class ObservableCounterImplTest {
     @Test
     fun createObservableCountersExposesIdentity() {
         val longCounter = meter.createObservableLongCounter("obs.long.counter", "1", "desc1")
-        assertEquals("obs.long.counter", longCounter.name)
-        assertEquals("1", longCounter.unit)
-        assertEquals("desc1", longCounter.description)
+        kotlin.test.assertEquals("obs.long.counter", longCounter.name)
+        kotlin.test.assertEquals("1", longCounter.unit)
+        kotlin.test.assertEquals("desc1", longCounter.description)
 
         val doubleCounter = meter.createObservableDoubleCounter("obs.double.counter", "ms", "desc2")
-        assertEquals("obs.double.counter", doubleCounter.name)
-        assertEquals("ms", doubleCounter.unit)
-        assertEquals("desc2", doubleCounter.description)
+        kotlin.test.assertEquals("obs.double.counter", doubleCounter.name)
+        kotlin.test.assertEquals("ms", doubleCounter.unit)
+        kotlin.test.assertEquals("desc2", doubleCounter.description)
 
         val longUpDown = meter.createObservableLongUpDownCounter("obs.long.updown", "{item}", "desc3")
-        assertEquals("obs.long.updown", longUpDown.name)
+        kotlin.test.assertEquals("obs.long.updown", longUpDown.name)
 
         val doubleUpDown = meter.createObservableDoubleUpDownCounter("obs.double.updown", "{item}", "desc4")
-        assertEquals("obs.double.updown", doubleUpDown.name)
+        kotlin.test.assertEquals("obs.double.updown", doubleUpDown.name)
     }
 
     @Test
@@ -67,10 +67,10 @@ internal class ObservableCounterImplTest {
 
         meter.callbackRegistry.collect(mapOf(counter to writer), timestampEpochNanos = 123456L)
 
-        assertEquals(1, invocations)
-        assertEquals(2, recorded.size)
-        assertEquals(Triple(10L, "/a", 123456L), recorded[0])
-        assertEquals(Triple(20L, "/b", 123456L), recorded[1])
+        kotlin.test.assertEquals(1, invocations)
+        kotlin.test.assertEquals(2, recorded.size)
+        kotlin.test.assertEquals(Triple(10L, "/a", 123456L), recorded[0])
+        kotlin.test.assertEquals(Triple(20L, "/b", 123456L), recorded[1])
     }
 
     @Test
@@ -104,9 +104,9 @@ internal class ObservableCounterImplTest {
 
         meter.callbackRegistry.collect(mapOf(counterA to writerA), timestampEpochNanos = 999L)
 
-        assertEquals(1, readerACallbackRuns)
-        assertEquals(0, readerBCallbackRuns)
-        assertEquals(listOf(1.5), recordedA)
+        kotlin.test.assertEquals(1, readerACallbackRuns)
+        kotlin.test.assertEquals(0, readerBCallbackRuns)
+        kotlin.test.assertEquals(listOf(1.5), recordedA)
     }
 
     @Test
@@ -121,15 +121,15 @@ internal class ObservableCounterImplTest {
         }
 
         meter.callbackRegistry.collect(mapOf(sdkInstrument to writer), 1L)
-        assertEquals(1, runs)
+        kotlin.test.assertEquals(1, runs)
 
         handle.close()
         meter.callbackRegistry.collect(mapOf(sdkInstrument to writer), 2L)
-        assertEquals(1, runs)
+        kotlin.test.assertEquals(1, runs)
 
         counter.registerCallback { runs++ }
         counter.close()
         meter.callbackRegistry.collect(mapOf(sdkInstrument to writer), 3L)
-        assertEquals(1, runs)
+        kotlin.test.assertEquals(1, runs)
     }
 }
