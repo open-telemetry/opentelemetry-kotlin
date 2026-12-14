@@ -1,5 +1,6 @@
 import io.opentelemetry.kotlin.CheckDuplicatePublicApiTask
 import io.opentelemetry.kotlin.docs.DocSnippetsTask
+import io.opentelemetry.kotlin.useSettingsJsToolchainRepositories
 import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
 import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnPlugin
 import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnRootEnvSpec
@@ -22,6 +23,8 @@ subprojects {
         )
     }
 }
+
+useSettingsJsToolchainRepositories()
 
 plugins.withType<YarnPlugin> {
     extensions.configure<YarnRootExtension> {
