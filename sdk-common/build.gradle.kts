@@ -22,6 +22,7 @@ kotlin {
     sourceSets {
         commonMain {
             dependencies {
+                implementation(project(":behavior"))
                 implementation(project(":sdk-api"))
                 implementation(project(":platform-implementations"))
                 implementation(project(":semconv"))
