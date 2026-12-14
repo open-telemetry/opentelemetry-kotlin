@@ -40,7 +40,7 @@ internal class OtelJavaContextAdapter(
 
     override fun <V : Any> with(key: OtelJavaContextKey<V>, value: V?): OtelJavaContext {
         val ctx = when {
-            key === otelJavaSpanContextKey -> impl.storeSpan((value as? OtelJavaSpan).toOtelKotlinSpan())
+            key === otelJavaSpanContextKey -> Span.storeInContext(impl, (value as? OtelJavaSpan).toOtelKotlinSpan())
             key === otelJavaBaggageContextKey -> when (value) {
                 is OtelJavaBaggage -> Baggage.storeInContext(impl, value.toOtelKotlinBaggage())
                 else -> Baggage.clearFromContext(impl)
@@ -56,7 +56,7 @@ internal class OtelJavaContextAdapter(
     }
 
     private fun getSpan(): OtelJavaSpan? {
-        val span = impl.span
+        val span = Span.fromContext(impl)
         if (!span.spanContext.isValid) {
             return null
         }

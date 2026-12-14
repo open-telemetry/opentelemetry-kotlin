@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.integration.test.tracing
 
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.integration.test.IntegrationTestHarness
+import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanKind
 import io.opentelemetry.kotlin.tracing.StatusData
 import kotlinx.coroutines.test.runTest
@@ -153,7 +154,7 @@ internal class TracerExportTest {
         val parentName = "parent"
         val childName = "child"
         val parentSpan = harness.tracer.startSpan(parentName)
-        val parentCtx = Context.root().storeSpan(parentSpan)
+        val parentCtx = Span.storeInContext(Context.root(), parentSpan)
         val childSpan = harness.tracer.startSpan(childName, parentContext = parentCtx)
         parentSpan.end()
         childSpan.end()

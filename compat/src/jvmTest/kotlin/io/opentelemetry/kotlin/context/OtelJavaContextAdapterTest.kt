@@ -96,7 +96,7 @@ internal class OtelJavaContextAdapterTest {
 
     @Test
     fun `java reads span stored in kotlin context`() {
-        val ctx = OtelJavaContextAdapter(Context.root().storeSpan(kotlinSpan))
+        val ctx = OtelJavaContextAdapter(Span.storeInContext(Context.root(), kotlinSpan))
         val javaSpan = OtelJavaSpan.fromContext(ctx)
         assertEquals(kotlinSpan.spanContext.traceId, javaSpan.spanContext.traceId)
         assertEquals(kotlinSpan.spanContext.spanId, javaSpan.spanContext.spanId)
@@ -120,7 +120,7 @@ internal class OtelJavaContextAdapterTest {
             )
         )
         val ctx = OtelJavaContextAdapter(Context.root()).with(javaSpan)
-        val span = ctx.toOtelKotlinContext().span
+        val span = Span.fromContext(ctx.toOtelKotlinContext())
         assertEquals(javaSpan.spanContext.traceId, span.spanContext.traceId)
         assertEquals(javaSpan.spanContext.spanId, span.spanContext.spanId)
     }
@@ -128,7 +128,7 @@ internal class OtelJavaContextAdapterTest {
     @Test
     fun `kotlin span round trips through java`() {
         val ctx = OtelJavaContextAdapter(Context.root()).with(OtelJavaSpanAdapter(kotlinSpan))
-        assertSame(kotlinSpan, ctx.toOtelKotlinContext().span)
+        assertSame(kotlinSpan, Span.fromContext(ctx.toOtelKotlinContext()))
     }
 
     @Test
@@ -153,7 +153,7 @@ internal class OtelJavaContextAdapterTest {
     fun `make current uses kotlin current context storage`() {
         val javaCurrent = OtelJavaContext.current()
         val previous = Context.current()
-        val kotlinCtx = Context.root().storeSpan(kotlinSpan)
+        val kotlinCtx = Span.storeInContext(Context.root(), kotlinSpan)
 
         OtelJavaContextAdapter(kotlinCtx).makeCurrent().use {
             assertSame(kotlinCtx, Context.current())
@@ -164,7 +164,7 @@ internal class OtelJavaContextAdapterTest {
 
     @Test
     fun `wrapped runnable uses kotlin current context storage`() {
-        val kotlinCtx = Context.root().storeSpan(kotlinSpan)
+        val kotlinCtx = Span.storeInContext(Context.root(), kotlinSpan)
         var observed: Context? = null
         OtelJavaContextAdapter(kotlinCtx).wrap(Runnable { observed = Context.current() }).run()
 

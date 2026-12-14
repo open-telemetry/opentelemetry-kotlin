@@ -3,6 +3,7 @@ package io.opentelemetry.kotlin.tracing
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.ThreadSafe
 import io.opentelemetry.kotlin.attributes.AttributesMutator
+import io.opentelemetry.kotlin.context.Context
 
 /**
  * A span represents a single operation within a trace.
@@ -65,5 +66,38 @@ public interface Span : AttributesMutator, SpanLinkCreator, SpanEventCreator {
             spanContext: SpanContext,
             parent: SpanContext = SpanContext.invalid,
         ): Span = NonRecordingSpan(parent, spanContext)
+
+        /**
+         * Returns the [Span] stored in [context], or a non-recording [Span] wrapping
+         * [SpanContext.invalid] if none is present.
+         *
+         * This does not require an [io.opentelemetry.kotlin.OpenTelemetry] instance.
+         *
+         * https://opentelemetry.io/docs/specs/otel/trace/api/#context-interaction
+         */
+        @ExperimentalApi
+        public fun fromContext(context: Context): Span = spanFromContext(context)
+
+        /**
+         * Returns a new [Context] derived from [context] with [span] stored under a pre-defined
+         * key. Any [Span] already in [context] is replaced.
+         *
+         * This does not require an [io.opentelemetry.kotlin.OpenTelemetry] instance.
+         *
+         * https://opentelemetry.io/docs/specs/otel/trace/api/#context-interaction
+         */
+        @ExperimentalApi
+        public fun storeInContext(context: Context, span: Span): Context = storeSpanInContext(context, span)
+
+        /**
+         * Returns the [Span] stored in [Context.current], or a non-recording [Span] wrapping
+         * [SpanContext.invalid] if none is present.
+         *
+         * This does not require an [io.opentelemetry.kotlin.OpenTelemetry] instance.
+         *
+         * https://opentelemetry.io/docs/specs/otel/trace/api/#context-interaction
+         */
+        @ExperimentalApi
+        public fun current(): Span = fromContext(Context.current())
     }
 }
