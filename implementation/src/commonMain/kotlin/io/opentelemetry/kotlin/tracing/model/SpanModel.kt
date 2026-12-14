@@ -4,10 +4,13 @@ import io.opentelemetry.kotlin.Clock
 import io.opentelemetry.kotlin.ClockProvider
 import io.opentelemetry.kotlin.InstrumentationScopeInfo
 import io.opentelemetry.kotlin.ReentrantReadWriteLock
+import io.opentelemetry.kotlin.ReportOnce
 import io.opentelemetry.kotlin.ThreadLocal
 import io.opentelemetry.kotlin.attributes.AnyValue
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.attributes.AttributesMutator
+import io.opentelemetry.kotlin.attributes.LazyAttributesHolder
+import io.opentelemetry.kotlin.attributes.reportLimitDrop
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
@@ -67,6 +70,16 @@ internal class SpanModel(
     override val createdSpan: Span = CreatedSpan(this)
 
     private val lock = ReentrantReadWriteLock()
+
+    private val limitDropReported = ReportOnce()
+
+    init {
+        when {
+            initialDroppedAttributesCount > 0 -> reportLimitDrop("Tracer.startSpan", "Attribute")
+            initialDroppedLinksCount > 0 -> reportLimitDrop("Tracer.startSpan", "Link")
+            initialLinks.any(::hasDroppedAttributes) -> reportLimitDrop("Tracer.startSpan", "Link attribute")
+        }
+    }
 
     private var readWriteSpanImpl: ReadWriteSpan? = null
 
@@ -254,18 +267,21 @@ internal class SpanModel(
         sdkErrorHandler.sdkGuard("Span.addLink failed") {
             val hasCapacity = reserve(
                 hasCapacity = { linksList.size < spanLimitConfig.linkCountLimit },
-                onDropped = { droppedLinksCountImpl++ }
+                onDropped = ::dropLink
             )
             if (!hasCapacity) {
                 return
             }
             // avoid running user code under the lock
             val link = buildSpanLink(spanContext, attributes, spanLimitConfig, sdkErrorHandler) ?: return
+            if (hasDroppedAttributes(link)) {
+                reportLimitDrop("Span.addLink", "Link attribute")
+            }
             mutate("Span.addLink failed") {
                 if (linksList.size < spanLimitConfig.linkCountLimit) {
                     linksList.add(link)
                 } else {
-                    droppedLinksCountImpl++
+                    dropLink()
                 }
             }
         }
@@ -279,7 +295,7 @@ internal class SpanModel(
         sdkErrorHandler.sdkGuard("Span.addEvent failed") {
             val hasCapacity = reserve(
                 hasCapacity = { eventsList.size < spanLimitConfig.eventCountLimit },
-                onDropped = { droppedEventsCountImpl++ }
+                onDropped = ::dropEvent
             )
             if (!hasCapacity) {
                 return
@@ -298,15 +314,35 @@ internal class SpanModel(
             if (attributes != null) {
                 sdkErrorHandler.guard("Span event attributes failed") { attributes(event) }
             }
+            if (hasDroppedAttributes(event)) {
+                reportLimitDrop("Span.addEvent", "Event attribute")
+            }
             mutate("Span.addEvent failed") {
                 if (eventsList.size < spanLimitConfig.eventCountLimit) {
                     eventsList.add(event)
                 } else {
-                    droppedEventsCountImpl++
+                    dropEvent()
                 }
             }
         }
     }
+
+    private fun dropLink() {
+        droppedLinksCountImpl++
+        reportLimitDrop("Span.addLink", "Link")
+    }
+
+    private fun dropEvent() {
+        droppedEventsCountImpl++
+        reportLimitDrop("Span.addEvent", "Event")
+    }
+
+    private fun reportLimitDrop(api: String, dropped: String) {
+        sdkErrorHandler.reportLimitDrop(limitDropReported, api, "span", dropped)
+    }
+
+    private fun hasDroppedAttributes(item: Any): Boolean =
+        item is LazyAttributesHolder && item.droppedAttributesCount > 0
 
     private inline fun reserve(hasCapacity: () -> Boolean, onDropped: () -> Unit): Boolean =
         lock.write {
@@ -362,7 +398,8 @@ internal class SpanModel(
         AttributesModel(
             attributeLimit = spanLimitConfig.attributeCountLimit,
             attributeValueLengthLimit = spanLimitConfig.attributeValueLengthLimit,
-            attrs = mutableMapOf()
+            attrs = mutableMapOf(),
+            onDropped = { reportLimitDrop("Span.setAttribute", "Attribute") },
         )
     }
 
