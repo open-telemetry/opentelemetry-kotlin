@@ -151,7 +151,7 @@ internal class AggregationTest {
 
     @Test
     fun `aggregations with different configuration are not equal`() {
-        assertTrue(Aggregation.Sum != Aggregation.LastValue)
+        assertFalse(Aggregation.Sum.equals(Aggregation.LastValue))
         assertTrue(
             Aggregation.ExplicitBucketHistogram() !=
                 Aggregation.ExplicitBucketHistogram(boundaries = listOf(1.0))
