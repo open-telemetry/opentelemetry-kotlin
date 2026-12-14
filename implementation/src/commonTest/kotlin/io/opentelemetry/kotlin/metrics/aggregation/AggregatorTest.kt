@@ -150,6 +150,27 @@ internal class AggregatorTest {
     }
 
     @Test
+    fun `exponential histogram respects max size across finite extremes`() {
+        val aggregation = Aggregation.Base2ExponentialBucketHistogram(maxSize = 2)
+        val aggregator = aggregation.createAggregator(InstrumentValueType.DOUBLE)
+
+        aggregator.recordDouble(Double.MIN_VALUE)
+        aggregator.recordDouble(Double.MAX_VALUE)
+        val point = aggregator.collectPoint() as ExponentialHistogramPoint
+
+        // MaxSize bounds the full exported range, including when downscaling reaches
+        // the minimum supported scale. Subnormal values may be rounded to normal values:
+        // https://opentelemetry.io/docs/specs/otel/metrics/sdk/#base2-exponential-bucket-histogram-aggregation
+        assertEquals(2L, point.count)
+        assertEquals(2L, point.positiveBuckets.bucketCounts.sum())
+        assertTrue(
+            point.positiveBuckets.bucketCounts.size <= aggregation.maxSize,
+            "Exported ${point.positiveBuckets.bucketCounts.size} buckets with " +
+                "maxSize=${aggregation.maxSize}",
+        )
+    }
+
+    @Test
     fun `exponential histogram bounds the exported bucket range`() {
         val aggregation = Aggregation.Base2ExponentialBucketHistogram(
             maxSize = 4,

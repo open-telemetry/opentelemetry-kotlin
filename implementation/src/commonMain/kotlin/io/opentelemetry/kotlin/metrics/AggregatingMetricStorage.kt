@@ -109,18 +109,26 @@ internal class AggregatingMetricStorage(
         }
         lock.write {
             val key = descriptor.attributesProcessor.process(attributes).snapshot()
-            val aggregator = aggregatorFor(key)
+            val (resolvedKey, aggregator) = seriesFor(key)
             action(aggregator)
-            dirtySeries.add(key)
+            dirtySeries.add(resolvedKey)
         }
     }
 
-    private fun aggregatorFor(attributes: AttributesModel): Aggregator {
-        series[attributes]?.let { return it }
-        if (series.size < descriptor.cardinalityLimit) {
-            return newAggregator().also { series[attributes] = it }
+    private fun seriesFor(attributes: AttributesModel): Pair<AttributesModel, Aggregator> {
+        series[attributes]?.let { return attributes to it }
+        if (attributes == overflowAttributes) {
+            return overflowAttributes to series.getOrPut(overflowAttributes) { newAggregator() }
         }
-        return series.getOrPut(overflowAttributes) { newAggregator() }
+        // The overflow series occupies one of the cardinality limit's slots, so at most
+        // `limit - 1` ordinary attribute sets may exist before overflow starts.
+        val maxOrdinarySeries = (descriptor.cardinalityLimit - 1).coerceAtLeast(0)
+        if (series.size < maxOrdinarySeries) {
+            val aggregator = newAggregator()
+            series[attributes] = aggregator
+            return attributes to aggregator
+        }
+        return overflowAttributes to series.getOrPut(overflowAttributes) { newAggregator() }
     }
 
     private fun newAggregator(): Aggregator = aggregation.newAggregator(valueType, recordSum)

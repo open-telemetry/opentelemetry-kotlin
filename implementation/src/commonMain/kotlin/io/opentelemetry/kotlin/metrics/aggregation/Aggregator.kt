@@ -428,6 +428,6 @@ private class ExponentialHistogramAggregator(
 
     private companion object {
         /** Lowest scale the exponential histogram is allowed to reduce to. */
-        const val MIN_SCALE: Int = -10
+        const val MIN_SCALE: Int = -20
     }
 }

@@ -81,7 +81,7 @@ internal class AggregatingMetricStorageTest {
     }
 
     @Test
-    fun `cardinality overflow uses the synthetic attribute set`() {
+    fun `cardinality limit one exports only overflow`() {
         val view = View(selector = InstrumentSelector(), cardinalityLimit = 1)
         val storage = storage(view = view)
 
@@ -89,10 +89,58 @@ internal class AggregatingMetricStorageTest {
         storage.recordLong(2, attributes("id" to "b"), FakeContext())
 
         val points = storage.collectPoints()
-        assertEquals(2, points.size)
+        assertEquals(1, points.size)
+        assertEquals(mapOf("otel.metric.overflow" to true), points.single().attributes)
+        assertEquals(3L, points.single().value)
+    }
+
+    @Test
+    fun `delta cardinality limit one exports only overflow`() {
+        assertOverflowWithinLimit(1, AggregationTemporality.DELTA)
+    }
+
+    @Test
+    fun `cumulative cardinality limits include the overflow series`() {
+        for (limit in listOf(2, 4)) {
+            assertOverflowWithinLimit(limit, AggregationTemporality.CUMULATIVE)
+        }
+    }
+
+    @Test
+    fun `delta cardinality limits include the overflow series`() {
+        for (limit in listOf(2, 4)) {
+            assertOverflowWithinLimit(limit, AggregationTemporality.DELTA)
+        }
+    }
+
+    private fun assertOverflowWithinLimit(limit: Int, temporality: AggregationTemporality) {
+        val storage = storage(
+            temporality = temporality,
+            view = View(selector = InstrumentSelector(), cardinalityLimit = limit),
+        )
+        val distinctAttributeSets = limit + 2
+        for (id in 0 until distinctAttributeSets) {
+            storage.recordLong(1, attributes("id" to id.toString()), FakeContext())
+        }
+        // Revisit every series after overflow starts, so both ordinary and overflow
+        // measurements must still be included exactly once.
+        for (id in 0 until distinctAttributeSets) {
+            storage.recordLong(2, attributes("id" to id.toString()), FakeContext())
+        }
+
+        val points = storage.collectPoints()
+        assertEquals(
+            distinctAttributeSets * 3L,
+            points.sumOf { it.value },
+            "Lost measurements with limit=$limit",
+        )
+        assertEquals(limit, points.size, "Overflow must count toward limit=$limit")
         val overflow = points.single { it.attributes["otel.metric.overflow"] == true }
-        assertEquals(2L, overflow.value)
-        assertTrue(points.any { it.attributes["id"] == "a" })
+        assertEquals(mapOf("otel.metric.overflow" to true), overflow.attributes)
+        val ordinary = points.filterNot { it.attributes["otel.metric.overflow"] == true }
+        assertEquals(limit - 1, ordinary.size)
+        ordinary.forEach { assertEquals(3L, it.value) }
+        assertEquals((distinctAttributeSets - ordinary.size) * 3L, overflow.value)
     }
 
     @Test
