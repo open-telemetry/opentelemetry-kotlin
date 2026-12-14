@@ -10,7 +10,6 @@ import io.opentelemetry.kotlin.behavior.ResourceBehavior
 import io.opentelemetry.kotlin.behavior.SeverityLevel
 import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
-import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
 import io.opentelemetry.kotlin.behavior.toSeverityLevel
 import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
@@ -79,7 +78,7 @@ internal class OpenTelemetryConfigurationMapperTest {
                 ),
             ),
             loggerProvider = LoggerProviderBehavior(
-                processor = LogRecordProcessorBehavior(),
+                processors = emptyList(),
                 logRecordLimits = LogRecordLimitsBehavior(
                     attributeCountLimit = 64,
                     attributeValueLengthLimit = 256,
@@ -219,6 +218,11 @@ internal class OpenTelemetryConfigurationMapperTest {
                             exporter = LogRecordExporter(console = ConsoleExporter(), otlpGrpc = OtlpGrpcExporter()),
                         )
                     ),
+                    LogRecordProcessor(
+                        batch = BatchLogRecordProcessor(
+                            exporter = LogRecordExporter(otlpFileDevelopment = ExperimentalOtlpFileExporter()),
+                        )
+                    ),
                 ),
             ),
         )
@@ -228,6 +232,7 @@ internal class OpenTelemetryConfigurationMapperTest {
         assertEquals(
             listOf(
                 "logger_provider.processors.exporter" to "otlp_grpc",
+                "logger_provider.processors.exporter" to "otlp_file/development",
                 "tracer_provider.processors.exporter" to "otlp_grpc",
                 "tracer_provider.processors.exporter" to "otlp_file/development",
             ),
@@ -236,7 +241,7 @@ internal class OpenTelemetryConfigurationMapperTest {
         val consoleSpans = SpanExporterBehavior(console = ConsoleExporterBehavior())
         assertEquals(consoleSpans, behavior.tracerProvider?.processors?.first()?.simple?.exporter)
         val consoleLogs = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
-        assertEquals(consoleLogs, behavior.loggerProvider?.processor?.batch?.exporter)
+        assertEquals(consoleLogs, behavior.loggerProvider?.processors?.first()?.batch?.exporter)
     }
 
     @Test

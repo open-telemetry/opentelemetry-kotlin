@@ -20,7 +20,7 @@ internal class LoggerProviderMapperTest {
     @Test
     fun unsetIfNoMappedFields() {
         assertEquals(
-            LoggerProviderBehavior(processor = LogRecordProcessorBehavior()),
+            LoggerProviderBehavior(processors = emptyList()),
             LoggerProvider(emptyList()).toBehavior()
         )
     }
@@ -49,11 +49,13 @@ internal class LoggerProviderMapperTest {
                 attributeValueLengthLimit = 1,
                 attributeCountLimit = 2
             ),
-            processor = LogRecordProcessorBehavior(
-                simple = SimpleLogRecordProcessorBehavior(
-                    exporter = LogRecordExporterBehavior(
-                        http = OtlpHttpLogsExporterBehavior(
-                            endpoint = "http://localhost:4318/v1/logs"
+            processors = listOf(
+                LogRecordProcessorBehavior(
+                    simple = SimpleLogRecordProcessorBehavior(
+                        exporter = LogRecordExporterBehavior(
+                            http = OtlpHttpLogsExporterBehavior(
+                                endpoint = "http://localhost:4318/v1/logs"
+                            )
                         )
                     )
                 )

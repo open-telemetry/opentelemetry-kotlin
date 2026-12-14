@@ -8,30 +8,26 @@ import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 
 /**
- * Maps`logger_provider.processors` onto processor behavior. Only the first `batch` or `simple` processor is used; the
- * rest, and processors the SDK does not support, are dropped and reported to [sdkErrorHandler].
+ * Maps`logger_provider.processors` onto processor behaviors.
+ * Unsupported processors are dropped and reported to [sdkErrorHandler].
  */
 @OptIn(ExperimentalApi::class)
 fun List<LogRecordProcessor>.toBehavior(
     sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
-): LogRecordProcessorBehavior {
-    // TODO: Add support to multiple exporters being in use simultaneously once we have the LogRecordProcessor
-    //  fully implemented.
-    var behavior: LogRecordProcessorBehavior? = null
-    for (processor in this) {
-        processor.eventToSpanEventBridgeDevelopment?.let {
-            sdkErrorHandler.reportUnsupported(PROCESSORS_SECTION, "event_to_span_event_bridge/development")
+): List<LogRecordProcessorBehavior> {
+    val processors = mutableListOf<LogRecordProcessorBehavior>()
+    for ((batch, simple, eventToSpanEventBridgeDevelopment) in this) {
+        if (eventToSpanEventBridgeDevelopment != null) {
+            sdkErrorHandler.reportUnsupported(
+                "logger_provider.processors",
+                "event_to_span_event_bridge/development"
+            )
         }
-        val (batch, simple) = processor
         when {
-            batch == null && simple == null -> Unit
-            behavior != null -> sdkErrorHandler.reportUnsupported(PROCESSORS_SECTION, EXTRA_PROCESSOR)
-            batch != null -> behavior = LogRecordProcessorBehavior(batch = batch.toBehavior(sdkErrorHandler))
-            else -> behavior = LogRecordProcessorBehavior(simple = simple?.toBehavior(sdkErrorHandler))
+            batch != null -> processors += LogRecordProcessorBehavior(batch = batch.toBehavior(sdkErrorHandler))
+            simple != null -> processors += LogRecordProcessorBehavior(simple = simple.toBehavior(sdkErrorHandler))
+            else -> Unit
         }
     }
-    return behavior ?: LogRecordProcessorBehavior()
+    return processors
 }
-
-private const val PROCESSORS_SECTION = "logger_provider.processors"
-private const val EXTRA_PROCESSOR = "More than one log record processor"

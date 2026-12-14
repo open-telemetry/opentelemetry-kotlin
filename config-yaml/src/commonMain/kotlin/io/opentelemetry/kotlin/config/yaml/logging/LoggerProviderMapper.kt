@@ -12,9 +12,9 @@ import io.opentelemetry.kotlin.error.SdkErrorHandler
 @OptIn(ExperimentalApi::class)
 fun LoggerProvider.toBehavior(sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler): LoggerProviderBehavior {
     val limits = limits?.toBehavior(sdkErrorHandler)
-    val processor = processors.toBehavior(sdkErrorHandler)
+    val processors = processors.toBehavior(sdkErrorHandler)
     return LoggerProviderBehavior(
         logRecordLimits = limits,
-        processor = processor,
+        processors = processors,
     )
 }

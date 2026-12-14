@@ -41,9 +41,11 @@ internal class OpenTelemetryEnvVarsTest {
                 resource = ResourceBehavior(),
                 loggerProvider = LoggerProviderBehavior(
                     logRecordLimits = LogRecordLimitsBehavior(),
-                    processor = LogRecordProcessorBehavior(
-                        batch = BatchLogRecordProcessorBehavior(
-                            exporter = LogRecordExporterBehavior()
+                    processors = listOf(
+                        LogRecordProcessorBehavior(
+                            batch = BatchLogRecordProcessorBehavior(
+                                exporter = LogRecordExporterBehavior()
+                            )
                         )
                     ),
                 ),
@@ -140,9 +142,11 @@ internal class OpenTelemetryEnvVarsTest {
                     attributeCountLimit = 9,
                     attributeValueLengthLimit = 10,
                 ),
-                processor = LogRecordProcessorBehavior(
-                    batch = BatchLogRecordProcessorBehavior(
-                        exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
+                processors = listOf(
+                    LogRecordProcessorBehavior(
+                        batch = BatchLogRecordProcessorBehavior(
+                            exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
+                        )
                     )
                 ),
             ),
@@ -168,10 +172,12 @@ internal class OpenTelemetryEnvVarsTest {
             ),
             loggerProvider = LoggerProviderBehavior(
                 logRecordLimits = LogRecordLimitsBehavior(),
-                processor = LogRecordProcessorBehavior(
-                    batch = BatchLogRecordProcessorBehavior(
-                        exporter = LogRecordExporterBehavior(),
-                    ),
+                processors = listOf(
+                    LogRecordProcessorBehavior(
+                        batch = BatchLogRecordProcessorBehavior(
+                            exporter = LogRecordExporterBehavior(),
+                        ),
+                    )
                 )
             ),
 

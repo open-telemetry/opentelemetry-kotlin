@@ -46,7 +46,7 @@ class OpenTelemetryEnvVars(
         ),
         loggerProvider = LoggerProviderBehavior(
             logRecordLimits = LogRecordLimitsEnvVars(reader).toBehavior(),
-            processor = LogRecordProcessorEnvVars(reader).toBehavior(),
+            processors = listOf(LogRecordProcessorEnvVars(reader).toBehavior()),
         ),
     )
 
