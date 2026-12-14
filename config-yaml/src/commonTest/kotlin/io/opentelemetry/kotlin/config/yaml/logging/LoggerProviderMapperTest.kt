@@ -2,7 +2,6 @@ package io.opentelemetry.kotlin.config.yaml.logging
 
 import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
-import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
 import io.opentelemetry.kotlin.behavior.logging.OtlpHttpLogsExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
@@ -50,12 +49,10 @@ internal class LoggerProviderMapperTest {
                 attributeCountLimit = 2
             ),
             processors = listOf(
-                LogRecordProcessorBehavior(
-                    simple = SimpleLogRecordProcessorBehavior(
-                        exporter = LogRecordExporterBehavior(
-                            http = OtlpHttpLogsExporterBehavior(
-                                endpoint = "http://localhost:4318/v1/logs"
-                            )
+                SimpleLogRecordProcessorBehavior(
+                    exporter = LogRecordExporterBehavior(
+                        http = OtlpHttpLogsExporterBehavior(
+                            endpoint = "http://localhost:4318/v1/logs"
                         )
                     )
                 )

@@ -15,9 +15,11 @@ import io.opentelemetry.kotlin.attributes.CompatAttributesModel
 import io.opentelemetry.kotlin.attributes.attrsFromMap
 import io.opentelemetry.kotlin.attributes.setAttributeMap
 import io.opentelemetry.kotlin.behavior.AttributeLimitsBehavior
+import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
+import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.config.dsl.ExportConfigDslImpl
 import io.opentelemetry.kotlin.config.dsl.logging.LogRecordLimitsConfigDslImpl
 import io.opentelemetry.kotlin.error.SdkError
@@ -92,23 +94,23 @@ internal class CompatLoggerProviderConfig(
         if (exportAction != null) {
             return
         }
-        for ((simple, batch) in behaviors) {
-            val console = batch?.exporter?.console ?: simple?.exporter?.console
-            if (console == null) {
-                continue
-            }
+        for (behavior in behaviors) {
             val exporter = SystemOutLogRecordExporter.create()
-            when {
-                batch != null -> {
-                    val batchBuilder = OtelJavaBatchLogRecordProcessor.builder(exporter)
-                    batch.scheduleDelay?.let { batchBuilder.setScheduleDelay(it, TimeUnit.MILLISECONDS) }
-                    batch.exportTimeout?.let { batchBuilder.setExporterTimeout(it, TimeUnit.MILLISECONDS) }
-                    batch.maxQueueSize?.let { batchBuilder.setMaxQueueSize(it) }
-                    batch.maxExportBatchSize?.let { batchBuilder.setMaxExportBatchSize(it) }
-                    builder.addLogRecordProcessor(batchBuilder.build())
+            when (behavior) {
+                is SimpleLogRecordProcessorBehavior -> {
+                    if (behavior.exporter?.console != null) {
+                        builder.addLogRecordProcessor(OtelJavaSimpleLogRecordProcessor.create(exporter))
+                    }
                 }
-                simple != null -> {
-                    builder.addLogRecordProcessor(OtelJavaSimpleLogRecordProcessor.create(exporter))
+                is BatchLogRecordProcessorBehavior -> {
+                    if (behavior.exporter?.console != null) {
+                        val batchBuilder = OtelJavaBatchLogRecordProcessor.builder(exporter)
+                        behavior.scheduleDelay?.let { batchBuilder.setScheduleDelay(it, TimeUnit.MILLISECONDS) }
+                        behavior.exportTimeout?.let { batchBuilder.setExporterTimeout(it, TimeUnit.MILLISECONDS) }
+                        behavior.maxQueueSize?.let { batchBuilder.setMaxQueueSize(it) }
+                        behavior.maxExportBatchSize?.let { batchBuilder.setMaxExportBatchSize(it) }
+                        builder.addLogRecordProcessor(batchBuilder.build())
+                    }
                 }
             }
         }

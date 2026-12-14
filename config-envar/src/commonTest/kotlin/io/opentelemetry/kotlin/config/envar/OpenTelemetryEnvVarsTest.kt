@@ -10,7 +10,6 @@ import io.opentelemetry.kotlin.behavior.SeverityLevel
 import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
-import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
 import io.opentelemetry.kotlin.behavior.metrics.ExemplarFilter
 import io.opentelemetry.kotlin.behavior.metrics.MeterProviderBehavior
@@ -43,13 +42,7 @@ internal class OpenTelemetryEnvVarsTest {
                 resource = ResourceBehavior(),
                 loggerProvider = LoggerProviderBehavior(
                     logRecordLimits = LogRecordLimitsBehavior(),
-                    processors = listOf(
-                        LogRecordProcessorBehavior(
-                            batch = BatchLogRecordProcessorBehavior(
-                                exporter = LogRecordExporterBehavior()
-                            )
-                        )
-                    ),
+                    processors = listOf(BatchLogRecordProcessorBehavior(exporter = LogRecordExporterBehavior()))
                 ),
                 tracerProvider = TracerProviderBehavior(
                     spanLimits = SpanLimitsBehavior(),
@@ -144,10 +137,8 @@ internal class OpenTelemetryEnvVarsTest {
                     attributeValueLengthLimit = 10,
                 ),
                 processors = listOf(
-                    LogRecordProcessorBehavior(
-                        batch = BatchLogRecordProcessorBehavior(
-                            exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
-                        )
+                    BatchLogRecordProcessorBehavior(
+                        exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
                     )
                 ),
             ),
@@ -173,15 +164,8 @@ internal class OpenTelemetryEnvVarsTest {
             ),
             loggerProvider = LoggerProviderBehavior(
                 logRecordLimits = LogRecordLimitsBehavior(),
-                processors = listOf(
-                    LogRecordProcessorBehavior(
-                        batch = BatchLogRecordProcessorBehavior(
-                            exporter = LogRecordExporterBehavior(),
-                        ),
-                    )
-                )
+                processors = listOf(BatchLogRecordProcessorBehavior(exporter = LogRecordExporterBehavior()))
             ),
-
         )
         assertEquals(expected, toBehavior(getEnvVar = { null }))
     }

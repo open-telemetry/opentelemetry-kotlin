@@ -8,6 +8,7 @@ import io.opentelemetry.kotlin.behavior.PropagatorBehavior
 import io.opentelemetry.kotlin.behavior.PropagatorType
 import io.opentelemetry.kotlin.behavior.ResourceBehavior
 import io.opentelemetry.kotlin.behavior.SeverityLevel
+import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
 import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
@@ -240,10 +241,11 @@ internal class OpenTelemetryConfigurationMapperTest {
             handler.apiMisuses.map { it.api to it.message.substringBefore(' ') },
         )
         val consoleSpans = SpanExporterBehavior(console = ConsoleExporterBehavior())
-        val processor = behavior.tracerProvider?.processors?.first() as SimpleSpanProcessorBehavior
-        assertEquals(consoleSpans, processor.exporter)
+        val spanProcessor = behavior.tracerProvider?.processors?.first() as SimpleSpanProcessorBehavior
+        assertEquals(consoleSpans, spanProcessor.exporter)
         val consoleLogs = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
-        assertEquals(consoleLogs, behavior.loggerProvider?.processors?.first()?.batch?.exporter)
+        val logProcessor = behavior.loggerProvider?.processors?.first() as BatchLogRecordProcessorBehavior
+        assertEquals(consoleLogs, logProcessor.exporter)
     }
 
     @Test

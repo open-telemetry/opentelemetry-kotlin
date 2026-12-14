@@ -3,7 +3,6 @@ package io.opentelemetry.kotlin.config.yaml.logging
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
-import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.config.schema.model.BatchLogRecordProcessor
 import io.opentelemetry.kotlin.config.schema.model.ConsoleExporter
@@ -32,12 +31,8 @@ internal class LogRecordProcessorMapperTest {
         )
         assertEquals(
             listOf(
-                LogRecordProcessorBehavior(
-                    simple = SimpleLogRecordProcessorBehavior(
-                        exporter = LogRecordExporterBehavior(
-                            console = ConsoleExporterBehavior()
-                        )
-                    )
+                SimpleLogRecordProcessorBehavior(
+                    exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
                 )
             ),
             processors.toBehavior(),
@@ -53,12 +48,8 @@ internal class LogRecordProcessorMapperTest {
         )
         assertEquals(
             listOf(
-                LogRecordProcessorBehavior(
-                    batch = BatchLogRecordProcessorBehavior(
-                        exporter = LogRecordExporterBehavior(
-                            console = ConsoleExporterBehavior()
-                        )
-                    )
+                BatchLogRecordProcessorBehavior(
+                    exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
                 )
             ),
             processors.toBehavior(),
@@ -75,12 +66,8 @@ internal class LogRecordProcessorMapperTest {
         )
         assertEquals(
             listOf(
-                LogRecordProcessorBehavior(
-                    batch = BatchLogRecordProcessorBehavior(
-                        exporter = LogRecordExporterBehavior(
-                            console = ConsoleExporterBehavior()
-                        )
-                    )
+                BatchLogRecordProcessorBehavior(
+                    exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
                 )
             ),
             processors.toBehavior()
@@ -102,11 +89,9 @@ internal class LogRecordProcessorMapperTest {
         )
         assertEquals(
             listOf(
-                LogRecordProcessorBehavior(simple = first.toBehavior()),
-                LogRecordProcessorBehavior(
-                    batch = BatchLogRecordProcessorBehavior(
-                        exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
-                    )
+                first.toBehavior(),
+                BatchLogRecordProcessorBehavior(
+                    exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
                 )
             ),
             processors.toBehavior(handler),

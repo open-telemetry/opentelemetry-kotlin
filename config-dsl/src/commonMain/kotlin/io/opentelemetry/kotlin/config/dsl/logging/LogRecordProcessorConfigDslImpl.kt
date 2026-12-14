@@ -10,12 +10,16 @@ import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
  * Captures the log record processor configured programmatically, and maps it onto a behavior.
  */
 @OptIn(ExperimentalApi::class)
-class LogRecordProcessorConfigDslImpl : BehaviorSupplier<LogRecordProcessorBehavior> {
+class LogRecordProcessorConfigDslImpl : BehaviorSupplier<LogRecordProcessorBehavior?> {
 
     private var simple: SimpleLogRecordProcessorBehavior? = null
     private var batch: BatchLogRecordProcessorBehavior? = null
 
-    override fun toBehavior(): LogRecordProcessorBehavior = LogRecordProcessorBehavior(simple = simple, batch = batch)
+    override fun toBehavior(): LogRecordProcessorBehavior? = when {
+        simple != null -> simple
+        batch != null -> batch
+        else -> null
+    }
 
     fun simple(action: SimpleLogRecordProcessorConfigDslImpl.() -> Unit) {
         val impl = SimpleLogRecordProcessorConfigDslImpl()

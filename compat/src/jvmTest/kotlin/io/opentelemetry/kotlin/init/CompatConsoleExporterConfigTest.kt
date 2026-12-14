@@ -5,7 +5,6 @@ import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
-import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
@@ -99,10 +98,8 @@ internal class CompatConsoleExporterConfigTest {
             export { dslProcessor }
             applyResolvedProcessors(
                 listOf(
-                    LogRecordProcessorBehavior(
-                        simple = SimpleLogRecordProcessorBehavior(
-                            exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
-                        )
+                    SimpleLogRecordProcessorBehavior(
+                        exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
                     )
                 )
             )
@@ -117,17 +114,13 @@ internal class CompatConsoleExporterConfigTest {
             val provider = CompatLoggerProviderConfig(clock, NoopSdkErrorHandler).apply {
                 applyResolvedProcessors(
                     listOf(
-                        LogRecordProcessorBehavior(
-                            simple = SimpleLogRecordProcessorBehavior(
-                                exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior()),
-                            ),
+                        SimpleLogRecordProcessorBehavior(
+                            exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior()),
                         ),
-                        LogRecordProcessorBehavior(
-                            batch = BatchLogRecordProcessorBehavior(
-                                scheduleDelay = 60_000,
-                                exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior()),
-                            ),
-                        ),
+                        BatchLogRecordProcessorBehavior(
+                            scheduleDelay = 60_000,
+                            exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior()),
+                        )
                     ),
                 )
             }.build(clock, logRecordLimits = noLogRecordLimits)
