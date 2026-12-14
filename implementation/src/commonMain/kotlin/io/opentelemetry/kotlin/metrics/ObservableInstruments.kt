@@ -10,8 +10,6 @@ internal abstract class BaseObservableLongInstrument(
     private var closed: Boolean = false
     override val measurement: SdkObservableLongMeasurement = SdkObservableLongMeasurement()
 
-    override fun enabled(): Boolean = !closed
-
     override fun registerCallback(callback: (ObservableLongMeasurement) -> Unit): AutoCloseable {
         if (closed) {
             return AutoCloseable { }
@@ -44,8 +42,6 @@ internal abstract class BaseObservableDoubleInstrument(
 
     private var closed: Boolean = false
     override val measurement: SdkObservableDoubleMeasurement = SdkObservableDoubleMeasurement()
-
-    override fun enabled(): Boolean = !closed
 
     override fun registerCallback(callback: (ObservableDoubleMeasurement) -> Unit): AutoCloseable {
         if (closed) {

@@ -34,36 +34,35 @@ internal class ObservableCounterImplTest {
         assertEquals("obs.long.counter", longCounter.name)
         assertEquals("1", longCounter.unit)
         assertEquals("desc1", longCounter.description)
-        assertTrue(longCounter.enabled())
 
         val doubleCounter = meter.createObservableDoubleCounter("obs.double.counter", "ms", "desc2")
         assertEquals("obs.double.counter", doubleCounter.name)
         assertEquals("ms", doubleCounter.unit)
         assertEquals("desc2", doubleCounter.description)
-        assertTrue(doubleCounter.enabled())
 
         val longUpDown = meter.createObservableLongUpDownCounter("obs.long.updown", "{item}", "desc3")
         assertEquals("obs.long.updown", longUpDown.name)
-        assertTrue(longUpDown.enabled())
 
         val doubleUpDown = meter.createObservableDoubleUpDownCounter("obs.double.updown", "{item}", "desc4")
         assertEquals("obs.double.updown", doubleUpDown.name)
-        assertTrue(doubleUpDown.enabled())
     }
 
     @Test
     fun callbackRunsOncePerCollectAndSharesTimestamp() {
         var invocations = 0
-        val counter = meter.createObservableLongCounter("requests.total") { measurement ->
-            invocations++
-            measurement.record(10L) { setStringAttribute("route", "/a") }
-            measurement.record(20L) { setStringAttribute("route", "/b") }
-        } as SdkObservableInstrument
+        val counter = meter.createObservableLongCounter(
+            "requests.total",
+            callbacks = arrayOf({ measurement ->
+                invocations++
+                measurement.record(10L) { setStringAttribute("route", "/a") }
+                measurement.record(20L) { setStringAttribute("route", "/b") }
+            }),
+        ) as SdkObservableInstrument
 
         val recorded = mutableListOf<Triple<Long, String?, Long>>()
         val writer = object : ObservableStorageWriter {
             override fun recordLong(value: Long, attributes: AttributesModel, timestampEpochNanos: Long) {
-                recorded.add(Triple(value, attributes.toMap()["route"] as? String, timestampEpochNanos))
+                recorded.add(Triple(value, attributes.attributes["route"] as? String, timestampEpochNanos))
             }
 
             override fun recordDouble(value: Double, attributes: AttributesModel, timestampEpochNanos: Long) = Unit
@@ -82,15 +81,21 @@ internal class ObservableCounterImplTest {
         var readerACallbackRuns = 0
         var readerBCallbackRuns = 0
 
-        val counterA = meter.createObservableDoubleCounter("counter.a") { m ->
-            readerACallbackRuns++
-            m.record(1.5)
-        } as SdkObservableInstrument
+        val counterA = meter.createObservableDoubleCounter(
+            "counter.a",
+            callbacks = arrayOf({ m ->
+                readerACallbackRuns++
+                m.record(1.5)
+            }),
+        ) as SdkObservableInstrument
 
-        meter.createObservableDoubleCounter("counter.b") { m ->
-            readerBCallbackRuns++
-            m.record(2.5)
-        }
+        meter.createObservableDoubleCounter(
+            "counter.b",
+            callbacks = arrayOf({ m ->
+                readerBCallbackRuns++
+                m.record(2.5)
+            }),
+        )
 
         val recordedA = mutableListOf<Double>()
         val writerA = object : ObservableStorageWriter {
@@ -127,7 +132,6 @@ internal class ObservableCounterImplTest {
 
         counter.registerCallback { runs++ }
         counter.close()
-        assertFalse(counter.enabled())
         meter.callbackRegistry.collect(mapOf(sdkInstrument to writer), 3L)
         assertEquals(1, runs)
     }

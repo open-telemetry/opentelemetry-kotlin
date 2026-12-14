@@ -2,9 +2,9 @@ package io.opentelemetry.kotlin.metrics
 
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.attributes.AttributesMutator
-import io.opentelemetry.kotlin.attributes.applyMutator
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.sdkGuard
+import io.opentelemetry.kotlin.error.userCode
 
 /**
  * Registry for asynchronous metric callbacks and collection wiring.
@@ -52,7 +52,7 @@ internal class CallbackRegistry(
             }
             try {
                 sdkErrorHandler.sdkGuard("Observable callback failed") {
-                    registration.callback()
+                    userCode { registration.callback() }
                 }
             } finally {
                 for (instrument in registration.instruments) {
@@ -98,7 +98,7 @@ internal class SdkObservableLongMeasurement(
         val writer = activeWriter ?: return
         val attrs = AttributesModel()
         if (attributes != null) {
-            attrs.applyMutator(attributes)
+            attrs.attributes()
         }
         writer.recordLong(value, attrs, activeTimestamp)
     }
@@ -122,7 +122,7 @@ internal class SdkObservableDoubleMeasurement : ObservableDoubleMeasurement {
         val writer = activeWriter ?: return
         val attrs = AttributesModel()
         if (attributes != null) {
-            attrs.applyMutator(attributes)
+            attrs.attributes()
         }
         writer.recordDouble(value, attrs, activeTimestamp)
     }
