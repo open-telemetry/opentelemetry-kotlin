@@ -22,14 +22,14 @@ public interface TextMapPropagator {
     /**
      * Injects propagated fields from [context] into [carrier] using [setter].
      */
-    @ExperimentalApi
+    @OptIn(ExperimentalApi::class)
     public fun <T> inject(context: Context, carrier: T, setter: TextMapSetter<T>)
 
     /**
      * Extracts propagated fields from [carrier] using [getter] and returns a new
      * [Context] with those values merged in.
      */
-    @ExperimentalApi
+    @OptIn(ExperimentalApi::class)
     public fun <T> extract(context: Context, carrier: T, getter: TextMapGetter<T>): Context
 
     public companion object {
