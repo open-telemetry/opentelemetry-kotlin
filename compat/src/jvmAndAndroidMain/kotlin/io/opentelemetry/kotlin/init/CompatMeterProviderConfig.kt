@@ -1,5 +1,6 @@
 package io.opentelemetry.kotlin.init
 
+import io.opentelemetry.kotlin.COMPAT_DEFAULT_TIMEOUT_MS
 import io.opentelemetry.kotlin.Clock
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.aliases.OtelJavaPeriodicMetricReader
@@ -133,6 +134,7 @@ internal class CompatMeterProviderConfig(
     fun build(
         clock: Clock,
         baseResource: Resource = ResourceAdapter(OtelJavaResource.builder().build()),
+        timeoutMs: Long = COMPAT_DEFAULT_TIMEOUT_MS,
     ): MeterProvider {
         val resource = ResourceAdapter(
             OtelJavaResource.create(resourceAttrs.otelJavaAttributes(), resourceSchemaUrl)
@@ -143,6 +145,6 @@ internal class CompatMeterProviderConfig(
             builder.setResource(OtelJavaResource.create(attrs, merged.schemaUrl))
         }
         builder.setClock(clock.toOtelJavaClock())
-        return MeterProviderAdapter(builder.build(), sdkErrorHandler)
+        return MeterProviderAdapter(builder.build(), sdkErrorHandler, timeoutMs)
     }
 }

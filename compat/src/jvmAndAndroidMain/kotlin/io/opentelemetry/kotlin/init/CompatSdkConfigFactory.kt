@@ -69,7 +69,7 @@ internal class CompatSdkConfigFactory(
 
     fun buildMeterProvider(): MeterProvider {
         cfg.meterProviderConfig.applyResolvedReaders(metricReaders)
-        return cfg.meterProviderConfig.build(clock, baseResource)
+        return cfg.meterProviderConfig.build(clock, baseResource, cfg.shutdownTimeoutMs)
     }
 }
 
