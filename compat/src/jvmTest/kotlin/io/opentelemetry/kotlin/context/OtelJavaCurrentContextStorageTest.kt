@@ -60,7 +60,7 @@ internal class OtelJavaCurrentContextStorageTest {
     @Test
     fun `kotlin attach is visible to java and nested scopes restore in order`() {
         val outerSpan = span("c7ad6b7169203331")
-        val outer = root.set(key, "outer").storeSpan(outerSpan).storeBaggage(alice)
+        val outer = Baggage.storeInContext(root.set(key, "outer").storeSpan(outerSpan), alice)
         val inner = root.set(key, "inner").storeSpan(kotlinSpan)
 
         storage.attach(outer).use {
@@ -100,7 +100,7 @@ internal class OtelJavaCurrentContextStorageTest {
                     assertNotSame(javaSpan, OtelJavaSpan.current())
                     assertEquals(JAVA_SPAN_ID, OtelJavaSpan.current().spanContext.spanId)
                 }
-                storage.attach(current.storeSpan(kotlinSpan).storeBaggage(alice)).use {
+                storage.attach(Baggage.storeInContext(current.storeSpan(kotlinSpan), alice)).use {
                     assertEquals(kotlinSpan.spanContext.spanId, OtelJavaSpan.current().spanContext.spanId)
                     assertEquals("alice", OtelJavaBaggage.current().getEntryValue("user"))
                     assertEquals("java", OtelJavaContext.current().get(javaKey))
@@ -124,20 +124,20 @@ internal class OtelJavaCurrentContextStorageTest {
 
     @Test
     fun `java baggage over a kotlin context is overlaid and cleared in both directions`() {
-        storage.attach(root.set(key, "value").storeBaggage(alice)).use {
+        storage.attach(Baggage.storeInContext(root.set(key, "value"), alice)).use {
             OtelJavaBaggage.builder().put("x", "y").build().makeCurrent().use {
                 val current = storage.current()
-                assertEquals("y", current.baggage.getValue("x"))
-                assertNull(current.baggage.getValue("user"))
+                assertEquals("y", Baggage.fromContext(current).getValue("x"))
+                assertNull(Baggage.fromContext(current).getValue("user"))
                 assertEquals("value", current.get(key))
                 assertSame(current, storage.current())
 
-                storage.attach(current.clearBaggage()).use {
+                storage.attach(Baggage.clearFromContext(current)).use {
                     assertTrue(OtelJavaBaggage.current().isEmpty)
                 }
             }
             OtelJavaBaggage.empty().makeCurrent().use {
-                assertTrue(storage.current().baggage.asMap().isEmpty())
+                assertTrue(Baggage.fromContext(storage.current()).asMap().isEmpty())
                 storage.attach(storage.current().set(key, "changed")).use {
                     assertTrue(OtelJavaBaggage.current().isEmpty)
                 }
@@ -241,16 +241,10 @@ internal class OtelJavaCurrentContextStorageTest {
             storeSpan(Span.nonRecording(spanContext))
         override val span: Span
             get() = fail("span").let { values[SPAN] as Span? ?: INVALID_SPAN }
-        override fun storeBaggage(baggage: Baggage): Context = set(BAGGAGE, baggage)
-        override val baggage: Baggage
-            get() = values[BAGGAGE] as Baggage? ?: EMPTY_BAGGAGE
-        override fun clearBaggage(): Context = set(BAGGAGE, null)
 
         private companion object {
             val SPAN = ContextKey.create<Span>("span")
-            val BAGGAGE = ContextKey.create<Baggage>("baggage")
             val INVALID_SPAN = Span.nonRecording(SpanContext.invalid)
-            val EMPTY_BAGGAGE = Baggage.empty
         }
     }
 }

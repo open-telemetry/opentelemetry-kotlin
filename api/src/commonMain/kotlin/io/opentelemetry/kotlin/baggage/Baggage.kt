@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.baggage
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.ThreadSafe
+import io.opentelemetry.kotlin.context.Context
 
 /**
  * An immutable set of name/value pairs that can be propagated across process boundaries.
@@ -69,5 +70,39 @@ public interface Baggage {
         @ExperimentalApi
         public fun create(action: (BaggageCreationAction.() -> Unit)? = null): Baggage =
             createBaggageImpl(action)
+
+        /**
+         * Returns the [Baggage] stored in [context], or [empty] if none is present.
+         *
+         * https://opentelemetry.io/docs/specs/otel/baggage/api/#context-interaction
+         */
+        @ExperimentalApi
+        public fun fromContext(context: Context): Baggage = baggageFromContext(context)
+
+        /**
+         * Returns a new [Context] derived from [context] with [baggage] stored under a
+         * pre-defined key. Any [Baggage] already in [context] is replaced.
+         *
+         * https://opentelemetry.io/docs/specs/otel/baggage/api/#context-interaction
+         */
+        @ExperimentalApi
+        public fun storeInContext(context: Context, baggage: Baggage): Context =
+            storeBaggageInContext(context, baggage)
+
+        /**
+         * Returns a new [Context] derived from [context] with all baggage entries removed.
+         *
+         * https://opentelemetry.io/docs/specs/otel/baggage/api/#clear-baggage-in-the-context
+         */
+        @ExperimentalApi
+        public fun clearFromContext(context: Context): Context = clearBaggageFromContext(context)
+
+        /**
+         * Returns the [Baggage] stored in [Context.current], or [empty] if none is present.
+         *
+         * https://opentelemetry.io/docs/specs/otel/baggage/api/#context-interaction
+         */
+        @ExperimentalApi
+        public fun current(): Baggage = fromContext(Context.current())
     }
 }

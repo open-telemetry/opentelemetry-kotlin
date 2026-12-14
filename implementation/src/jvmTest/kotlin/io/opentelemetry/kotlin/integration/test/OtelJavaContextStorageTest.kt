@@ -62,9 +62,7 @@ internal class OtelJavaContextStorageTest {
     @Test
     fun testKotlinAttachVisibleToJavaStaticApis() {
         val span = harness.tracer.startSpan("kotlin_span")
-        val ctx = Context.current()
-            .storeSpan(span)
-            .storeBaggage(Baggage.create { put("key", "value") })
+        val ctx = Baggage.storeInContext(Context.current().storeSpan(span), Baggage.create { put("key", "value") })
         val scope = ctx.attach()
         try {
             assertEquals(span.spanContext.spanId, OtelJavaSpan.current().spanContext.spanId)
@@ -121,7 +119,7 @@ internal class OtelJavaContextStorageTest {
     @Test
     fun testJavaBaggageVisibleToKotlin() {
         OtelJavaBaggage.builder().put("key", "value").build().makeCurrent().use {
-            assertEquals("value", Context.current().baggage.asMap()["key"]?.value)
+            assertEquals("value", Baggage.fromContext(Context.current()).asMap()["key"]?.value)
         }
         assertSame(Context.root(), Context.current())
     }

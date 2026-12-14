@@ -2,7 +2,6 @@ package io.opentelemetry.kotlin.context
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.ThreadSafe
-import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanContext
 
@@ -70,27 +69,6 @@ public interface Context {
      * https://opentelemetry.io/docs/specs/otel/trace/api/#context-interaction
      */
     public val span: Span
-
-    /**
-     * Returns a new [Context] derived from this one with [baggage] stored under a pre-defined key.
-     *
-     * https://opentelemetry.io/docs/specs/otel/baggage/api/#context-interaction
-     */
-    public fun storeBaggage(baggage: Baggage): Context
-
-    /**
-     * The [Baggage] stored in this [Context], or an empty [Baggage] if none is present.
-     *
-     * https://opentelemetry.io/docs/specs/otel/baggage/api/#context-interaction
-     */
-    public val baggage: Baggage
-
-    /**
-     * Returns a new [Context] derived from this one with all baggage entries removed.
-     *
-     * https://opentelemetry.io/docs/specs/otel/baggage/api/#context-interaction
-     */
-    public fun clearBaggage(): Context
 
     public companion object {
 

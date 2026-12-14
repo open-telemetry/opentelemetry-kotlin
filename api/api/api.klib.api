@@ -144,7 +144,11 @@ abstract interface io.opentelemetry.kotlin.baggage/Baggage { // io.opentelemetry
         final val empty // io.opentelemetry.kotlin.baggage/Baggage.Companion.empty|{}empty[0]
             final fun <get-empty>(): io.opentelemetry.kotlin.baggage/Baggage // io.opentelemetry.kotlin.baggage/Baggage.Companion.empty.<get-empty>|<get-empty>(){}[0]
 
+        final fun clearFromContext(io.opentelemetry.kotlin.context/Context): io.opentelemetry.kotlin.context/Context // io.opentelemetry.kotlin.baggage/Baggage.Companion.clearFromContext|clearFromContext(io.opentelemetry.kotlin.context.Context){}[0]
         final fun create(kotlin/Function1<io.opentelemetry.kotlin.baggage/BaggageCreationAction, kotlin/Unit>? = ...): io.opentelemetry.kotlin.baggage/Baggage // io.opentelemetry.kotlin.baggage/Baggage.Companion.create|create(kotlin.Function1<io.opentelemetry.kotlin.baggage.BaggageCreationAction,kotlin.Unit>?){}[0]
+        final fun current(): io.opentelemetry.kotlin.baggage/Baggage // io.opentelemetry.kotlin.baggage/Baggage.Companion.current|current(){}[0]
+        final fun fromContext(io.opentelemetry.kotlin.context/Context): io.opentelemetry.kotlin.baggage/Baggage // io.opentelemetry.kotlin.baggage/Baggage.Companion.fromContext|fromContext(io.opentelemetry.kotlin.context.Context){}[0]
+        final fun storeInContext(io.opentelemetry.kotlin.context/Context, io.opentelemetry.kotlin.baggage/Baggage): io.opentelemetry.kotlin.context/Context // io.opentelemetry.kotlin.baggage/Baggage.Companion.storeInContext|storeInContext(io.opentelemetry.kotlin.context.Context;io.opentelemetry.kotlin.baggage.Baggage){}[0]
     }
 }
 
@@ -187,16 +191,12 @@ abstract interface io.opentelemetry.kotlin.config/ConfigProvider { // io.opentel
 }
 
 abstract interface io.opentelemetry.kotlin.context/Context { // io.opentelemetry.kotlin.context/Context|null[0]
-    abstract val baggage // io.opentelemetry.kotlin.context/Context.baggage|{}baggage[0]
-        abstract fun <get-baggage>(): io.opentelemetry.kotlin.baggage/Baggage // io.opentelemetry.kotlin.context/Context.baggage.<get-baggage>|<get-baggage>(){}[0]
     abstract val span // io.opentelemetry.kotlin.context/Context.span|{}span[0]
         abstract fun <get-span>(): io.opentelemetry.kotlin.tracing/Span // io.opentelemetry.kotlin.context/Context.span.<get-span>|<get-span>(){}[0]
 
     abstract fun <#A1: kotlin/Any?> get(io.opentelemetry.kotlin.context/ContextKey<#A1>): #A1? // io.opentelemetry.kotlin.context/Context.get|get(io.opentelemetry.kotlin.context.ContextKey<0:0>){0§<kotlin.Any?>}[0]
     abstract fun <#A1: kotlin/Any?> set(io.opentelemetry.kotlin.context/ContextKey<#A1>, #A1?): io.opentelemetry.kotlin.context/Context // io.opentelemetry.kotlin.context/Context.set|set(io.opentelemetry.kotlin.context.ContextKey<0:0>;0:0?){0§<kotlin.Any?>}[0]
     abstract fun attach(): io.opentelemetry.kotlin.context/Scope // io.opentelemetry.kotlin.context/Context.attach|attach(){}[0]
-    abstract fun clearBaggage(): io.opentelemetry.kotlin.context/Context // io.opentelemetry.kotlin.context/Context.clearBaggage|clearBaggage(){}[0]
-    abstract fun storeBaggage(io.opentelemetry.kotlin.baggage/Baggage): io.opentelemetry.kotlin.context/Context // io.opentelemetry.kotlin.context/Context.storeBaggage|storeBaggage(io.opentelemetry.kotlin.baggage.Baggage){}[0]
     abstract fun storeSpan(io.opentelemetry.kotlin.tracing/Span): io.opentelemetry.kotlin.context/Context // io.opentelemetry.kotlin.context/Context.storeSpan|storeSpan(io.opentelemetry.kotlin.tracing.Span){}[0]
     abstract fun storeSpanContext(io.opentelemetry.kotlin.tracing/SpanContext): io.opentelemetry.kotlin.context/Context // io.opentelemetry.kotlin.context/Context.storeSpanContext|storeSpanContext(io.opentelemetry.kotlin.tracing.SpanContext){}[0]
 
