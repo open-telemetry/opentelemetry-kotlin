@@ -107,16 +107,14 @@ internal class CompatMeterProviderConfig(
         ) { it > 0 }
         val reader = OtelJavaPeriodicMetricReader.builder(OtelJavaMetricExporterAdapter(exporter, sdkErrorHandler))
             .setInterval(interval, TimeUnit.MILLISECONDS)
-        timeoutMs?.let { timeout ->
-            val validated = validateOrUseDefault(
-                sdkErrorHandler = sdkErrorHandler,
-                api = "MetricReader",
-                configParameterName = "timeoutMs",
-                value = timeout,
-                default = BatchTelemetryDefaults.EXPORT_TIMEOUT_MS,
-            ) { it >= 0 }
-            reader.setExporterTimeout(validated, TimeUnit.MILLISECONDS)
-        }
+        val timeout = validateOrUseDefault(
+            sdkErrorHandler = sdkErrorHandler,
+            api = "MetricReader",
+            configParameterName = "timeoutMs",
+            value = timeoutMs ?: BatchTelemetryDefaults.EXPORT_TIMEOUT_MS,
+            default = BatchTelemetryDefaults.EXPORT_TIMEOUT_MS,
+        ) { it >= 0 }
+        reader.setExporterTimeout(timeout, TimeUnit.MILLISECONDS)
         maxExportBatchSize?.let { size ->
             // Leaving the setting unset preserves the Java reader's unbounded default.
             val validated = validateOrUseDefault<Int?>(
