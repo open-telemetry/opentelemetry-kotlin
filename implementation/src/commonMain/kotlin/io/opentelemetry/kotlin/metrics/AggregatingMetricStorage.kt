@@ -1,5 +1,6 @@
 package io.opentelemetry.kotlin.metrics
 
+import io.opentelemetry.kotlin.Clock
 import io.opentelemetry.kotlin.InstrumentationScopeInfo
 import io.opentelemetry.kotlin.ReentrantReadWriteLock
 import io.opentelemetry.kotlin.attributes.AttributeValue
@@ -40,6 +41,7 @@ internal class AggregatingMetricStorage(
     private val aggregation: Aggregation,
     private val valueType: InstrumentValueType,
     private val temporality: AggregationTemporality,
+    clock: Clock,
 ) : MetricStorage, WritableMetricStorage {
 
     override var isEnabled: Boolean = aggregation !is Aggregation.Drop
@@ -47,7 +49,7 @@ internal class AggregatingMetricStorage(
     private val lock = ReentrantReadWriteLock()
     private val series: MutableMap<AttributesModel, Aggregator> = linkedMapOf()
     private val dirtySeries: MutableSet<AttributesModel> = mutableSetOf()
-    private var lastCollectionEpochNanos: Long = 0
+    private var lastCollectionEpochNanos: Long = clock.now()
 
     private val isMonotonic: Boolean = descriptor.sourceInstrument.kind.isMonotonic()
     private val recordSum: Boolean = descriptor.sourceInstrument.kind.recordsSum()

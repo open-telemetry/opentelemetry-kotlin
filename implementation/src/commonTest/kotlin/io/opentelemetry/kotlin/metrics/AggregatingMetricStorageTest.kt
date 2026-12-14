@@ -1,8 +1,10 @@
 package io.opentelemetry.kotlin.metrics
 
+import io.opentelemetry.kotlin.Clock
 import io.opentelemetry.kotlin.FakeInstrumentationScopeInfo
 import io.opentelemetry.kotlin.attributes.AttributeValue
 import io.opentelemetry.kotlin.attributes.AttributesModel
+import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.context.FakeContext
 import io.opentelemetry.kotlin.metrics.aggregation.Aggregation
 import io.opentelemetry.kotlin.metrics.data.AggregationTemporality
@@ -64,6 +66,20 @@ internal class AggregatingMetricStorageTest {
         assertEquals(2L, second.value)
         assertEquals(10L, second.startEpochNanos)
         assertEquals(20L, second.epochNanos)
+    }
+
+    @Test
+    fun `first delta collection has a specified start timestamp`() {
+        val storage = storage(temporality = AggregationTemporality.DELTA)
+
+        storage.recordLong(1, AttributesModel(), FakeContext())
+        val point = storage.collectPoints().single()
+
+        // This requirement is in the Development section of the SDK specification.
+        // PointData permits zero for unspecified timestamps, but the first delta interval
+        // must start at instrument creation:
+        // https://opentelemetry.io/docs/specs/otel/metrics/sdk/#start-timestamps
+        assertTrue(point.startEpochNanos > 0, "The first delta interval must have a start timestamp")
     }
 
     @Test
@@ -158,6 +174,7 @@ internal class AggregatingMetricStorageTest {
         aggregation: Aggregation = Aggregation.Sum,
         temporality: AggregationTemporality = AggregationTemporality.CUMULATIVE,
         view: View? = null,
+        clock: Clock = FakeClock(time = 1),
     ): AggregatingMetricStorage {
         val instrument = InstrumentDescriptor(
             name = "requests",
@@ -171,6 +188,7 @@ internal class AggregatingMetricStorageTest {
             aggregation = aggregation,
             valueType = InstrumentValueType.LONG,
             temporality = temporality,
+            clock = clock,
         )
     }
 
