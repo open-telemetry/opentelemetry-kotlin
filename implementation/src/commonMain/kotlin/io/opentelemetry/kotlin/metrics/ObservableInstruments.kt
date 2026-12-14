@@ -1,5 +1,7 @@
 package io.opentelemetry.kotlin.metrics
 
+import io.opentelemetry.kotlin.ReentrantReadWriteLock
+
 internal abstract class BaseObservableLongInstrument(
     override val name: String,
     override val unit: String?,
@@ -7,15 +9,19 @@ internal abstract class BaseObservableLongInstrument(
     private val callbackRegistry: CallbackRegistry,
 ) : AsynchronousInstrument<ObservableLongMeasurement>, SdkObservableInstrument {
 
+    private val lifecycleLock = ReentrantReadWriteLock()
     private var closed: Boolean = false
     override val measurement: SdkObservableLongMeasurement = SdkObservableLongMeasurement()
 
     override fun registerCallback(callback: (ObservableLongMeasurement) -> Unit): AutoCloseable {
-        if (closed) {
-            return AutoCloseable { }
-        }
-        return callbackRegistry.register(setOf(this)) {
-            callback(measurement)
+        return lifecycleLock.write {
+            if (closed) {
+                AutoCloseable { }
+            } else {
+                callbackRegistry.register(setOf(this)) {
+                    callback(measurement)
+                }
+            }
         }
     }
 
@@ -28,8 +34,11 @@ internal abstract class BaseObservableLongInstrument(
     }
 
     override fun close() {
-        closed = true
-        callbackRegistry.unregisterAll(this)
+        lifecycleLock.write {
+            if (closed) return
+            closed = true
+            callbackRegistry.unregisterAll(this)
+        }
     }
 }
 
@@ -40,15 +49,19 @@ internal abstract class BaseObservableDoubleInstrument(
     private val callbackRegistry: CallbackRegistry,
 ) : AsynchronousInstrument<ObservableDoubleMeasurement>, SdkObservableInstrument {
 
+    private val lifecycleLock = ReentrantReadWriteLock()
     private var closed: Boolean = false
     override val measurement: SdkObservableDoubleMeasurement = SdkObservableDoubleMeasurement()
 
     override fun registerCallback(callback: (ObservableDoubleMeasurement) -> Unit): AutoCloseable {
-        if (closed) {
-            return AutoCloseable { }
-        }
-        return callbackRegistry.register(setOf(this)) {
-            callback(measurement)
+        return lifecycleLock.write {
+            if (closed) {
+                AutoCloseable { }
+            } else {
+                callbackRegistry.register(setOf(this)) {
+                    callback(measurement)
+                }
+            }
         }
     }
 
@@ -61,8 +74,11 @@ internal abstract class BaseObservableDoubleInstrument(
     }
 
     override fun close() {
-        closed = true
-        callbackRegistry.unregisterAll(this)
+        lifecycleLock.write {
+            if (closed) return
+            closed = true
+            callbackRegistry.unregisterAll(this)
+        }
     }
 }
 

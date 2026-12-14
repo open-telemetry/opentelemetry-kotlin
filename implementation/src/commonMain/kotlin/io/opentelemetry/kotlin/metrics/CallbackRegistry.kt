@@ -1,5 +1,6 @@
 package io.opentelemetry.kotlin.metrics
 
+import io.opentelemetry.kotlin.ReentrantReadWriteLock
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.error.SdkErrorHandler
@@ -15,6 +16,7 @@ import io.opentelemetry.kotlin.error.userCode
 internal class CallbackRegistry(
     private val sdkErrorHandler: SdkErrorHandler,
 ) {
+    private val lock = ReentrantReadWriteLock()
     private val registrations = mutableListOf<CallbackRegistration>()
 
     fun register(
@@ -22,18 +24,24 @@ internal class CallbackRegistry(
         callback: () -> Unit,
     ): AutoCloseable {
         val registration = CallbackRegistration(instruments, callback)
-        registrations.add(registration)
+        lock.write {
+            registrations.add(registration)
+        }
         return AutoCloseable {
             unregister(registration)
         }
     }
 
     fun unregisterAll(instrument: SdkObservableInstrument) {
-        registrations.removeAll { instrument in it.instruments }
+        lock.write {
+            registrations.removeAll { instrument in it.instruments }
+        }
     }
 
     private fun unregister(registration: CallbackRegistration) {
-        registrations.remove(registration)
+        lock.write {
+            registrations.remove(registration)
+        }
     }
 
     /**
@@ -44,7 +52,9 @@ internal class CallbackRegistry(
         activeInstruments: Map<SdkObservableInstrument, ObservableStorageWriter>,
         timestampEpochNanos: Long,
     ) {
-        val snapshot = registrations.filter { reg -> reg.instruments.any { it in activeInstruments } }
+        val snapshot = lock.read {
+            registrations.filter { reg -> reg.instruments.any { it in activeInstruments } }
+        }
         for (registration in snapshot) {
             for (instrument in registration.instruments) {
                 val writer = activeInstruments[instrument]
