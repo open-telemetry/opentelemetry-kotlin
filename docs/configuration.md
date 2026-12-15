@@ -216,6 +216,11 @@ The OTLP exporter's settings are:
 - `headers`: a `suspend` function that returns headers for each export request. Because it's
   called for every request, it's a good place to refresh an authentication token.
 - `timeoutMs`: how long a request can take. Defaults to 10 seconds (0 means no limit).
+- `compression`: `OtlpHttpCompression.GZIP` (the default) or `OtlpHttpCompression.NONE`.
+  A signal-specific `OTEL_EXPORTER_OTLP_{TRACES,LOGS,METRICS}_COMPRESSION` setting takes precedence
+  over `OTEL_EXPORTER_OTLP_COMPRESSION`; both accept `gzip` or `none`. Explicit DSL configuration
+  overrides environment variables. JVM and Android support gzip; native and JS send uncompressed
+  requests. Response decompression remains controlled by the HTTP client's `ContentEncoding` plugin.
 - `maxRequestBodyBytes`: maximum encoded request body size before compression, in bytes. Defaults
   to `64 * 1024 * 1024` (64 MiB).
 - `maxConcurrentRequests`: maximum number of concurrent export requests. Defaults to 5. Must be
