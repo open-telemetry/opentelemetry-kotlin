@@ -3,6 +3,7 @@ package io.opentelemetry.kotlin.init.config
 import io.opentelemetry.kotlin.ThreadSafe
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.metrics.export.MetricReader
+import io.opentelemetry.kotlin.metrics.view.ViewRegistry
 import io.opentelemetry.kotlin.resource.Resource
 
 /**
@@ -23,4 +24,7 @@ internal class MetricsConfig(
 
     /** Readers in DSL registration order. */
     val readers: List<MetricReader> = emptyList(),
+
+    /** Views registered for the provider in declaration order. */
+    val viewRegistry: ViewRegistry = ViewRegistry(emptyList()),
 )

@@ -10,6 +10,8 @@ import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.init.config.MetricsConfig
 import io.opentelemetry.kotlin.metrics.export.MetricReader
+import io.opentelemetry.kotlin.metrics.view.View
+import io.opentelemetry.kotlin.metrics.view.ViewRegistry
 import io.opentelemetry.kotlin.resource.Resource
 
 internal class MeterProviderConfigImpl(
@@ -20,21 +22,21 @@ internal class MeterProviderConfigImpl(
 
     private val readerFactories = mutableListOf<ExportConfigDsl.() -> MetricReader>()
 
-    private val viewConfigs = mutableListOf<ViewConfigImpl>()
-    val views: List<ViewConfigImpl> get() = viewConfigs
+    private val views = mutableListOf<View>()
 
     override fun metricReader(action: ExportConfigDsl.() -> MetricReader) {
         readerFactories.add(action)
     }
 
     override fun view(action: ViewConfigDsl.() -> Unit) {
-        viewConfigs.add(ViewConfigImpl().apply(action))
+        views.add(ViewConfigImpl().apply(action).toView())
     }
 
     fun generateMetricsConfig(base: Resource): MetricsConfig = MetricsConfig(
         resource = base.merge(resourceConfig.toBehavior().toResource()),
         sdkErrorHandler = sdkErrorHandler,
         readers = buildReaders(),
+        viewRegistry = ViewRegistry(views),
     )
 
     private fun buildReaders(): List<MetricReader> = buildList {
