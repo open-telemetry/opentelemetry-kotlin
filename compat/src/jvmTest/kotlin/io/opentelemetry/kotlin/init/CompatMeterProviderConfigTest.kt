@@ -1,9 +1,13 @@
 package io.opentelemetry.kotlin.init
 
 import io.opentelemetry.kotlin.clock.FakeClock
+import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.metrics.export.FakeMetricReader
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -11,6 +15,23 @@ import kotlin.test.assertSame
 internal class CompatMeterProviderConfigTest {
 
     private val clock = FakeClock()
+
+    @Test
+    fun `Kotlin metric reader is ignored with a warning`() {
+        val errors = FakeSdkErrorHandler()
+        var created = false
+        CompatMeterProviderConfig(clock, errors).apply {
+            metricReader {
+                created = true
+                FakeMetricReader()
+            }
+        }.build(clock)
+
+        assertFalse(created)
+        val warning = errors.apiMisuses.single()
+        assertEquals("MeterProviderConfigDsl.metricReader", warning.api)
+        assertEquals(SdkErrorSeverity.WARNING, warning.severity)
+    }
 
     @Test
     fun `service name is unset by default`() {

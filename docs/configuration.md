@@ -184,6 +184,18 @@ These functions are available inside `export { }`:
 You can also implement `SpanProcessor`, `SpanExporter`, `LogRecordProcessor` or
 `LogRecordExporter` yourself and return your own implementation from `export { }`.
 
+### Metric readers
+
+Add one `metricReader { }` block per reader inside `meterProvider { }`. Each block returns
+a `MetricReader` and has access to the SDK's `clock` and `sdkErrorHandler`. The Kotlin SDK
+runs the blocks once in declaration order when it builds the provider. A disabled SDK
+skips them. Each reader gets its own collection callback. Use a separate reader instance
+for each provider. The provider forwards `forceFlush()` and `shutdown()` to each reader
+that accepted registration.
+
+Metric collection is still under development. The callback currently returns an
+empty list, so registering a reader alone does not export measurements.
+
 ### OTLP and batching
 
 The OTLP exporters and batch processors have settings you can tune:
@@ -546,6 +558,7 @@ files. The differences are:
 
 - `context { }` is ignored and reported as a warning. Configure opentelemetry-java's
   `ContextStorage` instead.
+- `metricReader { }` produces a warning and the block is never run.
 - Processors and exporters run inside opentelemetry-java, which limits what a log record
   processor can change.
 
