@@ -12,12 +12,12 @@ public object SessionAttributes {
     /**
     * A unique ID to identify a session.
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val SESSION_ID: String = "session.id"
 
     /**
     * The previous `session.id` for this user, when known.
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val SESSION_PREVIOUS_ID: String = "session.previous_id"
 }

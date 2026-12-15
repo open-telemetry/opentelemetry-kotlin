@@ -21,6 +21,7 @@ import io.opentelemetry.kotlin.semconv.IncubatingApi
 * The `android.app.state` and `ios.app.state` fields are mutually exclusive and MUST NOT be used together, each field MUST be used with its corresponding `os.name` value.
 */
 @IncubatingApi
+@Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
 public class DeviceAppLifecycleEvent(
     /**
     * This attribute represents the state of the application.

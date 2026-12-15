@@ -19,6 +19,7 @@ import io.opentelemetry.kotlin.semconv.IncubatingApi
 * none
 */
 @IncubatingApi
+@Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
 public class BrowserWebVitalEvent(
     /**
     * The delta between the current value and the last-reported value. See [delta](https://github.com/GoogleChrome/web-vitals?tab=readme-ov-file#report-only-the-delta-of-changes).

@@ -12,7 +12,7 @@ public object AppAttributes {
     /**
     * Unique identifier for a particular build or compilation of the application.
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val APP_BUILD_ID: String = "app.build_id"
 
     /**
@@ -25,7 +25,7 @@ public object AppAttributes {
     * It MAY come from a source external to the instrumentation such that it can be used to look up additional
     * data from other sources as well as facilitate deduplication.
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val APP_CRASH_ID: String = "app.crash.id"
 
     /**
@@ -51,7 +51,7 @@ public object AppAttributes {
     *
     * More information about Android identifier best practices can be found in the [Android user data IDs guide](https://developer.android.com/training/articles/user-data-ids).
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val APP_INSTALLATION_ID: String = "app.installation.id"
 
     /**
@@ -61,31 +61,31 @@ public object AppAttributes {
     *
     * Depending on platform limitations, the value provided MAY be approximation.
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val APP_JANK_FRAME_COUNT: String = "app.jank.frame_count"
 
     /**
     * The time period, in seconds, for which this jank is being reported.
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val APP_JANK_PERIOD: String = "app.jank.period"
 
     /**
     * The minimum rendering threshold for this jank, in seconds.
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val APP_JANK_THRESHOLD: String = "app.jank.threshold"
 
     /**
     * The x (horizontal) coordinate of a screen coordinate, in screen pixels.
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val APP_SCREEN_COORDINATE_X: String = "app.screen.coordinate.x"
 
     /**
     * The y (vertical) component of a screen coordinate, in screen pixels.
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val APP_SCREEN_COORDINATE_Y: String = "app.screen.coordinate.y"
 
     /**
@@ -95,7 +95,7 @@ public object AppAttributes {
     *
     * A screen represents only the part of the device display drawn by the app. It typically contains multiple widgets or UI components and is larger in scope than individual widgets. Multiple screens can coexist on the same display simultaneously (e.g., split view on tablets).
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val APP_SCREEN_ID: String = "app.screen.id"
 
     /**
@@ -105,7 +105,7 @@ public object AppAttributes {
     *
     * A screen represents only the part of the device display drawn by the app. It typically contains multiple widgets or UI components and is larger in scope than individual widgets. Multiple screens can coexist on the same display simultaneously (e.g., split view on tablets).
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val APP_SCREEN_NAME: String = "app.screen.name"
 
     /**
@@ -115,7 +115,7 @@ public object AppAttributes {
     *
     * A widget is an application component, typically an on-screen visual GUI element.
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val APP_WIDGET_ID: String = "app.widget.id"
 
     /**
@@ -125,6 +125,6 @@ public object AppAttributes {
     *
     * A widget is an application component, typically an on-screen visual GUI element.
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val APP_WIDGET_NAME: String = "app.widget.name"
 }
