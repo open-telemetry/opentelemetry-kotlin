@@ -31,6 +31,7 @@ import io.opentelemetry.kotlin.semconv.IncubatingApi
 * to the instrumentation. Providing enough data to dedupe is NOT REQUIRED.
 */
 @IncubatingApi
+@Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
 public class AppCrashEvent(
     /**
     * Unique identifier for a particular build or compilation of the application.

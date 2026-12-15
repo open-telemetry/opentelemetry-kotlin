@@ -12,6 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
 
+@Suppress("DEPRECATION")
 @OptIn(ExperimentalApi::class, IncubatingApi::class)
 internal class DeviceResourceDetectorTest {
 
