@@ -6,6 +6,7 @@ import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.factory.ResourceFactoryImpl
 import io.opentelemetry.kotlin.metrics.export.FakeMetricReader
+import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
 import io.opentelemetry.kotlin.resource.SdkMode
 import io.opentelemetry.kotlin.resource.sdkDefaultResource
 import io.opentelemetry.kotlin.sdkDefaultAttributes
@@ -14,6 +15,7 @@ import io.opentelemetry.kotlin.semconv.ServiceAttributes
 import io.opentelemetry.kotlin.semconv.TelemetryAttributes
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 internal class MeterProviderConfigImplTest {
 
@@ -122,5 +124,67 @@ internal class MeterProviderConfigImplTest {
             serviceName = value
         }.generateMetricsConfig(base)
         assertEquals(value, cfg.resource.attributes[ServiceAttributes.SERVICE_NAME])
+    }
+
+    @Test
+    fun testViewConfiguration() {
+        val cfg = MeterProviderConfigImpl(NoopSdkErrorHandler)
+        val provider: MeterProviderConfigDsl = cfg
+        val keys = mutableSetOf("http.route")
+
+        provider.view {
+            selector {
+                name = "http.server.duration"
+                kind = InstrumentKind.HISTOGRAM
+                unit = "s"
+                meterName = "server"
+                meterVersion = "1.0"
+                meterSchemaUrl = "https://example.com/schema"
+            }
+            stream {
+                name = "request.duration"
+                description = "Request duration"
+                attributeKeys = keys
+                aggregation = ViewAggregation.EXPLICIT_BUCKET_HISTOGRAM
+                cardinalityLimit = 100
+            }
+        }
+        keys.clear() // Verify that the View keeps its own copy of the keys.
+
+        val view = cfg.views.single()
+        assertEquals("http.server.duration", view.selector.name)
+        assertEquals(InstrumentKind.HISTOGRAM, view.selector.kind)
+        assertEquals("s", view.selector.unit)
+        assertEquals("server", view.selector.meterName)
+        assertEquals("1.0", view.selector.meterVersion)
+        assertEquals("https://example.com/schema", view.selector.meterSchemaUrl)
+        assertEquals("request.duration", view.stream.name)
+        assertEquals("Request duration", view.stream.description)
+        assertEquals(setOf("http.route"), view.stream.attributeKeys)
+        assertEquals(ViewAggregation.EXPLICIT_BUCKET_HISTOGRAM, view.stream.aggregation)
+        assertEquals(100, view.stream.cardinalityLimit)
+    }
+
+    @Test
+    fun testViewBlocksAreIndependent() {
+        val cfg = MeterProviderConfigImpl(NoopSdkErrorHandler)
+
+        cfg.view {
+            selector { name = "http.*" }
+            selector { meterName = "server" }
+            stream { attributeKeys = emptySet() }
+            stream { aggregation = ViewAggregation.SUM }
+        }
+        cfg.view {}
+
+        val (first, second) = cfg.views
+        assertEquals("http.*", first.selector.name)
+        assertEquals("server", first.selector.meterName)
+        assertEquals(emptySet(), first.stream.attributeKeys)
+        assertEquals(ViewAggregation.SUM, first.stream.aggregation)
+        assertNull(second.selector.name)
+        assertNull(second.selector.meterName)
+        assertNull(second.stream.attributeKeys)
+        assertNull(second.stream.aggregation)
     }
 }

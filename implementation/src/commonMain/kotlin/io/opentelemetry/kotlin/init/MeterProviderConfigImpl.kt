@@ -20,8 +20,15 @@ internal class MeterProviderConfigImpl(
 
     private val readerFactories = mutableListOf<ExportConfigDsl.() -> MetricReader>()
 
+    private val viewConfigs = mutableListOf<ViewConfigImpl>()
+    val views: List<ViewConfigImpl> get() = viewConfigs
+
     override fun metricReader(action: ExportConfigDsl.() -> MetricReader) {
         readerFactories.add(action)
+    }
+
+    override fun view(action: ViewConfigDsl.() -> Unit) {
+        viewConfigs.add(ViewConfigImpl().apply(action))
     }
 
     fun generateMetricsConfig(base: Resource): MetricsConfig = MetricsConfig(

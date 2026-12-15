@@ -70,6 +70,9 @@ internal class CompatMeterProviderConfig(
         resourceAttrs.apply { setAttributeMap(map) }
     }
 
+    // The compatibility provider currently uses a no-op meter.
+    override fun view(action: ViewConfigDsl.() -> Unit) = Unit
+
     internal fun applyResolvedReaders(behaviors: List<MetricReaderBehavior>) {
         // shortcut: behavior-based export supports console only; extend when other exporter behaviors exist.
         val exportConfig = ExportConfigDslImpl(clock, sdkErrorHandler)
