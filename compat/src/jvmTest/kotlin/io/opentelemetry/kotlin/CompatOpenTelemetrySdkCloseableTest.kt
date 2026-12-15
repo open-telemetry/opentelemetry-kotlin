@@ -13,6 +13,7 @@ import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import io.opentelemetry.sdk.logs.export.BatchLogRecordProcessor
 import io.opentelemetry.sdk.trace.export.BatchSpanProcessor
+import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import kotlin.test.AfterTest
@@ -113,7 +114,7 @@ internal class CompatOpenTelemetrySdkCloseableTest {
 
     @Test
     fun `flush and shutdown reach processors registered via the dsl`() = runBlocking {
-        val calls = mutableListOf<String>()
+        val calls = ConcurrentLinkedQueue<String>()
         val spanProcessor = FakeSpanProcessor(
             flushCode = {
                 calls.add("span-flush")
