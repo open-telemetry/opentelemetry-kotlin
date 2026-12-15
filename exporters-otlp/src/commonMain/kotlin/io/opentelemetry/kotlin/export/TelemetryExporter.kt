@@ -8,6 +8,7 @@ import io.opentelemetry.kotlin.export.OperationResultCode.Success
 import io.opentelemetry.kotlin.ioDispatcher
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
@@ -47,9 +48,17 @@ private enum class QueuedTelemetryState {
 private class QueuedTelemetry<T>(
     val telemetry: List<T>,
     val sequence: Long,
+    // When the export() call for this entry gives up. Null means no limit.
+    val deadline: ComparableTimeMark?,
     var attempts: Int = 0,
     var state: QueuedTelemetryState = QueuedTelemetryState.Pending
-)
+) {
+    // Completed with whether the entry was delivered when it leaves the queue.
+    val result = CompletableDeferred<Boolean>()
+
+    // Set once the export() call stops waiting, so that the entry isn't retried.
+    var abandoned = false
+}
 
 /**
  * An in-progress forceFlush call that waits for every entry with a sequence below [endSequence].
@@ -83,6 +92,8 @@ internal class TelemetryExporter<T>(
     private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
     private val random: Random = Random.Default,
     private val workerCount: Int = DEFAULT_OTLP_HTTP_MAX_CONCURRENT_REQUESTS,
+    // Covers every attempt of one export() call and the waits between them. Zero means no limit.
+    private val exportTimeoutMs: Long = EXPORT_REQUEST_TIMEOUT_MS,
     private val exportAction: suspend (telemetry: List<T>) -> OtlpResponse,
 ) : TelemetryCloseable {
 
@@ -92,6 +103,10 @@ internal class TelemetryExporter<T>(
     private val exportJob = SupervisorJob()
     private val scope: CoroutineScope =
         CoroutineScope(ioDispatcher + coroutineContext + exportJob + telemetryExceptionHandler("OTLP exporter", sdkErrorHandler))
+
+    // Callers wait for the export deadline on the exporter's dispatcher, so that the deadline follows
+    // the same clock as the workers whichever dispatcher the caller runs on.
+    private val deadlineContext: CoroutineContext = (ioDispatcher + coroutineContext).minusKey(Job)
 
     // Shared endpoint backoff state.
     private val state: EndpointRetryState = EndpointRetryState(nextBackoffMs = initialDelayMs)
@@ -197,13 +212,22 @@ internal class TelemetryExporter<T>(
                 entry.attempts++
             }
 
-            val response = sdkErrorHandler.guardOrDefaultSuspend(
-                OtlpResponse.Unknown,
-                "OTLP export failed"
-            ) {
-                exportAction(entry.telemetry)
+            // Null means the export() call's deadline passed before the request finished.
+            val response = withDeadline(entry.deadline) {
+                sdkErrorHandler.guardOrDefaultSuspend(
+                    OtlpResponse.Unknown,
+                    "OTLP export failed"
+                ) {
+                    exportAction(entry.telemetry)
+                }
             }
             when (response) {
+                // The request was cut short by the caller's deadline rather than by the endpoint,
+                // so don't back off the endpoint for the other entries.
+                null -> {
+                    onExportComplete(entry, epoch, delivered = false)
+                }
+
                 is OtlpResponse.Success -> {
                     onExportComplete(entry, epoch, delivered = true)
                 }
@@ -235,7 +259,7 @@ internal class TelemetryExporter<T>(
                     mutex.withLock {
                         val item = queue.find { it == entry }
                         if (item != null && item.state == QueuedTelemetryState.InFlight) {
-                            if (item.attempts < maxAttempts) {
+                            if (item.attempts < maxAttempts && !item.abandoned) {
                                 item.state = QueuedTelemetryState.Pending
                                 workAvailable.trySend(Unit)
                             } else {
@@ -271,6 +295,7 @@ internal class TelemetryExporter<T>(
             return
         }
         semaphore.release()
+        entry.result.complete(delivered)
         if (!delivered) {
             flushWaiters.forEach { waiter ->
                 if (entry.sequence < waiter.endSequence) {
@@ -313,7 +338,7 @@ internal class TelemetryExporter<T>(
                     state.isBackedOff = true
                 }
             }
-            if (telemetry.attempts >= maxAttempts) {
+            if (telemetry.attempts >= maxAttempts || !canRetryBeforeDeadline(telemetry)) {
                 removeEntry(telemetry, delivered = false)
                 return
             }
@@ -323,8 +348,37 @@ internal class TelemetryExporter<T>(
     }
 
     /**
-     * Enqueues telemetry for asynchronous export.
-     * Success means the telemetry was accepted, not delivered.
+     * Returns false if [entry] was abandoned, or if the endpoint is backed off until after its deadline,
+     * since another attempt could not finish in time.
+     */
+    private fun canRetryBeforeDeadline(entry: QueuedTelemetry<T>): Boolean {
+        if (entry.abandoned) {
+            return false
+        }
+        val deadline = entry.deadline ?: return true
+        val blockedUntil = state.blockedUntil ?: return true
+        return blockedUntil < deadline
+    }
+
+    /**
+     * Runs [action] until [deadline] and returns null if the deadline passes first.
+     */
+    private suspend fun <R : Any> withDeadline(deadline: ComparableTimeMark?, action: suspend () -> R): R? {
+        if (deadline == null) {
+            return action()
+        }
+        return withTimeoutOrNull(deadline - timeSource.markNow()) {
+            action()
+        }
+    }
+
+    /**
+     * Exports telemetry and waits for the result.
+     *
+     * Returns [Success] once the telemetry is delivered (partial success counts as delivered). Returns
+     * [Failure] if it is rejected, runs out of retries, is discarded at shutdown, or isn't delivered within
+     * the export timeout. The timeout covers every attempt and the waits between them, and no further
+     * attempt is made once it has passed.
      */
     suspend fun export(telemetry: List<T>): OperationResultCode {
         if (shutdownState.isShutdown) {
@@ -333,26 +387,65 @@ internal class TelemetryExporter<T>(
         if (telemetry.isEmpty()) {
             return Success
         }
+        val deadline = if (exportTimeoutMs > 0) {
+            timeSource.markNow() + exportTimeoutMs.milliseconds
+        } else {
+            null
+        }
+        val entry = enqueue(telemetry, deadline) ?: return Failure
+        return if (awaitResult(entry)) {
+            Success
+        } else {
+            Failure
+        }
+    }
 
+    /**
+     * Adds [telemetry] to the queue. Returns null if the queue is full or the exporter is shut down.
+     */
+    private suspend fun enqueue(telemetry: List<T>, deadline: ComparableTimeMark?): QueuedTelemetry<T>? {
         // Drop rather than wait when the queue is full: waiting would stall the caller
         // (e.g. the batch worker) while the endpoint is backed off.
         if (!semaphore.tryAcquire()) {
-            return Failure
+            return null
         }
-        var enqueued = false
+        var entry: QueuedTelemetry<T>? = null
         try {
             mutex.withLock {
-                if (shutdownState.isShutdown) {
-                    return Failure
+                if (!shutdownState.isShutdown) {
+                    entry = QueuedTelemetry(telemetry, nextSequence++, deadline).also { queue.add(it) }
+                    workAvailable.trySend(Unit)
                 }
-                queue.add(QueuedTelemetry(telemetry, nextSequence++))
-                enqueued = true
-                workAvailable.trySend(Unit)
-                return Success
             }
         } finally {
-            if (!enqueued) {
+            if (entry == null) {
                 semaphore.release()
+            }
+        }
+        return entry
+    }
+
+    /**
+     * Waits until [entry] leaves the queue and returns whether it was delivered. If the deadline passes
+     * or the caller is cancelled first, a pending entry is dropped and an in-flight one is not retried.
+     */
+    private suspend fun awaitResult(entry: QueuedTelemetry<T>): Boolean {
+        try {
+            return withContext(deadlineContext) {
+                withDeadline(entry.deadline) {
+                    entry.result.await()
+                }
+            } ?: false
+        } finally {
+            if (!entry.result.isCompleted) {
+                withContext(NonCancellable) {
+                    mutex.withLock {
+                        entry.abandoned = true
+                        if (entry.state == QueuedTelemetryState.Pending) {
+                            removeEntry(entry, delivered = false)
+                        }
+                    }
+                }
             }
         }
     }
@@ -448,6 +541,9 @@ internal class TelemetryExporter<T>(
         // Clear retained entries only after all workers have stopped accessing the queue.
         if (cancelled) {
             mutex.withLock {
+                queue.forEach { entry ->
+                    entry.result.complete(false)
+                }
                 queue.clear()
                 flushWaiters.forEach { waiter ->
                     waiter.result.complete(false)

@@ -36,14 +36,15 @@ internal fun createOtlpHttpMetricExporter(
         getEnvVar = getEnvVar,
         block = block,
     )
+    val httpConfig = buildOtlpHttpConfig(
+        sdkErrorHandler = sdkErrorHandler,
+        signal = OtlpEndpoint.Metrics,
+        config = baseConfig,
+        getEnvVar = getEnvVar,
+    )
     val client = createOtlpHttpClient(
         sdkErrorHandler = sdkErrorHandler,
-        config = buildOtlpHttpConfig(
-            sdkErrorHandler = sdkErrorHandler,
-            signal = OtlpEndpoint.Metrics,
-            config = baseConfig,
-            getEnvVar = getEnvVar,
-        ),
+        config = httpConfig,
     )
     return OtlpHttpMetricExporter(
         otlpClient = client,
@@ -53,5 +54,6 @@ internal fun createOtlpHttpMetricExporter(
         maxAttemptIntervalMs = EXPORT_MAX_ATTEMPT_INTERVAL_MS,
         maxAttempts = EXPORT_MAX_ATTEMPTS,
         sdkErrorHandler = sdkErrorHandler,
+        exportTimeoutMs = httpConfig.httpConfig.timeoutMs,
     )
 }

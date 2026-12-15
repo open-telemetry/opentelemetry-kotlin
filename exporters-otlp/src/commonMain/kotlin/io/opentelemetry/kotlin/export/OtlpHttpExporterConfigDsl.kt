@@ -59,9 +59,11 @@ public interface OtlpHttpExporterConfigDsl {
     public var headers: suspend () -> Map<String, String>
 
     /**
-     * HTTP request timeout in milliseconds. Defaults to 10 seconds.
-     * Also bounds how long [headers] may take, after which the export is sent without them.
-     * The request timeout is ignored when [httpClient] is set.
+     * Export timeout in milliseconds. Defaults to 10 seconds, and 0 means no limit.
+     * It covers every attempt to send a batch and the waits between retries: once it has passed,
+     * no further attempt is made and the export reports a failure.
+     * It is also the HTTP request timeout, and bounds how long [headers] may take, after which the
+     * export is sent without them. The HTTP request timeout is ignored when [httpClient] is set.
      */
     public var timeoutMs: Long
 

@@ -31,6 +31,8 @@ internal class TelemetryExporterTest {
         maxAttempts: Int = 3,
         random: Random = Random.Default,
         sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
+        // Most tests cover retries, flushing and shutdown, so by default an export has no deadline.
+        exportTimeoutMs: Long = 0,
         exportAction: suspend (List<String>) -> OtlpResponse = { OtlpResponse.Success },
     ) = TelemetryExporter(
         initialDelayMs = initialDelayMs,
@@ -40,6 +42,7 @@ internal class TelemetryExporterTest {
         coroutineContext = StandardTestDispatcher(testScheduler),
         timeSource = testScheduler.timeSource,
         random = random,
+        exportTimeoutMs = exportTimeoutMs,
         exportAction = exportAction,
     )
 
@@ -82,7 +85,7 @@ internal class TelemetryExporterTest {
             OtlpResponse.ClientError(400, null)
         }
         exporter.withShutdown {
-            exporter.export(listOf("data"))
+            assertEquals(OperationResultCode.Failure, exporter.export(listOf("data")))
             advanceTimeBy(5_000)
             assertEquals(1, attempts)
         }
@@ -119,7 +122,7 @@ internal class TelemetryExporterTest {
             OtlpResponse.Unknown
         }
         exporter.withShutdown {
-            exporter.export(listOf("data"))
+            assertEquals(OperationResultCode.Failure, exporter.export(listOf("data")))
             advanceTimeBy(5_000)
             assertEquals(3, attempts)
         }
@@ -157,13 +160,13 @@ internal class TelemetryExporterTest {
             }
         }
         exporter.withShutdown {
-            exporter.export(listOf("data"))
+            exportInBackground(exporter, listOf("data"))
             advanceTimeBy(5_000)
             assertEquals(5, errorHandler.sdkCodeErrors.size)
             assertTrue(errorHandler.sdkCodeErrors.all { it.message == "OTLP export worker failed" })
 
             // Every worker must still be able to take an entry.
-            repeat(4) { exporter.export(listOf("more$it")) }
+            repeat(4) { exportInBackground(exporter, listOf("more$it")) }
             advanceTimeBy(5_000)
             assertEquals(5, inFlight)
 
@@ -314,8 +317,8 @@ internal class TelemetryExporterTest {
             OtlpResponse.Success
         }
         exporter.withShutdown {
-            repeat(MAX_QUEUE_ENTRIES) {
-                assertEquals(OperationResultCode.Success, exporter.export(listOf("data")))
+            val queued = List(MAX_QUEUE_ENTRIES) {
+                exportInBackground(exporter, listOf("data"))
             }
             val start = currentTime
             assertEquals(OperationResultCode.Failure, exporter.export(listOf("overflow")))
@@ -324,6 +327,7 @@ internal class TelemetryExporterTest {
             // Capacity is restored once queued entries complete.
             gate.complete(Unit)
             testScheduler.advanceUntilIdle()
+            assertTrue(queued.all { it.await() == OperationResultCode.Success })
             assertEquals(OperationResultCode.Success, exporter.export(listOf("data")))
         }
     }
@@ -335,7 +339,7 @@ internal class TelemetryExporterTest {
             attempts++
             OtlpResponse.RetryableError(503, retryAfterMs = 30_000, errorMessage = null)
         }
-        exporter.export(listOf("data"))
+        exportInBackground(exporter, listOf("data"))
         advanceTimeBy(100)
 
         val start = testScheduler.currentTime
@@ -354,7 +358,7 @@ internal class TelemetryExporterTest {
                 OtlpResponse.Success
             }
         }
-        exporter.export(listOf("data"))
+        exportInBackground(exporter, listOf("data"))
         advanceTimeBy(100)
 
         assertEquals(OperationResultCode.Success, exporter.shutdown())
@@ -371,7 +375,7 @@ internal class TelemetryExporterTest {
                 exportCancelled = true
             }
         }
-        exporter.export(listOf("data"))
+        exportInBackground(exporter, listOf("data"))
         advanceTimeBy(100)
 
         val start = testScheduler.currentTime
@@ -394,8 +398,8 @@ internal class TelemetryExporterTest {
                 OtlpResponse.Success
             }
         }
-        exporter.export(listOf("blocked"))
-        exporter.export(listOf("in-flight"))
+        exportInBackground(exporter, listOf("blocked"))
+        exportInBackground(exporter, listOf("in-flight"))
         advanceTimeBy(100)
 
         val start = testScheduler.currentTime
@@ -409,7 +413,7 @@ internal class TelemetryExporterTest {
         val exporter = initTelemetryExporter(maxAttemptIntervalMs = 60_000, maxAttempts = 1) {
             OtlpResponse.RetryableError(503, retryAfterMs = 30_000, errorMessage = null)
         }
-        exporter.export(listOf("data"))
+        exportInBackground(exporter, listOf("data"))
         advanceTimeBy(100)
 
         assertEquals(OperationResultCode.Success, exporter.shutdown())
@@ -418,7 +422,7 @@ internal class TelemetryExporterTest {
     @Test
     fun testShutdownTimesOutWhenExportHangs() = runTest {
         val exporter = initTelemetryExporter { awaitCancellation() }
-        exporter.export(listOf("data"))
+        exportInBackground(exporter, listOf("data"))
         advanceTimeBy(100)
 
         val start = testScheduler.currentTime
@@ -444,7 +448,7 @@ internal class TelemetryExporterTest {
             OtlpResponse.Success
         }
         exporter.withShutdown {
-            exporter.export(listOf("data"))
+            exportInBackground(exporter, listOf("data"))
             val start = currentTime
             assertEquals(OperationResultCode.Success, exporter.forceFlush())
             assertTrue(delivered)
@@ -458,7 +462,7 @@ internal class TelemetryExporterTest {
             OtlpResponse.RetryableError(503, retryAfterMs = null, errorMessage = null)
         }
         exporter.withShutdown {
-            exporter.export(listOf("data"))
+            exportInBackground(exporter, listOf("data"))
             val start = currentTime
             assertEquals(OperationResultCode.Failure, exporter.forceFlush())
             assertEquals(start + 5000, currentTime)
@@ -471,7 +475,7 @@ internal class TelemetryExporterTest {
             OtlpResponse.RetryableError(503, retryAfterMs = null, errorMessage = null)
         }
         exporter.withShutdown {
-            exporter.export(listOf("data"))
+            exportInBackground(exporter, listOf("data"))
             val start = currentTime
             assertEquals(OperationResultCode.Failure, exporter.forceFlush())
             assertTrue(currentTime < start + 5000)
@@ -482,7 +486,7 @@ internal class TelemetryExporterTest {
     fun testForceFlushFailsOnTerminalError() = runTest {
         val exporter = initTelemetryExporter { OtlpResponse.ClientError(400, null) }
         exporter.withShutdown {
-            exporter.export(listOf("data"))
+            exportInBackground(exporter, listOf("data"))
             val start = currentTime
             assertEquals(OperationResultCode.Failure, exporter.forceFlush())
             assertEquals(start, currentTime)
@@ -495,7 +499,7 @@ internal class TelemetryExporterTest {
             OtlpResponse.RetryableError(503, retryAfterMs = 30_000, errorMessage = null)
         }
         exporter.withShutdown {
-            exporter.export(listOf("data"))
+            exportInBackground(exporter, listOf("data"))
             advanceTimeBy(100)
             val start = currentTime
             assertEquals(OperationResultCode.Failure, exporter.forceFlush())
@@ -517,11 +521,11 @@ internal class TelemetryExporterTest {
             }
         }
         exporter.withShutdown {
-            exporter.export(listOf("early"))
+            exportInBackground(exporter, listOf("early"))
             val start = currentTime
             val flush = async { exporter.forceFlush() }
             runCurrent()
-            exporter.export(listOf("late"))
+            exportInBackground(exporter, listOf("late"))
             assertEquals(OperationResultCode.Success, flush.await())
             assertEquals(start + 1000, currentTime)
         }
@@ -538,8 +542,8 @@ internal class TelemetryExporterTest {
             OtlpResponse.Success
         }
         exporter.withShutdown {
-            exporter.export(listOf("slow"))
-            exporter.export(listOf("fast"))
+            exportInBackground(exporter, listOf("slow"))
+            exportInBackground(exporter, listOf("fast"))
             val start = currentTime
             assertEquals(OperationResultCode.Success, exporter.forceFlush())
             assertEquals(start + 3000, currentTime)
@@ -562,8 +566,8 @@ internal class TelemetryExporterTest {
             }
         }
         exporter.withShutdown {
-            exporter.export(listOf("fails"))
-            exporter.export(listOf("succeeds"))
+            exportInBackground(exporter, listOf("fails"))
+            exportInBackground(exporter, listOf("succeeds"))
             val start = currentTime
             assertEquals(OperationResultCode.Failure, exporter.forceFlush())
             assertEquals(start + 1000, currentTime)
@@ -586,10 +590,10 @@ internal class TelemetryExporterTest {
             }
         }
         exporter.withShutdown {
-            exporter.export(listOf("first"))
+            exportInBackground(exporter, listOf("first"))
             val firstFlush = async { exporter.forceFlush() }
             runCurrent()
-            exporter.export(listOf("second"))
+            exportInBackground(exporter, listOf("second"))
             val secondFlush = async { exporter.forceFlush() }
             assertEquals(OperationResultCode.Success, firstFlush.await())
             assertEquals(OperationResultCode.Failure, secondFlush.await())
@@ -607,7 +611,7 @@ internal class TelemetryExporterTest {
             }
         }
         exporter.withShutdown {
-            exporter.export(listOf("data"))
+            exportInBackground(exporter, listOf("data"))
             advanceTimeBy(100)
             assertEquals(OperationResultCode.Success, exporter.forceFlush())
             assertEquals(2, attempts)
@@ -630,8 +634,8 @@ internal class TelemetryExporterTest {
             }
         }
         exporter.withShutdown {
-            exporter.export(listOf("blocks"))
-            exporter.export(listOf("in-flight"))
+            exportInBackground(exporter, listOf("blocks"))
+            exportInBackground(exporter, listOf("in-flight"))
             advanceTimeBy(100)
             val start = currentTime
             assertEquals(OperationResultCode.Success, exporter.forceFlush())
@@ -645,7 +649,7 @@ internal class TelemetryExporterTest {
             delay(100)
             OtlpResponse.RetryableError(503, retryAfterMs = 30_000, errorMessage = null)
         }
-        exporter.export(listOf("data"))
+        exportInBackground(exporter, listOf("data"))
         runCurrent()
         val start = currentTime
         val flush = async { exporter.forceFlush() }
@@ -663,7 +667,7 @@ internal class TelemetryExporterTest {
             delay(1000)
             OtlpResponse.Success
         }
-        exporter.export(listOf("data"))
+        exportInBackground(exporter, listOf("data"))
         runCurrent()
         val flush = async { exporter.forceFlush() }
         runCurrent()
@@ -682,8 +686,8 @@ internal class TelemetryExporterTest {
         )
         throwingExporter.withShutdown {
             // The failure occurs on a background coroutine whose scope has a CoroutineExceptionHandler,
-            // so it must not propagate to the caller nor crash the process.
-            assertEquals(OperationResultCode.Success, throwingExporter.export(listOf("data")))
+            // so it must not propagate to the caller nor crash the process. The caller sees a failed export.
+            assertEquals(OperationResultCode.Failure, throwingExporter.export(listOf("data")))
         }
     }
 }
