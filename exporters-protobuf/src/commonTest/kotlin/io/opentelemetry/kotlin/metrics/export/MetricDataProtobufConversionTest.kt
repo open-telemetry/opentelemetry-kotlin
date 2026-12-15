@@ -3,22 +3,32 @@ package io.opentelemetry.kotlin.metrics.export
 import io.opentelemetry.kotlin.InstrumentationScopeInfo
 import io.opentelemetry.kotlin.metrics.data.AggregationTemporality
 import io.opentelemetry.kotlin.metrics.data.Data
+import io.opentelemetry.kotlin.metrics.data.DoubleExemplarData
 import io.opentelemetry.kotlin.metrics.data.DoublePoint
 import io.opentelemetry.kotlin.metrics.data.ExemplarData
 import io.opentelemetry.kotlin.metrics.data.ExponentialHistogramBuckets
 import io.opentelemetry.kotlin.metrics.data.ExponentialHistogramData
 import io.opentelemetry.kotlin.metrics.data.ExponentialHistogramPoint
+import io.opentelemetry.kotlin.metrics.data.FakeDoubleExemplarData
+import io.opentelemetry.kotlin.metrics.data.FakeLongExemplarData
 import io.opentelemetry.kotlin.metrics.data.GaugeData
 import io.opentelemetry.kotlin.metrics.data.HistogramData
 import io.opentelemetry.kotlin.metrics.data.HistogramPoint
+import io.opentelemetry.kotlin.metrics.data.LongExemplarData
 import io.opentelemetry.kotlin.metrics.data.LongPoint
 import io.opentelemetry.kotlin.metrics.data.MetricData
 import io.opentelemetry.kotlin.metrics.data.PointData
 import io.opentelemetry.kotlin.metrics.data.SumData
 import io.opentelemetry.kotlin.proto.collector.metrics.v1.ExportMetricsServiceRequest
+import io.opentelemetry.kotlin.proto.common.v1.AnyValue
+import io.opentelemetry.kotlin.proto.common.v1.KeyValue
 import io.opentelemetry.kotlin.proto.metrics.v1.AggregationTemporality.AGGREGATION_TEMPORALITY_CUMULATIVE
 import io.opentelemetry.kotlin.proto.metrics.v1.AggregationTemporality.AGGREGATION_TEMPORALITY_DELTA
+import io.opentelemetry.kotlin.proto.metrics.v1.Exemplar
 import io.opentelemetry.kotlin.resource.Resource
+import io.opentelemetry.kotlin.tracing.SpanContext
+import okio.ByteString
+import okio.ByteString.Companion.toByteString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -202,6 +212,93 @@ class MetricDataProtobufConversionTest {
     }
 
     @Test
+    fun testExemplarsSurviveOtlpSerializationForEveryMetricType() {
+        for (includeExemplars in listOf(true, false)) {
+            val spanContext = SpanContext.create("12345678901234567890123456789012", "1234567890123456") {
+                isSampled = true
+            }
+            val longExemplar = FakeLongExemplarData(1L, mapOf("request.id" to "abc"), 15L, spanContext)
+            val doubleExemplar = FakeDoubleExemplarData(2.5, mapOf("request.id" to "abc"), 15L, spanContext)
+            val metrics = metricsWithExemplars(
+                listOf(longExemplar).takeIf { includeExemplars } ?: emptyList(),
+                listOf(doubleExemplar).takeIf { includeExemplars } ?: emptyList(),
+            )
+            val expectedLong = listOf(
+                Exemplar(
+                    filtered_attributes = listOf(KeyValue("request.id", AnyValue(string_value = "abc"))),
+                    time_unix_nano = 15L,
+                    as_int = 1L,
+                    trace_id = spanContext.traceIdBytes.toByteString(),
+                    span_id = spanContext.spanIdBytes.toByteString(),
+                )
+            ).takeIf { includeExemplars } ?: emptyList()
+            val expectedDouble = listOf(
+                Exemplar(
+                    filtered_attributes = listOf(KeyValue("request.id", AnyValue(string_value = "abc"))),
+                    time_unix_nano = 15L,
+                    as_double = 2.5,
+                    trace_id = spanContext.traceIdBytes.toByteString(),
+                    span_id = spanContext.spanIdBytes.toByteString(),
+                )
+            ).takeIf { includeExemplars } ?: emptyList()
+
+            val bytes = metrics.toProtobufByteArray()
+            val decoded = ExportMetricsServiceRequest.ADAPTER.decode(bytes)
+            val converted = decoded.resource_metrics.single().scope_metrics.single().metrics
+
+            assertEquals(expectedLong, assertNotNull(converted[0].gauge).data_points.single().exemplars)
+            assertEquals(expectedDouble, assertNotNull(converted[1].gauge).data_points.single().exemplars)
+            assertEquals(expectedLong, assertNotNull(converted[2].sum).data_points.single().exemplars)
+            assertEquals(expectedDouble, assertNotNull(converted[3].sum).data_points.single().exemplars)
+            assertEquals(expectedLong + expectedDouble, assertNotNull(converted[4].histogram).data_points.single().exemplars)
+            assertEquals(
+                expectedLong + expectedDouble,
+                assertNotNull(converted[5].exponential_histogram).data_points.single().exemplars,
+            )
+            assertEquals("region", assertNotNull(converted[0].gauge).data_points.single().attributes.single().key)
+            assertEquals("west", assertNotNull(converted[0].gauge).data_points.single().attributes.single().value_?.string_value)
+        }
+    }
+
+    @Test
+    fun testLongExemplarValuesRetainZeroAndFullIntegerPrecision() {
+        for (value in listOf(0L, Long.MIN_VALUE, Long.MAX_VALUE, 9_007_199_254_740_993L)) {
+            val exemplar = FakeLongExemplarData(value = value, epochNanos = 15L)
+            val point = FakeLongPoint(10L, 20L, value, exemplars = listOf(exemplar))
+            val metric = FakeMetricData(resource, scope, "long", null, null, FakeLongGaugeData(listOf(point)))
+
+            val bytes = listOf(metric).toProtobufByteArray()
+            val decoded = ExportMetricsServiceRequest.ADAPTER.decode(bytes)
+            val gauge = decoded.resource_metrics.single().scope_metrics.single().metrics.single().gauge
+
+            val converted = assertNotNull(gauge).data_points.single().exemplars.single()
+            assertEquals(value, converted.as_int)
+            assertNull(converted.as_double)
+        }
+    }
+
+    @Test
+    fun testDoubleExemplarsWithoutTraceCorrelationRetainTheirValues() {
+        for (value in listOf(0.0, -0.0, 1.25)) {
+            val exemplar = FakeDoubleExemplarData(value = value, epochNanos = 15L)
+            val point = FakeDoublePoint(10L, 20L, value, exemplars = listOf(exemplar))
+            val metric = FakeMetricData(resource, scope, "double", null, null, FakeDoubleGaugeData(listOf(point)))
+
+            val bytes = listOf(metric).toProtobufByteArray()
+            val decoded = ExportMetricsServiceRequest.ADAPTER.decode(bytes)
+            val gauge = decoded.resource_metrics.single().scope_metrics.single().metrics.single().gauge
+
+            val converted = assertNotNull(gauge).data_points.single().exemplars.single()
+            assertEquals(value, converted.as_double)
+            assertNull(converted.as_int)
+            assertEquals(15L, converted.time_unix_nano)
+            assertTrue(converted.filtered_attributes.isEmpty())
+            assertEquals(ByteString.EMPTY, converted.trace_id)
+            assertEquals(ByteString.EMPTY, converted.span_id)
+        }
+    }
+
+    @Test
     fun testRequestGroupingByResourceAndScope() {
         val res1 = FakeResource(mapOf("service.name" to "svc-a"), "https://res/1")
         val res2 = FakeResource(mapOf("service.name" to "svc-b"), null)
@@ -224,6 +321,51 @@ class MetricDataProtobufConversionTest {
         assertEquals(1, decoded.resource_metrics[1].scope_metrics.size)
         assertEquals("https://res/1", decoded.resource_metrics[0].schema_url)
         assertEquals("https://scope/1", decoded.resource_metrics[0].scope_metrics[0].schema_url)
+    }
+
+    private fun metricsWithExemplars(
+        longExemplars: List<LongExemplarData>,
+        doubleExemplars: List<DoubleExemplarData>,
+    ): List<MetricData> {
+        val attributes = mapOf("region" to "west")
+        val longPoint = FakeLongPoint(10L, 20L, 1L, attributes, longExemplars)
+        val doublePoint = FakeDoublePoint(10L, 20L, 2.5, attributes, doubleExemplars)
+        val histogramPoint = FakeHistogramPoint(
+            startEpochNanos = 10L,
+            epochNanos = 20L,
+            count = 2L,
+            sum = 3.5,
+            min = 1.0,
+            max = 2.5,
+            boundaries = listOf(2.0),
+            counts = listOf(1L, 1L),
+            attributes = attributes,
+            exemplars = longExemplars + doubleExemplars,
+        )
+        val exponentialHistogramPoint = FakeExponentialHistogramPoint(
+            startEpochNanos = 10L,
+            epochNanos = 20L,
+            scale = 0,
+            count = 2L,
+            sum = 3.5,
+            min = 1.0,
+            max = 2.5,
+            zeroCount = 0L,
+            zeroThreshold = 0.0,
+            positiveBuckets = FakeExponentialHistogramBuckets(-1, listOf(1L, 0L, 1L)),
+            negativeBuckets = FakeExponentialHistogramBuckets(0, emptyList()),
+            attributes = attributes,
+            exemplars = longExemplars + doubleExemplars,
+        )
+        val data = listOf(
+            FakeLongGaugeData(listOf(longPoint)),
+            FakeDoubleGaugeData(listOf(doublePoint)),
+            FakeLongSumData(listOf(longPoint), true, AggregationTemporality.CUMULATIVE),
+            FakeDoubleSumData(listOf(doublePoint), true, AggregationTemporality.CUMULATIVE),
+            FakeHistogramData(listOf(histogramPoint), AggregationTemporality.CUMULATIVE),
+            FakeExponentialHistogramData(listOf(exponentialHistogramPoint), AggregationTemporality.CUMULATIVE),
+        )
+        return data.mapIndexed { index, points -> FakeMetricData(resource, scope, "metric-$index", null, null, points) }
     }
 }
 
