@@ -10,6 +10,7 @@ import io.ktor.http.headersOf
 import io.opentelemetry.kotlin.InstrumentationScopeInfo
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.metrics.data.Data
+import io.opentelemetry.kotlin.metrics.data.ExemplarData
 import io.opentelemetry.kotlin.metrics.data.GaugeData
 import io.opentelemetry.kotlin.metrics.data.LongPoint
 import io.opentelemetry.kotlin.metrics.data.MetricData
@@ -62,6 +63,7 @@ internal class OtlpClientMetricsTest {
             override val droppedAttributesCount: Int = 0
         }
         val point = object : LongPoint {
+            override val exemplars: List<ExemplarData> = emptyList()
             override val startEpochNanos: Long = 100L
             override val epochNanos: Long = 200L
             override val attributes: Map<String, Any> = emptyMap()

@@ -4,6 +4,7 @@ import io.opentelemetry.kotlin.aliases.OtelJavaHistogramPointData
 import io.opentelemetry.kotlin.attributes.convertToMap
 
 internal class HistogramPointAdapter(impl: OtelJavaHistogramPointData) : HistogramPoint {
+    override val exemplars: List<ExemplarData> = emptyList()
     override val startEpochNanos: Long = impl.startEpochNanos
     override val epochNanos: Long = impl.epochNanos
     override val attributes: Map<String, Any> = impl.attributes.convertToMap()
