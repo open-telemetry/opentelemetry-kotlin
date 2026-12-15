@@ -9,7 +9,6 @@ import io.opentelemetry.kotlin.attributes.AttributesMutator
  *
  * https://opentelemetry.io/docs/specs/otel/metrics/api/#meterprovider
  */
-@ExperimentalApi
 @ThreadSafe
 public interface MeterProvider {
 
@@ -19,6 +18,7 @@ public interface MeterProvider {
      *
      * The name must document the instrumentation scope: https://opentelemetry.io/docs/specs/otel/glossary/#instrumentation-scope
      */
+    @OptIn(ExperimentalApi::class)
     public fun getMeter(
         name: String,
         version: String? = null,

@@ -75,7 +75,6 @@ public interface Span : AttributesMutator, SpanLinkCreator, SpanEventCreator {
          *
          * https://opentelemetry.io/docs/specs/otel/trace/api/#context-interaction
          */
-        @ExperimentalApi
         public fun fromContext(context: Context): Span = spanFromContext(context)
 
         /**
@@ -86,7 +85,6 @@ public interface Span : AttributesMutator, SpanLinkCreator, SpanEventCreator {
          *
          * https://opentelemetry.io/docs/specs/otel/trace/api/#context-interaction
          */
-        @ExperimentalApi
         public fun storeInContext(context: Context, span: Span): Context = storeSpanInContext(context, span)
 
         /**
@@ -97,7 +95,6 @@ public interface Span : AttributesMutator, SpanLinkCreator, SpanEventCreator {
          *
          * https://opentelemetry.io/docs/specs/otel/trace/api/#context-interaction
          */
-        @ExperimentalApi
         public fun current(): Span = fromContext(Context.current())
     }
 }

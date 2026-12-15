@@ -133,7 +133,7 @@ public interface SpanContext {
          *
          * https://opentelemetry.io/docs/specs/otel/trace/api/#wrapping-a-spancontext-in-a-span
          */
-        @ExperimentalApi
+        @OptIn(ExperimentalApi::class)
         public fun storeInContext(context: Context, spanContext: SpanContext): Context =
             Span.storeInContext(context, Span.nonRecording(spanContext))
 
@@ -145,7 +145,7 @@ public interface SpanContext {
          *
          * https://opentelemetry.io/docs/specs/otel/trace/api/#context-interaction
          */
-        @ExperimentalApi
+        @OptIn(ExperimentalApi::class)
         public fun fromContext(context: Context): SpanContext = spanFromContext(context).spanContext
 
         /**
@@ -156,7 +156,7 @@ public interface SpanContext {
          *
          * https://opentelemetry.io/docs/specs/otel/trace/api/#context-interaction
          */
-        @ExperimentalApi
+        @OptIn(ExperimentalApi::class)
         public fun current(): SpanContext = fromContext(Context.current())
     }
 }
