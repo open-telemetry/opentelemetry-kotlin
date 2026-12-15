@@ -262,8 +262,18 @@ public abstract interface class io/opentelemetry/kotlin/metrics/data/Data {
 	public abstract fun getPoints ()Ljava/util/List;
 }
 
+public abstract interface class io/opentelemetry/kotlin/metrics/data/DoubleExemplarData : io/opentelemetry/kotlin/metrics/data/ExemplarData {
+	public abstract fun getValue ()D
+}
+
 public abstract interface class io/opentelemetry/kotlin/metrics/data/DoublePoint : io/opentelemetry/kotlin/metrics/data/PointData {
 	public abstract fun getValue ()D
+}
+
+public abstract interface class io/opentelemetry/kotlin/metrics/data/ExemplarData {
+	public abstract fun getEpochNanos ()J
+	public abstract fun getFilteredAttributes ()Ljava/util/Map;
+	public abstract fun getSpanContext ()Lio/opentelemetry/kotlin/tracing/SpanContext;
 }
 
 public abstract interface class io/opentelemetry/kotlin/metrics/data/ExponentialHistogramBuckets {
@@ -309,6 +319,10 @@ public abstract interface class io/opentelemetry/kotlin/metrics/data/HistogramPo
 	public abstract fun getSum ()Ljava/lang/Double;
 }
 
+public abstract interface class io/opentelemetry/kotlin/metrics/data/LongExemplarData : io/opentelemetry/kotlin/metrics/data/ExemplarData {
+	public abstract fun getValue ()J
+}
+
 public abstract interface class io/opentelemetry/kotlin/metrics/data/LongPoint : io/opentelemetry/kotlin/metrics/data/PointData {
 	public abstract fun getValue ()J
 }
@@ -329,6 +343,7 @@ public final class io/opentelemetry/kotlin/metrics/data/MetricData$DefaultImpls 
 
 public abstract interface class io/opentelemetry/kotlin/metrics/data/PointData : io/opentelemetry/kotlin/attributes/AttributeContainer {
 	public abstract fun getEpochNanos ()J
+	public abstract fun getExemplars ()Ljava/util/List;
 	public abstract fun getStartEpochNanos ()J
 }
 

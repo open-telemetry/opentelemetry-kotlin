@@ -288,6 +288,11 @@ abstract interface io.opentelemetry.kotlin.logging/LoggerConfig { // io.opentele
         open fun <get-traceBased>(): kotlin/Boolean // io.opentelemetry.kotlin.logging/LoggerConfig.traceBased.<get-traceBased>|<get-traceBased>(){}[0]
 }
 
+abstract interface io.opentelemetry.kotlin.metrics.data/DoubleExemplarData : io.opentelemetry.kotlin.metrics.data/ExemplarData { // io.opentelemetry.kotlin.metrics.data/DoubleExemplarData|null[0]
+    abstract val value // io.opentelemetry.kotlin.metrics.data/DoubleExemplarData.value|{}value[0]
+        abstract fun <get-value>(): kotlin/Double // io.opentelemetry.kotlin.metrics.data/DoubleExemplarData.value.<get-value>|<get-value>(){}[0]
+}
+
 abstract interface io.opentelemetry.kotlin.metrics.data/DoublePoint : io.opentelemetry.kotlin.metrics.data/PointData { // io.opentelemetry.kotlin.metrics.data/DoublePoint|null[0]
     abstract val value // io.opentelemetry.kotlin.metrics.data/DoublePoint.value|{}value[0]
         abstract fun <get-value>(): kotlin/Double // io.opentelemetry.kotlin.metrics.data/DoublePoint.value.<get-value>|<get-value>(){}[0]
@@ -344,6 +349,11 @@ abstract interface io.opentelemetry.kotlin.metrics.data/HistogramPoint : io.open
         abstract fun <get-min>(): kotlin/Double? // io.opentelemetry.kotlin.metrics.data/HistogramPoint.min.<get-min>|<get-min>(){}[0]
     abstract val sum // io.opentelemetry.kotlin.metrics.data/HistogramPoint.sum|{}sum[0]
         abstract fun <get-sum>(): kotlin/Double? // io.opentelemetry.kotlin.metrics.data/HistogramPoint.sum.<get-sum>|<get-sum>(){}[0]
+}
+
+abstract interface io.opentelemetry.kotlin.metrics.data/LongExemplarData : io.opentelemetry.kotlin.metrics.data/ExemplarData { // io.opentelemetry.kotlin.metrics.data/LongExemplarData|null[0]
+    abstract val value // io.opentelemetry.kotlin.metrics.data/LongExemplarData.value|{}value[0]
+        abstract fun <get-value>(): kotlin/Long // io.opentelemetry.kotlin.metrics.data/LongExemplarData.value.<get-value>|<get-value>(){}[0]
 }
 
 abstract interface io.opentelemetry.kotlin.metrics.data/LongPoint : io.opentelemetry.kotlin.metrics.data/PointData { // io.opentelemetry.kotlin.metrics.data/LongPoint|null[0]
@@ -593,9 +603,20 @@ sealed interface <#A: out io.opentelemetry.kotlin.metrics.data/PointData> io.ope
     abstract interface LongSumData : io.opentelemetry.kotlin.metrics.data/SumData<io.opentelemetry.kotlin.metrics.data/LongPoint> // io.opentelemetry.kotlin.metrics.data/SumData.LongSumData|null[0]
 }
 
+sealed interface io.opentelemetry.kotlin.metrics.data/ExemplarData { // io.opentelemetry.kotlin.metrics.data/ExemplarData|null[0]
+    abstract val epochNanos // io.opentelemetry.kotlin.metrics.data/ExemplarData.epochNanos|{}epochNanos[0]
+        abstract fun <get-epochNanos>(): kotlin/Long // io.opentelemetry.kotlin.metrics.data/ExemplarData.epochNanos.<get-epochNanos>|<get-epochNanos>(){}[0]
+    abstract val filteredAttributes // io.opentelemetry.kotlin.metrics.data/ExemplarData.filteredAttributes|{}filteredAttributes[0]
+        abstract fun <get-filteredAttributes>(): kotlin.collections/Map<kotlin/String, kotlin/Any> // io.opentelemetry.kotlin.metrics.data/ExemplarData.filteredAttributes.<get-filteredAttributes>|<get-filteredAttributes>(){}[0]
+    abstract val spanContext // io.opentelemetry.kotlin.metrics.data/ExemplarData.spanContext|{}spanContext[0]
+        abstract fun <get-spanContext>(): io.opentelemetry.kotlin.tracing/SpanContext // io.opentelemetry.kotlin.metrics.data/ExemplarData.spanContext.<get-spanContext>|<get-spanContext>(){}[0]
+}
+
 sealed interface io.opentelemetry.kotlin.metrics.data/PointData : io.opentelemetry.kotlin.attributes/AttributeContainer { // io.opentelemetry.kotlin.metrics.data/PointData|null[0]
     abstract val epochNanos // io.opentelemetry.kotlin.metrics.data/PointData.epochNanos|{}epochNanos[0]
         abstract fun <get-epochNanos>(): kotlin/Long // io.opentelemetry.kotlin.metrics.data/PointData.epochNanos.<get-epochNanos>|<get-epochNanos>(){}[0]
+    abstract val exemplars // io.opentelemetry.kotlin.metrics.data/PointData.exemplars|{}exemplars[0]
+        abstract fun <get-exemplars>(): kotlin.collections/List<io.opentelemetry.kotlin.metrics.data/ExemplarData> // io.opentelemetry.kotlin.metrics.data/PointData.exemplars.<get-exemplars>|<get-exemplars>(){}[0]
     abstract val startEpochNanos // io.opentelemetry.kotlin.metrics.data/PointData.startEpochNanos|{}startEpochNanos[0]
         abstract fun <get-startEpochNanos>(): kotlin/Long // io.opentelemetry.kotlin.metrics.data/PointData.startEpochNanos.<get-startEpochNanos>|<get-startEpochNanos>(){}[0]
 }

@@ -4,6 +4,7 @@ import io.opentelemetry.kotlin.InstrumentationScopeInfo
 import io.opentelemetry.kotlin.metrics.data.AggregationTemporality
 import io.opentelemetry.kotlin.metrics.data.Data
 import io.opentelemetry.kotlin.metrics.data.DoublePoint
+import io.opentelemetry.kotlin.metrics.data.ExemplarData
 import io.opentelemetry.kotlin.metrics.data.ExponentialHistogramBuckets
 import io.opentelemetry.kotlin.metrics.data.ExponentialHistogramData
 import io.opentelemetry.kotlin.metrics.data.ExponentialHistogramPoint
@@ -281,6 +282,7 @@ private data class FakeLongPoint(
     override val epochNanos: Long,
     override val value: Long,
     override val attributes: Map<String, Any> = emptyMap(),
+    override val exemplars: List<ExemplarData> = emptyList(),
 ) : LongPoint
 
 private data class FakeDoublePoint(
@@ -288,6 +290,7 @@ private data class FakeDoublePoint(
     override val epochNanos: Long,
     override val value: Double,
     override val attributes: Map<String, Any> = emptyMap(),
+    override val exemplars: List<ExemplarData> = emptyList(),
 ) : DoublePoint
 
 private data class FakeHistogramPoint(
@@ -300,6 +303,7 @@ private data class FakeHistogramPoint(
     override val boundaries: List<Double>,
     override val counts: List<Long>,
     override val attributes: Map<String, Any> = emptyMap(),
+    override val exemplars: List<ExemplarData> = emptyList(),
 ) : HistogramPoint
 
 private data class FakeExponentialHistogramPoint(
@@ -315,6 +319,7 @@ private data class FakeExponentialHistogramPoint(
     override val positiveBuckets: ExponentialHistogramBuckets,
     override val negativeBuckets: ExponentialHistogramBuckets,
     override val attributes: Map<String, Any> = emptyMap(),
+    override val exemplars: List<ExemplarData> = emptyList(),
 ) : ExponentialHistogramPoint
 
 private data class FakeExponentialHistogramBuckets(
