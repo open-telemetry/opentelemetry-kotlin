@@ -105,6 +105,21 @@ public abstract interface class io/opentelemetry/kotlin/init/ExportConfigDsl {
 	public abstract fun getSdkErrorHandler ()Lio/opentelemetry/kotlin/error/SdkErrorHandler;
 }
 
+public abstract interface class io/opentelemetry/kotlin/init/InstrumentSelectorConfigDsl {
+	public abstract fun getKind ()Lio/opentelemetry/kotlin/metrics/instrument/InstrumentKind;
+	public abstract fun getMeterName ()Ljava/lang/String;
+	public abstract fun getMeterSchemaUrl ()Ljava/lang/String;
+	public abstract fun getMeterVersion ()Ljava/lang/String;
+	public abstract fun getName ()Ljava/lang/String;
+	public abstract fun getUnit ()Ljava/lang/String;
+	public abstract fun setKind (Lio/opentelemetry/kotlin/metrics/instrument/InstrumentKind;)V
+	public abstract fun setMeterName (Ljava/lang/String;)V
+	public abstract fun setMeterSchemaUrl (Ljava/lang/String;)V
+	public abstract fun setMeterVersion (Ljava/lang/String;)V
+	public abstract fun setName (Ljava/lang/String;)V
+	public abstract fun setUnit (Ljava/lang/String;)V
+}
+
 public abstract interface class io/opentelemetry/kotlin/init/LogRecordLimitsConfigDsl : io/opentelemetry/kotlin/init/AttributeLimitsConfigDsl {
 }
 
@@ -118,6 +133,7 @@ public abstract interface class io/opentelemetry/kotlin/init/MeterProviderConfig
 	public abstract fun getExemplarFilter ()Lio/opentelemetry/kotlin/metrics/ExemplarFilter;
 	public abstract fun metricReader (Lkotlin/jvm/functions/Function1;)V
 	public abstract fun setExemplarFilter (Lio/opentelemetry/kotlin/metrics/ExemplarFilter;)V
+	public abstract fun view (Lkotlin/jvm/functions/Function1;)V
 }
 
 public abstract interface class io/opentelemetry/kotlin/init/OpenTelemetryConfigDsl : io/opentelemetry/kotlin/init/ConfigFileDsl, io/opentelemetry/kotlin/init/ResourceConfigDsl {
@@ -186,6 +202,36 @@ public abstract interface class io/opentelemetry/kotlin/init/TracerProviderConfi
 	public abstract fun sampler (Lkotlin/jvm/functions/Function1;)V
 	public abstract fun spanLimits (Lkotlin/jvm/functions/Function1;)V
 	public abstract fun tracerConfigurator (Lio/opentelemetry/kotlin/tracing/TracerConfigurator;)V
+}
+
+public final class io/opentelemetry/kotlin/init/ViewAggregation : java/lang/Enum {
+	public static final field BASE2_EXPONENTIAL_BUCKET_HISTOGRAM Lio/opentelemetry/kotlin/init/ViewAggregation;
+	public static final field DEFAULT Lio/opentelemetry/kotlin/init/ViewAggregation;
+	public static final field DROP Lio/opentelemetry/kotlin/init/ViewAggregation;
+	public static final field EXPLICIT_BUCKET_HISTOGRAM Lio/opentelemetry/kotlin/init/ViewAggregation;
+	public static final field LAST_VALUE Lio/opentelemetry/kotlin/init/ViewAggregation;
+	public static final field SUM Lio/opentelemetry/kotlin/init/ViewAggregation;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/opentelemetry/kotlin/init/ViewAggregation;
+	public static fun values ()[Lio/opentelemetry/kotlin/init/ViewAggregation;
+}
+
+public abstract interface class io/opentelemetry/kotlin/init/ViewConfigDsl {
+	public abstract fun selector (Lkotlin/jvm/functions/Function1;)V
+	public abstract fun stream (Lkotlin/jvm/functions/Function1;)V
+}
+
+public abstract interface class io/opentelemetry/kotlin/init/ViewStreamConfigDsl {
+	public abstract fun getAggregation ()Lio/opentelemetry/kotlin/init/ViewAggregation;
+	public abstract fun getAttributeKeys ()Ljava/util/Set;
+	public abstract fun getCardinalityLimit ()Ljava/lang/Integer;
+	public abstract fun getDescription ()Ljava/lang/String;
+	public abstract fun getName ()Ljava/lang/String;
+	public abstract fun setAggregation (Lio/opentelemetry/kotlin/init/ViewAggregation;)V
+	public abstract fun setAttributeKeys (Ljava/util/Set;)V
+	public abstract fun setCardinalityLimit (Ljava/lang/Integer;)V
+	public abstract fun setDescription (Ljava/lang/String;)V
+	public abstract fun setName (Ljava/lang/String;)V
 }
 
 public abstract interface class io/opentelemetry/kotlin/logging/LoggerConfig {

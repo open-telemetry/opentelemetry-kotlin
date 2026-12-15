@@ -29,8 +29,15 @@ internal class MeterProviderConfigImpl(
             configuredExemplarFilter = value
         }
 
+    private val viewConfigs = mutableListOf<ViewConfigImpl>()
+    val views: List<ViewConfigImpl> get() = viewConfigs
+
     override fun metricReader(action: ExportConfigDsl.() -> MetricReader) {
         readerFactories.add(action)
+    }
+
+    override fun view(action: ViewConfigDsl.() -> Unit) {
+        viewConfigs.add(ViewConfigImpl().apply(action))
     }
 
     fun generateMetricsConfig(base: Resource, filter: ExemplarFilter? = null): MetricsConfig = MetricsConfig(

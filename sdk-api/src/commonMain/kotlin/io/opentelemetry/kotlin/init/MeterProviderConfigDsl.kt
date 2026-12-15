@@ -22,4 +22,9 @@ public interface MeterProviderConfigDsl : ResourceConfigDsl {
      * Return a separate reader instance for each provider.
      */
     public fun metricReader(action: ExportConfigDsl.() -> MetricReader)
+
+    /**
+     * Declares an independent metric View. Each call starts with an empty selector and stream.
+     */
+    public fun view(action: ViewConfigDsl.() -> Unit)
 }
