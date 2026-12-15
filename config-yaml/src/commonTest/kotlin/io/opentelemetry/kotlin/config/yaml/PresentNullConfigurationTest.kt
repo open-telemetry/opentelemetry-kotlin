@@ -4,8 +4,10 @@ import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
 import io.opentelemetry.kotlin.config.yaml.tracing.toBehavior
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
+import kotlinx.serialization.SerializationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
@@ -103,6 +105,44 @@ internal class PresentNullConfigurationTest {
 
             assertEquals(SamplerBehavior.AlwaysOn, config.tracerProvider?.sampler?.toBehavior())
         }
+    }
+
+    @Test
+    fun compactSequenceMappingsKeepNullSiblingComponents() {
+        val config = parser.parse(
+            """
+            file_format: "1.0"
+            propagator:
+              composite:
+                - tracecontext:
+                  baggage: null
+            """.trimIndent()
+        )
+        val propagator = assertNotNull(config.propagator?.composite?.single())
+
+        assertNotNull(propagator.tracecontext)
+        assertNotNull(propagator.baggage)
+    }
+
+    @Test
+    fun requiredExporterCannotBeNull() {
+        assertFailsWith<SerializationException> {
+            parser.parse(
+                """
+                file_format: "1.0"
+                tracer_provider:
+                  processors:
+                    - simple: {exporter: null}
+                """.trimIndent()
+            )
+        }
+    }
+
+    @Test
+    fun trailingMappingLikeCommentsRemainComments() {
+        val yaml = "file_format: \"1.0\"\n" + "# console:\n".repeat(4096)
+
+        assertEquals("1.0", parser.parse(yaml).fileFormat)
     }
 
     @Test

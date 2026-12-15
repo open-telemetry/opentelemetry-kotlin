@@ -29,11 +29,12 @@ private data class ValueLine(val start: Int, val indent: Int, val text: String)
  */
 @OptIn(ExperimentalSerializationApi::class)
 internal fun presentNullObjects(yaml: String, descriptor: SerialDescriptor): String {
+    val following = FollowingLines(yaml)
     val candidates = buildList {
         var covered = 0
         for (match in NULL_MAPPING_VALUE.findAll(yaml)) {
             if (match.range.first >= covered) {
-                nullCandidate(yaml, match)?.let {
+                nullCandidate(yaml, match, following)?.let {
                     add(it)
                     covered = it.end
                 }
@@ -61,12 +62,12 @@ internal fun presentNullObjects(yaml: String, descriptor: SerialDescriptor): Str
     }
 }
 
-private fun nullCandidate(yaml: String, match: MatchResult): NullCandidate? {
+private fun nullCandidate(yaml: String, match: MatchResult, following: FollowingLines): NullCandidate? {
     val inline = NullCandidate(match.range.first, match.range.last + 1)
     if (match.groupValues[1].isNotBlank() || yaml.getOrNull(inline.end) in listOf(',', '}')) {
         return inline
     }
-    val next = nextValueLine(yaml, inline.end) ?: return inline
+    val next = following.after(inline.end) ?: return inline
     if (next.text.first() in ",}") {
         return inline
     }
@@ -78,10 +79,19 @@ private fun nullCandidate(yaml: String, match: MatchResult): NullCandidate? {
     while (contentStart < match.range.first && yaml[contentStart] == ' ') {
         contentStart++
     }
+    val compactSequence = yaml[contentStart] == '-' && yaml.getOrNull(contentStart + 1) == ' '
+    while (contentStart < match.range.first && yaml[contentStart] == '-' &&
+        yaml.getOrNull(contentStart + 1) == ' '
+    ) {
+        contentStart++
+        while (contentStart < match.range.first && yaml[contentStart] == ' ') {
+            contentStart++
+        }
+    }
     val indent = contentStart - lineStart
     val sequence = next.text.startsWith('-')
     val nested = next.indent > indent ||
-        (next.indent == indent && yaml[contentStart] != '-' && sequence) ||
+        (next.indent == indent && !compactSequence && sequence) ||
         (!sequence && !MAPPING_KEY.containsMatchIn(next.text))
     return if (nested) {
         null
@@ -90,26 +100,37 @@ private fun nullCandidate(yaml: String, match: MatchResult): NullCandidate? {
     }
 }
 
-/** Reads only following lines, without copying the remaining document for each candidate. */
-private fun nextValueLine(yaml: String, after: Int): ValueLine? {
-    var start = yaml.indexOf('\n', after)
-    while (start >= 0 && start + 1 < yaml.length) {
+/** Caches significant following lines, including absent ones, so comment suffixes are scanned once. */
+private class FollowingLines(private val yaml: String) {
+    private val cache = mutableMapOf<Int, ValueLine?>()
+
+    fun after(offset: Int): ValueLine? {
+        var start = yaml.indexOf('\n', offset)
+        if (start < 0) {
+            return null
+        }
         start++
-        val end = yaml.indexOf('\n', start).takeIf { it >= 0 } ?: yaml.length
-        var content = start
-        while (content < end && yaml[content].isWhitespace()) {
-            content++
+        val visited = mutableListOf<Int>()
+        var result: ValueLine? = null
+        while (start < yaml.length && !cache.containsKey(start)) {
+            visited.add(start)
+            val end = yaml.indexOf('\n', start).takeIf { it >= 0 } ?: yaml.length
+            var content = start
+            while (content < end && yaml[content].isWhitespace()) {
+                content++
+            }
+            if (content < end && yaml[content] != '#') {
+                result = ValueLine(content, content - start, yaml.substring(content, end).trimEnd('\r'))
+                break
+            }
+            start = end + 1
         }
-        if (content < end && yaml[content] != '#') {
-            return ValueLine(content, content - start, yaml.substring(content, end).trimEnd('\r'))
+        if (cache.containsKey(start)) {
+            result = cache[start]
         }
-        start = if (end < yaml.length) {
-            end
-        } else {
-            -1
-        }
+        visited.forEach { cache[it] = result }
+        return result
     }
-    return null
 }
 
 private fun replaceCandidates(
@@ -139,7 +160,8 @@ private fun findNullObjects(
     components: MutableSet<String>,
 ) {
     when {
-        value is YamlLiteral && value.content in markers && descriptor.kind == StructureKind.CLASS ->
+        value is YamlLiteral && value.content in markers &&
+            descriptor.kind == StructureKind.CLASS && descriptor.isNullable ->
             components.add(value.content)
         value is YamlMap && descriptor.kind == StructureKind.CLASS -> value.content.forEach { (key, child) ->
             val index = (key.content as? String)?.let(descriptor::getElementIndex) ?: -1
