@@ -24,11 +24,18 @@ import kotlinx.io.readByteArray
 internal class KtorOtlpHttpTransport private constructor(
     private val httpClient: HttpClient,
     private val httpClientLease: HttpClientLease?,
+    private val compression: OtlpHttpCompression,
 ) : OtlpHttpTransport {
 
-    constructor(httpClientLease: HttpClientLease) : this(httpClientLease.client, httpClientLease)
+    constructor(
+        httpClientLease: HttpClientLease,
+        compression: OtlpHttpCompression = OtlpHttpCompression.GZIP,
+    ) : this(httpClientLease.client, httpClientLease, compression)
 
-    constructor(httpClient: HttpClient) : this(httpClient, null)
+    constructor(
+        httpClient: HttpClient,
+        compression: OtlpHttpCompression = OtlpHttpCompression.GZIP,
+    ) : this(httpClient, null, compression)
 
     override suspend fun send(request: OtlpHttpRequest): OtlpHttpResponse {
         val response = httpClient.post {
@@ -38,7 +45,7 @@ internal class KtorOtlpHttpTransport private constructor(
                 url.encodedPath = "/"
             }
             attributes.put(suppressInstrumentationAttribute, true)
-            if (supportsHttpCompression) {
+            if (supportsHttpCompression && compression == OtlpHttpCompression.GZIP) {
                 compress("gzip")
             }
             contentType(ContentType.parse(request.contentType))

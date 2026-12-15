@@ -6,6 +6,17 @@
 // - Show declarations: true
 
 // Library unique name: <opentelemetry-kotlin:exporters-otlp>
+final enum class io.opentelemetry.kotlin.export/OtlpHttpCompression : kotlin/Enum<io.opentelemetry.kotlin.export/OtlpHttpCompression> { // io.opentelemetry.kotlin.export/OtlpHttpCompression|null[0]
+    enum entry GZIP // io.opentelemetry.kotlin.export/OtlpHttpCompression.GZIP|null[0]
+    enum entry NONE // io.opentelemetry.kotlin.export/OtlpHttpCompression.NONE|null[0]
+
+    final val entries // io.opentelemetry.kotlin.export/OtlpHttpCompression.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.opentelemetry.kotlin.export/OtlpHttpCompression> // io.opentelemetry.kotlin.export/OtlpHttpCompression.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.opentelemetry.kotlin.export/OtlpHttpCompression // io.opentelemetry.kotlin.export/OtlpHttpCompression.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.opentelemetry.kotlin.export/OtlpHttpCompression> // io.opentelemetry.kotlin.export/OtlpHttpCompression.values|values#static(){}[0]
+}
+
 final enum class io.opentelemetry.kotlin.metrics.export/OtlpDefaultHistogramAggregation : kotlin/Enum<io.opentelemetry.kotlin.metrics.export/OtlpDefaultHistogramAggregation> { // io.opentelemetry.kotlin.metrics.export/OtlpDefaultHistogramAggregation|null[0]
     enum entry BASE2_EXPONENTIAL_BUCKET_HISTOGRAM // io.opentelemetry.kotlin.metrics.export/OtlpDefaultHistogramAggregation.BASE2_EXPONENTIAL_BUCKET_HISTOGRAM|null[0]
     enum entry EXPLICIT_BUCKET_HISTOGRAM // io.opentelemetry.kotlin.metrics.export/OtlpDefaultHistogramAggregation.EXPLICIT_BUCKET_HISTOGRAM|null[0]
@@ -37,6 +48,9 @@ abstract interface io.opentelemetry.kotlin.export/OtlpFileExporterConfigDsl { //
 }
 
 abstract interface io.opentelemetry.kotlin.export/OtlpHttpExporterConfigDsl { // io.opentelemetry.kotlin.export/OtlpHttpExporterConfigDsl|null[0]
+    abstract var compression // io.opentelemetry.kotlin.export/OtlpHttpExporterConfigDsl.compression|{}compression[0]
+        abstract fun <get-compression>(): io.opentelemetry.kotlin.export/OtlpHttpCompression // io.opentelemetry.kotlin.export/OtlpHttpExporterConfigDsl.compression.<get-compression>|<get-compression>(){}[0]
+        abstract fun <set-compression>(io.opentelemetry.kotlin.export/OtlpHttpCompression) // io.opentelemetry.kotlin.export/OtlpHttpExporterConfigDsl.compression.<set-compression>|<set-compression>(io.opentelemetry.kotlin.export.OtlpHttpCompression){}[0]
     abstract var endpoint // io.opentelemetry.kotlin.export/OtlpHttpExporterConfigDsl.endpoint|{}endpoint[0]
         abstract fun <get-endpoint>(): kotlin/String // io.opentelemetry.kotlin.export/OtlpHttpExporterConfigDsl.endpoint.<get-endpoint>|<get-endpoint>(){}[0]
         abstract fun <set-endpoint>(kotlin/String) // io.opentelemetry.kotlin.export/OtlpHttpExporterConfigDsl.endpoint.<set-endpoint>|<set-endpoint>(kotlin.String){}[0]
