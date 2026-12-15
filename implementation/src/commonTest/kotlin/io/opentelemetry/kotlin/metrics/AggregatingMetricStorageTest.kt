@@ -8,6 +8,7 @@ import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.context.FakeContext
 import io.opentelemetry.kotlin.metrics.aggregation.Aggregation
 import io.opentelemetry.kotlin.metrics.data.AggregationTemporality
+import io.opentelemetry.kotlin.metrics.data.GaugeData
 import io.opentelemetry.kotlin.metrics.data.SumData
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentDescriptor
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
@@ -92,8 +93,23 @@ internal class AggregatingMetricStorageTest {
         val second = storage.collectPoints(timestamp = 20).single()
 
         assertEquals(3L, second.value)
-        assertEquals(0L, second.startEpochNanos)
+        assertEquals(1L, second.startEpochNanos)
         assertEquals(20L, second.epochNanos)
+    }
+
+    @Test
+    fun `last value cumulative collection clears previous measurements`() {
+        val storage = storage(
+            aggregation = Aggregation.LastValue,
+            temporality = AggregationTemporality.CUMULATIVE,
+        )
+
+        storage.recordLong(1, AttributesModel(), FakeContext())
+        assertEquals(1L, storage.collectGaugePoints(timestamp = 10).single().value)
+        assertTrue(storage.collectGaugePoints(timestamp = 20).isEmpty())
+
+        storage.recordLong(2, AttributesModel(), FakeContext())
+        assertEquals(2L, storage.collectGaugePoints(timestamp = 30).single().value)
     }
 
     @Test
@@ -160,6 +176,23 @@ internal class AggregatingMetricStorageTest {
     }
 
     @Test
+    fun `non finite doubles do not consume cardinality slots`() {
+        val view = View(selector = InstrumentSelector(), cardinalityLimit = 2)
+        val storage = storage(view = view)
+
+        storage.recordDouble(Double.NaN, attributes("id" to "a"), FakeContext())
+        storage.recordDouble(Double.POSITIVE_INFINITY, attributes("id" to "a"), FakeContext())
+        storage.recordLong(3, attributes("id" to "b"), FakeContext())
+        storage.recordLong(4, attributes("id" to "c"), FakeContext())
+
+        val points = storage.collectPoints()
+        assertEquals(2, points.size)
+        assertEquals(3L, points.single { it.attributes["id"] == "b" }.value)
+        val overflow = points.single { it.attributes["otel.metric.overflow"] == true }
+        assertEquals(4L, overflow.value)
+    }
+
+    @Test
     fun `drop storage is disabled and collects no points`() {
         val storage = storage(aggregation = Aggregation.Drop)
 
@@ -195,6 +228,12 @@ internal class AggregatingMetricStorageTest {
     private fun AggregatingMetricStorage.collectPoints(timestamp: Long = 100) =
         (collect(FakeResource(), FakeInstrumentationScopeInfo(), timestamp).data as SumData.LongSumData)
             .points
+
+    private fun AggregatingMetricStorage.collectGaugePoints(timestamp: Long = 100) =
+        (
+            collect(FakeResource(), FakeInstrumentationScopeInfo(), timestamp).data
+                as GaugeData.LongGaugeData
+            ).points
 
     private fun attributes(vararg pairs: Pair<String, Any>): AttributesModel =
         AttributesModel(

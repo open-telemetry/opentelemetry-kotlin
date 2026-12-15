@@ -104,6 +104,33 @@ internal class AggregatorTest {
     }
 
     @Test
+    fun `exponential histogram maps values adjacent to powers of two`() {
+        val power = 1024.0
+        val justBelow = Double.fromBits(power.toRawBits() - 1)
+        val justAbove = Double.fromBits(power.toRawBits() + 1)
+
+        assertEquals(9, exponentialBucketIndex(power, maxScale = 0))
+        assertEquals(9, exponentialBucketIndex(justBelow, maxScale = 0))
+        assertEquals(10, exponentialBucketIndex(justAbove, maxScale = 0))
+
+        val scaledIndex = 10 * (1 shl 20)
+        assertEquals(scaledIndex - 1, exponentialBucketIndex(power, maxScale = 20))
+        assertEquals(scaledIndex - 1, exponentialBucketIndex(justBelow, maxScale = 20))
+        assertEquals(scaledIndex, exponentialBucketIndex(justAbove, maxScale = 20))
+    }
+
+    @Test
+    fun `exponential histogram maps values adjacent to powers of two at negative scales`() {
+        val power = 4.0
+        val justBelow = Double.fromBits(power.toRawBits() - 1)
+        val justAbove = Double.fromBits(power.toRawBits() + 1)
+
+        assertEquals(0, exponentialBucketIndex(power, maxScale = -1))
+        assertEquals(0, exponentialBucketIndex(justBelow, maxScale = -1))
+        assertEquals(1, exponentialBucketIndex(justAbove, maxScale = -1))
+    }
+
+    @Test
     fun `exponential histogram records zero and negative measurements`() {
         val aggregation = Aggregation.Base2ExponentialBucketHistogram(maxScale = 0)
         val aggregator = aggregation.createAggregator(InstrumentValueType.DOUBLE)
@@ -183,6 +210,14 @@ internal class AggregatorTest {
 
         assertTrue(point.positiveBuckets.bucketCounts.size <= 4)
         assertEquals(2, point.positiveBuckets.bucketCounts.sum())
+    }
+
+    private fun exponentialBucketIndex(value: Double, maxScale: Int): Int {
+        val aggregation = Aggregation.Base2ExponentialBucketHistogram(maxScale = maxScale)
+        val aggregator = aggregation.createAggregator(InstrumentValueType.DOUBLE)
+        aggregator.recordDouble(value)
+        val point = aggregator.collectPoint() as ExponentialHistogramPoint
+        return point.positiveBuckets.offset
     }
 
     private fun Aggregation.createAggregator(

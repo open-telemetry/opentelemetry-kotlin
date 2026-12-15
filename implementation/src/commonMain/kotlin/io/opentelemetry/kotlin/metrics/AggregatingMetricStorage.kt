@@ -49,7 +49,8 @@ internal class AggregatingMetricStorage(
     private val lock = ReentrantReadWriteLock()
     private val series: MutableMap<AttributesModel, Aggregator> = linkedMapOf()
     private val dirtySeries: MutableSet<AttributesModel> = mutableSetOf()
-    private var lastCollectionEpochNanos: Long = clock.now()
+    private val creationEpochNanos: Long = clock.now()
+    private var lastCollectionEpochNanos: Long = creationEpochNanos
 
     private val isMonotonic: Boolean = descriptor.sourceInstrument.kind.isMonotonic()
     private val recordSum: Boolean = descriptor.sourceInstrument.kind.recordsSum()
@@ -67,7 +68,11 @@ internal class AggregatingMetricStorage(
         value: Double,
         attributes: AttributesModel,
         context: Context,
-    ) = record(attributes) { it.recordDouble(value) }
+    ) {
+        if (value.isFinite()) {
+            record(attributes) { it.recordDouble(value) }
+        }
+    }
 
     override fun collect(
         resource: Resource,
@@ -82,14 +87,14 @@ internal class AggregatingMetricStorage(
         val startEpochNanos = if (temporality == AggregationTemporality.DELTA) {
             lastCollectionEpochNanos
         } else {
-            0L
+            creationEpochNanos
         }
         val points = keys.mapNotNull { key ->
             series[key]?.collect(key, startEpochNanos, timestampEpochNanos)
         }
         val data = data(points)
 
-        if (temporality == AggregationTemporality.DELTA) {
+        if (temporality == AggregationTemporality.DELTA || aggregation is Aggregation.LastValue) {
             series.clear()
         }
         dirtySeries.clear()

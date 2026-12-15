@@ -11,7 +11,6 @@ import io.opentelemetry.kotlin.metrics.instrument.InstrumentValueType
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.log2
-import kotlin.math.pow
 
 /**
  * Accumulates measurements for one attribute set and turns them into a metric point when the
@@ -377,8 +376,66 @@ private class ExponentialHistogramAggregator(
      * `base = 2 ** (2 ** -scale)`. See
      * https://opentelemetry.io/docs/specs/otel/metrics/data-model/#exponential-buckets
      */
-    private fun bucketIndex(value: Double, scale: Int): Int =
-        ceil(log2(value) * 2.0.pow(scale)).toInt() - 1
+    private fun bucketIndex(value: Double, scale: Int): Int {
+        val (exponent, significand) = decompose(value)
+        if (scale > 0) {
+            val bucketsPerOctave = 1 shl scale
+            val subBucket = if (significand == 1.0) {
+                0
+            } else {
+                ceil(log2(significand) * bucketsPerOctave)
+                    .toInt()
+                    .coerceIn(1, bucketsPerOctave)
+            }
+            return (exponent.toLong() * bucketsPerOctave + subBucket - 1).toInt()
+        }
+        val bucketsPerOctave = 1 shl -scale
+        val bucket = if (significand == 1.0) {
+            ceilDiv(exponent, bucketsPerOctave)
+        } else {
+            floorDiv(exponent, bucketsPerOctave) + 1
+        }
+        return bucket - 1
+    }
+
+    /** Splits a positive finite value into `significand * 2**exponent` with significand in [1, 2). */
+    private fun decompose(value: Double): Pair<Int, Double> {
+        val bits = value.toRawBits()
+        val rawExponent = ((bits ushr EXPONENT_SHIFT) and EXPONENT_MASK).toInt()
+        val fractionBits = bits and FRACTION_MASK
+        if (rawExponent == 0) {
+            var fraction = fractionBits
+            var shifts = 0
+            while (fraction < SIGNIFICAND_BIT) {
+                fraction = fraction shl 1
+                shifts++
+            }
+            val exponent = -1022 - shifts
+            val significand = fraction.toDouble() / SIGNIFICAND_BIT.toDouble()
+            return exponent to significand
+        }
+        val exponent = rawExponent - 1023
+        val significand = 1.0 + fractionBits.toDouble() / SIGNIFICAND_BIT.toDouble()
+        return exponent to significand
+    }
+
+    private fun floorDiv(value: Int, divisor: Int): Int {
+        val quotient = value / divisor
+        return if (value % divisor != 0 && value < 0) {
+            quotient - 1
+        } else {
+            quotient
+        }
+    }
+
+    private fun ceilDiv(value: Int, divisor: Int): Int {
+        val quotient = value / divisor
+        return if (value % divisor != 0 && value > 0) {
+            quotient + 1
+        } else {
+            quotient
+        }
+    }
 
     private fun downscaleIfNeeded() {
         while (
@@ -429,5 +486,10 @@ private class ExponentialHistogramAggregator(
     private companion object {
         /** Lowest scale the exponential histogram is allowed to reduce to. */
         const val MIN_SCALE: Int = -20
+
+        const val EXPONENT_SHIFT: Int = 52
+        const val EXPONENT_MASK: Long = 0x7FF
+        const val SIGNIFICAND_BIT: Long = 1L shl EXPONENT_SHIFT
+        const val FRACTION_MASK: Long = SIGNIFICAND_BIT - 1
     }
 }
