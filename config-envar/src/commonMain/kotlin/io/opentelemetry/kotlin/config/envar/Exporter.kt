@@ -20,7 +20,8 @@ enum class Exporter(val value: String) {
 }
 
 /**
- * Parses an exporter-selection variable such as `OTEL_TRACES_EXPORTER`, which may hold a comma-separated list.
+ * Parses the names of an exporter-selection variable such as `OTEL_TRACES_EXPORTER`, a comma-separated list
+ * split by [io.opentelemetry.kotlin.config.envar.reader.ReportingEnvVarReader.readStringListAndTransform].
  * Unknown names, and any in [notForThisSignal] such as `prometheus` for traces, are dropped with a warning;
  * the variable is invalid only when no name is usable.
  *
@@ -29,13 +30,19 @@ enum class Exporter(val value: String) {
 @OptIn(ExperimentalApi::class)
 internal fun parseExporters(
     envVar: String,
-    value: String,
+    values: List<String>,
     notForThisSignal: Set<Exporter> = emptySet(),
 ): EnvVarReadResult<Set<Exporter>> {
-    val names = value.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
-    val usable = { name: String -> Exporter.fromValue(name)?.takeIf { it !in notForThisSignal } }
-    val exporters = names.mapNotNull(usable).toSet()
-    val unknown = names.filter { usable(it) == null }
+    val exporters = mutableSetOf<Exporter>()
+    val unknown = mutableListOf<String>()
+    for (name in values.map(String::lowercase)) {
+        val exporter = Exporter.fromValue(name)?.takeIf { it !in notForThisSignal }
+        if (exporter != null) {
+            exporters += exporter
+        } else {
+            unknown += name
+        }
+    }
     val warning = when (unknown.size) {
         0 -> null
         1 -> EnvVarReadWarning(envVar, "Unknown value '${unknown.single()}'; ignoring")

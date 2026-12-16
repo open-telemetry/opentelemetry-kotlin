@@ -46,6 +46,18 @@ class ReportingEnvVarReader(
             .flatMap(transform)
             .resolveNullable()
 
+    /**
+     * Reads a comma-separated list such as `otlp,console`. Items are trimmed and empty items are dropped
+     * before [transform] runs. An empty list is passed on, so [transform] decides whether it is valid.
+     */
+    internal fun <T> readStringListAndTransform(
+        name: String,
+        transform: (List<String>) -> EnvVarReadResult<T?>,
+    ): T? =
+        readStringAndTransform(name) { value ->
+            transform(value.split(',').map(String::trim).filter(String::isNotEmpty))
+        }
+
     private fun <T> EnvVarReadResult<T>.resolveNullable(): T? =
         when (this) {
             is Value -> {

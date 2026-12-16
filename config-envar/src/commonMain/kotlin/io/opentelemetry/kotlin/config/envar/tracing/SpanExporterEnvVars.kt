@@ -22,8 +22,8 @@ class SpanExporterEnvVars(
     private val reader: ReportingEnvVarReader,
 ) : BehaviorSupplier<SpanExporterBehavior> {
     override fun toBehavior(): SpanExporterBehavior =
-        reader.readStringAndTransform<SpanExporterBehavior>(TRACES_EXPORTER) { value ->
-            when (val result = parseExporters(TRACES_EXPORTER, value, notForThisSignal = setOf(Exporter.PROMETHEUS))) {
+        reader.readStringListAndTransform<SpanExporterBehavior>(TRACES_EXPORTER) { values ->
+            when (val result = parseExporters(TRACES_EXPORTER, values, notForThisSignal = setOf(Exporter.PROMETHEUS))) {
                 is Value -> Value(fromExporters(result.value), result.warning)
                 is Invalid -> result
                 Unset -> Unset
