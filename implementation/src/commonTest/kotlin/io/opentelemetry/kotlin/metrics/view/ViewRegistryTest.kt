@@ -1,30 +1,24 @@
 package io.opentelemetry.kotlin.metrics.view
 
 import io.opentelemetry.kotlin.FakeInstrumentationScopeInfo
+import io.opentelemetry.kotlin.init.ViewAggregation
+import io.opentelemetry.kotlin.metrics.MetricDescriptor
+import io.opentelemetry.kotlin.metrics.aggregation.Aggregation
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentDescriptor
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentValueType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 internal class ViewRegistryTest {
 
-    private val scope = FakeInstrumentationScopeInfo(name = "meter", version = "1.0", schemaUrl = "https://schema")
-    private val instrument = InstrumentDescriptor(
-        name = "http.server.duration",
-        unit = "ms",
-        description = null,
-        kind = InstrumentKind.HISTOGRAM,
-        valueType = InstrumentValueType.DOUBLE,
-    )
-    private val all = View(InstrumentSelector(name = "*"))
-
     private fun selects(
         selector: InstrumentSelector,
-        instrument: InstrumentDescriptor = this.instrument,
-        scope: FakeInstrumentationScopeInfo = this.scope,
+        instrument: InstrumentDescriptor = ViewRegistryTest.instrument,
+        scope: FakeInstrumentationScopeInfo = ViewRegistryTest.scope,
     ): Boolean = ViewRegistry(listOf(View(selector))).findViews(instrument, scope).isNotEmpty()
 
     @Test
@@ -148,5 +142,53 @@ internal class ViewRegistryTest {
         assertFalse(selects(InstrumentSelector(unit = "ms"), bare, bareScope))
         assertFalse(selects(InstrumentSelector(meterVersion = "1.0"), bare, bareScope))
         assertFalse(selects(InstrumentSelector(meterSchemaUrl = "https://schema"), bare, bareScope))
+    }
+
+    class ResolveMetricDescriptors {
+        @Test
+        fun `resolves a separate MetricDescriptor for each matching view in given order`() {
+            val renamed = View(InstrumentSelector(name = instrument.name), name = "duration")
+            val other = View(InstrumentSelector(meterName = "other"))
+            val limited = all.copy(cardinalityLimit = 10)
+            val registry = ViewRegistry(listOf(renamed, other, limited))
+
+            val descriptors = registry.resolveMetricDescriptors(instrument, scope)
+
+            assertEquals(listOf(renamed, limited), descriptors.map { it.view })
+            assertEquals(listOf("duration", instrument.name), descriptors.map { it.name })
+            assertEquals(10, descriptors.last().cardinalityLimit)
+        }
+
+        @Test
+        fun `resolves the default descriptor when no view matches`() {
+            val registry = ViewRegistry(listOf(View(InstrumentSelector(meterName = "other"))))
+
+            val descriptor = registry.resolveMetricDescriptors(instrument, scope).single()
+
+            assertEquals(MetricDescriptor.create(instrument, view = null), descriptor)
+        }
+
+        @Test
+        fun `drops views with aggregation strategy DROP`() {
+            val drop = all.copy(aggregation = Aggregation.Configured(ViewAggregation.DROP))
+            val sum = all.copy(aggregation = Aggregation.Configured(ViewAggregation.SUM))
+            val registry = ViewRegistry(listOf(drop, sum))
+
+            val descriptor = registry.resolveMetricDescriptors(instrument, scope).single()
+
+            assertEquals(sum, descriptor.view)
+        }
+    }
+
+    private companion object {
+        val scope = FakeInstrumentationScopeInfo(name = "meter", version = "1.0", schemaUrl = "https://schema")
+        val instrument = InstrumentDescriptor(
+            name = "http.server.duration",
+            unit = "ms",
+            description = null,
+            kind = InstrumentKind.HISTOGRAM,
+            valueType = InstrumentValueType.DOUBLE,
+        )
+        val all = View(InstrumentSelector(name = "*"))
     }
 }

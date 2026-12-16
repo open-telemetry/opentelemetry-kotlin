@@ -36,6 +36,7 @@ internal class MeterProviderImpl(
             MeterImpl(
                 instrumentationScopeInfo = key,
                 resource = metricsConfig.resource,
+                viewRegistry = metricsConfig.viewRegistry,
                 sdkErrorHandler = sdkErrorHandler,
             )
         }
