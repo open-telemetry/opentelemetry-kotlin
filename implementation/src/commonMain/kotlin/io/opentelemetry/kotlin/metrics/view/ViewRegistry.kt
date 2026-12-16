@@ -66,7 +66,7 @@ internal class ViewRegistry(
                     SdkError.ApiMisuse(
                         api = "MeterProviderConfigDsl.view",
                         message = "View with stream name '${view.name}' matches multiple instruments. " +
-                                "Narrow the selector or omit the stream name.",
+                            "Narrow the selector or omit the stream name.",
                         severity = SdkErrorSeverity.WARNING,
                     )
                 )
