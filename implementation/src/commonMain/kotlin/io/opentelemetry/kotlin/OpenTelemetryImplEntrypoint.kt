@@ -54,8 +54,10 @@ public fun createOpenTelemetry(
 
     cfg.minimumErrorSeverity = (behavior.logLevel ?: OpenTelemetryBehavior.DEFAULT_LOG_LEVEL).toMinimumSdkErrorSeverity()
 
+    // Disabling the SDK has no effect on propagators, so resolve the propagator first.
+    val propagator = behavior.propagator.toTextMapPropagator(cfg.sdkErrorHandler)
     if (behavior.disabled == true) {
-        return NoopOpenTelemetrySdk
+        return disabledOpenTelemetrySdk(propagator.takeIf { behavior.propagator != null })
     }
 
     // configFactory is legacy - use behavior to control SDK functionality instead
@@ -89,7 +91,7 @@ public fun createOpenTelemetry(
         ),
         configProvider = ConfigProviderImpl { behaviorReader.readInstrumentation(configFilePath) },
         clock = cfg.clock,
-        propagator = behavior.propagator.toTextMapPropagator(cfg.sdkErrorHandler),
+        propagator = propagator,
         installedStorage = installedStorage,
         ownsErrorSink = ownsErrorSink,
         timeoutMs = cfg.shutdownTimeoutMs,
