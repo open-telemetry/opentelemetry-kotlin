@@ -1,6 +1,12 @@
 package io.opentelemetry.kotlin.metrics.view
 
 import io.opentelemetry.kotlin.InstrumentationScopeInfo
+import io.opentelemetry.kotlin.ReentrantReadWriteLock
+import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkError
+import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.init.ViewAggregation
 import io.opentelemetry.kotlin.metrics.MetricDescriptor
 import io.opentelemetry.kotlin.metrics.aggregation.Aggregation
@@ -12,8 +18,14 @@ import io.opentelemetry.kotlin.metrics.instrument.InstrumentDescriptor
  *
  * https://opentelemetry.io/docs/specs/otel/metrics/sdk/#view
  */
-internal class ViewRegistry(views: List<View>) {
+internal class ViewRegistry(
+    views: List<View>,
+    private val sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
+) {
+    private val firstMatches = mutableMapOf<View, Pair<InstrumentDescriptor, InstrumentationScopeInfo>>()
+    private val namingConflictLock = ReentrantReadWriteLock()
     private val views: List<View> = views.toList()
+    private val viewsWithReportedConflicts = mutableSetOf<View>()
 
     /**
      * Returns every View whose selector matches, in registration order, or an empty list when the
@@ -25,6 +37,7 @@ internal class ViewRegistry(views: List<View>) {
     /**
      * Resolves a `MetricDescriptor` for each matching `View` that does not drop measurements.
      * Returns the default descriptor only when no `View` matches.
+     * Warns once when a `View` assigns the same stream name to distinct instruments.
      */
     fun resolveMetricDescriptors(instrument: InstrumentDescriptor, scope: InstrumentationScopeInfo) =
         findViews(instrument, scope)
@@ -35,11 +48,31 @@ internal class ViewRegistry(views: List<View>) {
                     if (aggregation is Aggregation.Configured && aggregation.strategy == ViewAggregation.DROP) {
                         null
                     } else {
+                        warnIfMultipleMatches(view, instrument, scope)
                         MetricDescriptor.create(instrument, view)
                     }
                 }
             }
             ?: listOf(MetricDescriptor.create(instrument, view = null))
+
+    private fun warnIfMultipleMatches(view: View, instrument: InstrumentDescriptor, scope: InstrumentationScopeInfo) {
+        if (view.name != null) {
+            val shouldWarn = namingConflictLock.write {
+                val match = instrument to scope
+                firstMatches.getOrPut(view) { match } != match && viewsWithReportedConflicts.add(view)
+            }
+            if (shouldWarn) {
+                sdkErrorHandler.reportError(
+                    SdkError.ApiMisuse(
+                        api = "MeterProviderConfigDsl.view",
+                        message = "View with stream name '${view.name}' matches multiple instruments. " +
+                                "Narrow the selector or omit the stream name.",
+                        severity = SdkErrorSeverity.WARNING,
+                    )
+                )
+            }
+        }
+    }
 
     /** https://opentelemetry.io/docs/specs/otel/metrics/sdk/#instrument-selection-criteria */
     private fun matches(

@@ -1,6 +1,8 @@
 package io.opentelemetry.kotlin.metrics.view
 
 import io.opentelemetry.kotlin.FakeInstrumentationScopeInfo
+import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.init.ViewAggregation
 import io.opentelemetry.kotlin.metrics.MetricDescriptor
 import io.opentelemetry.kotlin.metrics.aggregation.Aggregation
@@ -10,7 +12,6 @@ import io.opentelemetry.kotlin.metrics.instrument.InstrumentValueType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 internal class ViewRegistryTest {
@@ -177,6 +178,56 @@ internal class ViewRegistryTest {
             val descriptor = registry.resolveMetricDescriptors(instrument, scope).single()
 
             assertEquals(sum, descriptor.view)
+        }
+
+        @Test
+        fun `warns once when a named view matches distinct instruments`() {
+            val handler = FakeSdkErrorHandler()
+            val registry = ViewRegistry(listOf(all.copy(name = "duration")), handler)
+            val other = InstrumentDescriptor(
+                name = "http.client.duration",
+                unit = "ms",
+                description = null,
+                kind = InstrumentKind.HISTOGRAM,
+                valueType = InstrumentValueType.DOUBLE,
+            )
+
+            val first = registry.resolveMetricDescriptors(instrument, scope)
+            // Resolving the same instrument in the same scope again should not trigger a warning.
+            registry.resolveMetricDescriptors(instrument, scope)
+            val hadErrorsBeforeConflict = handler.hasErrors()
+            val second = registry.resolveMetricDescriptors(other, scope)
+            registry.resolveMetricDescriptors(other, scope)
+
+            assertEquals("duration", first.single().name)
+            assertFalse(hadErrorsBeforeConflict)
+            assertEquals("duration", second.single().name)
+            val warning = handler.apiMisuses.single()
+            assertEquals(SdkErrorSeverity.WARNING, warning.severity)
+            assertTrue(warning.message.contains("duration"))
+        }
+
+        @Test
+        fun `unnamed views do not warn across meters`() {
+            val handler = FakeSdkErrorHandler()
+            val registry = ViewRegistry(listOf(all), handler)
+
+            registry.resolveMetricDescriptors(instrument, scope)
+            registry.resolveMetricDescriptors(instrument, FakeInstrumentationScopeInfo(name = "other"))
+
+            assertFalse(handler.hasErrors())
+        }
+
+        @Test
+        fun `dropped views do not warn across meters`() {
+            val handler = FakeSdkErrorHandler()
+            val drop = all.copy(name = "ignored", aggregation = Aggregation.Configured(ViewAggregation.DROP))
+            val registry = ViewRegistry(listOf(drop), handler)
+
+            registry.resolveMetricDescriptors(instrument, scope)
+            registry.resolveMetricDescriptors(instrument, FakeInstrumentationScopeInfo(name = "other"))
+
+            assertFalse(handler.hasErrors())
         }
     }
 

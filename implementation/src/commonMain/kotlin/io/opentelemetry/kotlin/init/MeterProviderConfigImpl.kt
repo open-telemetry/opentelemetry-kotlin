@@ -46,7 +46,7 @@ internal class MeterProviderConfigImpl(
         sdkErrorHandler = sdkErrorHandler,
         readers = buildReaders(),
         exemplarFilter = configuredExemplarFilter ?: filter ?: ExemplarFilter.TRACE_BASED,
-        viewRegistry = ViewRegistry(views),
+        viewRegistry = ViewRegistry(views, sdkErrorHandler),
     )
 
     private fun buildReaders(): List<MetricReader> = buildList {
