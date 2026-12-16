@@ -33,6 +33,25 @@ internal class ViewRegistryTest {
     }
 
     @Test
+    fun `returns compatible views and warns when skipping incompatible views`() {
+        val handler = FakeSdkErrorHandler()
+        val compatible = all.copy(aggregation = Aggregation.Configured(ViewAggregation.SUM))
+        val incompatible = all.copy(aggregation = Aggregation.Configured(ViewAggregation.LAST_VALUE))
+        val registry = ViewRegistry(listOf(compatible, incompatible), handler)
+
+        val views = registry.findViews(instrument, scope)
+
+        assertEquals(listOf(compatible), views)
+        val warning = handler.apiMisuses.single()
+        assertEquals(SdkErrorSeverity.WARNING, warning.severity)
+        assertEquals(
+            "Ignoring View with aggregation 'LAST_VALUE' because it is incompatible " +
+                "with instrument 'http.server.duration' of kind 'HISTOGRAM'.",
+            warning.message,
+        )
+    }
+
+    @Test
     fun `returns no views when nothing matches`() {
         val registry = ViewRegistry(listOf(View(InstrumentSelector(name = "other"))))
 

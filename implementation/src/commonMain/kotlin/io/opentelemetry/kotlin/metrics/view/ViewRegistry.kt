@@ -28,15 +28,15 @@ internal class ViewRegistry(
     private val viewsWithReportedConflicts = mutableSetOf<View>()
 
     /**
-     * Returns every View whose selector matches, in registration order, or an empty list when the
-     * instrument should use the reader defaults.
+     * Returns matching Views in registration order. Warns and skips any matching View whose
+     * aggregation is incompatible with the instrument.
      */
     fun findViews(instrument: InstrumentDescriptor, scope: InstrumentationScopeInfo): List<View> =
-        views.filter { matches(it.selector, instrument, scope) }
+        views.filter { matches(it.selector, instrument, scope) && isAggregationCompatible(instrument, it) }
 
     /**
      * Resolves a `MetricDescriptor` for each matching `View` that does not drop measurements.
-     * Returns the default descriptor only when no `View` matches.
+     * Returns the default descriptor only when no compatible `View` matches.
      * Warns once when a `View` assigns the same stream name to distinct instruments.
      */
     fun resolveMetricDescriptors(instrument: InstrumentDescriptor, scope: InstrumentationScopeInfo) =
@@ -54,6 +54,22 @@ internal class ViewRegistry(
                 }
             }
             ?: listOf(MetricDescriptor.create(instrument, view = null))
+
+    private fun isAggregationCompatible(instrument: InstrumentDescriptor, view: View): Boolean {
+        val aggregation = view.aggregation
+        if (aggregation is Aggregation.Configured && !aggregation.isCompatibleWith(instrument.kind)) {
+            sdkErrorHandler.reportError(
+                SdkError.ApiMisuse(
+                    api = "MeterProviderConfigDsl.view",
+                    message = "Ignoring View with aggregation '${aggregation.name}' because it is incompatible " +
+                        "with instrument '${instrument.name}' of kind '${instrument.kind}'.",
+                    severity = SdkErrorSeverity.WARNING,
+                )
+            )
+            return false
+        }
+        return true
+    }
 
     private fun warnIfMultipleMatches(view: View, instrument: InstrumentDescriptor, scope: InstrumentationScopeInfo) {
         if (view.name != null) {

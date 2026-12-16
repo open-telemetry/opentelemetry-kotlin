@@ -55,7 +55,10 @@ public interface ViewStreamConfigDsl {
     /** Keys to retain. An empty set removes all attributes. `null` defers to instrument advice. */
     public var attributeKeys: Set<String>?
 
-    /** Aggregation to use instead of the metric reader's choice. */
+    /**
+     * Aggregation to use instead of the metric reader's choice. If the aggregation is incompatible
+     * with a matching instrument, the SDK warns and ignores this `View` for that instrument.
+     */
     public var aggregation: ViewAggregation?
 
     /** Maximum number of distinct attribute sets. Non-positive values use the reader default. */

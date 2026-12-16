@@ -351,8 +351,11 @@ fun initWithMetricViews(): OpenTelemetrySdk = createOpenTelemetry {
 }
 ```
 
-All selector criteria must match. Each matching View is applied independently. If no View matches,
-the instrument uses its default stream. Only set a stream name when selecting a single instrument.
+All selector criteria must match. Each matching View is applied independently. The SDK warns and
+skips Views with incompatible aggregations. The default stream applies only if no compatible View
+matches.
+
+Only set a stream name when selecting a single instrument.
 The SDK warns once if a named View matches multiple instruments, unless it uses `ViewAggregation.DROP`.
 
 The Kotlin SDK resolves Views when it creates synchronous instruments. Metric collection and export
