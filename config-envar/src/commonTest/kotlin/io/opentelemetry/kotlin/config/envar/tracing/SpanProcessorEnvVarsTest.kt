@@ -5,7 +5,6 @@ import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.OtlpHttpSpanExporterBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanExporterBehavior
-import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
 import io.opentelemetry.kotlin.config.envar.Exporter
 import io.opentelemetry.kotlin.config.envar.reader.reportingEnvVarReader
 import kotlin.test.Test
@@ -15,7 +14,7 @@ internal class SpanProcessorEnvVarsTest {
     @Test
     fun `should leave unset env vars unset`() {
         assertEquals(
-            SpanProcessorBehavior(batch = BatchSpanProcessorBehavior(exporter = SpanExporterBehavior())),
+            listOf(BatchSpanProcessorBehavior(exporter = SpanExporterBehavior())),
             toBehavior { null }
         )
     }
@@ -30,8 +29,8 @@ internal class SpanProcessorEnvVarsTest {
             SpanExporterEnvVars.TRACES_EXPORTER to Exporter.OTLP.value,
         )
         assertEquals(
-            SpanProcessorBehavior(
-                batch = BatchSpanProcessorBehavior(
+            listOf(
+                BatchSpanProcessorBehavior(
                     scheduleDelay = 100,
                     exportTimeout = 0,
                     maxQueueSize = 40,
@@ -49,9 +48,9 @@ internal class SpanProcessorEnvVarsTest {
     fun `pairs the console exporter with a simple processor`() {
         val env = mapOf(SpanExporterEnvVars.TRACES_EXPORTER to Exporter.CONSOLE.value)
         assertEquals(
-            SpanProcessorBehavior(
-                simple = SimpleSpanProcessorBehavior(SpanExporterBehavior(console = ConsoleExporterBehavior())),
-                batch = BatchSpanProcessorBehavior(exporter = SpanExporterBehavior()),
+            listOf(
+                SimpleSpanProcessorBehavior(SpanExporterBehavior(console = ConsoleExporterBehavior())),
+                BatchSpanProcessorBehavior(exporter = SpanExporterBehavior()),
             ),
             toBehavior(env::get)
         )
@@ -61,9 +60,9 @@ internal class SpanProcessorEnvVarsTest {
     fun `splits an exporter list between the simple and batch processors`() {
         val env = mapOf(SpanExporterEnvVars.TRACES_EXPORTER to "otlp,console")
         assertEquals(
-            SpanProcessorBehavior(
-                simple = SimpleSpanProcessorBehavior(SpanExporterBehavior(console = ConsoleExporterBehavior())),
-                batch = BatchSpanProcessorBehavior(exporter = SpanExporterBehavior(http = OtlpHttpSpanExporterBehavior())),
+            listOf(
+                SimpleSpanProcessorBehavior(SpanExporterBehavior(console = ConsoleExporterBehavior())),
+                BatchSpanProcessorBehavior(exporter = SpanExporterBehavior(http = OtlpHttpSpanExporterBehavior())),
             ),
             toBehavior(env::get)
         )

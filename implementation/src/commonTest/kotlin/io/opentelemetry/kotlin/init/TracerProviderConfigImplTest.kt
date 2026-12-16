@@ -36,6 +36,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 
 internal class TracerProviderConfigImplTest {
@@ -101,7 +102,7 @@ internal class TracerProviderConfigImplTest {
     @Test
     fun testDefaultTracingConfig() {
         val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).generateTracingConfig(base)
-        assertEquals("NoopSpanProcessor", cfg.processor?.let { it::class.simpleName })
+        assertNull(cfg.processor)
         assertEquals(sdkDefaultAttributes, cfg.resource.attributes)
         assertEquals(sdkDefaultSchemaUrl, cfg.resource.schemaUrl)
     }
@@ -111,19 +112,15 @@ internal class TracerProviderConfigImplTest {
         val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).generateTracingConfig(
             base,
             listOf(
-                SpanProcessorBehavior(
-                    simple = SimpleSpanProcessorBehavior(
-                        exporter = SpanExporterBehavior(
-                            console = ConsoleExporterBehavior(),
-                        ),
-                    )
+                SimpleSpanProcessorBehavior(
+                    exporter = SpanExporterBehavior(
+                        console = ConsoleExporterBehavior(),
+                    ),
                 ),
-                SpanProcessorBehavior(
-                    batch = BatchSpanProcessorBehavior(
-                        exporter = SpanExporterBehavior(
-                            console = ConsoleExporterBehavior(),
-                        ),
-                    )
+                BatchSpanProcessorBehavior(
+                    exporter = SpanExporterBehavior(
+                        console = ConsoleExporterBehavior(),
+                    ),
                 )
             )
         )
@@ -147,10 +144,8 @@ internal class TracerProviderConfigImplTest {
         assertEquals(
             "CompositeSpanProcessor",
             processorClassName(
-                SpanProcessorBehavior(
-                    simple = SimpleSpanProcessorBehavior(
-                        exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()),
-                    ),
+                SimpleSpanProcessorBehavior(
+                    exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()),
                 )
             ),
         )
@@ -161,10 +156,8 @@ internal class TracerProviderConfigImplTest {
         assertEquals(
             "CompositeSpanProcessor",
             processorClassName(
-                SpanProcessorBehavior(
-                    simple = SimpleSpanProcessorBehavior(
-                        exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()),
-                    ),
+                SimpleSpanProcessorBehavior(
+                    exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()),
                 ),
             ),
         )
@@ -175,29 +168,9 @@ internal class TracerProviderConfigImplTest {
         assertEquals(
             "CompositeSpanProcessor",
             processorClassName(
-                SpanProcessorBehavior(
-                    batch = BatchSpanProcessorBehavior(
-                        scheduleDelay = 100,
-                        exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()),
-                    ),
-                ),
-            ),
-        )
-    }
-
-    @Test
-    fun testExplicitSimpleWinsOverBatch() {
-        assertEquals(
-            "CompositeSpanProcessor",
-            processorClassName(
-                SpanProcessorBehavior(
-                    simple = SimpleSpanProcessorBehavior(
-                        exporter = SpanExporterBehavior(console = ConsoleExporterBehavior())
-                    ),
-                    batch = BatchSpanProcessorBehavior(
-                        scheduleDelay = 100,
-                        exporter = SpanExporterBehavior(console = ConsoleExporterBehavior())
-                    ),
+                BatchSpanProcessorBehavior(
+                    scheduleDelay = 100,
+                    exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()),
                 ),
             ),
         )
@@ -205,9 +178,15 @@ internal class TracerProviderConfigImplTest {
 
     @Test
     fun testSimpleWithoutConsoleInstallsNothing() {
-        assertEquals(
-            "NoopSpanProcessor",
-            processorClassName(SpanProcessorBehavior(simple = SimpleSpanProcessorBehavior()))
+        assertNull(
+            processorClassName(SimpleSpanProcessorBehavior())
+        )
+    }
+
+    @Test
+    fun testBatchWithoutConsoleInstallsNothing() {
+        assertNull(
+            processorClassName(BatchSpanProcessorBehavior())
         )
     }
 
@@ -231,12 +210,10 @@ internal class TracerProviderConfigImplTest {
         }.generateTracingConfig(
             base,
             listOf(
-                SpanProcessorBehavior(
-                    simple = SimpleSpanProcessorBehavior(
-                        exporter = SpanExporterBehavior(
-                            console = ConsoleExporterBehavior(),
-                        ),
-                    )
+                SimpleSpanProcessorBehavior(
+                    exporter = SpanExporterBehavior(
+                        console = ConsoleExporterBehavior(),
+                    ),
                 )
             ),
         )
@@ -349,7 +326,7 @@ internal class TracerProviderConfigImplTest {
             this.isRemote = isRemote
         }
         val parentSpan = Span.nonRecording(parentSpanContext)
-        return Context.root().storeSpan(parentSpan)
+        return Span.storeInContext(Context.root(), parentSpan)
     }
 
     private fun Sampler.decisionFor(context: Context): Decision = shouldSample(

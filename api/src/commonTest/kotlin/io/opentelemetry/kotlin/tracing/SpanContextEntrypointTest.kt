@@ -1,6 +1,5 @@
 package io.opentelemetry.kotlin.tracing
 
-import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.error.RecordingSdkErrorHandler
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -11,7 +10,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-@OptIn(ExperimentalApi::class)
 internal class SpanContextEntrypointTest {
 
     private val errorHandler = RecordingSdkErrorHandler()

@@ -46,8 +46,30 @@ public enum class OtlpMetricTemporalityPreference {
     public fun aggregationTemporality(instrumentKind: InstrumentKind): AggregationTemporality =
         when (this) {
             CUMULATIVE -> AggregationTemporality.CUMULATIVE
-            DELTA, LOW_MEMORY -> when (instrumentKind) {
-                InstrumentKind.HISTOGRAM -> AggregationTemporality.DELTA
+            DELTA -> when (instrumentKind) {
+                InstrumentKind.COUNTER,
+                InstrumentKind.OBSERVABLE_COUNTER,
+                InstrumentKind.HISTOGRAM,
+                -> AggregationTemporality.DELTA
+
+                InstrumentKind.UP_DOWN_COUNTER,
+                InstrumentKind.OBSERVABLE_UP_DOWN_COUNTER,
+                InstrumentKind.GAUGE,
+                InstrumentKind.OBSERVABLE_GAUGE,
+                -> AggregationTemporality.CUMULATIVE
+            }
+
+            LOW_MEMORY -> when (instrumentKind) {
+                InstrumentKind.COUNTER,
+                InstrumentKind.HISTOGRAM,
+                -> AggregationTemporality.DELTA
+
+                InstrumentKind.OBSERVABLE_COUNTER,
+                InstrumentKind.UP_DOWN_COUNTER,
+                InstrumentKind.OBSERVABLE_UP_DOWN_COUNTER,
+                InstrumentKind.GAUGE,
+                InstrumentKind.OBSERVABLE_GAUGE,
+                -> AggregationTemporality.CUMULATIVE
             }
         }
 }

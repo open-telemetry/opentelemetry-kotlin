@@ -50,7 +50,7 @@ internal class MeterProviderImplTest {
             callbacks = arrayOf({ called = true }),
         )
 
-        assertEquals("", counter.name)
+        assertEquals("process.page.faults", counter.name)
         assertEquals(null, counter.unit)
         assertEquals(null, counter.description)
         counter.registerCallback { called = true }.close()
@@ -67,7 +67,7 @@ internal class MeterProviderImplTest {
             callbacks = arrayOf({ called = true }),
         )
 
-        assertEquals("", counter.name)
+        assertEquals("process.memory.working_set", counter.name)
         assertEquals(null, counter.unit)
         assertEquals(null, counter.description)
         counter.registerCallback { called = true }.close()
@@ -84,7 +84,7 @@ internal class MeterProviderImplTest {
             callbacks = arrayOf<(ObservableDoubleMeasurement) -> Unit>({ called = true }),
         )
 
-        assertEquals("", counter.name)
+        assertEquals("process.cpu.load", counter.name)
         assertEquals(null, counter.unit)
         assertEquals(null, counter.description)
         counter.registerCallback { called = true }.close()

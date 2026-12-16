@@ -6,6 +6,7 @@ import io.opentelemetry.kotlin.propagation.FakeTextMapGetter
 import io.opentelemetry.kotlin.propagation.FakeTextMapSetter
 import io.opentelemetry.kotlin.propagation.TextMapPropagator
 import io.opentelemetry.kotlin.tracing.FakeSpanContext
+import io.opentelemetry.kotlin.tracing.SpanContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
@@ -14,7 +15,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalApi::class)
 internal class W3CTraceContextRoundTripTest {
 
-    private val contextWithSpan = Context.root().storeSpanContext(FakeSpanContext.VALID)
+    private val contextWithSpan = SpanContext.storeInContext(Context.root(), FakeSpanContext.VALID)
 
     @Test
     fun `w3cTraceContext injects and extracts`() {

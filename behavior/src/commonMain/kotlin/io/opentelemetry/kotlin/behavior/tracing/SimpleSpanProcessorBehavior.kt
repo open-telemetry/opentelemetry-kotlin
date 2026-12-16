@@ -15,7 +15,7 @@ import io.opentelemetry.kotlin.behavior.mergeNode
 data class SimpleSpanProcessorBehavior(
     /** Span exporter. */
     val exporter: SpanExporterBehavior? = null
-) : Behavior<SimpleSpanProcessorBehavior> {
+) : SpanProcessorBehavior, Behavior<SimpleSpanProcessorBehavior> {
     override fun mergeWith(higher: SimpleSpanProcessorBehavior): SimpleSpanProcessorBehavior = copy(
         exporter = mergeNode(exporter, higher.exporter)
     )

@@ -7,6 +7,21 @@ public final class io/opentelemetry/kotlin/logging/export/InMemoryLogRecordExpor
 	public static final fun inMemoryLogRecordExporter (Lio/opentelemetry/kotlin/init/ExportConfigDsl;)Lio/opentelemetry/kotlin/logging/export/InMemoryLogRecordExporter;
 }
 
+public abstract interface class io/opentelemetry/kotlin/metrics/export/InMemoryMetricExporter : io/opentelemetry/kotlin/metrics/export/MetricExporter {
+	public abstract fun getExportedMetrics ()Ljava/util/List;
+	public abstract fun reset ()V
+}
+
+public final class io/opentelemetry/kotlin/metrics/export/InMemoryMetricExporter$DefaultImpls {
+	public static fun aggregationTemporality (Lio/opentelemetry/kotlin/metrics/export/InMemoryMetricExporter;Lio/opentelemetry/kotlin/metrics/instrument/InstrumentKind;)Lio/opentelemetry/kotlin/metrics/data/AggregationTemporality;
+	public static fun defaultAggregation (Lio/opentelemetry/kotlin/metrics/export/InMemoryMetricExporter;Lio/opentelemetry/kotlin/metrics/instrument/InstrumentKind;)Lio/opentelemetry/kotlin/metrics/export/DefaultAggregation;
+}
+
+public final class io/opentelemetry/kotlin/metrics/export/InMemoryMetricExporterApiKt {
+	public static final fun inMemoryMetricExporter (Lio/opentelemetry/kotlin/init/ExportConfigDsl;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lio/opentelemetry/kotlin/metrics/export/InMemoryMetricExporter;
+	public static synthetic fun inMemoryMetricExporter$default (Lio/opentelemetry/kotlin/init/ExportConfigDsl;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/opentelemetry/kotlin/metrics/export/InMemoryMetricExporter;
+}
+
 public abstract interface class io/opentelemetry/kotlin/tracing/export/InMemorySpanExporter : io/opentelemetry/kotlin/tracing/export/SpanExporter {
 	public abstract fun getExportedSpans ()Ljava/util/List;
 	public abstract fun reset ()V

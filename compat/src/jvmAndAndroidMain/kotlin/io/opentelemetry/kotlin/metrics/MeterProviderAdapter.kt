@@ -1,5 +1,6 @@
 package io.opentelemetry.kotlin.metrics
 
+import io.opentelemetry.kotlin.COMPAT_DEFAULT_TIMEOUT_MS
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.InstrumentationScopeInfo
 import io.opentelemetry.kotlin.NoopOpenTelemetry
@@ -22,6 +23,7 @@ import java.util.concurrent.ConcurrentHashMap
 internal class MeterProviderAdapter(
     private val impl: OtelJavaMeterProvider,
     private val sdkErrorHandler: SdkErrorHandler,
+    private val timeoutMs: Long = COMPAT_DEFAULT_TIMEOUT_MS,
 ) : MeterProvider, TelemetryCloseable {
 
     private val map = ConcurrentHashMap<InstrumentationScopeInfo, MeterAdapter>()
@@ -47,7 +49,7 @@ internal class MeterProviderAdapter(
             OperationResultCode.Failure,
             "MeterProvider.forceFlush failed",
         ) {
-            awaitOperationResultCode { impl.forceFlush() }
+            awaitOperationResultCode(timeoutMs) { impl.forceFlush() }
         }
         else -> OperationResultCode.Success
     }
@@ -57,7 +59,7 @@ internal class MeterProviderAdapter(
             OperationResultCode.Failure,
             "MeterProvider.shutdown failed",
         ) {
-            awaitOperationResultCode { impl.shutdown() }
+            awaitOperationResultCode(timeoutMs) { impl.shutdown() }
         }
         else -> OperationResultCode.Success
     }

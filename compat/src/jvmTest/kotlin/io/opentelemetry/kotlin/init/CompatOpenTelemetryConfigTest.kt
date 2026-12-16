@@ -7,6 +7,7 @@ import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.logging.SeverityNumber
 import io.opentelemetry.kotlin.propagation.FakeTextMapPropagator
 import io.opentelemetry.kotlin.propagation.SdkGuardedTextMapPropagator
+import io.opentelemetry.kotlin.propagation.TextMapPropagator
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -16,6 +17,9 @@ import kotlin.test.assertSame
 internal class CompatOpenTelemetryConfigTest {
 
     private val clock = FakeClock()
+
+    private fun CompatOpenTelemetryConfig.createPropagator(): TextMapPropagator =
+        createPropagator(toBehavior().propagator)
 
     @Test
     fun `shutdown timeout accepts positive values and rejects nonpositive values`() {

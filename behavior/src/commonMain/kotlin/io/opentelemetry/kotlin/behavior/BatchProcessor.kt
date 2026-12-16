@@ -1,8 +1,5 @@
 package io.opentelemetry.kotlin.behavior
 
-import io.opentelemetry.kotlin.ExperimentalApi
-
-@ExperimentalApi
 interface BatchProcessor {
     /** Delay between consecutive exports, in milliseconds. Must be non-negative. */
     val scheduleDelay: Long?

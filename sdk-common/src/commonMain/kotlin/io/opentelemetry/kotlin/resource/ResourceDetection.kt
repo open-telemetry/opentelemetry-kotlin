@@ -24,13 +24,68 @@ public fun List<ResourceDetector>.detectResource(
             detector.name to detector
         }
     }
-    namedDetectors.reportDuplicateNames(errorHandler)
+    return namedDetectors.detectNamedResources(factory, errorHandler)
+}
 
-    return namedDetectors.fold(factory.empty) { detected, (name, detector) ->
+/**
+ * Selects registered detectors matching [detectorNames] (or all detectors when [detectorNames] is
+ * `null`), runs them, and filters the detected attributes using [includedAttributes] and
+ * [excludedAttributes].
+ */
+public fun List<ResourceDetector>.detectResource(
+    factory: ResourceFactory,
+    errorHandler: SdkErrorHandler,
+    detectorNames: List<String>?,
+    includedAttributes: List<String>?,
+    excludedAttributes: List<String>?,
+): Resource {
+    val namedDetectors = mapNotNull { detector ->
+        errorHandler.guardOrDefault(null, "Failed to read resource detector name, skipping detector") {
+            detector.name to detector
+        }
+    }
+    val selected = when (detectorNames) {
+        null -> {
+            namedDetectors
+        }
+        else -> {
+            val byName = namedDetectors.groupBy(
+                keySelector = { (name, _) -> name },
+                valueTransform = { (_, detector) -> detector },
+            )
+            detectorNames.distinct().flatMap { name ->
+                val matches = byName[name]
+                if (matches == null) {
+                    errorHandler.reportError(
+                        SdkError.ApiMisuse(
+                            "resource.detection/development.detectors",
+                            "Resource detector '$name' is not registered; ignoring detector.",
+                            SdkErrorSeverity.WARNING,
+                        )
+                    )
+                    emptyList()
+                } else {
+                    matches.map { name to it }
+                }
+            }
+        }
+    }
+    return selected
+        .detectNamedResources(factory, errorHandler)
+        .filterAttributes(includedAttributes, excludedAttributes)
+}
+
+private fun List<Pair<String, ResourceDetector>>.detectNamedResources(
+    factory: ResourceFactory,
+    errorHandler: SdkErrorHandler,
+): Resource {
+    reportDuplicateNames(errorHandler)
+
+    return fold(factory.empty) { detected, (name, detector) ->
         try {
             val detectedResource = with(detector) { factory.detect() }
             val merged = detected.merge(detectedResource)
-            reportSchemaUrlConflict(detected, detectedResource, detector.name, errorHandler)
+            reportSchemaUrlConflict(detected, detectedResource, name, errorHandler)
             merged
         } catch (exc: Throwable) {
             errorHandler.reportError(
@@ -44,6 +99,61 @@ public fun List<ResourceDetector>.detectResource(
         }
     }
 }
+
+private fun Resource.filterAttributes(
+    included: List<String>?,
+    excluded: List<String>?,
+): Resource {
+    if (included == null && excluded == null) {
+        return this
+    }
+    val shouldRetain: (String) -> Boolean = { key ->
+        val isIncluded = included == null || included.any { pattern -> matchesGlob(pattern, key) }
+        val isExcluded = excluded != null && excluded.any { pattern -> matchesGlob(pattern, key) }
+        isIncluded && !isExcluded
+    }
+    if (attributes.keys.all(shouldRetain)) {
+        return this
+    }
+    return asNewResource {
+        attributes.keys.removeAll { key -> !shouldRetain(key) }
+    }
+}
+
+/**
+ * Case-sensitive wildcard matcher where `?` matches any single character and `*` matches any
+ * sequence of zero or more characters.
+ */
+internal fun matchesGlob(pattern: String, value: String): Boolean {
+    var p = 0
+    var v = 0
+    var starIdx = -1
+    var matchIdx = 0
+
+    while (v < value.length) {
+        if (p < pattern.length && matchesSingleChar(pattern[p], value[v])) {
+            p++
+            v++
+        } else if (p < pattern.length && pattern[p] == '*') {
+            starIdx = p
+            matchIdx = v
+            p++
+        } else if (starIdx != -1) {
+            p = starIdx + 1
+            matchIdx++
+            v = matchIdx
+        } else {
+            return false
+        }
+    }
+    while (p < pattern.length && pattern[p] == '*') {
+        p++
+    }
+    return p == pattern.length
+}
+
+private fun matchesSingleChar(patternChar: Char, valueChar: Char): Boolean =
+    patternChar == '?' || (patternChar != '*' && patternChar == valueChar)
 
 /**
  * The OTel specification requires that detector names are unique, so that they can be referenced

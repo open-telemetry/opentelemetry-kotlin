@@ -72,7 +72,7 @@ internal class TracerImpl(
 
             val parentSpanContext = when (ctx) {
                 root -> invalidSpanContext
-                else -> ctx.span.spanContext
+                else -> SpanContext.fromContext(ctx)
             }
             if (name.isBlank()) {
                 // the name is required but the parent must not be dropped, so propagate it

@@ -1,7 +1,8 @@
 name: Issue management - remove labels as needed
 
 on:
-  issue_comment:
+  # Needs a write token to edit labels on fork PRs. Safe: no checkout, and only the issue/PR number is used.
+  issue_comment: # zizmor: ignore[dangerous-triggers]
     types: [created]
   pull_request_review:
     types: [submitted]

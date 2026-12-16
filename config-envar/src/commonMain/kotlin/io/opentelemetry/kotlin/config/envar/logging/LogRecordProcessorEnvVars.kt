@@ -18,12 +18,12 @@ import io.opentelemetry.kotlin.config.envar.reader.ReportingEnvVarReader
 @OptIn(ExperimentalApi::class)
 class LogRecordProcessorEnvVars(
     private val reader: ReportingEnvVarReader,
-) : BehaviorSupplier<LogRecordProcessorBehavior> {
-    override fun toBehavior(): LogRecordProcessorBehavior {
+) : BehaviorSupplier<List<LogRecordProcessorBehavior>> {
+    override fun toBehavior(): List<LogRecordProcessorBehavior> {
         val exporter = LogRecordExporterEnvVars(reader).toBehavior()
-        return LogRecordProcessorBehavior(
-            simple = exporter.console?.let { SimpleLogRecordProcessorBehavior(LogRecordExporterBehavior(console = it)) },
-            batch = BatchLogRecordProcessorEnvVars(reader, LogRecordExporterBehavior(http = exporter.http)).toBehavior(),
+        return listOfNotNull(
+            exporter.console?.let { SimpleLogRecordProcessorBehavior(LogRecordExporterBehavior(console = it)) },
+            BatchLogRecordProcessorEnvVars(reader, LogRecordExporterBehavior(http = exporter.http)).toBehavior(),
         )
     }
 }

@@ -1,11 +1,9 @@
 package io.opentelemetry.kotlin.tracing
 
-import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.propagation.utils.encodeHex
 import io.opentelemetry.kotlin.propagation.utils.isValidSpanIdBytes
 import io.opentelemetry.kotlin.propagation.utils.isValidTraceIdBytes
 
-@OptIn(ExperimentalApi::class)
 internal class SpanContextImpl(
     traceIdBytes: ByteArray,
     spanIdBytes: ByteArray,

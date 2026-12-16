@@ -7,7 +7,6 @@ import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanExporterBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
-import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -68,22 +67,18 @@ internal class TracerProviderConfigDslImplTest {
         assertEquals(
             TracerProviderBehavior(
                 processors = listOf(
-                    SpanProcessorBehavior(
-                        simple = SimpleSpanProcessorBehavior(
-                            exporter = SpanExporterBehavior(
-                                console = ConsoleExporterBehavior()
-                            )
+                    SimpleSpanProcessorBehavior(
+                        exporter = SpanExporterBehavior(
+                            console = ConsoleExporterBehavior()
                         )
                     ),
-                    SpanProcessorBehavior(
-                        batch = BatchSpanProcessorBehavior(
-                            scheduleDelay = 1,
-                            exportTimeout = 2,
-                            maxQueueSize = 3,
-                            requestedQueueSize = 4,
-                            exporter = SpanExporterBehavior(
-                                console = ConsoleExporterBehavior()
-                            )
+                    BatchSpanProcessorBehavior(
+                        scheduleDelay = 1,
+                        exportTimeout = 2,
+                        maxQueueSize = 3,
+                        requestedQueueSize = 4,
+                        exporter = SpanExporterBehavior(
+                            console = ConsoleExporterBehavior()
                         )
                     ),
                 ),

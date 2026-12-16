@@ -18,12 +18,12 @@ import io.opentelemetry.kotlin.config.envar.reader.ReportingEnvVarReader
 @OptIn(ExperimentalApi::class)
 class SpanProcessorEnvVars(
     private val reader: ReportingEnvVarReader,
-) : BehaviorSupplier<SpanProcessorBehavior> {
-    override fun toBehavior(): SpanProcessorBehavior {
+) : BehaviorSupplier<List<SpanProcessorBehavior>> {
+    override fun toBehavior(): List<SpanProcessorBehavior> {
         val exporter = SpanExporterEnvVars(reader).toBehavior()
-        return SpanProcessorBehavior(
-            simple = exporter.console?.let { SimpleSpanProcessorBehavior(SpanExporterBehavior(console = it)) },
-            batch = BatchSpanProcessorEnvVars(reader, SpanExporterBehavior(http = exporter.http)).toBehavior(),
+        return listOfNotNull(
+            exporter.console?.let { SimpleSpanProcessorBehavior(SpanExporterBehavior(console = it)) },
+            BatchSpanProcessorEnvVars(reader, SpanExporterBehavior(http = exporter.http)).toBehavior(),
         )
     }
 }

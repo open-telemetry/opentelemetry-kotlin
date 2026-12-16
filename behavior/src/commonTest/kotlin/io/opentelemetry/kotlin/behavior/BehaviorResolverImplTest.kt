@@ -2,13 +2,12 @@ package io.opentelemetry.kotlin.behavior
 
 import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
-import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
 import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
-import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -21,74 +20,58 @@ internal class BehaviorResolverImplTest {
     private val resolver = BehaviorResolverImpl()
 
     @Test
-    fun dslRefinesDeclarativeBatchSettingsAndPreservesExporter() {
+    fun dslMergesLogRecordProcessorSettingsWithDeclarativeProcessor() {
         val resolved = resolver.resolve(
             envars = OpenTelemetryBehavior(
                 fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
                 loggerProvider = LoggerProviderBehavior(
-                    processor = LogRecordProcessorBehavior(
-                        batch = BatchLogRecordProcessorBehavior(exportTimeout = 60_000),
-                    ),
+                    processors = listOf(SimpleLogRecordProcessorBehavior()),
                 ),
             ),
             declarativeFile = OpenTelemetryBehavior(
                 fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
                 loggerProvider = LoggerProviderBehavior(
-                    processor = LogRecordProcessorBehavior(
-                        batch = BatchLogRecordProcessorBehavior(scheduleDelay = 1_000, maxQueueSize = 2_048),
-                    ),
+                    processors = listOf(BatchLogRecordProcessorBehavior()),
                 ),
             ),
             dsl = OpenTelemetryBehavior(
                 fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
                 loggerProvider = LoggerProviderBehavior(
-                    processor = LogRecordProcessorBehavior(
-                        batch = BatchLogRecordProcessorBehavior(scheduleDelay = 0),
-                    ),
+                    processors = listOf(BatchLogRecordProcessorBehavior()),
                 ),
             ),
         )
 
-        val processor = resolved.loggerProvider?.processor
-        assertEquals(BatchLogRecordProcessorBehavior(scheduleDelay = 0, maxQueueSize = 2_048), processor?.batch)
+        val processors = resolved.loggerProvider?.processors
+        assertNotNull(processors)
+        assertEquals(2, processors.size)
+        for (processor in processors) {
+            assertEquals(
+                BatchLogRecordProcessorBehavior(),
+                processor
+            )
+        }
     }
 
     @Test
-    fun dslSelectsSimpleProcessorAndPreservesDeclarativeExporter() {
+    fun dslMergesSpanProcessorSettingsWithDeclarativeProcessor() {
         val resolved = resolver.resolve(
-            envars = null,
-            declarativeFile = OpenTelemetryBehavior(
+            envars = OpenTelemetryBehavior(
                 fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
-                loggerProvider = LoggerProviderBehavior(
-                    processor = LogRecordProcessorBehavior(simple = SimpleLogRecordProcessorBehavior()),
+                tracerProvider = TracerProviderBehavior(
+                    processors = listOf(BatchSpanProcessorBehavior()),
                 ),
             ),
-            dsl = OpenTelemetryBehavior(
-                fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
-                loggerProvider = LoggerProviderBehavior(
-                    processor = LogRecordProcessorBehavior(simple = SimpleLogRecordProcessorBehavior()),
-                ),
-            ),
-        )
-
-        val processor = resolved.loggerProvider?.processor
-        assertEquals(SimpleLogRecordProcessorBehavior(), processor?.simple)
-    }
-
-    @Test
-    fun dslSelectsSimpleSpanProcessorAndPreservesDeclarativeExporter() {
-        val resolved = resolver.resolve(
-            envars = null,
             declarativeFile = OpenTelemetryBehavior(
                 fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
                 tracerProvider = TracerProviderBehavior(
-                    processors = listOf(SpanProcessorBehavior(simple = SimpleSpanProcessorBehavior())),
+                    processors = listOf(SimpleSpanProcessorBehavior()),
                 ),
             ),
             dsl = OpenTelemetryBehavior(
                 fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION,
                 tracerProvider = TracerProviderBehavior(
-                    processors = listOf(SpanProcessorBehavior(simple = SimpleSpanProcessorBehavior())),
+                    processors = listOf(SimpleSpanProcessorBehavior()),
                 ),
             ),
         )
@@ -97,7 +80,7 @@ internal class BehaviorResolverImplTest {
         assertNotNull(processors)
         assertEquals(2, processors.size)
         for (processor in processors) {
-            assertEquals(SpanProcessorBehavior(simple = SimpleSpanProcessorBehavior()), processor)
+            assertEquals(SimpleSpanProcessorBehavior(), processor)
         }
     }
 

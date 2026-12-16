@@ -23,7 +23,7 @@ class LogRecordExporterEnvVars(
 ) : BehaviorSupplier<LogRecordExporterBehavior> {
     override fun toBehavior(): LogRecordExporterBehavior =
         reader.readStringAndTransform<LogRecordExporterBehavior>(LOGS_EXPORTER) { value ->
-            when (val result = parseExporters(LOGS_EXPORTER, value)) {
+            when (val result = parseExporters(LOGS_EXPORTER, value, notForThisSignal = setOf(Exporter.PROMETHEUS))) {
                 is Value -> Value(fromExporters(result.value), result.warning)
                 is Invalid -> result
                 Unset -> Unset

@@ -2,7 +2,9 @@ package io.opentelemetry.kotlin.metrics.export
 
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.export.OperationResultCode
+import io.opentelemetry.kotlin.metrics.data.AggregationTemporality
 import io.opentelemetry.kotlin.metrics.data.FakeMetricData
+import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -245,5 +247,92 @@ internal class CompositeMetricExporterTest {
         assertEquals(OperationResultCode.Failure, outer.export(batch))
         assertEquals(OperationResultCode.Success, outer.forceFlush())
         assertEquals(listOf("a:shutdown", "c:export", "c:forceFlush"), events)
+    }
+
+    @Test
+    fun singleDelegateTemporalityAndDefaultAggregationArePreserved() {
+        val customExporter = object : MetricExporter {
+            override suspend fun export(telemetry: List<io.opentelemetry.kotlin.metrics.data.MetricData>) =
+                OperationResultCode.Success
+
+            override suspend fun forceFlush() = OperationResultCode.Success
+
+            override suspend fun shutdown() = OperationResultCode.Success
+
+            override fun aggregationTemporality(instrumentKind: InstrumentKind) =
+                AggregationTemporality.DELTA
+
+            override fun defaultAggregation(instrumentKind: InstrumentKind) =
+                DefaultAggregation.DROP
+        }
+        val exporter = composite(customExporter)
+        assertEquals(AggregationTemporality.DELTA, exporter.aggregationTemporality(InstrumentKind.COUNTER))
+        assertEquals(DefaultAggregation.DROP, exporter.defaultAggregation(InstrumentKind.COUNTER))
+        assertFalse(handler.hasErrors())
+    }
+
+    @Test
+    fun matchingDelegateSelectorsReportNoErrors() {
+        val exporter = composite(
+            selectorExporter(AggregationTemporality.DELTA, DefaultAggregation.DROP),
+            selectorExporter(AggregationTemporality.DELTA, DefaultAggregation.DROP),
+        )
+        assertEquals(AggregationTemporality.DELTA, exporter.aggregationTemporality(InstrumentKind.COUNTER))
+        assertEquals(DefaultAggregation.DROP, exporter.defaultAggregation(InstrumentKind.COUNTER))
+        assertFalse(handler.hasErrors())
+    }
+
+    @Test
+    fun conflictingTemporalityAcrossDelegatesReportsApiMisuse() {
+        composite(
+            selectorExporter(AggregationTemporality.CUMULATIVE, DefaultAggregation.DEFAULT),
+            selectorExporter(AggregationTemporality.DELTA, DefaultAggregation.DEFAULT),
+        )
+        assertTrue(handler.hasErrors())
+        assertEquals(InstrumentKind.entries.size, handler.apiMisuses.size)
+    }
+
+    @Test
+    fun conflictingDefaultAggregationAcrossDelegatesReportsApiMisuse() {
+        composite(
+            selectorExporter(AggregationTemporality.CUMULATIVE, DefaultAggregation.DEFAULT),
+            selectorExporter(AggregationTemporality.CUMULATIVE, DefaultAggregation.DROP),
+        )
+        assertTrue(handler.hasErrors())
+        assertEquals(InstrumentKind.entries.size, handler.apiMisuses.size)
+    }
+
+    @Test
+    fun throwingErrorHandlerDoesNotAbortConstructionOnSelectorConflict() {
+        val throwingHandler = object : io.opentelemetry.kotlin.error.SdkErrorHandler {
+            override fun onError(error: io.opentelemetry.kotlin.error.SdkError) {
+                error("handler failed")
+            }
+        }
+        val exporter = CompositeMetricExporter(
+            listOf(
+                selectorExporter(AggregationTemporality.DELTA, DefaultAggregation.DROP),
+                selectorExporter(AggregationTemporality.CUMULATIVE, DefaultAggregation.DEFAULT),
+            ),
+            throwingHandler,
+        )
+        assertEquals(AggregationTemporality.DELTA, exporter.aggregationTemporality(InstrumentKind.COUNTER))
+        assertEquals(DefaultAggregation.DROP, exporter.defaultAggregation(InstrumentKind.COUNTER))
+    }
+
+    private fun selectorExporter(
+        temporality: AggregationTemporality,
+        aggregation: DefaultAggregation,
+    ): MetricExporter = object : MetricExporter {
+        override suspend fun export(telemetry: List<io.opentelemetry.kotlin.metrics.data.MetricData>) =
+            OperationResultCode.Success
+
+        override suspend fun forceFlush() = OperationResultCode.Success
+
+        override suspend fun shutdown() = OperationResultCode.Success
+
+        override fun aggregationTemporality(instrumentKind: InstrumentKind) = temporality
+
+        override fun defaultAggregation(instrumentKind: InstrumentKind) = aggregation
     }
 }

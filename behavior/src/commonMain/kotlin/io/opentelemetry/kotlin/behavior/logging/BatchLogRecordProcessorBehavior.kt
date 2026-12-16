@@ -16,7 +16,7 @@ import io.opentelemetry.kotlin.behavior.mergeNode
 @OptIn(ExperimentalApi::class)
 data class BatchLogRecordProcessorBehavior(
     val delegate: BatchProcessorDelegate<LogRecordExporterBehavior> = BatchProcessorDelegate(),
-) : Behavior<BatchLogRecordProcessorBehavior>, BatchProcessor by delegate {
+) : LogRecordProcessorBehavior, Behavior<BatchLogRecordProcessorBehavior>, BatchProcessor by delegate {
 
     constructor(
         scheduleDelay: Long? = null,
