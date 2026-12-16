@@ -36,7 +36,7 @@ internal class MeterProviderConfigImpl(
         resource = base.merge(resourceConfig.toBehavior().toResource()),
         sdkErrorHandler = sdkErrorHandler,
         readers = buildReaders(),
-        viewRegistry = ViewRegistry(views),
+        viewRegistry = ViewRegistry(views, sdkErrorHandler),
     )
 
     private fun buildReaders(): List<MetricReader> = buildList {
