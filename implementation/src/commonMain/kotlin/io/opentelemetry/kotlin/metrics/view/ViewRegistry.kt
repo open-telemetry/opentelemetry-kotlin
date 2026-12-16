@@ -1,6 +1,9 @@
 package io.opentelemetry.kotlin.metrics.view
 
 import io.opentelemetry.kotlin.InstrumentationScopeInfo
+import io.opentelemetry.kotlin.init.ViewAggregation
+import io.opentelemetry.kotlin.metrics.MetricDescriptor
+import io.opentelemetry.kotlin.metrics.aggregation.Aggregation
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentDescriptor
 
 /**
@@ -18,6 +21,25 @@ internal class ViewRegistry(views: List<View>) {
      */
     fun findViews(instrument: InstrumentDescriptor, scope: InstrumentationScopeInfo): List<View> =
         views.filter { matches(it.selector, instrument, scope) }
+
+    /**
+     * Resolves a `MetricDescriptor` for each matching `View` that does not drop measurements.
+     * Returns the default descriptor only when no `View` matches.
+     */
+    fun resolveMetricDescriptors(instrument: InstrumentDescriptor, scope: InstrumentationScopeInfo) =
+        findViews(instrument, scope)
+            .takeIf(List<View>::isNotEmpty)
+            ?.let { views ->
+                views.mapNotNull { view ->
+                    val aggregation = view.aggregation
+                    if (aggregation is Aggregation.Configured && aggregation.strategy == ViewAggregation.DROP) {
+                        null
+                    } else {
+                        MetricDescriptor.create(instrument, view)
+                    }
+                }
+            }
+            ?: listOf(MetricDescriptor.create(instrument, view = null))
 
     /** https://opentelemetry.io/docs/specs/otel/metrics/sdk/#instrument-selection-criteria */
     private fun matches(
