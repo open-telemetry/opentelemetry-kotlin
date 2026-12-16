@@ -24,6 +24,7 @@ kotlin {
             dependencies {
                 implementation(project(":behavior"))
                 implementation(project(":sdk-api"))
+                implementation(project(":noop"))
                 implementation(project(":platform-implementations"))
                 implementation(project(":semconv"))
                 implementation(libs.kotlinx.coroutines)
