@@ -11,10 +11,12 @@ import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
 import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
+import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.metrics.ExemplarFilter
 import io.opentelemetry.kotlin.behavior.metrics.MeterProviderBehavior
 import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanExporterBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
 import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
@@ -123,12 +125,12 @@ internal class OpenTelemetryEnvVarsTest {
                     attributeCountPerLinkLimit = 8,
                 ),
                 processors = listOf(
-                    BatchSpanProcessorBehavior(
+                    SimpleSpanProcessorBehavior(
                         exporter = SpanExporterBehavior(
                             console = ConsoleExporterBehavior()
                         )
-                    )
-
+                    ),
+                    BatchSpanProcessorBehavior(exporter = SpanExporterBehavior()),
                 )
             ),
             loggerProvider = LoggerProviderBehavior(
@@ -137,9 +139,10 @@ internal class OpenTelemetryEnvVarsTest {
                     attributeValueLengthLimit = 10,
                 ),
                 processors = listOf(
-                    BatchLogRecordProcessorBehavior(
+                    SimpleLogRecordProcessorBehavior(
                         exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
-                    )
+                    ),
+                    BatchLogRecordProcessorBehavior(exporter = LogRecordExporterBehavior()),
                 ),
             ),
         )
