@@ -36,6 +36,29 @@ internal class MeterProviderImplTest {
         impl = MeterProviderImpl(metricsConfig, attributeLimits)
     }
 
+    @OptIn(ExperimentalApi::class)
+    @Test
+    fun testMeterConfiguratorAppliesOncePerScopeAndFallsBackOnError() {
+        val errors = FakeSdkErrorHandler()
+        val config = MetricsConfig(
+            resource = metricsConfig.resource,
+            sdkErrorHandler = errors,
+            meterConfigurator = MeterConfigurator { scope ->
+                if (scope.name == "throws") error("bad config")
+                MeterConfigImpl(scope.name != "disabled")
+            },
+        )
+        val provider = MeterProviderImpl(config, attributeLimits)
+        val disabled = provider.getMeter("disabled")
+        assertSame(NoopOpenTelemetry.meterProvider.getMeter(""), disabled)
+        assertFalse(disabled.createLongGauge("depth").enabled())
+        assertTrue(provider.getMeter("enabled").createLongGauge("depth").enabled())
+        val fallback = provider.getMeter("throws")
+        assertTrue(fallback.createLongGauge("depth").enabled())
+        assertSame(fallback, provider.getMeter("throws"))
+        assertEquals(1, errors.userCodeErrors.size)
+    }
+
     @Test
     fun testMinimalMeterProvider() {
         assertNotNull(impl.getMeter(name = ""))

@@ -3,6 +3,7 @@ package io.opentelemetry.kotlin.init
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.metrics.ExemplarFilter
+import io.opentelemetry.kotlin.metrics.MeterConfigurator
 import io.opentelemetry.kotlin.metrics.export.MetricReader
 
 /**
@@ -12,6 +13,9 @@ import io.opentelemetry.kotlin.metrics.export.MetricReader
 @ExperimentalApi
 @ConfigDsl
 public interface MeterProviderConfigDsl : ResourceConfigDsl {
+
+    /** Controls whether meters are enabled for each instrumentation scope. Enabled by default. */
+    public fun meterConfigurator(configurator: MeterConfigurator)
 
     /** Which measurements are eligible to become exemplars. Defaults to [ExemplarFilter.TRACE_BASED]. */
     public var exemplarFilter: ExemplarFilter

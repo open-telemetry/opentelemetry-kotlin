@@ -5,6 +5,8 @@ import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_LIMIT
 import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.factory.ResourceFactoryImpl
+import io.opentelemetry.kotlin.metrics.MeterConfigImpl
+import io.opentelemetry.kotlin.metrics.MeterConfigurator
 import io.opentelemetry.kotlin.metrics.export.FakeMetricReader
 import io.opentelemetry.kotlin.resource.SdkMode
 import io.opentelemetry.kotlin.resource.sdkDefaultResource
@@ -14,11 +16,20 @@ import io.opentelemetry.kotlin.semconv.ServiceAttributes
 import io.opentelemetry.kotlin.semconv.TelemetryAttributes
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 
 internal class MeterProviderConfigImplTest {
 
     private val clock = FakeClock()
     private val base = ResourceFactoryImpl(NoopSdkErrorHandler).sdkDefaultResource(SdkMode.REGULAR)
+
+    @Test
+    fun testMeterConfiguratorIsPassedToMetricsConfig() {
+        val provider = MeterProviderConfigImpl(clock, NoopSdkErrorHandler)
+        val configurator = MeterConfigurator { MeterConfigImpl(false) }
+        provider.meterConfigurator(configurator)
+        assertSame(configurator, provider.generateMetricsConfig(base).meterConfigurator)
+    }
 
     @Test
     fun testDefaultMetricsConfig() {

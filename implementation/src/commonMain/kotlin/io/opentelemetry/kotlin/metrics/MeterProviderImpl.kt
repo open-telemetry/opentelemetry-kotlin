@@ -33,6 +33,10 @@ internal class MeterProviderImpl(
 
     private val apiProvider by lazy {
         ApiProviderImpl<Meter> { key ->
+            val enabled = sdkErrorHandler.guardOrDefault(true, "Failed to compute meter config, using default") {
+                metricsConfig.meterConfigurator?.meterConfig(key)?.enabled ?: true
+            }
+            if (!enabled) return@ApiProviderImpl noopMeter
             MeterImpl(
                 instrumentationScopeInfo = key,
                 resource = metricsConfig.resource,
