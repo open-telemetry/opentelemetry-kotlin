@@ -1,12 +1,14 @@
 package io.opentelemetry.kotlin.init
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.logging.LoggerConfigurator
 import io.opentelemetry.kotlin.logging.export.LogRecordProcessor
 
 /**
  * Defines configuration for the [io.opentelemetry.kotlin.logging.LoggerProvider].
  */
+@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 @ConfigDsl
 public interface LoggerProviderConfigDsl : ResourceConfigDsl {

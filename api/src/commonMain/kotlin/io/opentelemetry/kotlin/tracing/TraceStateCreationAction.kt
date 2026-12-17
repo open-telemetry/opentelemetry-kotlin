@@ -1,10 +1,12 @@
 package io.opentelemetry.kotlin.tracing
 
+import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.OpenTelemetryDsl
 
 /**
  * Configures the entries of a [TraceState].
  */
+@SubclassOptInRequired(ImplementationRestricted::class)
 @OpenTelemetryDsl
 public interface TraceStateCreationAction {
 
