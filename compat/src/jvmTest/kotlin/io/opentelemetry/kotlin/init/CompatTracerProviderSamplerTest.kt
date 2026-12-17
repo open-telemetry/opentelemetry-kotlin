@@ -543,8 +543,7 @@ internal class CompatTracerProviderSamplerTest {
 
     @Test
     fun `shutting down compat SDK shuts down configured Kotlin sampler`() = kotlinx.coroutines.test.runTest {
-        var shutdownCount = 0
-        val kotlinSampler = trackingSampler { shutdownCount++ }
+        val kotlinSampler = FakeSampler()
         val sdk = createCompatOpenTelemetry {
             tracerProvider {
                 sampler { kotlinSampler }
@@ -552,14 +551,13 @@ internal class CompatTracerProviderSamplerTest {
         }.also(sdks::track)
 
         assertEquals(io.opentelemetry.kotlin.export.OperationResultCode.Success, sdk.shutdown())
-        assertEquals(1, shutdownCount)
+        assertEquals(1, kotlinSampler.shutdownCount)
     }
 
     @Test
     fun `shutting down compat SDK shuts down wrapped Kotlin sampler inside built-in sampler`() =
         kotlinx.coroutines.test.runTest {
-            var shutdownCount = 0
-            val kotlinSampler = trackingSampler { shutdownCount++ }
+            val kotlinSampler = FakeSampler()
             val sdk = createCompatOpenTelemetry {
                 tracerProvider {
                     sampler { parentBased(root = kotlinSampler) }
@@ -567,26 +565,8 @@ internal class CompatTracerProviderSamplerTest {
             }.also(sdks::track)
 
             assertEquals(io.opentelemetry.kotlin.export.OperationResultCode.Success, sdk.shutdown())
-            assertEquals(1, shutdownCount)
+            assertEquals(1, kotlinSampler.shutdownCount)
         }
-
-    private fun trackingSampler(onShutdown: () -> Unit): Sampler = object : Sampler {
-        override fun shouldSample(
-            context: io.opentelemetry.kotlin.context.Context,
-            traceIdBytes: ByteArray,
-            name: String,
-            spanKind: SpanKind,
-            attributes: io.opentelemetry.kotlin.attributes.AttributeContainer,
-            links: List<io.opentelemetry.kotlin.tracing.model.SpanLink>,
-        ): SamplingResult = SamplingResult(SamplingResult.Decision.RECORD_AND_SAMPLE)
-
-        override val description: String = "custom"
-
-        override suspend fun shutdown(): io.opentelemetry.kotlin.export.OperationResultCode {
-            onShutdown()
-            return io.opentelemetry.kotlin.export.OperationResultCode.Success
-        }
-    }
 
     private fun createConfig(
         clock: FakeClock,
