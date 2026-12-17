@@ -400,6 +400,36 @@ internal class AttributeValueTest {
         assertEquals("LongList(value=[1, 2])", AttributeValue.LongList(listOf(1, 2)).toString())
     }
 
+    @Test
+    fun testFromPublicUnsignedIntegers() {
+        val maxSigned = Long.MAX_VALUE.toULong()
+        val overflow = maxSigned + 1uL
+
+        assertEquals(AttributeValue.Long(5L), AttributeValue.fromPublic(5u.toUByte()))
+        assertEquals(AttributeValue.Long(12L), AttributeValue.fromPublic(12u.toUShort()))
+        assertEquals(AttributeValue.Long(5L), AttributeValue.fromPublic(5u))
+        assertEquals(AttributeValue.Long(Long.MAX_VALUE), AttributeValue.fromPublic(maxSigned))
+        assertEquals(AttributeValue.Str(overflow.toString()), AttributeValue.fromPublic(overflow))
+        assertEquals(AttributeValue.LongList(listOf(1L, 2L)), AttributeValue.fromPublic(listOf(1u, 2u)))
+        assertEquals(
+            AttributeValue.Value(
+                AnyValue.ListValue(listOf(AnyValue.LongValue(1L), AnyValue.StringValue(overflow.toString())))
+            ),
+            AttributeValue.fromPublic(listOf(1uL, overflow))
+        )
+        assertEquals(
+            AttributeValue.Value(
+                AnyValue.MapValue(
+                    mapOf(
+                        "uByte" to AnyValue.LongValue(7L),
+                        "overflow" to AnyValue.StringValue(ULong.MAX_VALUE.toString()),
+                    )
+                )
+            ),
+            AttributeValue.fromPublic(mapOf("uByte" to 7u.toUByte(), "overflow" to ULong.MAX_VALUE))
+        )
+    }
+
     private fun Any.toAnyForm(): Any = when (this) {
         is ByteArray -> AnyValue.BytesValue(this)
         else -> this

@@ -417,6 +417,47 @@ internal class AttributesMutatorExtTest {
         )
     }
 
+    @Test
+    fun `unsigned integers within Long range are recorded as longs and larger ULong as decimal strings`() {
+        val mutator = FakeAttributesMutator()
+        val maxSigned = Long.MAX_VALUE.toULong()
+        val overflow = maxSigned + 1uL
+
+        mutator.setAttribute("uByte", 5u.toUByte())
+        mutator.setAttribute("uShort", 12u.toUShort())
+        mutator.setAttribute("uInt", 5u)
+        mutator.setAttribute("uLongFits", maxSigned)
+        mutator.setAttribute("uLongOverflow", overflow)
+        mutator.setAttributes(
+            mapOf(
+                "uIntList" to listOf(1u, 2u),
+                "uLongMixedList" to listOf(1uL, overflow),
+                "uMap" to mapOf(1u to 2u, "big" to ULong.MAX_VALUE),
+            )
+        )
+
+        val observed = mutator.attributes
+        assertEquals(5L, observed["uByte"])
+        assertEquals(12L, observed["uShort"])
+        assertEquals(5L, observed["uInt"])
+        assertEquals(Long.MAX_VALUE, observed["uLongFits"])
+        assertEquals(overflow.toString(), observed["uLongOverflow"])
+        assertEquals(listOf(1L, 2L), observed["uIntList"])
+        assertEquals(
+            AnyValue.ListValue(listOf(AnyValue.LongValue(1L), AnyValue.StringValue(overflow.toString()))),
+            observed["uLongMixedList"]
+        )
+        assertEquals(
+            AnyValue.MapValue(
+                mapOf(
+                    "1" to AnyValue.LongValue(2L),
+                    "big" to AnyValue.StringValue(ULong.MAX_VALUE.toString()),
+                )
+            ),
+            observed["uMap"]
+        )
+    }
+
     private data class TestObj(val first: String, val second: Long)
 
     private class CollidingKey(val id: Int) {

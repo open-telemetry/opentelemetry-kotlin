@@ -294,6 +294,37 @@ internal class ResourceImplTest {
         assertEquals(emptyList(), errors)
     }
 
+    @Test
+    fun testResourceMapUnsignedIntegers() {
+        val maxSigned = Long.MAX_VALUE.toULong()
+        val overflow = maxSigned + 1uL
+        val resource = ResourceImpl(AttributesModel(), null).asNewResource {
+            attributes["uByte"] = 3u.toUByte()
+            attributes["uShort"] = 4u.toUShort()
+            attributes["uInt"] = 5u
+            attributes["uLongFits"] = maxSigned
+            attributes["uLongOverflow"] = overflow
+            attributes["uList"] = listOf(1u, 2u)
+            attributes["uMap"] = mapOf("small" to 9u, "big" to ULong.MAX_VALUE)
+        }
+
+        assertEquals(3L, resource.attributes["uByte"])
+        assertEquals(4L, resource.attributes["uShort"])
+        assertEquals(5L, resource.attributes["uInt"])
+        assertEquals(Long.MAX_VALUE, resource.attributes["uLongFits"])
+        assertEquals(overflow.toString(), resource.attributes["uLongOverflow"])
+        assertEquals(listOf(1L, 2L), resource.attributes["uList"])
+        assertEquals(
+            AnyValue.MapValue(
+                mapOf(
+                    "small" to AnyValue.LongValue(9L),
+                    "big" to AnyValue.StringValue(ULong.MAX_VALUE.toString()),
+                )
+            ),
+            resource.attributes["uMap"]
+        )
+    }
+
     private fun assertEmptyKeyReported(api: String) {
         val error = assertIs<SdkError.ApiMisuse>(errors.single())
         assertEquals(api, error.api)
