@@ -49,9 +49,6 @@ internal class TracerProviderImpl(
     private val spanLimitConfig = SpanLimitConfig(spanLimits)
 
     private val apiProvider = ApiProviderImpl<Tracer> { key ->
-        if (tracingConfig.processor == null) {
-            return@ApiProviderImpl noopTracer
-        }
         // A throwing configurator falls back to the default config, so the tracer is still cached
         // and the configurator does not run again for this scope.
         val tracerConfig = sdkErrorHandler.guardOrDefault(

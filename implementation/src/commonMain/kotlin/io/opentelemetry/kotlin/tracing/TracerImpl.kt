@@ -128,7 +128,9 @@ internal class TracerImpl(
                 samplerTraceState = userCode { result.traceState },
             )
 
-            if (decision == SamplingResult.Decision.DROP) {
+            // With no processor nothing could read a recorded span, so the span carries the
+            // generated IDs and the sampling decision without recording anything.
+            if (decision == SamplingResult.Decision.DROP || processor == null) {
                 return@sdkGuardOrDefault Span.nonRecording(spanContext, parent = parentSpanContext)
             }
 
