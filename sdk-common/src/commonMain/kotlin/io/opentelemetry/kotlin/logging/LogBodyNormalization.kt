@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.logging
 
 import io.opentelemetry.kotlin.attributes.AnyValue
 import io.opentelemetry.kotlin.attributes.transform
+import io.opentelemetry.kotlin.toDecimalDouble
 
 private const val MAX_BODY_DEPTH = 16
 
@@ -23,11 +24,12 @@ private const val MAX_BODY_DEPTH = 16
 public fun normalizeLogBody(body: Any?): Any? = when (body) {
     null -> null
     is String, is Boolean, is Long, is Double -> body
-    is Float -> body.toDouble()
+    is Float -> body.toDecimalDouble()
     is Int -> body.toLong()
     is Short -> body.toLong()
     is Byte -> body.toLong()
-    is ByteArray, is Collection<*>, is Array<*>, is Map<*, *>, is AnyValue -> body.toImmutableAnyValue(emptyList())
+    is ByteArray, is BooleanArray, is LongArray, is IntArray, is ShortArray, is DoubleArray, is FloatArray, is CharArray,
+    is Collection<*>, is Array<*>, is Map<*, *>, is AnyValue -> body.toImmutableAnyValue(emptyList())
     else -> body.toString()
 }
 
@@ -42,11 +44,18 @@ private fun Any?.toImmutableAnyValue(ancestors: List<Any>): AnyValue {
         is Boolean -> AnyValue.BoolValue(this)
         is Long -> AnyValue.LongValue(this)
         is Double -> AnyValue.DoubleValue(this)
-        is Float -> AnyValue.DoubleValue(toDouble())
+        is Float -> AnyValue.DoubleValue(toDecimalDouble())
         is Int -> AnyValue.LongValue(toLong())
         is Short -> AnyValue.LongValue(toLong())
         is Byte -> AnyValue.LongValue(toLong())
         is ByteArray -> AnyValue.BytesValue(copyOf())
+        is BooleanArray -> primitiveArrayBody(size, path.size) { AnyValue.BoolValue(this[it]) }
+        is LongArray -> primitiveArrayBody(size, path.size) { AnyValue.LongValue(this[it]) }
+        is IntArray -> primitiveArrayBody(size, path.size) { AnyValue.LongValue(this[it].toLong()) }
+        is ShortArray -> primitiveArrayBody(size, path.size) { AnyValue.LongValue(this[it].toLong()) }
+        is DoubleArray -> primitiveArrayBody(size, path.size) { AnyValue.DoubleValue(this[it]) }
+        is FloatArray -> primitiveArrayBody(size, path.size) { AnyValue.DoubleValue(this[it].toDecimalDouble()) }
+        is CharArray -> primitiveArrayBody(size, path.size) { AnyValue.StringValue(this[it].toString()) }
         is Collection<*> -> AnyValue.ListValue(map { it.toImmutableAnyValue(path) })
         is Array<*> -> AnyValue.ListValue(map { it.toImmutableAnyValue(path) })
         is Map<*, *> -> AnyValue.MapValue(
@@ -54,4 +63,17 @@ private fun Any?.toImmutableAnyValue(ancestors: List<Any>): AnyValue {
         )
         else -> AnyValue.StringValue(toString())
     }
+}
+
+private inline fun primitiveArrayBody(
+    size: Int,
+    elementDepth: Int,
+    valueAt: (Int) -> AnyValue,
+): AnyValue.ListValue {
+    val values = if (elementDepth >= MAX_BODY_DEPTH) {
+        List(size) { AnyValue.NullValue }
+    } else {
+        List(size, valueAt)
+    }
+    return AnyValue.ListValue(values)
 }
