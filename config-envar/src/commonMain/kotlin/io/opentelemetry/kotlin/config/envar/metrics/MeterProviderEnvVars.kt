@@ -2,12 +2,12 @@ package io.opentelemetry.kotlin.config.envar.metrics
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.behavior.BehaviorSupplier
-import io.opentelemetry.kotlin.behavior.metrics.ExemplarFilter
 import io.opentelemetry.kotlin.behavior.metrics.MeterProviderBehavior
 import io.opentelemetry.kotlin.config.envar.reader.EnvVarReadResult.Invalid
 import io.opentelemetry.kotlin.config.envar.reader.EnvVarReadResult.Value
 import io.opentelemetry.kotlin.config.envar.reader.EnvVarReadWarning
 import io.opentelemetry.kotlin.config.envar.reader.ReportingEnvVarReader
+import io.opentelemetry.kotlin.metrics.ExemplarFilter
 
 /** Maps metrics environment variables onto behavior, leaving absent settings unset. */
 @OptIn(ExperimentalApi::class)
