@@ -15,7 +15,7 @@ class FakeReadWriteSpan private constructor(
     name: String,
     status: StatusData,
     override val parent: SpanContext,
-    spanContext: SpanContext,
+    override val spanContext: SpanContext,
     override val spanKind: SpanKind,
     override val startTimestamp: Long,
     override val events: List<SpanEventData>,
@@ -70,8 +70,6 @@ class FakeReadWriteSpan private constructor(
     )
 
     override val attributes: Map<String, Any> get() = attrs.attributes
-
-    override var spanContext: SpanContext = spanContext
 
     private var nameImpl: String = name
     override val name: String get() = nameImpl

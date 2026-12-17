@@ -9,16 +9,14 @@ import io.opentelemetry.kotlin.resource.FakeResource
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import kotlin.test.BeforeTest
 import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNotEquals
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-internal class SpanContextOverrideTest {
+internal class SpanContextLifetimeTest {
 
     private val scope = InstrumentationScopeInfoImpl("key", null, null, emptyMap())
     private lateinit var tracer: Tracer
     private lateinit var processor: FakeSpanProcessor
-    private lateinit var ctx: SpanContext
 
     @BeforeTest
     fun setUp() {
@@ -34,32 +32,25 @@ internal class SpanContextOverrideTest {
             shutdownState = MutableShutdownState(),
             sdkErrorHandler = NoopSdkErrorHandler,
         )
-        ctx = SpanContext.create("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331") {
-            isSampled = true
-        }
     }
 
     @Test
-    fun testSpanContextOverride() {
-        assertTrue(ctx.isValid)
-        processor.startAction = { span, _ -> span.spanContext = ctx }
+    fun `span context remains the same throughout its lifetime`() {
+        lateinit var onStartContext: SpanContext
+        lateinit var onEndingContext: SpanContext
+        processor.startAction = { span, _ -> onStartContext = span.spanContext }
+        processor.endingAction = { span -> onEndingContext = span.spanContext }
         val span = tracer.startSpan("test")
+        val originalContext = span.spanContext
 
-        assertEquals(ctx.traceId, span.spanContext.traceId)
-        assertEquals(ctx.spanId, span.spanContext.spanId)
-    }
-
-    @Test
-    fun testSpanContextOverrideAfterEnd() {
-        val span = tracer.startSpan("test")
+        assertTrue(originalContext.isValid)
+        assertSame(originalContext, onStartContext)
         span.end()
-        val readWriteSpan = processor.endingCalls.single()
-        val originalTraceId = readWriteSpan.spanContext.traceId
-        val originalSpanId = readWriteSpan.spanContext.spanId
 
-        assertNotEquals(originalTraceId, ctx.traceId)
-        readWriteSpan.spanContext = ctx
-        assertEquals(originalTraceId, readWriteSpan.spanContext.traceId)
-        assertEquals(originalSpanId, readWriteSpan.spanContext.spanId)
+        assertSame(originalContext, onEndingContext)
+        assertSame(originalContext, span.spanContext)
+        assertSame(originalContext, processor.startCalls.single().spanContext)
+        assertSame(originalContext, processor.endingCalls.single().spanContext)
+        assertSame(originalContext, processor.endCalls.single().spanContext)
     }
 }
