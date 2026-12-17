@@ -542,7 +542,7 @@ internal class CompatTracerProviderSamplerTest {
     }
 
     @Test
-    fun `shutting down compat SDK shuts down configured Kotlin sampler`() = kotlinx.coroutines.test.runTest {
+    fun `shutting down compat SDK shuts down configured Kotlin sampler`() = kotlinx.coroutines.runBlocking {
         val kotlinSampler = FakeSampler()
         val sdk = createCompatOpenTelemetry {
             tracerProvider {
@@ -556,7 +556,7 @@ internal class CompatTracerProviderSamplerTest {
 
     @Test
     fun `shutting down compat SDK shuts down wrapped Kotlin sampler inside built-in sampler`() =
-        kotlinx.coroutines.test.runTest {
+        kotlinx.coroutines.runBlocking {
             val rootSampler = FakeSampler()
             val delegateSampler = FakeSampler()
             val sdk = createCompatOpenTelemetry {
@@ -577,7 +577,7 @@ internal class CompatTracerProviderSamplerTest {
         }
 
     @Test
-    fun `shutting down compat SDK shuts down alwaysRecord Kotlin sampler`() = kotlinx.coroutines.test.runTest {
+    fun `shutting down compat SDK shuts down alwaysRecord Kotlin sampler`() = kotlinx.coroutines.runBlocking {
         val kotlinSampler = FakeSampler()
         val sdk = createCompatOpenTelemetry {
             tracerProvider {
@@ -591,7 +591,7 @@ internal class CompatTracerProviderSamplerTest {
 
     @Test
     fun `hanging sampler shutdown times out and reports error to SdkErrorHandler`() =
-        kotlinx.coroutines.test.runTest {
+        kotlinx.coroutines.runBlocking {
             val errors = mutableListOf<io.opentelemetry.kotlin.error.SdkError>()
             val hangingSampler = object : Sampler {
                 override fun shouldSample(
