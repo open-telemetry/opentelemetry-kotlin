@@ -29,7 +29,8 @@ public fun AttributesMutator.setAttributes(attributes: Map<String, Any>) {
  * Values of a type that the OpenTelemetry API cannot represent are recorded as their [toString]
  * rather than dropped. In particular:
  *
- * - a [Byte], [Short] or [Int] is widened to a long
+ * - a [Byte], [Short], [Int], [UByte], [UShort], [UInt], or [ULong] up to [Long.MAX_VALUE] is
+ *   widened to a long; a larger [ULong] is recorded as its decimal string
  * - a [Double] or [Float] is always recorded as a double, even when its value is whole. A [Float]
  *   keeps its decimal representation, so `1.1f` is recorded as `1.1`.
  * - any other [Number], such as a `BigDecimal`, is recorded as its [toString] so that no precision
@@ -57,7 +58,7 @@ public fun AttributesMutator.setAttribute(key: String, value: Any) {
         is AnyValue -> setAnyValueAttribute(key, value)
         is String -> setStringAttribute(key, value)
         is Boolean -> setBooleanAttribute(key, value)
-        is Number -> setNumericAttribute(key, value)
+        is Number, is UByte, is UShort, is UInt, is ULong -> setNumericAttribute(key, value)
         is ByteArray -> setByteArrayAttribute(key, value)
         is BooleanArray -> setBooleanListAttribute(key, value.toList())
         is LongArray -> setLongListAttribute(key, value.toList())
@@ -73,7 +74,7 @@ public fun AttributesMutator.setAttribute(key: String, value: Any) {
     }
 }
 
-private fun AttributesMutator.setNumericAttribute(key: String, value: Number) {
+private fun AttributesMutator.setNumericAttribute(key: String, value: Any) {
     when (val number = value.toLongOrDoubleOrNull()) {
         null -> setStringAttribute(key, value.toString())
         is Long -> setLongAttribute(key, number)
@@ -93,7 +94,7 @@ private fun AttributesMutator.handleCollection(key: String, root: Any, input: Li
 
 @Suppress("UNCHECKED_CAST")
 private fun AttributesMutator.setNumericOrMixedList(key: String, root: Any, input: List<*>) {
-    val numbers = input.mapNotNull { (it as? Number)?.toLongOrDoubleOrNull() }
+    val numbers = input.mapNotNull { it?.toLongOrDoubleOrNull() }
     when {
         numbers.size != input.size -> setAnyValueAttribute(
             key,
@@ -115,7 +116,7 @@ private fun Any?.toAnyValue(ancestors: List<Any> = emptyList()): AnyValue {
         is AnyValue -> this
         is String -> AnyValue.StringValue(this)
         is Boolean -> AnyValue.BoolValue(this)
-        is Number -> when (val number = toLongOrDoubleOrNull()) {
+        is Number, is UByte, is UShort, is UInt, is ULong -> when (val number = toLongOrDoubleOrNull()) {
             null -> AnyValue.StringValue(toString())
             is Long -> AnyValue.LongValue(number)
             else -> AnyValue.DoubleValue(number.toDouble())
