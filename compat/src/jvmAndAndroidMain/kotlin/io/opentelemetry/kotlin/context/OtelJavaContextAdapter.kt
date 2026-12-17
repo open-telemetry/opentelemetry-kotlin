@@ -12,10 +12,8 @@ import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.baggage.toOtelJavaBaggage
 import io.opentelemetry.kotlin.baggage.toOtelKotlinBaggage
 import io.opentelemetry.kotlin.tracing.Span
-import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.ext.asOtelJavaSpan
-import io.opentelemetry.kotlin.tracing.model.OtelJavaSpanAdapter
-import io.opentelemetry.kotlin.tracing.toOtelKotlinSpanContext
+import io.opentelemetry.kotlin.tracing.ext.toOtelKotlinSpan
 import java.util.WeakHashMap
 
 /**
@@ -69,12 +67,6 @@ internal class OtelJavaContextAdapter(
             baggage.asMap().isEmpty() -> null
             else -> baggage.toOtelJavaBaggage()
         }
-    }
-
-    private fun OtelJavaSpan?.toOtelKotlinSpan(): Span = when (this) {
-        is OtelJavaSpanAdapter -> span
-        null -> Span.nonRecording(SpanContext.invalid)
-        else -> Span.nonRecording(spanContext.toOtelKotlinSpanContext())
     }
 
     override fun equals(other: Any?): Boolean = other is OtelJavaContextAdapter && other.impl == impl
