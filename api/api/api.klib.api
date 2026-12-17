@@ -10,6 +10,10 @@ open annotation class io.opentelemetry.kotlin/ExperimentalApi : kotlin/Annotatio
     constructor <init>() // io.opentelemetry.kotlin/ExperimentalApi.<init>|<init>(){}[0]
 }
 
+open annotation class io.opentelemetry.kotlin/ImplementationRestricted : kotlin/Annotation { // io.opentelemetry.kotlin/ImplementationRestricted|null[0]
+    constructor <init>() // io.opentelemetry.kotlin/ImplementationRestricted.<init>|<init>(){}[0]
+}
+
 open annotation class io.opentelemetry.kotlin/InternalApi : kotlin/Annotation { // io.opentelemetry.kotlin/InternalApi|null[0]
     constructor <init>() // io.opentelemetry.kotlin/InternalApi.<init>|<init>(){}[0]
 }
