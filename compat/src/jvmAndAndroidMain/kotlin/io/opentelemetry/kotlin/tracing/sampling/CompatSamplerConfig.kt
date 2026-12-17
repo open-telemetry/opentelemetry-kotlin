@@ -9,6 +9,8 @@ import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.attributes.CompatAttributesModel
 import io.opentelemetry.kotlin.attributes.compatAttributes
 import io.opentelemetry.kotlin.context.toOtelKotlinContext
+import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.init.ComposableRuleBasedConfigDsl
 import io.opentelemetry.kotlin.init.SamplerConfigDsl
 import io.opentelemetry.kotlin.tracing.ext.toOtelKotlinSpanKind
@@ -19,14 +21,16 @@ import io.opentelemetry.sdk.extension.incubator.trace.samplers.SamplingPredicate
  * Provides the built-in samplers backed by opentelemetry-java.
  */
 @OptIn(ExperimentalApi::class)
-internal class CompatSamplerConfig : SamplerConfigDsl {
+internal class CompatSamplerConfig(
+    private val sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
+) : SamplerConfigDsl {
 
     override fun alwaysOn(): Sampler = SamplerAdapter(OtelJavaSampler.alwaysOn())
 
     override fun alwaysOff(): Sampler = SamplerAdapter(OtelJavaSampler.alwaysOff())
 
     override fun alwaysRecord(root: Sampler): Sampler =
-        SamplerAdapter(OtelJavaAlwaysRecordSampler.create(root.toOtelJavaSampler()))
+        SamplerAdapter(OtelJavaAlwaysRecordSampler.create(root.toOtelJavaSampler(sdkErrorHandler)))
 
     override fun probability(ratio: Double): Sampler {
         // opentelemetry-java does not reject out-of-range ratios, but silently drops spans.
@@ -42,11 +46,11 @@ internal class CompatSamplerConfig : SamplerConfigDsl {
         localParentSampled: Sampler,
         localParentNotSampled: Sampler,
     ): Sampler = SamplerAdapter(
-        OtelJavaSampler.parentBasedBuilder(root.toOtelJavaSampler())
-            .setRemoteParentSampled(remoteParentSampled.toOtelJavaSampler())
-            .setRemoteParentNotSampled(remoteParentNotSampled.toOtelJavaSampler())
-            .setLocalParentSampled(localParentSampled.toOtelJavaSampler())
-            .setLocalParentNotSampled(localParentNotSampled.toOtelJavaSampler())
+        OtelJavaSampler.parentBasedBuilder(root.toOtelJavaSampler(sdkErrorHandler))
+            .setRemoteParentSampled(remoteParentSampled.toOtelJavaSampler(sdkErrorHandler))
+            .setRemoteParentNotSampled(remoteParentNotSampled.toOtelJavaSampler(sdkErrorHandler))
+            .setLocalParentSampled(localParentSampled.toOtelJavaSampler(sdkErrorHandler))
+            .setLocalParentNotSampled(localParentNotSampled.toOtelJavaSampler(sdkErrorHandler))
             .build()
     )
 
@@ -111,9 +115,9 @@ private fun SamplingPredicate.toOtelJavaSamplingPredicate(): OtelJavaSamplingPre
         )
     }
 
-private fun Sampler.toOtelJavaSampler(): OtelJavaSampler = when (this) {
+private fun Sampler.toOtelJavaSampler(sdkErrorHandler: SdkErrorHandler): OtelJavaSampler = when (this) {
     is SamplerAdapter -> impl
-    else -> OtelJavaSamplerAdapter(this)
+    else -> OtelJavaSamplerAdapter(this, sdkErrorHandler)
 }
 
 private fun ComposableSampler.toOtelJavaComposableSampler(): OtelJavaComposableSampler = when (this) {

@@ -541,6 +541,53 @@ internal class CompatTracerProviderSamplerTest {
         assertEquals("sampler.value", processor.endCalls.single().attributes["sampler.key"])
     }
 
+    @Test
+    fun `shutting down compat SDK shuts down configured Kotlin sampler`() = kotlinx.coroutines.test.runTest {
+        var shutdownCount = 0
+        val kotlinSampler = trackingSampler { shutdownCount++ }
+        val sdk = createCompatOpenTelemetry {
+            tracerProvider {
+                sampler { kotlinSampler }
+            }
+        }.also(sdks::track)
+
+        assertEquals(io.opentelemetry.kotlin.export.OperationResultCode.Success, sdk.shutdown())
+        assertEquals(1, shutdownCount)
+    }
+
+    @Test
+    fun `shutting down compat SDK shuts down wrapped Kotlin sampler inside built-in sampler`() =
+        kotlinx.coroutines.test.runTest {
+            var shutdownCount = 0
+            val kotlinSampler = trackingSampler { shutdownCount++ }
+            val sdk = createCompatOpenTelemetry {
+                tracerProvider {
+                    sampler { parentBased(root = kotlinSampler) }
+                }
+            }.also(sdks::track)
+
+            assertEquals(io.opentelemetry.kotlin.export.OperationResultCode.Success, sdk.shutdown())
+            assertEquals(1, shutdownCount)
+        }
+
+    private fun trackingSampler(onShutdown: () -> Unit): Sampler = object : Sampler {
+        override fun shouldSample(
+            context: io.opentelemetry.kotlin.context.Context,
+            traceIdBytes: ByteArray,
+            name: String,
+            spanKind: SpanKind,
+            attributes: io.opentelemetry.kotlin.attributes.AttributeContainer,
+            links: List<io.opentelemetry.kotlin.tracing.model.SpanLink>,
+        ): SamplingResult = SamplingResult(SamplingResult.Decision.RECORD_AND_SAMPLE)
+
+        override val description: String = "custom"
+
+        override suspend fun shutdown(): io.opentelemetry.kotlin.export.OperationResultCode {
+            onShutdown()
+            return io.opentelemetry.kotlin.export.OperationResultCode.Success
+        }
+    }
+
     private fun createConfig(
         clock: FakeClock,
         errorHandler: SdkErrorHandler = NoopSdkErrorHandler,

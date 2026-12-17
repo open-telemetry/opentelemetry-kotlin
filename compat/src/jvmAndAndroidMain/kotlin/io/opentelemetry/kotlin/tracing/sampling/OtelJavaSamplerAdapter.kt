@@ -1,6 +1,8 @@
 package io.opentelemetry.kotlin.tracing.sampling
 
+import io.opentelemetry.kotlin.COMPAT_DEFAULT_TIMEOUT_MS
 import io.opentelemetry.kotlin.aliases.OtelJavaAttributes
+import io.opentelemetry.kotlin.aliases.OtelJavaCompletableResultCode
 import io.opentelemetry.kotlin.aliases.OtelJavaContext
 import io.opentelemetry.kotlin.aliases.OtelJavaLinkData
 import io.opentelemetry.kotlin.aliases.OtelJavaSampler
@@ -11,16 +13,32 @@ import io.opentelemetry.kotlin.aliases.OtelJavaTraceState
 import io.opentelemetry.kotlin.attributes.CompatAttributesModel
 import io.opentelemetry.kotlin.attributes.attrsFromMap
 import io.opentelemetry.kotlin.context.toOtelKotlinContext
+import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.userCode
+import io.opentelemetry.kotlin.export.telemetryExceptionHandler
 import io.opentelemetry.kotlin.factory.hexToByteArray
+import io.opentelemetry.kotlin.launchAsCompletableResultCode
 import io.opentelemetry.kotlin.tracing.ext.toOtelJavaTraceState
 import io.opentelemetry.kotlin.tracing.ext.toOtelKotlinSpanKind
 import io.opentelemetry.kotlin.tracing.ext.toOtelKotlinSpanLink
 import io.opentelemetry.kotlin.tracing.sampling.SamplingResult.Decision.DROP
 import io.opentelemetry.kotlin.tracing.sampling.SamplingResult.Decision.RECORD_AND_SAMPLE
 import io.opentelemetry.kotlin.tracing.sampling.SamplingResult.Decision.RECORD_ONLY
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 
-internal class OtelJavaSamplerAdapter(private val delegate: Sampler) : OtelJavaSampler {
+internal class OtelJavaSamplerAdapter(
+    private val delegate: Sampler,
+    private val sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
+    private val timeoutMs: Long = COMPAT_DEFAULT_TIMEOUT_MS,
+) : OtelJavaSampler {
+
+    private val scope by lazy {
+        CoroutineScope(SupervisorJob() + Dispatchers.Default + telemetryExceptionHandler("Sampler", sdkErrorHandler))
+    }
 
     override fun shouldSample(
         parentContext: OtelJavaContext,
@@ -52,4 +70,9 @@ internal class OtelJavaSamplerAdapter(private val delegate: Sampler) : OtelJavaS
     }
 
     override fun getDescription(): String = delegate.description
+
+    override fun shutdown(): OtelJavaCompletableResultCode =
+        scope.launchAsCompletableResultCode(sdkErrorHandler, "Sampler.shutdown", timeoutMs) {
+            delegate.shutdown()
+        }.whenComplete { scope.cancel() }
 }
