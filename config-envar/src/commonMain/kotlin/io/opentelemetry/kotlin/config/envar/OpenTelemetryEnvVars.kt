@@ -8,6 +8,7 @@ import io.opentelemetry.kotlin.behavior.toSeverityLevel
 import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
 import io.opentelemetry.kotlin.config.envar.logging.LogRecordLimitsEnvVars
 import io.opentelemetry.kotlin.config.envar.logging.LogRecordProcessorEnvVars
+import io.opentelemetry.kotlin.config.envar.metrics.MeterProviderEnvVars
 import io.opentelemetry.kotlin.config.envar.reader.EnvVarReadResult.Invalid
 import io.opentelemetry.kotlin.config.envar.reader.EnvVarReadResult.Value
 import io.opentelemetry.kotlin.config.envar.reader.EnvVarReadWarning
@@ -42,12 +43,13 @@ class OpenTelemetryEnvVars(
         tracerProvider = TracerProviderBehavior(
             spanLimits = SpanLimitsEnvVars(reader).toBehavior(),
             sampler = SamplerEnvVars(reader).toBehavior(),
-            processors = listOf(SpanProcessorEnvVars(reader).toBehavior()),
+            processors = SpanProcessorEnvVars(reader).toBehavior(),
         ),
         loggerProvider = LoggerProviderBehavior(
             logRecordLimits = LogRecordLimitsEnvVars(reader).toBehavior(),
-            processor = LogRecordProcessorEnvVars(reader).toBehavior(),
+            processors = LogRecordProcessorEnvVars(reader).toBehavior(),
         ),
+        meterProvider = MeterProviderEnvVars(reader).toBehavior(),
     )
 
     internal companion object {

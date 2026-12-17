@@ -1,6 +1,5 @@
 package io.opentelemetry.kotlin.propagation
 
-import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.propagation.utils.W3CTraceStateCodec
 import io.opentelemetry.kotlin.propagation.utils.W3CTraceStateValidator
 import io.opentelemetry.kotlin.tracing.SpanContext
@@ -11,7 +10,6 @@ import io.opentelemetry.kotlin.tracing.TraceState
  *
  * https://www.w3.org/TR/trace-context-2/#tracestate-header
  */
-@OptIn(ExperimentalApi::class)
 internal class TraceStateMarshaller(val traceState: TraceState) {
 
     private val state by lazy {

@@ -6,9 +6,8 @@ package io.opentelemetry.kotlin.propagation.utils
  * https://www.w3.org/TR/trace-context-2/#tracestate-header
  *
  * This handles the structure of the list: splitting on the list-member separator, trimming
- * optional whitespace, locating the key/value separator, and applying the spec size limits.
- * Validating the characters of a key or value is the responsibility of the `TraceState`
- * implementation.
+ * optional whitespace, locating the key/value separator, validating each key and value, and
+ * applying the spec size limits.
  */
 public object W3CTraceStateCodec {
 
@@ -38,8 +37,10 @@ public object W3CTraceStateCodec {
      * appear in [header].
      *
      * Malformed list members are skipped rather than failing the whole header, and where a key is
-     * repeated the first occurrence wins. At most 32 members are kept; combined length is then
-     * truncated using the same rules as [encode]. This never throws.
+     * repeated the first occurrence wins. Members are validated before the 32-member cap and the
+     * 512-character truncation are applied, so malformed members do not consume that budget. At
+     * most 32 members are kept; combined length is then truncated using the same rules as [encode].
+     * This never throws.
      */
     public fun decode(header: String): Map<String, String> {
         val entries = LinkedHashMap<String, String>()
@@ -51,8 +52,13 @@ public object W3CTraceStateCodec {
                 return@forEach
             }
             val key = member.substring(0, eq)
+            val value = member.substring(eq + 1)
+            if (!W3CTraceStateValidator.isValidKey(key) || !W3CTraceStateValidator.isValidValue(value)) {
+                // Skip malformed members before they consume the member or character budget.
+                return@forEach
+            }
             if (!entries.containsKey(key) && entries.size < MAX_LIST_MEMBERS) {
-                entries[key] = member.substring(eq + 1)
+                entries[key] = value
             }
         }
         truncateToCharLimit(entries)

@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.attributes
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 internal class AttributesMutatorExtTest {
@@ -13,8 +14,7 @@ internal class AttributesMutatorExtTest {
         val anyValue = AnyValue.MapValue(mapOf("nested" to AnyValue.StringValue("v")))
         val map = mapOf(
             Pair("foo", "bar"), Pair("long", 21L),
-            Pair("int", 123), Pair("double", 21.5), Pair("float", 22.5f),
-            Pair("byte", 0x7F.toByte()), Pair("bool", true),
+            Pair("double", 21.5), Pair("float", 22.5f), Pair("bool", true),
             Pair("bytearray", byteArrayOf(1, 2, 3)),
             Pair("list", listOf("foo", "bar", "baz")),
             Pair("tostring", TestObj("flim", 66L)),
@@ -25,10 +25,8 @@ internal class AttributesMutatorExtTest {
 
         assertEquals("bar", mutator.attributes["foo"])
         assertEquals(21L, mutator.attributes["long"])
-        assertEquals(123L, mutator.attributes["int"])
         assertEquals(21.5, mutator.attributes["double"])
         assertEquals(22.5, mutator.attributes["float"])
-        assertEquals(127L, mutator.attributes["byte"])
         assertTrue(byteArrayOf(1, 2, 3).contentEquals(mutator.attributes["bytearray"] as ByteArray?))
         assertEquals(listOf("foo", "bar", "baz"), mutator.attributes["list"])
         assertEquals("TestObj(first=flim, second=66)", mutator.attributes["tostring"])
@@ -82,40 +80,75 @@ internal class AttributesMutatorExtTest {
     }
 
     @Test
-    fun `narrower numbers are widened`() {
-        val mutator = FakeAttributesMutator()
-        mutator.setAttributes(
-            mapOf(
-                "int" to 5,
-                "short" to 1.toShort(),
-                "byte" to 1.toByte(),
-                "float" to 1.5f,
-                "intList" to listOf(1, 2),
-                "floatList" to listOf(1.5f),
-            )
-        )
-        val observed = mutator.attributes
-        assertEquals(5L, observed["int"])
-        assertEquals(1L, observed["short"])
-        assertEquals(1L, observed["byte"])
-        assertEquals(1.5, observed["float"])
-        assertEquals(listOf(1L, 2L), observed["intList"])
-        assertEquals(listOf(1.5), observed["floatList"])
-    }
-
-    @Test
-    fun `whole numbers are widened to longs`() {
+    fun `whole doubles and floats stay doubles`() {
         val mutator = FakeAttributesMutator()
         mutator.setAttributes(
             mapOf(
                 "double" to 42.0,
                 "float" to 42.0f,
                 "doubleList" to listOf(1.0, 2.0),
+                "floatList" to listOf(1.0f, 2.0f),
+                "longAndDouble" to listOf(1L, 2.0),
+                "nested" to mapOf("f" to 3.0f),
             )
         )
-        assertEquals(42L, mutator.attributes["double"])
-        assertEquals(42L, mutator.attributes["float"])
-        assertEquals(listOf(1L, 2L), mutator.attributes["doubleList"])
+        val observed = mutator.attributes
+        assertEquals(42.0, observed["double"])
+        assertEquals(42.0, observed["float"])
+        assertEquals(listOf(1.0, 2.0), observed["doubleList"])
+        assertEquals(listOf(1.0, 2.0), observed["floatList"])
+        assertEquals(listOf(1.0, 2.0), observed["longAndDouble"])
+        assertEquals(AnyValue.MapValue(mapOf("f" to AnyValue.DoubleValue(3.0))), observed["nested"])
+    }
+
+    @Test
+    fun `floats keep their decimal representation`() {
+        val mutator = FakeAttributesMutator()
+        mutator.setAttributes(
+            mapOf(
+                "float" to 1.1f,
+                "floatList" to listOf(1.1f, 2.5f),
+                "nested" to mapOf("f" to 1.1f),
+                "nan" to Float.NaN,
+                "infinity" to Float.NEGATIVE_INFINITY,
+            )
+        )
+        val observed = mutator.attributes
+        assertEquals(1.1, observed["float"])
+        assertEquals(listOf(1.1, 2.5), observed["floatList"])
+        assertEquals(AnyValue.MapValue(mapOf("f" to AnyValue.DoubleValue(1.1))), observed["nested"])
+        assertEquals(Double.NaN, observed["nan"])
+        assertEquals(Double.NEGATIVE_INFINITY, observed["infinity"])
+    }
+
+    @Test
+    fun `can set a single attribute`() {
+        val mutator = FakeAttributesMutator()
+        mutator.setAttribute("string", "value")
+        mutator.setAttribute("double", 42.0)
+        mutator.setAttribute("list", listOf(1L, 2L))
+        assertEquals(
+            mapOf("string" to "value", "double" to 42.0, "list" to listOf(1L, 2L)),
+            mutator.attributes
+        )
+    }
+
+    @Test
+    fun `a throwing value does not prevent later attributes from being set`() {
+        val mutator = FakeAttributesMutator()
+        val exc = assertFailsWith<IllegalStateException> {
+            mutator.setAttributes(
+                mapOf(
+                    "before" to "a",
+                    "first" to ThrowingObject("first"),
+                    "between" to "b",
+                    "second" to ThrowingObject("second"),
+                    "after" to "c",
+                )
+            )
+        }
+        assertEquals("first", exc.message)
+        assertEquals(mapOf<String, Any>("before" to "a", "between" to "b", "after" to "c"), mutator.attributes)
     }
 
     @Test
@@ -236,7 +269,7 @@ internal class AttributesMutatorExtTest {
     }
 
     @Test
-    fun `map-key collisions are deterministically disambiguated`() {
+    fun `map-key collisions keep the last entry`() {
         val mutator = FakeAttributesMutator()
         mutator.setAttributes(
             mapOf(
@@ -245,18 +278,13 @@ internal class AttributesMutatorExtTest {
         )
         val observed = mutator.attributes["collidingMap"]
         assertEquals(
-            AnyValue.MapValue(
-                mapOf(
-                    "1" to AnyValue.StringValue("numeric"),
-                    "1_1" to AnyValue.StringValue("text"),
-                )
-            ),
+            AnyValue.MapValue(mapOf("1" to AnyValue.StringValue("text"))),
             observed
         )
     }
 
     @Test
-    fun `map-key collisions disambiguate multiple colliding keys efficiently`() {
+    fun `map-key collisions keep the last entry for multiple colliding keys`() {
         val mutator = FakeAttributesMutator()
         val map = linkedMapOf<Any, String>(
             CollidingKey(1) to "first",
@@ -266,13 +294,7 @@ internal class AttributesMutatorExtTest {
         mutator.setAttributes(mapOf("colliding" to map))
         val observed = mutator.attributes["colliding"]
         assertEquals(
-            AnyValue.MapValue(
-                mapOf(
-                    "same" to AnyValue.StringValue("first"),
-                    "same_1" to AnyValue.StringValue("second"),
-                    "same_2" to AnyValue.StringValue("third"),
-                )
-            ),
+            AnyValue.MapValue(mapOf("same" to AnyValue.StringValue("third"))),
             observed
         )
     }
@@ -399,6 +421,10 @@ internal class AttributesMutatorExtTest {
 
     private class CollidingKey(val id: Int) {
         override fun toString(): String = "same"
+    }
+
+    private class ThrowingObject(private val message: String) {
+        override fun toString(): String = error(message)
     }
 
     private class ComplexObject {

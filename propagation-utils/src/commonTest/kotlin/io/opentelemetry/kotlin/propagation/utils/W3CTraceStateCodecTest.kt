@@ -102,13 +102,33 @@ internal class W3CTraceStateCodecTest {
     }
 
     @Test
-    fun testDecodeSplitsOnTheFirstEqualsSign() {
-        assertEquals(mapOf("k" to "v=w"), W3CTraceStateCodec.decode("k=v=w"))
+    fun testDecodeSkipsMemberWhoseValueContainsAnEqualsSign() {
+        assertEquals(emptyMap(), W3CTraceStateCodec.decode("k=v=w"))
     }
 
     @Test
     fun testDecodeKeepsFirstOccurrenceOfDuplicateKey() {
         assertEquals(mapOf("a" to "1"), W3CTraceStateCodec.decode("a=1,a=2"))
+    }
+
+    @Test
+    fun testDecodeCountsMalformedAndDuplicateKeysOnlyOnce() {
+        // A malformed key and a duplicated key must not consume the 32-member budget: `BadKey` is
+        // dropped before counting, and `k1` counts once (keeping its first value). All 32 distinct
+        // valid keys therefore survive.
+        val header = buildString {
+            append("BadKey=v,") // malformed (leading uppercase)
+            append("k1=first,k1=second,") // duplicate: first value wins, counts once
+            append((2..32).joinToString(",") { "k$it=v$it" })
+        }
+
+        val decoded = W3CTraceStateCodec.decode(header)
+
+        val expected = buildMap {
+            put("k1", "first")
+            (2..32).forEach { put("k$it", "v$it") }
+        }
+        assertEquals(expected.entries.toList(), decoded.entries.toList())
     }
 
     @Test
@@ -121,7 +141,41 @@ internal class W3CTraceStateCodecTest {
     fun testDecodeKeepsAtMost32Members() {
         val header = (1..33).joinToString(",") { "k$it=v$it" }
         val decoded = W3CTraceStateCodec.decode(header)
-        assertEquals((1..32).map { "k$it" }, decoded.keys.toList())
+        assertEquals((1..32).associate { "k$it" to "v$it" }.entries.toList(), decoded.entries.toList())
+    }
+
+    @Test
+    fun testDecodeKeepsValidMembersWhenMalformedMembersPrecedeAndInterleave() {
+        // Malformed members (leading uppercase, leading underscore, multiple `@`, or a value
+        // containing `=`) before and between valid ones must not consume the 32-member budget.
+        // The malformed members appear both in the prefix and interleaved (`INVALID=123`).
+        val expected = (1..32).associate { "k$it" to "v$it" }
+        val validList = expected.map { (k, v) -> "$k=$v" }
+        val header = "BadKey=v,_bad=v,a@b@c=v,k==v," +
+            validList.take(10).joinToString(",") + ",INVALID=123," +
+            validList.drop(10).joinToString(",")
+
+        val decoded = W3CTraceStateCodec.decode(header)
+        assertEquals(expected.entries.toList(), decoded.entries.toList())
+    }
+
+    @Test
+    fun testDecodeMalformedMembersDoNotConsumeCharBudget() {
+        // Three short (sub-128) malformed members at the front total ~170 chars. Because none of
+        // them exceeds 128 chars, the 512-char truncation would have dropped valid members from
+        // the end instead of these, so before the fix they pushed valid members out of the budget.
+        val malformed = listOf(
+            "BadKey=" + "x".repeat(50),
+            "_bad=" + "y".repeat(50),
+            "a@b@c=" + "z".repeat(50),
+        ).joinToString(",")
+
+        // 20 valid members, ~410 chars total: under 512 alone, over 512 with the malformed prefix.
+        val expected = (1..20).associate { "k$it" to "v".repeat(16) }
+        val valid = expected.entries.joinToString(",") { "${it.key}=${it.value}" }
+
+        val decoded = W3CTraceStateCodec.decode("$malformed,$valid")
+        assertEquals(expected.entries.toList(), decoded.entries.toList())
     }
 
     @Test

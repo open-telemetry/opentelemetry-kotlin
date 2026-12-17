@@ -10,9 +10,9 @@ public object FaasAttributes {
   
 
     /**
-    * A boolean that is true if the serverless function is executed for the first time (aka cold-start).
+    * Whether this invocation is the first execution of the function in a fresh/new instance (aka cold start).
     */
-    @IncubatingApi
+    @Deprecated("Replaced by `faas.invocation.cold_start`.")
     public const val FAAS_COLDSTART: String = "faas.coldstart"
 
     /**
@@ -52,8 +52,24 @@ public object FaasAttributes {
     *
     * - **AWS Lambda:** Use the (full) log stream name.
     */
-    @IncubatingApi
+    @Deprecated("Replaced by `faas.instance.id`.")
     public const val FAAS_INSTANCE: String = "faas.instance"
+
+    /**
+    * The execution environment ID as a string, that will be potentially reused for other invocations to the same function/function version.
+    *
+    * Notes:
+    *
+    * - **AWS Lambda:** Use the (full) log stream name.
+    */
+    @IncubatingApi
+    public const val FAAS_INSTANCE_ID: String = "faas.instance.id"
+
+    /**
+    * Whether this invocation is the first execution of the function in a fresh/new instance (aka cold start).
+    */
+    @IncubatingApi
+    public const val FAAS_INVOCATION_COLD_START: String = "faas.invocation.cold_start"
 
     /**
     * The invocation ID of the current function invocation.

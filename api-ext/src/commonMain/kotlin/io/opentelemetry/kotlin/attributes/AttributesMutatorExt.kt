@@ -1,55 +1,83 @@
 package io.opentelemetry.kotlin.attributes
 
 import io.opentelemetry.kotlin.ThreadSafe
+import io.opentelemetry.kotlin.toDecimalDouble
+import io.opentelemetry.kotlin.toLongOrDoubleOrNull
 
 /**
  * Sets attributes on an [io.opentelemetry.kotlin.attributes.AttributesMutator] from a [Map],
- * dispatching each value to the setter that matches its runtime type.
- *
- * Values of a type that the OpenTelemetry API cannot represent are recorded as their [toString]
- * rather than dropped. In particular:
- *
- * - a collection containing nulls or mixed types is recorded as an [AnyValue.ListValue], with
- *   [AnyValue.NullValue] for each null
- * - an empty collection is recorded as an empty list of strings
- * - a [Map] is recorded as an [AnyValue.MapValue], with keys converted via [toString]
- * - primitive arrays become the matching typed list
- * - [ByteArray] elements inside lists become [AnyValue.BytesValue]
- * - a [Number] other than a [Long] is widened to a long when its value is whole, and to a double
- *   otherwise.
+ * converting each value as described in [setAttribute].
  *
  * https://opentelemetry.io/docs/specs/otel/common/#attribute
  */
 @ThreadSafe
 public fun AttributesMutator.setAttributes(attributes: Map<String, Any>) {
+    var failure: Throwable? = null
     attributes.forEach {
-        when (val input = it.value) {
-            is AnyValue -> setAnyValueAttribute(it.key, input)
-            is String -> setStringAttribute(it.key, input)
-            is Boolean -> setBooleanAttribute(it.key, input)
-            is Long -> setLongAttribute(it.key, input)
-            is Number -> setNumericAttribute(it.key, input)
-            is ByteArray -> setByteArrayAttribute(it.key, input)
-            is BooleanArray -> setBooleanListAttribute(it.key, input.toList())
-            is LongArray -> setLongListAttribute(it.key, input.toList())
-            is IntArray -> setLongListAttribute(it.key, input.map { n -> n.toLong() })
-            is ShortArray -> setLongListAttribute(it.key, input.map { n -> n.toLong() })
-            is DoubleArray -> setDoubleListAttribute(it.key, input.toList())
-            is FloatArray -> setDoubleListAttribute(it.key, input.map { n -> n.toDouble() })
-            is CharArray -> setStringListAttribute(it.key, input.map { c -> c.toString() })
-            is Map<*, *> -> setAnyValueAttribute(it.key, input.toAnyValueMap())
-            is Collection<*> -> handleCollection(it.key, input, input.toList())
-            is Array<*> -> handleCollection(it.key, input, input.toList())
-            else -> setStringAttribute(it.key, input.toString())
+        try {
+            setAttribute(it.key, it.value)
+        } catch (exc: Throwable) {
+            failure = failure ?: exc
         }
+    }
+    failure?.let { throw it }
+}
+
+/**
+ * Sets a single attribute, dispatching [value] to the setter that matches its runtime type.
+ *
+ * Values of a type that the OpenTelemetry API cannot represent are recorded as their [toString]
+ * rather than dropped. In particular:
+ *
+ * - a [Byte], [Short] or [Int] is widened to a long
+ * - a [Double] or [Float] is always recorded as a double, even when its value is whole. A [Float]
+ *   keeps its decimal representation, so `1.1f` is recorded as `1.1`.
+ * - any other [Number], such as a `BigDecimal`, is recorded as its [toString] so that no precision
+ *   is lost
+ * - a collection of the numeric types above is recorded as a list of doubles if it contains any
+ *   [Double] or [Float], and as a list of longs otherwise
+ * - a collection containing nulls or mixed types is recorded as an [AnyValue.ListValue], with
+ *   [AnyValue.NullValue] for each null
+ * - an empty collection is recorded as an empty list of strings
+ * - a [Map] is recorded as an [AnyValue.MapValue], with keys converted via [toString]; when several
+ *   keys convert to the same string, the last entry is kept
+ * - primitive arrays become the matching typed list
+ * - [ByteArray] elements inside lists become [AnyValue.BytesValue]
+ *
+ * On JS, where number types can't be distinguished at runtime, any number other than a [Long] is
+ * recorded as a double.
+ *
+ * An exception thrown by [value], for example from its [toString], is propagated to the caller.
+ *
+ * https://opentelemetry.io/docs/specs/otel/common/#attribute
+ */
+@ThreadSafe
+public fun AttributesMutator.setAttribute(key: String, value: Any) {
+    when (value) {
+        is AnyValue -> setAnyValueAttribute(key, value)
+        is String -> setStringAttribute(key, value)
+        is Boolean -> setBooleanAttribute(key, value)
+        is Number -> setNumericAttribute(key, value)
+        is ByteArray -> setByteArrayAttribute(key, value)
+        is BooleanArray -> setBooleanListAttribute(key, value.toList())
+        is LongArray -> setLongListAttribute(key, value.toList())
+        is IntArray -> setLongListAttribute(key, value.map { it.toLong() })
+        is ShortArray -> setLongListAttribute(key, value.map { it.toLong() })
+        is DoubleArray -> setDoubleListAttribute(key, value.toList())
+        is FloatArray -> setDoubleListAttribute(key, value.map { it.toDecimalDouble() })
+        is CharArray -> setStringListAttribute(key, value.map { it.toString() })
+        is Map<*, *> -> setAnyValueAttribute(key, value.toAnyValueMap())
+        is Collection<*> -> handleCollection(key, value, value.toList())
+        is Array<*> -> handleCollection(key, value, value.toList())
+        else -> setStringAttribute(key, value.toString())
     }
 }
 
 private fun AttributesMutator.setNumericAttribute(key: String, value: Number) {
-    if (value.isWholeNumber()) {
-        setLongAttribute(key, value.toLong())
-    } else {
-        setDoubleAttribute(key, value.toDouble())
+    when (val number = value.toLongOrDoubleOrNull()) {
+        null -> setStringAttribute(key, value.toString())
+        is Long -> setLongAttribute(key, number)
+        else -> setDoubleAttribute(key, number.toDouble())
     }
 }
 
@@ -57,35 +85,23 @@ private fun AttributesMutator.setNumericAttribute(key: String, value: Number) {
 private fun AttributesMutator.handleCollection(key: String, root: Any, input: List<*>) {
     when {
         input.isEmpty() -> setStringListAttribute(key, emptyList())
-        input.any { it == null } -> setAnyValueAttribute(
-            key,
-            AnyValue.ListValue(input.map { it.toAnyValue(listOf(root)) })
-        )
         input.all { it is String } -> setStringListAttribute(key, input as List<String>)
         input.all { it is Boolean } -> setBooleanListAttribute(key, input as List<Boolean>)
-        input.all { it is Long } -> setLongListAttribute(key, input as List<Long>)
-        input.all { it is Number } -> setNumericListAttribute(
-            key,
-            input.filterIsInstance<Number>()
-        )
-        else -> setAnyValueAttribute(
+        else -> setNumericOrMixedList(key, root, input)
+    }
+}
+
+@Suppress("UNCHECKED_CAST")
+private fun AttributesMutator.setNumericOrMixedList(key: String, root: Any, input: List<*>) {
+    val numbers = input.mapNotNull { (it as? Number)?.toLongOrDoubleOrNull() }
+    when {
+        numbers.size != input.size -> setAnyValueAttribute(
             key,
             AnyValue.ListValue(input.map { it.toAnyValue(listOf(root)) })
         )
+        numbers.all { it is Long } -> setLongListAttribute(key, numbers as List<Long>)
+        else -> setDoubleListAttribute(key, numbers.map { it.toDouble() })
     }
-}
-
-private fun AttributesMutator.setNumericListAttribute(key: String, values: List<Number>) {
-    if (values.all { it.isWholeNumber() }) {
-        setLongListAttribute(key, values.map { it.toLong() })
-    } else {
-        setDoubleListAttribute(key, values.map { it.toDouble() })
-    }
-}
-
-private fun Number.isWholeNumber(): Boolean {
-    val doubleValue = toDouble()
-    return doubleValue.isFinite() && doubleValue == toLong().toDouble()
 }
 
 private const val MAX_DEPTH = 16
@@ -99,11 +115,10 @@ private fun Any?.toAnyValue(ancestors: List<Any> = emptyList()): AnyValue {
         is AnyValue -> this
         is String -> AnyValue.StringValue(this)
         is Boolean -> AnyValue.BoolValue(this)
-        is Long -> AnyValue.LongValue(this)
-        is Double -> AnyValue.DoubleValue(this)
-        is Number -> when {
-            isWholeNumber() -> AnyValue.LongValue(toLong())
-            else -> AnyValue.DoubleValue(toDouble())
+        is Number -> when (val number = toLongOrDoubleOrNull()) {
+            null -> AnyValue.StringValue(toString())
+            is Long -> AnyValue.LongValue(number)
+            else -> AnyValue.DoubleValue(number.toDouble())
         }
         is ByteArray -> AnyValue.BytesValue(copyOf())
         is BooleanArray -> AnyValue.ListValue(map { AnyValue.BoolValue(it) })
@@ -111,7 +126,7 @@ private fun Any?.toAnyValue(ancestors: List<Any> = emptyList()): AnyValue {
         is IntArray -> AnyValue.ListValue(map { AnyValue.LongValue(it.toLong()) })
         is ShortArray -> AnyValue.ListValue(map { AnyValue.LongValue(it.toLong()) })
         is DoubleArray -> AnyValue.ListValue(map { AnyValue.DoubleValue(it) })
-        is FloatArray -> AnyValue.ListValue(map { AnyValue.DoubleValue(it.toDouble()) })
+        is FloatArray -> AnyValue.ListValue(map { AnyValue.DoubleValue(it.toDecimalDouble()) })
         is CharArray -> AnyValue.ListValue(map { AnyValue.StringValue(it.toString()) })
         is Map<*, *> -> toAnyValueMap(ancestors)
         is Collection<*> -> AnyValue.ListValue(map { it.toAnyValue(path) })
@@ -122,18 +137,7 @@ private fun Any?.toAnyValue(ancestors: List<Any> = emptyList()): AnyValue {
 
 private fun Map<*, *>.toAnyValueMap(ancestors: List<Any> = emptyList()): AnyValue.MapValue {
     val path = ancestors + this
-    val result = LinkedHashMap<String, AnyValue>(size)
-    val nextSuffix = mutableMapOf<String, Int>()
-    for ((key, value) in this) {
-        val baseKey = key.toString()
-        var candidateKey = baseKey
-        var counter = nextSuffix[baseKey] ?: 1
-        while (result.containsKey(candidateKey)) {
-            candidateKey = "${baseKey}_$counter"
-            counter++
-        }
-        nextSuffix[baseKey] = counter
-        result[candidateKey] = value.toAnyValue(path)
-    }
-    return AnyValue.MapValue(result)
+    return AnyValue.MapValue(
+        entries.associate { (key, value) -> key.toString() to value.toAnyValue(path) }
+    )
 }

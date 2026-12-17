@@ -114,8 +114,9 @@ standard resource attribute names, which can be found in the optional `semconv` 
 
 ### Resource detection
 
-A **resource detector** fills in resource attributes from the environment the SDK runs in. The
-SDK includes detectors for the host and the device, and you can also write your own:
+A **resource detector** fills in resource attributes from the environment the SDK runs in. To use
+the host and device detectors, add `implementation("io.opentelemetry.kotlin:resource-detectors")`
+alongside the SDK dependency when using the BOM. You can also register your own detector:
 
 ```kotlin configuration-resource-detection
 // A custom detector. It runs once, while the SDK is being created.
@@ -147,12 +148,16 @@ to a backend. You create both inside `export { }`:
 ```kotlin configuration-export
 fun initWithSeveralProcessors(): OpenTelemetrySdk = createOpenTelemetry {
     tracerProvider {
-        // Each export {} call adds a processor. They run in the order they're declared.
-        export { batchSpanProcessor(otlpHttpSpanExporter()) }
-        export { simpleSpanProcessor(stdoutSpanExporter()) }
+        // Only the last export {} call is used, so combine processors explicitly.
+        export {
+            compositeSpanProcessor(
+                batchSpanProcessor(otlpHttpSpanExporter()),
+                simpleSpanProcessor(stdoutSpanExporter()),
+            )
+        }
     }
     loggerProvider {
-        // export {} can only be called once here, so combine processors explicitly.
+        // The same applies here.
         export {
             compositeLogRecordProcessor(
                 batchLogRecordProcessor(otlpHttpLogRecordExporter()),
@@ -172,12 +177,24 @@ These functions are available inside `export { }`:
 | `compositeSpanProcessor`, `compositeLogRecordProcessor`   | Pass telemetry to several processors, in order.                                    | `implementation`        |
 | `compositeSpanExporter`, `compositeLogRecordExporter`, `compositeMetricExporter` | Pass each batch to several exporters. |  `implementation`        |
 | `stdoutSpanExporter`, `stdoutLogRecordExporter`           | Print telemetry to the platform log (Java logging on JVM).                                               | `implementation`        |
-| `otlpHttpSpanExporter`, `otlpHttpLogRecordExporter`       | Send telemetry to an OTLP/HTTP endpoint.                                           | `exporters-otlp`        |
+| `otlpHttpSpanExporter`, `otlpHttpLogRecordExporter`, `otlpHttpMetricExporter` | Send telemetry to an OTLP/HTTP endpoint. | `exporters-otlp` |
 | `persistingSpanProcessor`, `persistingLogRecordProcessor` | Write telemetry to disk before exporting, so it survives the process being killed. | `exporters-persistence` |
 | `inMemorySpanExporter`, `inMemoryLogRecordExporter`       | Keep telemetry in memory, for tests.                                               | `exporters-in-memory`   |
 
 You can also implement `SpanProcessor`, `SpanExporter`, `LogRecordProcessor` or
 `LogRecordExporter` yourself and return your own implementation from `export { }`.
+
+### Metric readers
+
+Add one `metricReader { }` block per reader inside `meterProvider { }`. Each block returns
+a `MetricReader` and has access to the SDK's `clock` and `sdkErrorHandler`. The Kotlin SDK
+runs the blocks once in declaration order when it builds the provider. A disabled SDK
+skips them. Each reader gets its own collection callback. Use a separate reader instance
+for each provider. The provider forwards `forceFlush()` and `shutdown()` to each reader
+that accepted registration.
+
+Metric collection is still under development. The callback currently returns an
+empty list, so registering a reader alone does not export measurements.
 
 ### OTLP and batching
 
@@ -191,6 +208,7 @@ fun initWithTunedExport(fetchToken: suspend () -> String): OpenTelemetrySdk = cr
                 exporter = otlpHttpSpanExporter {
                     endpoint = "https://collector.example.com" // /v1/traces is appended
                     timeoutMs = 5_000
+                    maxConcurrentRequests = 3 // defaults to 5
                     headers = { mapOf("Authorization" to "Bearer ${fetchToken()}") } // called per export
                 },
                 maxQueueSize = 4096, // spans buffered before new ones are dropped
@@ -205,13 +223,29 @@ fun initWithTunedExport(fetchToken: suspend () -> String): OpenTelemetrySdk = cr
 
 The OTLP exporter's settings are:
 
-- `endpoint`: the collector's base URL. The exporter appends `/v1/traces` or `/v1/logs`.
-  Defaults to `http://localhost:4318`.
+- `endpoint`: the collector's base URL. The exporter appends `/v1/traces`, `/v1/logs`, or
+  `/v1/metrics`. Defaults to `http://localhost:4318`.
 - `headers`: a `suspend` function that returns headers for each export request. Because it's
   called for every request, it's a good place to refresh an authentication token.
 - `timeoutMs`: how long a request can take. Defaults to 10 seconds (0 means no limit).
+- `compression`: `OtlpHttpCompression.GZIP` (the default) or `OtlpHttpCompression.NONE`.
+  A signal-specific `OTEL_EXPORTER_OTLP_{TRACES,LOGS,METRICS}_COMPRESSION` setting takes precedence
+  over `OTEL_EXPORTER_OTLP_COMPRESSION`; both accept `gzip` or `none`. Explicit DSL configuration
+  overrides environment variables. JVM and Android support gzip; native and JS send uncompressed
+  requests. Response decompression remains controlled by the HTTP client's `ContentEncoding` plugin.
+- `maxRequestBodyBytes`: maximum encoded request body size before compression, in bytes. Defaults
+  to `64 * 1024 * 1024` (64 MiB).
+- `maxConcurrentRequests`: maximum number of concurrent export requests. Defaults to 5. Must be
+  positive and no greater than the queue capacity (2048).
 - `httpClient` or `httpClientEngine`: a Ktor client or engine to send requests with, if you need
   to customize TLS, proxies or authentication.
+- `temporalityPreference` (`otlpHttpMetricExporter` only): preferred aggregation temporality
+  (`CUMULATIVE`, `DELTA`, or `LOW_MEMORY`). Defaults to `CUMULATIVE`, or
+  `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE` if set.
+- `defaultHistogramAggregation` (`otlpHttpMetricExporter` only): default aggregation for
+  histogram instruments (`EXPLICIT_BUCKET_HISTOGRAM` or `BASE2_EXPONENTIAL_BUCKET_HISTOGRAM`).
+  Defaults to `EXPLICIT_BUCKET_HISTOGRAM`, or
+  `OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION` if set.
 
 The batch processor's settings are:
 
@@ -351,8 +385,10 @@ logger uses the default config, which is enabled.
 
 ### Error handling and disabling the SDK
 
-The SDK never throws into your app. When something goes wrong, such as an invalid value or an
-exporter that throws, it reports an `SdkError` to its **error handler** instead:
+The SDK never throws into your app once it is running. When something goes wrong, such as an
+invalid value or an exporter that throws, it reports an `SdkError` to its **error handler** instead.
+The one exception is a [configuration file](#part-4-configuration-files) that can't be used, which
+fails `createOpenTelemetry`:
 
 ```kotlin configuration-diagnostics
 fun initWithDiagnostics(isDebugBuild: Boolean, userOptedOut: Boolean): OpenTelemetrySdk = createOpenTelemetry {
@@ -379,7 +415,8 @@ fun initWithDiagnostics(isDebugBuild: Boolean, userOptedOut: Boolean): OpenTelem
 - `logLevel` sets the lowest severity that reaches the handler. `INFO` and below pass
   everything, `WARN` passes warnings and errors, and `ERROR` and above pass errors only.
 - `disabled(true)` makes `createOpenTelemetry` return a no-op SDK. This is useful for respecting
-  a user's choice to opt out of telemetry.
+  a user's choice to opt out of telemetry. Disabling the SDK has no effect on propagators, so
+  `propagator` still returns the configured propagator.
   No-op metric instruments are shared by instrument type and do not retain their creation metadata:
   `name` returns an empty string, while `unit` and `description` return `null`.
 
@@ -414,6 +451,7 @@ The following variables are currently supported:
 | `OTEL_ATTRIBUTE_COUNT_LIMIT`, `OTEL_ATTRIBUTE_VALUE_LENGTH_LIMIT`                          | The global attribute limits.                                                                         |
 | `OTEL_SPAN_*_LIMIT`, `OTEL_EVENT_ATTRIBUTE_COUNT_LIMIT`, `OTEL_LINK_ATTRIBUTE_COUNT_LIMIT` | The span limits.                                                                                     |
 | `OTEL_LOGRECORD_*_LIMIT`                                                                   | The log record limits.                                                                               |
+| `OTEL_PROPAGATORS`                                                                         | The propagators. `tracecontext`, `baggage` and `none` are supported.                                 |
 | `OTEL_CONFIG_FILE`                                                                         | The path of a [configuration file](#part-4-configuration-files).                                     |
 
 An invalid or unknown value is reported to the error handler as a warning and ignored.
@@ -447,6 +485,10 @@ fun initFromExplicitConfigFile(): OpenTelemetrySdk = createOpenTelemetry {
 Without a `path`, the SDK reads the file named by the `OTEL_CONFIG_FILE` environment variable. If
 you set `OTEL_CONFIG_FILE` but don't call `configFile`, the SDK reports an error and ignores the
 file. Files can be read on the JVM, Android and native platforms, but not on JS.
+
+A file that is missing, can't be read or isn't valid configuration fails `createOpenTelemetry` with
+an `IllegalStateException`, after the error is reported to the error handler. This follows the
+spec, which asks the SDK to fail fast on a bad configuration file.
 
 Here's an example file:
 
@@ -517,6 +559,7 @@ files. The differences are:
 
 - `context { }` is ignored and reported as a warning. Configure opentelemetry-java's
   `ContextStorage` instead.
+- `metricReader { }` produces a warning and the block is never run.
 - Processors and exporters run inside opentelemetry-java, which limits what a log record
   processor can change.
 

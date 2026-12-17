@@ -19,6 +19,7 @@ import io.opentelemetry.kotlin.semconv.IncubatingApi
 * Use this event to indicate that visual application component has been clicked, typically through a user's manual interaction.
 */
 @IncubatingApi
+@Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
 public class AppWidgetClickEvent(
     /**
     * The x (horizontal) coordinate of a screen coordinate, in screen pixels.

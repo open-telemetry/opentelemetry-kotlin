@@ -63,6 +63,17 @@ internal class LogRecordExporterEnvVarsTest {
     }
 
     @Test
+    fun `should ignore and warn on prometheus exporter`() {
+        val configs = mapOf(LogRecordExporterEnvVars.LOGS_EXPORTER to Exporter.PROMETHEUS.value)
+        val warnings = mutableListOf<EnvVarReadWarning>()
+
+        val behavior = LogRecordExporterEnvVars(reportingEnvVarReader(configs::get, warnings::add)).toBehavior()
+
+        assertEquals(LogRecordExporterBehavior(), behavior)
+        assertEquals(listOf(LogRecordExporterEnvVars.LOGS_EXPORTER), warnings.map { it.name })
+    }
+
+    @Test
     fun `should not warn when exporter is unset`() {
         val warnings = mutableListOf<EnvVarReadWarning>()
         LogRecordExporterEnvVars(reportingEnvVarReader({ null }, warnings::add)).toBehavior()
@@ -75,6 +86,17 @@ internal class LogRecordExporterEnvVarsTest {
         val warnings = mutableListOf<EnvVarReadWarning>()
         LogRecordExporterEnvVars(reportingEnvVarReader(configs::get, warnings::add)).toBehavior()
         assertEquals(emptyList(), warnings)
+    }
+
+    @Test
+    fun `should map a comma-separated list of exporters`() {
+        val configs = mapOf(LogRecordExporterEnvVars.LOGS_EXPORTER to "otlp,console,$unknownExporter")
+        val warnings = mutableListOf<EnvVarReadWarning>()
+        assertEquals(
+            LogRecordExporterBehavior(console = ConsoleExporterBehavior(), http = OtlpHttpLogsExporterBehavior()),
+            LogRecordExporterEnvVars(reportingEnvVarReader(configs::get, warnings::add)).toBehavior(),
+        )
+        assertEquals(LogRecordExporterEnvVars.LOGS_EXPORTER, warnings.single().name)
     }
 
     private fun toBehavior(getEnvVar: (String) -> String?) =

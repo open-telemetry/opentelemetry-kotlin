@@ -9,6 +9,7 @@ import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.framework.SdkTracker
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
+import io.opentelemetry.kotlin.tracing.export.compositeSpanProcessor
 import io.opentelemetry.kotlin.tracing.model.SpanLink
 import io.opentelemetry.kotlin.tracing.sampling.Sampler
 import io.opentelemetry.kotlin.tracing.sampling.SamplingResult
@@ -45,7 +46,7 @@ internal class CompatTracerErrorHandlingTest {
         val otel = createOtel(FakeSpanProcessor())
         val tracer = otel.tracerProvider.getTracer("test")
         val parent = tracer.startSpan("parent")
-        val parentCtx = Context.root().storeSpan(parent)
+        val parentCtx = Span.storeInContext(Context.root(), parent)
         val span = tracer.startSpan("child", parentContext = parentCtx) { boom() }
 
         assertFalse(span.isRecording())
@@ -78,7 +79,7 @@ internal class CompatTracerErrorHandlingTest {
 
         assertTrue(span.isRecording())
         assertEquals(1, healthy.startCalls.size)
-        assertSingleError("SpanProcessor.onStart failed")
+        assertSingleError("Export operation failed")
     }
 
     @Test
@@ -91,7 +92,7 @@ internal class CompatTracerErrorHandlingTest {
         assertEquals(1, healthy.endingCalls.size)
         assertEquals(1, healthy.endCalls.size)
         assertEquals(
-            listOf("SpanProcessor.onEnding failed", "SpanProcessor.onEnd failed"),
+            listOf("Export operation failed", "Export operation failed"),
             errorHandler.userCodeErrors.map { it.message }
         )
     }
@@ -138,11 +139,13 @@ internal class CompatTracerErrorHandlingTest {
         assertSingleError("TracerProvider.getTracer failed")
     }
 
+    @Suppress("SpreadOperator")
     private fun createOtel(vararg processors: FakeSpanProcessor): OpenTelemetry =
         createCompatOpenTelemetry {
             errorHandler(errorHandler)
             tracerProvider {
-                processors.forEach { processor -> export { processor } }
+                // Only the last export {} call is used, so several processors go through one composite.
+                export { processors.singleOrNull() ?: compositeSpanProcessor(*processors) }
             }
         }.also(sdks::track)
 

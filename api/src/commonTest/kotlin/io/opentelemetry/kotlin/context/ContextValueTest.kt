@@ -103,7 +103,7 @@ internal class ContextValueTest {
             }
         }
         val root = ContextValue({ storage })
-        val derived = root.set(ContextKey.create("key"), "value").storeBaggage(Baggage.empty)
+        val derived = Baggage.storeInContext(root.set(ContextKey.create("key"), "value"), Baggage.empty)
 
         root.attach()
         derived.attach()
@@ -112,7 +112,7 @@ internal class ContextValueTest {
 
     @Test
     fun testExtractSpanFromRootReturnsInvalid() {
-        val span = Context.root().span
+        val span = Span.fromContext(Context.root())
         assertEquals(SpanContext.invalid, span.spanContext)
         assertFalse(span.isRecording())
     }
@@ -120,57 +120,56 @@ internal class ContextValueTest {
     @Test
     fun testStoreSpanRoundTrip() {
         val span = Span.nonRecording(spanContext)
-        val ctx = Context.root().storeSpan(span)
-        assertSame(span, ctx.span)
+        val ctx = Span.storeInContext(Context.root(), span)
+        assertSame(span, Span.fromContext(ctx))
     }
 
     @Test
     fun testStoreSpanReturnsNewContext() {
         val root = Context.root()
-        val derived = root.storeSpan(Span.nonRecording(spanContext))
+        val derived = Span.storeInContext(root, Span.nonRecording(spanContext))
         assertNotSame(root, derived)
-        assertEquals(SpanContext.invalid, root.span.spanContext)
+        assertEquals(SpanContext.invalid, SpanContext.fromContext(root))
     }
 
     @Test
     fun testStoreSpanContextRoundTrip() {
         val root = Context.root()
-        val ctx = root.storeSpanContext(spanContext)
+        val ctx = SpanContext.storeInContext(root, spanContext)
 
         assertNotSame(root, ctx)
-        assertSame(spanContext, ctx.span.spanContext)
-        assertTrue(ctx.span.spanContext.isRemote)
-        assertFalse(root.span.spanContext.isValid)
+        assertSame(spanContext, SpanContext.fromContext(ctx))
+        assertTrue(SpanContext.fromContext(ctx).isRemote)
+        assertFalse(SpanContext.fromContext(root).isValid)
     }
 
     @Test
     fun testStoreSpanContextInvalidStoresInvalidSpan() {
-        val ctx = Context.root()
-            .storeSpan(Span.nonRecording(spanContext))
-            .storeSpanContext(SpanContext.invalid)
-        assertFalse(ctx.span.spanContext.isValid)
+        val withSpan = Span.storeInContext(Context.root(), Span.nonRecording(spanContext))
+        val ctx = SpanContext.storeInContext(withSpan, SpanContext.invalid)
+        assertFalse(SpanContext.fromContext(ctx).isValid)
     }
 
     @Test
     fun testExtractBaggageFromRootReturnsEmpty() {
-        assertTrue(Context.root().baggage.asMap().isEmpty())
+        assertTrue(Baggage.fromContext(Context.root()).asMap().isEmpty())
     }
 
     @Test
     fun testStoreBaggageRoundTrip() {
         val baggage = Baggage.create { put("key", "value") }
         val root = Context.root()
-        val ctx = root.storeBaggage(baggage)
+        val ctx = Baggage.storeInContext(root, baggage)
 
         assertNotSame(root, ctx)
-        assertSame(baggage, ctx.baggage)
-        assertTrue(root.baggage.asMap().isEmpty())
+        assertSame(baggage, Baggage.fromContext(ctx))
+        assertTrue(Baggage.fromContext(root).asMap().isEmpty())
     }
 
     @Test
     fun testClearBaggage() {
         val baggage = Baggage.create { put("key", "value") }
-        val ctx = Context.root().storeBaggage(baggage).clearBaggage()
-        assertTrue(ctx.baggage.asMap().isEmpty())
+        val ctx = Baggage.clearFromContext(Baggage.storeInContext(Context.root(), baggage))
+        assertTrue(Baggage.fromContext(ctx).asMap().isEmpty())
     }
 }

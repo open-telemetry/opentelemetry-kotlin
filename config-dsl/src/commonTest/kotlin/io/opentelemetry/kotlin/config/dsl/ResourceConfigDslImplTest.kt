@@ -50,7 +50,7 @@ internal class ResourceConfigDslImplTest {
         val bytes = byteArrayOf(1, 2)
         val names = mutableListOf("a", "b")
         val dsl = ResourceConfigDslImpl()
-        dsl.resource(mapOf("count" to 3, "bytes" to bytes, "names" to names))
+        dsl.resource(mapOf("count" to 3L, "bytes" to bytes, "names" to names))
         bytes[0] = 9
         names[0] = "changed"
 

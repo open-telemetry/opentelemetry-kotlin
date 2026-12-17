@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.tracing
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.ThreadSafe
+import io.opentelemetry.kotlin.context.Context
 
 /**
  * Represents the state of a Span that must be serialized & propagated along a distributed context.
@@ -17,7 +18,6 @@ import io.opentelemetry.kotlin.ThreadSafe
  * https://www.w3.org/TR/trace-context/#trace-id and https://www.w3.org/TR/trace-context/#parent-id
  */
 @ThreadSafe
-@ExperimentalApi
 public interface SpanContext {
 
     /**
@@ -76,7 +76,6 @@ public interface SpanContext {
          *
          * https://opentelemetry.io/docs/specs/otel/trace/api/#spancontext
          */
-        @ExperimentalApi
         public val invalid: SpanContext
             get() = invalidSpanContext()
 
@@ -97,7 +96,6 @@ public interface SpanContext {
          *
          * https://opentelemetry.io/docs/specs/otel/trace/api/#spancontext
          */
-        @ExperimentalApi
         public fun create(
             traceId: String,
             spanId: String,
@@ -121,11 +119,44 @@ public interface SpanContext {
          *
          * https://opentelemetry.io/docs/specs/otel/trace/api/#spancontext
          */
-        @ExperimentalApi
         public fun create(
             traceIdBytes: ByteArray,
             spanIdBytes: ByteArray,
             action: (SpanContextCreationAction.() -> Unit)? = null,
         ): SpanContext = createSpanContextImpl(traceIdBytes, spanIdBytes, action)
+
+        /**
+         * Returns a new [Context] derived from [context] with a non-recording [Span] that wraps
+         * [spanContext] stored in it. Any [Span] already in [context] is replaced.
+         *
+         * This does not require an [io.opentelemetry.kotlin.OpenTelemetry] instance.
+         *
+         * https://opentelemetry.io/docs/specs/otel/trace/api/#wrapping-a-spancontext-in-a-span
+         */
+        @ExperimentalApi
+        public fun storeInContext(context: Context, spanContext: SpanContext): Context =
+            Span.storeInContext(context, Span.nonRecording(spanContext))
+
+        /**
+         * Returns the [SpanContext] of the [Span] stored in [context], or [invalid] if none is
+         * present. Shorthand for `Span.fromContext(context).spanContext`.
+         *
+         * This does not require an [io.opentelemetry.kotlin.OpenTelemetry] instance.
+         *
+         * https://opentelemetry.io/docs/specs/otel/trace/api/#context-interaction
+         */
+        @ExperimentalApi
+        public fun fromContext(context: Context): SpanContext = spanFromContext(context).spanContext
+
+        /**
+         * Returns the [SpanContext] of the [Span] stored in [Context.current], or [invalid] if
+         * none is present. Shorthand for `Span.current().spanContext`.
+         *
+         * This does not require an [io.opentelemetry.kotlin.OpenTelemetry] instance.
+         *
+         * https://opentelemetry.io/docs/specs/otel/trace/api/#context-interaction
+         */
+        @ExperimentalApi
+        public fun current(): SpanContext = fromContext(Context.current())
     }
 }

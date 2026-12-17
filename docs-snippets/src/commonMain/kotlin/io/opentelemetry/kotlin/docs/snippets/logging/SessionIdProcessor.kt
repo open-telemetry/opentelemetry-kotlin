@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package io.opentelemetry.kotlin.docs.snippets.logging
 
 import io.opentelemetry.kotlin.OpenTelemetrySdk

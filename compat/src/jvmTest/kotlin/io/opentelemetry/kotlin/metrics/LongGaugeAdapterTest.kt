@@ -2,12 +2,17 @@ package io.opentelemetry.kotlin.metrics
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.aliases.OtelJavaAttributes
+import io.opentelemetry.kotlin.aliases.OtelJavaContext
+import io.opentelemetry.kotlin.aliases.OtelJavaContextKey
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.attributes.CompatAttributesModel
+import io.opentelemetry.kotlin.context.Context
+import io.opentelemetry.kotlin.context.toOtelJavaContext
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -74,19 +79,82 @@ internal class LongGaugeAdapterTest {
         )
     }
 
+    @Test
+    fun javaGaugeAdapterForwardsContext() {
+        val fake = RecordingLongGauge("queue.depth")
+        val adapter = OtelJavaLongGaugeAdapter(fake)
+        val javaContext = OtelJavaContext.root().with(OtelJavaContextKey.named<String>("test"), "value")
+
+        adapter.set(5L, OtelJavaAttributes.empty())
+        adapter.set(7L, OtelJavaAttributes.builder().put("queue", "primary").build(), javaContext)
+
+        assertNull(fake.contexts[0])
+        assertSame(javaContext, fake.contexts[1]?.toOtelJavaContext())
+        assertEquals(
+            listOf(5L to emptyMap(), 7L to mapOf<String, Any>("queue" to "primary")),
+            fake.records,
+        )
+    }
+
+    @Test
+    fun kotlinGaugeAdapterForwardsContext() {
+        val java = RecordingJavaLongGauge()
+        val adapter = LongGaugeAdapter(java, "queue.depth", null, null, FakeSdkErrorHandler())
+
+        adapter.record(5L)
+        adapter.record(5L) { setStringAttribute("queue", "primary") }
+        adapter.record(7L, Context.root())
+        adapter.record(7L, Context.root()) { setStringAttribute("queue", "primary") }
+
+        assertEquals(listOf(false, false, true, true), java.contexts.map { it != null })
+        assertEquals(
+            listOf(
+                5L to emptyMap(),
+                5L to mapOf<String, Any>("queue" to "primary"),
+                7L to emptyMap(),
+                7L to mapOf<String, Any>("queue" to "primary"),
+            ),
+            java.calls,
+        )
+    }
+
     private class RecordingLongGauge(
         override val name: String,
     ) : LongGauge {
         val records = mutableListOf<Pair<Long, Map<String, Any>>>()
+        val contexts = mutableListOf<Context?>()
 
         override val unit: String? = null
         override val description: String? = null
 
         override fun enabled(): Boolean = true
 
-        override fun record(value: Long, attributes: (AttributesMutator.() -> Unit)?) {
+        override fun record(value: Long, context: Context?, attributes: (AttributesMutator.() -> Unit)?) {
             val container = CompatAttributesModel().apply { attributes?.invoke(this) }
             records += value to container.attributes
+            contexts += context
+        }
+    }
+
+    private class RecordingJavaLongGauge : io.opentelemetry.kotlin.aliases.OtelJavaLongGauge {
+        val calls = mutableListOf<Pair<Long, Map<String, Any>>>()
+        val contexts = mutableListOf<OtelJavaContext?>()
+
+        override fun isEnabled(): Boolean = true
+
+        override fun set(value: Long) {
+            calls += value to emptyMap()
+            contexts += null
+        }
+
+        override fun set(value: Long, attributes: OtelJavaAttributes) {
+            calls += value to attributes.asMap().mapKeys { it.key.key }
+            contexts += null
+        }
+
+        override fun set(value: Long, attributes: OtelJavaAttributes, context: OtelJavaContext) {
+            calls += value to attributes.asMap().mapKeys { it.key.key }
+            contexts += context
         }
     }
 

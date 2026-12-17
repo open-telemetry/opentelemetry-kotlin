@@ -12,6 +12,7 @@ internal class MeterImpl(
     val instrumentationScopeInfo: InstrumentationScopeInfo,
     val resource: Resource,
     private val sdkErrorHandler: SdkErrorHandler,
+    internal val callbackRegistry: CallbackRegistry = CallbackRegistry(sdkErrorHandler),
 ) : Meter {
     override fun createLongGauge(
         name: String,
@@ -71,8 +72,15 @@ internal class MeterImpl(
         description: String?,
         vararg callbacks: (ObservableDoubleMeasurement) -> Unit,
     ): ObservableDoubleCounter {
-        val noopMeter = obtainNoopMeterIfInvalid(name) ?: getNoopMeter()
-        return noopMeter.createObservableDoubleCounter(name, unit, description, *callbacks)
+        val noopMeter = obtainNoopMeterIfInvalid(name)
+        if (noopMeter != null) {
+            return noopMeter.createObservableDoubleCounter(name, unit, description, *callbacks)
+        }
+        val instrument = ObservableDoubleCounterImpl(name, unit, description, callbackRegistry)
+        for (callback in callbacks) {
+            instrument.registerCallback(callback)
+        }
+        return instrument
     }
 
     override fun createObservableLongCounter(
@@ -81,8 +89,15 @@ internal class MeterImpl(
         description: String?,
         vararg callbacks: (ObservableLongMeasurement) -> Unit,
     ): ObservableLongCounter {
-        val noopMeter = obtainNoopMeterIfInvalid(name) ?: getNoopMeter()
-        return noopMeter.createObservableLongCounter(name, unit, description, *callbacks)
+        val noopMeter = obtainNoopMeterIfInvalid(name)
+        if (noopMeter != null) {
+            return noopMeter.createObservableLongCounter(name, unit, description, *callbacks)
+        }
+        val instrument = ObservableLongCounterImpl(name, unit, description, callbackRegistry)
+        for (callback in callbacks) {
+            instrument.registerCallback(callback)
+        }
+        return instrument
     }
 
     override fun createObservableLongUpDownCounter(
@@ -91,8 +106,15 @@ internal class MeterImpl(
         description: String?,
         vararg callbacks: (ObservableLongMeasurement) -> Unit,
     ): ObservableLongUpDownCounter {
-        val noopMeter = obtainNoopMeterIfInvalid(name) ?: getNoopMeter()
-        return noopMeter.createObservableLongUpDownCounter(name, unit, description, *callbacks)
+        val noopMeter = obtainNoopMeterIfInvalid(name)
+        if (noopMeter != null) {
+            return noopMeter.createObservableLongUpDownCounter(name, unit, description, *callbacks)
+        }
+        val instrument = ObservableLongUpDownCounterImpl(name, unit, description, callbackRegistry)
+        for (callback in callbacks) {
+            instrument.registerCallback(callback)
+        }
+        return instrument
     }
 
     override fun createObservableDoubleUpDownCounter(
@@ -101,8 +123,15 @@ internal class MeterImpl(
         description: String?,
         vararg callbacks: (ObservableDoubleMeasurement) -> Unit,
     ): ObservableDoubleUpDownCounter {
-        val noopMeter = obtainNoopMeterIfInvalid(name) ?: getNoopMeter()
-        return noopMeter.createObservableDoubleUpDownCounter(name, unit, description, *callbacks)
+        val noopMeter = obtainNoopMeterIfInvalid(name)
+        if (noopMeter != null) {
+            return noopMeter.createObservableDoubleUpDownCounter(name, unit, description, *callbacks)
+        }
+        val instrument = ObservableDoubleUpDownCounterImpl(name, unit, description, callbackRegistry)
+        for (callback in callbacks) {
+            instrument.registerCallback(callback)
+        }
+        return instrument
     }
 
     override fun createObservableLongGauge(

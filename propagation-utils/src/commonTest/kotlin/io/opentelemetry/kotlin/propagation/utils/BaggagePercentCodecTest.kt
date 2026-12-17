@@ -22,6 +22,10 @@ internal class BaggagePercentCodecTest {
         assertEquals("plain", percentDecodeBaggageValue("plain"))
         assertEquals("a b", percentDecodeBaggageValue("a%20b"))
         assertEquals("é", percentDecodeBaggageValue("%c3%A9"))
+        assertEquals("café", percentDecodeBaggageValue("café"))
+        assertEquals("é ", percentDecodeBaggageValue("é%20"))
+        assertEquals(" \u0100", percentDecodeBaggageValue("%20\u0100"))
+        assertEquals("🚀 café, 世界", percentDecodeBaggageValue("🚀%20café%2C%20%E4%B8%96%E7%95%8C"))
     }
 
     @Test
@@ -29,8 +33,7 @@ internal class BaggagePercentCodecTest {
         assertNull(percentDecodeBaggageValue("%"))
         assertNull(percentDecodeBaggageValue("abc%2"))
         assertNull(percentDecodeBaggageValue("%zz"))
-        assertNull(percentDecodeBaggageValue("é%20"))
-        assertNull(percentDecodeBaggageValue("%20\u0100"))
+        assertNull(percentDecodeBaggageValue("%é"))
     }
 
     @Test

@@ -129,7 +129,7 @@ internal class OtelJavaSpanProcessorAdapterTest {
             parentSpan = tracer.startSpan("parent")
             val childSpan = tracer.startSpan(
                 name = "name",
-                parentContext = rootContext.storeSpan(parentSpan)
+                parentContext = Span.storeInContext(rootContext, parentSpan)
             )
             childSpan.end()
 

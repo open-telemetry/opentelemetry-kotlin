@@ -2,7 +2,9 @@ package io.opentelemetry.kotlin.metrics.export
 
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.export.OperationResultCode
+import io.opentelemetry.kotlin.metrics.data.AggregationTemporality
 import io.opentelemetry.kotlin.metrics.data.FakeMetricData
+import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.TimeoutCancellationException
@@ -273,5 +275,53 @@ internal class GuardedMetricExporterTest {
         assertFailsWith<TimeoutCancellationException> { withTimeout(10_000) { exporter.export(batch) } }
         assertEquals(10_000, testScheduler.currentTime)
         assertFalse(handler.hasErrors())
+    }
+
+    @Test
+    fun temporalityAndDefaultAggregationPassThrough() {
+        val delegate = object : MetricExporter {
+            override suspend fun export(telemetry: List<io.opentelemetry.kotlin.metrics.data.MetricData>) =
+                OperationResultCode.Success
+
+            override suspend fun forceFlush() = OperationResultCode.Success
+
+            override suspend fun shutdown() = OperationResultCode.Success
+
+            override fun aggregationTemporality(instrumentKind: InstrumentKind) =
+                AggregationTemporality.DELTA
+
+            override fun defaultAggregation(instrumentKind: InstrumentKind) =
+                DefaultAggregation.DROP
+        }
+        val exporter = guarded(delegate)
+        assertEquals(AggregationTemporality.DELTA, exporter.aggregationTemporality(InstrumentKind.COUNTER))
+        assertEquals(DefaultAggregation.DROP, exporter.defaultAggregation(InstrumentKind.COUNTER))
+        assertFalse(handler.hasErrors())
+    }
+
+    @Test
+    fun throwingInTemporalityAndDefaultAggregationReportsErrorAndReturnsFallback() {
+        val delegate = object : MetricExporter {
+            override suspend fun export(telemetry: List<io.opentelemetry.kotlin.metrics.data.MetricData>) =
+                OperationResultCode.Success
+
+            override suspend fun forceFlush() = OperationResultCode.Success
+
+            override suspend fun shutdown() = OperationResultCode.Success
+
+            override fun aggregationTemporality(instrumentKind: InstrumentKind): AggregationTemporality {
+                error("boom")
+            }
+
+            override fun defaultAggregation(instrumentKind: InstrumentKind): DefaultAggregation {
+                error("boom")
+            }
+        }
+        val exporter = guarded(delegate)
+        assertEquals(AggregationTemporality.CUMULATIVE, exporter.aggregationTemporality(InstrumentKind.COUNTER))
+        assertEquals(1, handler.userCodeErrors.size)
+        assertEquals(DefaultAggregation.DEFAULT, exporter.defaultAggregation(InstrumentKind.COUNTER))
+        assertEquals(2, handler.userCodeErrors.size)
+        assertTrue(handler.sdkCodeErrors.isEmpty())
     }
 }

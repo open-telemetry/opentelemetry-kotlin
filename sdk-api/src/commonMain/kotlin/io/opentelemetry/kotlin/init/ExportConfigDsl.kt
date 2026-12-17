@@ -6,7 +6,7 @@ import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 
 /**
- * Supplies the SDK dependencies needed to construct processors and exporters for any signal.
+ * Supplies the SDK dependencies needed to construct processors, metric readers and exporters.
  */
 @SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi

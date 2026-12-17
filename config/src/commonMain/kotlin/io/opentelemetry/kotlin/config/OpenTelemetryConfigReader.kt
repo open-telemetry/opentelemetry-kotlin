@@ -39,8 +39,10 @@ class OpenTelemetryConfigReader(
      * A `null` `envVarReader` means this platform does not read envars, so the envar layer is unset
      * and `OTEL_CONFIG_FILE` is not read.
      *
-     * This function never throws. Exceptions in the DSL, YAML, or envar layers treats the layer as
-     * unset.
+     * A config file that is missing, cannot be read or does not contain valid configuration fails
+     * this function with an [IllegalStateException], after the error is reported, so that SDK
+     * initialization fails fast as the spec asks. Other exceptions in the DSL or envar layers, or in
+     * resolving them, are reported and treat the layer as unset.
      */
     fun read(
         dsl: OpenTelemetryBehavior? = null,
@@ -52,12 +54,14 @@ class OpenTelemetryConfigReader(
         configFilePath: String? = null,
     ): OpenTelemetryBehavior {
         val dslBehavior = guard("read the DSL", fallback = null, toError = ::userCodeError, block = dsl)
+        // Read outside the fallback below: a bad config file fails initialization.
+        val declarativeFile = readDeclarativeFile(configFilePath)
         return try {
             behaviorResolver.resolve(
                 envars = guard("read environment variables", fallback = null) {
                     reportingEnvVarReader?.let { OpenTelemetryEnvVars(it).toBehavior() }
                 },
-                declarativeFile = readDeclarativeFile(configFilePath),
+                declarativeFile = declarativeFile,
                 dsl = dslBehavior,
             )
         } catch (e: Throwable) {
@@ -108,12 +112,12 @@ class OpenTelemetryConfigReader(
             )
             return null
         }
-        return guard(
-            "read declarative config file '$path'",
-            fallback = OpenTelemetryBehavior(),
-            toError = ::configFileError,
-        ) {
+        return try {
             reader.read(path, SdkErrorHandler(::reportError))
+        } catch (e: Throwable) {
+            val message = "Failed to read declarative config file '$path'"
+            reportError(configFileError(e, message))
+            throw IllegalStateException("$message: ${e.message}", e)
         }
     }
 

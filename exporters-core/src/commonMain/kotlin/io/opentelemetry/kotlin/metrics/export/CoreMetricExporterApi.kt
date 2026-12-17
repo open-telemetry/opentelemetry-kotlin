@@ -5,6 +5,7 @@ import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.init.ExportConfigDsl
+import io.opentelemetry.kotlin.platformLog
 
 /**
  * Creates a composite metric exporter that calls a list of exporters in order. Each exporter is
@@ -29,3 +30,15 @@ public fun ExportConfigDsl.compositeMetricExporter(vararg exporters: MetricExpor
     }
     return CompositeMetricExporter(exporters.toList(), sdkErrorHandler)
 }
+
+/**
+ * Creates a metric exporter that outputs metric data to stdout. The destination is configurable
+ * via a parameter that defaults to [platformLog].
+ *
+ * This exporter is intended for debugging and learning purposes. It is not recommended for
+ * production use. The output format is not standardized and can change at any time.
+ */
+@ExperimentalApi
+public fun ExportConfigDsl.stdoutMetricExporter(
+    logger: (String) -> Unit = ::platformLog,
+): MetricExporter = StdoutMetricExporter(sdkErrorHandler, logger)

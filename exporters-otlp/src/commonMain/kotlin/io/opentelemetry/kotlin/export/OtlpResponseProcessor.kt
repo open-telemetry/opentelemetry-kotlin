@@ -4,7 +4,7 @@ import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.reportUserCodeError
 
 internal fun isRetryableStatus(statusCode: Int): Boolean =
-    statusCode == 429 || statusCode == 502 || statusCode == 503 || statusCode == 504
+    statusCode == 408 || statusCode == 429 || statusCode == 502 || statusCode == 503 || statusCode == 504
 
 /**
  * Classifies a transport-independent [OtlpHttpResponse] according to the OTLP/HTTP spec:

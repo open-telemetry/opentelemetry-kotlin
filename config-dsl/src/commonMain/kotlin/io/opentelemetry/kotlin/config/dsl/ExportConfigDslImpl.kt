@@ -6,7 +6,7 @@ import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.init.ExportConfigDsl
 
 /**
- * Supplies the SDK dependencies that span and log record processors need when they are constructed via the DSL.
+ * Supplies the clock and error handler to processors, metric readers and exporters built via the DSL.
  */
 @OptIn(ExperimentalApi::class)
 class ExportConfigDslImpl(

@@ -13,6 +13,8 @@ import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.framework.SdkTracker
 import io.opentelemetry.kotlin.toOtelJavaApi
 import io.opentelemetry.kotlin.toOtelKotlinApi
+import io.opentelemetry.kotlin.tracing.Span
+import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import io.opentelemetry.kotlin.tracing.model.OtelJavaSpanAdapter
 import org.junit.After
@@ -71,7 +73,7 @@ internal class CompatCurrentContextIntegrationTest {
     @Test
     fun `kotlin span is current in java`() {
         val span = tracer.startSpan("kotlin")
-        val scope = Context.current().storeSpan(span).attach()
+        val scope = Span.storeInContext(Context.current(), span).attach()
         try {
             val javaSpan = OtelJavaSpan.current()
             assertEquals(span.spanContext.traceId, javaSpan.spanContext.traceId)
@@ -88,7 +90,7 @@ internal class CompatCurrentContextIntegrationTest {
         val parent = javaTracer.spanBuilder("java").startSpan()
         val child = try {
             parent.makeCurrent().use {
-                assertEquals(parent.spanContext.spanId, Context.current().span.spanContext.spanId)
+                assertEquals(parent.spanContext.spanId, SpanContext.current().spanId)
                 tracer.startSpan("kotlin")
             }
         } finally {
@@ -102,7 +104,7 @@ internal class CompatCurrentContextIntegrationTest {
     @Test
     fun `kotlin span is parent of java span`() {
         val parent = tracer.startSpan("kotlin")
-        val scope = Context.current().storeSpan(parent).attach()
+        val scope = Span.storeInContext(Context.current(), parent).attach()
         val child = try {
             javaTracer.spanBuilder("java").startSpan()
         } finally {
@@ -116,7 +118,7 @@ internal class CompatCurrentContextIntegrationTest {
     @Test
     fun `kotlin baggage is visible to java`() {
         val baggage = Baggage.create { put("key", "value") }
-        val scope = Context.current().storeBaggage(baggage).attach()
+        val scope = Baggage.storeInContext(Context.current(), baggage).attach()
         try {
             assertEquals("value", OtelJavaBaggage.current().getEntryValue("key"))
         } finally {
@@ -128,9 +130,9 @@ internal class CompatCurrentContextIntegrationTest {
     @Test
     fun `java baggage is visible to kotlin`() {
         OtelJavaBaggage.builder().put("key", "value").build().makeCurrent().use {
-            assertEquals("value", Context.current().baggage.getValue("key"))
+            assertEquals("value", Baggage.fromContext(Context.current()).getValue("key"))
         }
-        assertTrue(Context.current().baggage.asMap().isEmpty())
+        assertTrue(Baggage.fromContext(Context.current()).asMap().isEmpty())
     }
 
     @Test

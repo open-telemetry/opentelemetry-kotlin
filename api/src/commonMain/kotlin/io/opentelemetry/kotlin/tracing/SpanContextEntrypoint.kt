@@ -1,6 +1,5 @@
 package io.opentelemetry.kotlin.tracing
 
-import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.error.reportApiUserCodeError
 import io.opentelemetry.kotlin.propagation.utils.SPAN_ID_BYTES
@@ -17,12 +16,10 @@ private val INVALID_TRACE_ID_BYTES = ByteArray(TRACE_ID_BYTES)
 private val INVALID_SPAN_ID_BYTES = ByteArray(SPAN_ID_BYTES)
 
 // index by the sampled & random bits, as there can only ever be 4 permutations of this immutable object
-@OptIn(ExperimentalApi::class)
 private val TRACE_FLAGS: Array<TraceFlags> = Array(4) {
     TraceFlagsImpl(isSampled = (it and SAMPLED_BIT) != 0, isRandom = (it and RANDOM_BIT) != 0)
 }
 
-@OptIn(ExperimentalApi::class)
 private val INVALID_SPAN_CONTEXT: SpanContext = SpanContextImpl(
     traceIdBytes = INVALID_TRACE_ID_BYTES,
     spanIdBytes = INVALID_SPAN_ID_BYTES,
@@ -31,17 +28,14 @@ private val INVALID_SPAN_CONTEXT: SpanContext = SpanContextImpl(
     traceState = TraceStateImpl.EMPTY,
 )
 
-@OptIn(ExperimentalApi::class)
 internal fun invalidSpanContext(): SpanContext = INVALID_SPAN_CONTEXT
 
-@OptIn(ExperimentalApi::class)
 internal fun createSpanContextImpl(
     traceId: String,
     spanId: String,
     action: (SpanContextCreationAction.() -> Unit)?,
 ): SpanContext = createSpanContextImpl(traceId.decodeHexOrEmpty(), spanId.decodeHexOrEmpty(), action)
 
-@OptIn(ExperimentalApi::class)
 internal fun createSpanContextImpl(
     traceIdBytes: ByteArray,
     spanIdBytes: ByteArray,
@@ -77,7 +71,7 @@ internal fun createSpanContextImpl(
     )
 }
 
-@OptIn(ExperimentalApi::class, ImplementationRestricted::class)
+@OptIn(ImplementationRestricted::class)
 private class SpanContextCreationActionImpl : SpanContextCreationAction {
 
     override var isSampled: Boolean = false
@@ -102,7 +96,7 @@ private class SpanContextCreationActionImpl : SpanContextCreationAction {
     }
 }
 
-@OptIn(ExperimentalApi::class, ImplementationRestricted::class)
+@OptIn(ImplementationRestricted::class)
 private class TraceStateCreationActionImpl : TraceStateCreationAction {
 
     private val entries = linkedMapOf<String, String>()

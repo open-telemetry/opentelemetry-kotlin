@@ -3,8 +3,10 @@ package io.opentelemetry.kotlin
 import io.opentelemetry.kotlin.behavior.OpenTelemetryBehavior
 import io.opentelemetry.kotlin.config.DeclarativeBehaviorReader
 import io.opentelemetry.kotlin.framework.SdkTracker
+import io.opentelemetry.kotlin.propagation.FakeTextMapPropagator
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 
@@ -40,6 +42,19 @@ internal class CreateOpenTelemetryDisabledTest {
             disabled(true)
         }
         assertSame(NoopOpenTelemetrySdk, api)
+    }
+
+    @Test
+    fun `disabled SDK keeps the configured propagator`() {
+        val api = createOpenTelemetry {
+            disabled(true)
+            propagator { FakeTextMapPropagator(fields = listOf("traceparent")) }
+        }
+
+        assertEquals(listOf("traceparent"), api.propagator.fields().toList())
+        assertSame(NoopOpenTelemetrySdk.tracerProvider, api.tracerProvider)
+        assertSame(NoopOpenTelemetrySdk.loggerProvider, api.loggerProvider)
+        assertSame(NoopOpenTelemetrySdk.meterProvider, api.meterProvider)
     }
 
     @Test

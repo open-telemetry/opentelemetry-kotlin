@@ -8,8 +8,8 @@ import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.resource.FakeResourceDetector
 import io.opentelemetry.kotlin.resource.SDK_DEFAULT_SERVICE_NAME
+import io.opentelemetry.kotlin.resource.SDK_MODE
 import io.opentelemetry.kotlin.resource.SdkMode
-import io.opentelemetry.kotlin.resource.TELEMETRY_SDK_MODE
 import io.opentelemetry.kotlin.semconv.SemconvBuildKonfig
 import io.opentelemetry.kotlin.semconv.ServiceAttributes
 import io.opentelemetry.kotlin.semconv.TelemetryAttributes
@@ -28,7 +28,7 @@ internal class CompatResourceDetectionConfigTest {
         assertEquals("kotlin", resource.attributes[TelemetryAttributes.TELEMETRY_SDK_LANGUAGE])
         assertEquals(SdkBuildKonfig.SDK_VERSION, resource.attributes[TelemetryAttributes.TELEMETRY_SDK_VERSION])
         assertEquals(SDK_DEFAULT_SERVICE_NAME, resource.attributes[ServiceAttributes.SERVICE_NAME])
-        assertEquals(SdkMode.COMPAT.attributeValue, resource.attributes[TELEMETRY_SDK_MODE])
+        assertEquals(SdkMode.COMPAT.attributeValue, resource.attributes[SDK_MODE])
         assertEquals(SemconvBuildKonfig.SCHEMA_URL, resource.schemaUrl)
     }
 

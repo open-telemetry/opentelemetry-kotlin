@@ -89,6 +89,9 @@ internal class AttributeValueTest {
         assertEquals(AttributeValue.Double(1.0), AttributeValue.fromPublic(1.0))
         assertEquals(AttributeValue.Long(1), AttributeValue.fromPublic(1L))
         assertEquals(AttributeValue.Double(1.5), AttributeValue.fromPublic(1.5f))
+        assertEquals(AttributeValue.Double(42.0), AttributeValue.fromPublic(42.0f))
+        assertEquals(AttributeValue.Double(1.1), AttributeValue.fromPublic(1.1f))
+        assertEquals(AttributeValue.DoubleList(listOf(1.0, 1.1)), AttributeValue.fromPublic(listOf(1.0f, 1.1f)))
         assertEquals(AttributeValue.DoubleList(listOf(1.0, 2.0)), AttributeValue.fromPublic(listOf(1.0, 2.0)))
         assertEquals(AttributeValue.LongList(listOf(1, 2)), AttributeValue.fromPublic(listOf(1L, 2L)))
         assertEquals(AttributeValue.DoubleList(listOf(1.0, 2.5)), AttributeValue.fromPublic(listOf(1L, 2.5f)))
@@ -165,21 +168,18 @@ internal class AttributeValueTest {
     }
 
     @Test
-    fun testFromPublicMapKeyCollisions() {
+    fun testFromPublicMapKeyCollisionsKeepLastEntry() {
         val map = mapOf(1 to "numeric", "1" to "text")
         val expected = AttributeValue.Value(
             AnyValue.MapValue(
-                mapOf(
-                    "1" to AnyValue.StringValue("numeric"),
-                    "1_1" to AnyValue.StringValue("text"),
-                )
+                mapOf("1" to AnyValue.StringValue("text"))
             )
         )
         assertEquals(expected, AttributeValue.fromPublic(map))
     }
 
     @Test
-    fun testFromPublicMapKeyCollisionsWithMultipleKeys() {
+    fun testFromPublicMapKeyCollisionsWithMultipleKeysKeepLastEntry() {
         val map = linkedMapOf<Any, String>(
             CollidingKey(1) to "first",
             CollidingKey(2) to "second",
@@ -187,11 +187,7 @@ internal class AttributeValueTest {
         )
         val expected = AttributeValue.Value(
             AnyValue.MapValue(
-                mapOf(
-                    "same" to AnyValue.StringValue("first"),
-                    "same_1" to AnyValue.StringValue("second"),
-                    "same_2" to AnyValue.StringValue("third"),
-                )
+                mapOf("same" to AnyValue.StringValue("third"))
             )
         )
         assertEquals(expected, AttributeValue.fromPublic(map))

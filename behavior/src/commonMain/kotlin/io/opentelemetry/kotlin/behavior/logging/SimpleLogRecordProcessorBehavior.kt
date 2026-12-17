@@ -12,14 +12,9 @@ import io.opentelemetry.kotlin.behavior.mergeNode
  */
 @OptIn(ExperimentalApi::class)
 data class SimpleLogRecordProcessorBehavior(
-
-    /**
-     * Exporter that receives each log record.
-     * */
+    /** Exporter that receives each log record. */
     val exporter: LogRecordExporterBehavior? = null,
-
-) : Behavior<SimpleLogRecordProcessorBehavior> {
-
+) : LogRecordProcessorBehavior, Behavior<SimpleLogRecordProcessorBehavior> {
     override fun mergeWith(higher: SimpleLogRecordProcessorBehavior): SimpleLogRecordProcessorBehavior = copy(
         exporter = mergeNode(exporter, higher.exporter),
     )

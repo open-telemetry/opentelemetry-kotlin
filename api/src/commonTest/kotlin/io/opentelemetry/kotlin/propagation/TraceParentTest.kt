@@ -1,6 +1,5 @@
 package io.opentelemetry.kotlin.propagation
 
-import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.TraceFlags
 import kotlin.test.Test
@@ -14,7 +13,6 @@ import kotlin.test.assertTrue
  * Asserts behaviour against the W3C `traceparent` spec:
  * https://www.w3.org/TR/trace-context/#traceparent-header
  */
-@OptIn(ExperimentalApi::class)
 internal class TraceParentTest {
 
     private val traceId = "0af7651916cd43dd8448eb211c80319c"
@@ -161,6 +159,28 @@ internal class TraceParentTest {
     }
 
     @Test
+    fun `decode tolerates uppercase characters in unknown fields of higher versions`() {
+        // vendors MUST NOT parse or assume anything about unknown fields of a higher version.
+        val header = "01-$traceId-$spanId-01-SomeFutureField-WITH-DASHES"
+        val tp = TraceParent.decode(header)
+        assertNotNull(tp)
+        assertEquals("01", tp.version)
+        assertEquals(traceId, tp.traceId)
+        assertEquals(spanId, tp.spanId)
+        assertTrue(tp.traceFlags.isSampled)
+    }
+
+    @Test
+    fun `decode rejects a higher version when flags are not followed by a dash`() {
+        assertNull(TraceParent.decode("01-$traceId-$spanId-01Extra"))
+    }
+
+    @Test
+    fun `decode rejects uppercase trace id in a higher version`() {
+        assertNull(TraceParent.decode("01-${traceId.uppercase()}-$spanId-01-extra"))
+    }
+
+    @Test
     fun `decode rejects an empty header`() {
         assertNull(TraceParent.decode(""))
     }
@@ -173,7 +193,7 @@ internal class TraceParentTest {
     }
 
     @Test
-    fun `decode rejects any uppercase character per spec`() {
+    fun `decode rejects uppercase trace id`() {
         val uppercaseTraceId = traceId.replaceFirst('a', 'A')
         assertNull(TraceParent.decode("00-$uppercaseTraceId-$spanId-01"))
     }

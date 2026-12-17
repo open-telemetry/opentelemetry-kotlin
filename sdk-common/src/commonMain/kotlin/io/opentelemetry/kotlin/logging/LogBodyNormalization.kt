@@ -13,8 +13,9 @@ private const val MAX_BODY_DEPTH = 16
  *   to [Long] and [Float] to [Double]. On JS, where number types can't be distinguished at runtime,
  *   numbers other than [Long] are treated as [Double].
  * - [ByteArray], collections, arrays, maps and [AnyValue] are deep-copied into an [AnyValue].
- *   Map keys are converted via toString(). Nesting deeper than [MAX_BODY_DEPTH] or cyclic
- *   references are replaced with [AnyValue.NullValue].
+ *   Map keys are converted via toString(), and when several keys convert to the same string only
+ *   the last entry is kept. Nesting deeper than [MAX_BODY_DEPTH] or cyclic references are replaced
+ *   with [AnyValue.NullValue].
  * - Anything else is converted via toString().
  *
  * This may run user code (e.g. toString()) so callers must guard against exceptions.
