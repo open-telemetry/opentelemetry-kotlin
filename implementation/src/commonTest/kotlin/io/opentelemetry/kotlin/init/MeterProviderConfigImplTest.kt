@@ -145,7 +145,7 @@ internal class MeterProviderConfigImplTest {
 
     @Test
     fun testViewConfiguration() {
-        val cfg = MeterProviderConfigImpl(NoopSdkErrorHandler)
+        val cfg = MeterProviderConfigImpl(clock, NoopSdkErrorHandler)
         val provider: MeterProviderConfigDsl = cfg
         val keys = mutableSetOf("http.route")
 
@@ -184,7 +184,7 @@ internal class MeterProviderConfigImplTest {
 
     @Test
     fun testViewBlocksAreIndependent() {
-        val cfg = MeterProviderConfigImpl(NoopSdkErrorHandler)
+        val cfg = MeterProviderConfigImpl(clock, NoopSdkErrorHandler)
 
         cfg.view {
             selector { name = "http.*" }
@@ -209,7 +209,7 @@ internal class MeterProviderConfigImplTest {
 
     @Test
     fun testNoViewsByDefault() {
-        val cfg = MeterProviderConfigImpl(NoopSdkErrorHandler).generateMetricsConfig(base)
+        val cfg = MeterProviderConfigImpl(clock, NoopSdkErrorHandler).generateMetricsConfig(base)
         assertEquals(emptyList(), cfg.viewRegistry.findViews(instrument, scope))
     }
 }

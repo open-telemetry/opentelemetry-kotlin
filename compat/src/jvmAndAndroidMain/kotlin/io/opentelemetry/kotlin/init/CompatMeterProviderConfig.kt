@@ -80,6 +80,17 @@ internal class CompatMeterProviderConfig(
         )
     }
 
+    override fun view(action: ViewConfigDsl.() -> Unit) {
+        // TODO: Adapt Kotlin Views to Java Views and register them with the builder.
+        sdkErrorHandler.reportError(
+            SdkError.ApiMisuse(
+                api = "MeterProviderConfigDsl.view",
+                message = "Compat mode does not support Kotlin Views. Ignoring this View.",
+                severity = SdkErrorSeverity.WARNING,
+            )
+        )
+    }
+
     override fun resource(schemaUrl: String?, attributes: AttributesMutator.() -> Unit) {
         resourceSchemaUrl = schemaUrl
         resourceAttrs.apply(attributes)
@@ -88,9 +99,6 @@ internal class CompatMeterProviderConfig(
     override fun resource(map: Map<String, Any>) {
         resourceAttrs.apply { setAttributeMap(map) }
     }
-
-    // The compatibility provider currently uses a no-op meter.
-    override fun view(action: ViewConfigDsl.() -> Unit) = Unit
 
     internal fun applyResolvedReaders(behaviors: List<MetricReaderBehavior>) {
         // shortcut: behavior-based export supports console only; extend when other exporter behaviors exist.
