@@ -141,7 +141,9 @@ public sealed class AttributeValue {
          * - [String], [Boolean], [kotlin.Long] and [kotlin.Double] map to their own case. On JS,
          *   where number types can't be distinguished at runtime, any number other than a
          *   [kotlin.Long] is a [kotlin.Double].
-         * - Narrower integers are widened to [Long]. A [Float] is always a [Double] that keeps its
+         * - Narrower integers ([Byte], [Short], [Int]) and unsigned integers ([UByte], [UShort],
+         *   [UInt], and [ULong] up to [kotlin.Long.MAX_VALUE]) are widened to [Long]; a larger
+         *   [ULong] becomes its decimal string. A [Float] is always a [Double] that keeps its
          *   decimal representation, so `1.1f` becomes `1.1`.
          * - Any other [Number], such as a `BigDecimal`, is converted via toString() so that no
          *   precision is lost.
@@ -161,7 +163,7 @@ public sealed class AttributeValue {
             is AnyValue -> Value(value)
             is String -> Str(value)
             is Boolean -> Bool(value)
-            is Number -> fromNumber(value)
+            is Number, is UByte, is UShort, is UInt, is ULong -> fromNumber(value)
             is ByteArray -> Value(AnyValue.BytesValue(value))
             is BooleanArray -> BoolList(value.toList())
             is LongArray -> LongList(value.toList())
@@ -176,7 +178,7 @@ public sealed class AttributeValue {
             else -> Str(value.toString())
         }
 
-        private fun fromNumber(value: Number): AttributeValue =
+        private fun fromNumber(value: Any): AttributeValue =
             when (val number = value.toLongOrDoubleOrNull()) {
                 null -> Str(value.toString())
                 is kotlin.Long -> Long(number)
@@ -194,7 +196,7 @@ public sealed class AttributeValue {
 
         @Suppress("UNCHECKED_CAST")
         private fun fromNumericOrMixedList(root: Any, values: List<*>): AttributeValue {
-            val numbers = values.mapNotNull { (it as? Number)?.toLongOrDoubleOrNull() }
+            val numbers = values.mapNotNull { it?.toLongOrDoubleOrNull() }
             return when {
                 numbers.size != values.size ->
                     Value(AnyValue.ListValue(values.map { it.toAnyValue(listOf(root)) }))
@@ -214,7 +216,7 @@ public sealed class AttributeValue {
                 is AnyValue -> this
                 is String -> AnyValue.StringValue(this)
                 is Boolean -> AnyValue.BoolValue(this)
-                is Number -> when (val number = toLongOrDoubleOrNull()) {
+                is Number, is UByte, is UShort, is UInt, is ULong -> when (val number = toLongOrDoubleOrNull()) {
                     null -> AnyValue.StringValue(toString())
                     is kotlin.Long -> AnyValue.LongValue(number)
                     else -> AnyValue.DoubleValue(number.toDouble())
