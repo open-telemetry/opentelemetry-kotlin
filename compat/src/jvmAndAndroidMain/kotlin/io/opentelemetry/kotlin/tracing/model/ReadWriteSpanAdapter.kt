@@ -22,12 +22,9 @@ internal class ReadWriteSpanAdapter(
     ReadableSpan by readableSpan,
     AttributesMutator by OtelJavaAttributesMutator(impl.attributeSink()) {
 
-    override var spanContext: SpanContext = readableSpan.spanContext
-
     /**
      * opentelemetry-java calls onStart before the tracer wraps the span, so this can't be the
-     * instance the caller holds. It returns an equal one instead (see [SpanAdapter.equals]). A
-     * [spanContext] override is not reflected, because opentelemetry-java's span context is immutable.
+     * instance the caller holds. It returns an equal one instead (see [SpanAdapter.equals]).
      */
     override val createdSpan: Span
         get() = SpanAdapter(impl, readableSpan.parent, readableSpan.spanKind, sdkErrorHandler)

@@ -49,7 +49,7 @@ internal class SpanModel(
     override val instrumentationScopeInfo: InstrumentationScopeInfo,
     override val resource: Resource,
     override val parent: SpanContext,
-    spanContext: SpanContext,
+    override val spanContext: SpanContext,
     private val spanLimitConfig: SpanLimitConfig,
     initialLinks: List<SpanLink>,
     private val initialDroppedAttributesCount: Int = 0,
@@ -95,7 +95,6 @@ internal class SpanModel(
 
     private var state: State = State.STARTED
 
-    private var spanContextImpl: SpanContext = spanContext
     private var nameImpl: String = name
     private var statusImpl: StatusData = StatusData.Unset
 
@@ -104,12 +103,6 @@ internal class SpanModel(
 
     override val status: StatusData
         get() = lock.read { statusImpl }
-
-    override var spanContext: SpanContext
-        get() = lock.read { spanContextImpl }
-        set(value) = mutate("Span.spanContext failed") {
-            spanContextImpl = value
-        }
 
     /**
      * Runs [action] behind the write lock if the span is still recording. Input supplied by the
@@ -369,7 +362,7 @@ internal class SpanModel(
             nameImpl,
             statusImpl,
             parent,
-            spanContextImpl,
+            spanContext,
             spanKind,
             spanType,
             startTimestamp,

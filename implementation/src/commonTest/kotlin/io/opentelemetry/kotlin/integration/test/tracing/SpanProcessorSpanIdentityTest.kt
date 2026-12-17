@@ -2,7 +2,6 @@ package io.opentelemetry.kotlin.integration.test.tracing
 
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.integration.test.IntegrationTestHarness
-import io.opentelemetry.kotlin.tracing.FakeSpanContext
 import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import kotlinx.coroutines.test.runTest
@@ -61,28 +60,18 @@ internal class SpanProcessorSpanIdentityTest {
     }
 
     @Test
-    fun testSpanContextOverrideVisibleToChildSpan() = runTest {
-        processor.startAction = { span, _ ->
-            if (span.name == "parent") {
-                span.spanContext = FakeSpanContext.VALID
-            }
-        }
+    fun testChildParentContextMatchesExportedParent() = runTest {
         val parent = harness.tracer.startSpan("parent")
+        val parentSpanContext = parent.spanContext
         val child = harness.tracer.startSpan("child", parentContext = Span.storeInContext(Context.root(), parent))
 
-        assertEquals(FakeSpanContext.VALID, child.parent)
         child.end()
         parent.end()
-    }
 
-    @Test
-    fun testSpanContextOverrideVisibleToCaller() = runTest {
-        processor.startAction = { span, _ -> span.spanContext = FakeSpanContext.VALID }
-        processor.endingAction = { span -> span.spanContext = FakeSpanContext.INVALID }
-        val span = harness.tracer.startSpan("span")
-        assertEquals(FakeSpanContext.VALID, span.spanContext)
-
-        span.end()
-        assertEquals(FakeSpanContext.INVALID, span.spanContext)
+        val exportedParent = processor.endCalls.single { it.name == "parent" }
+        val exportedChild = processor.endCalls.single { it.name == "child" }
+        assertSame(parentSpanContext, parent.spanContext)
+        assertSame(parentSpanContext, exportedParent.spanContext)
+        assertEquals(exportedParent.spanContext, exportedChild.parent)
     }
 }
