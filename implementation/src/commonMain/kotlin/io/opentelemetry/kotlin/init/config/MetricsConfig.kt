@@ -29,6 +29,6 @@ internal class MetricsConfig(
     /** Which measurements are eligible for exemplar sampling. */
     val exemplarFilter: ExemplarFilter = ExemplarFilter.TRACE_BASED,
 
-    /** Views registered for the provider in declaration order. */
+    /** Views in DSL registration order. */
     val viewRegistry: ViewRegistry = ViewRegistry(emptyList()),
 )

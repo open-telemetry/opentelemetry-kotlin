@@ -28,16 +28,16 @@ internal class ViewRegistry(
     private val viewsWithReportedConflicts = mutableSetOf<View>()
 
     /**
-     * Returns matching Views in registration order. Warns and skips any matching View whose
+     * Returns matching Views in DSL registration order. Warns and skips any matching View whose
      * aggregation is incompatible with the instrument.
      */
     fun findViews(instrument: InstrumentDescriptor, scope: InstrumentationScopeInfo): List<View> =
         views.filter { matches(it.selector, instrument, scope) && isAggregationCompatible(instrument, it) }
 
     /**
-     * Resolves a `MetricDescriptor` for each matching `View` that does not drop measurements.
-     * Returns the default descriptor only when no compatible `View` matches.
-     * Warns once when a `View` assigns the same stream name to distinct instruments.
+     * Resolves a MetricDescriptor for each matching View that does not drop measurements.
+     * Returns the default descriptor only when no compatible View matches.
+     * Warns when a View assigns the same stream name to distinct instruments.
      */
     fun resolveMetricDescriptors(instrument: InstrumentDescriptor, scope: InstrumentationScopeInfo) =
         findViews(instrument, scope)
