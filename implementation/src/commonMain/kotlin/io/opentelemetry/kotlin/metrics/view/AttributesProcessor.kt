@@ -1,5 +1,6 @@
 package io.opentelemetry.kotlin.metrics.view
 
+import io.opentelemetry.kotlin.attributes.AttributeValue
 import io.opentelemetry.kotlin.attributes.AttributesModel
 
 /**
@@ -17,4 +18,37 @@ internal sealed interface AttributesProcessor {
     data object Noop : AttributesProcessor {
         override fun process(attributes: AttributesModel): AttributesModel = attributes
     }
+
+    /** Keeps only the attributes whose key is in [keys]. */
+    class AllowList(keys: Set<String>) : KeyFilter(keys) {
+        override fun process(attributes: AttributesModel): AttributesModel =
+            attributes.filtering { key, _ -> key in keys }
+    }
+
+    /** Keeps every attribute except those whose key is in [keys]. */
+    class ExcludeList(keys: Set<String>) : KeyFilter(keys) {
+        override fun process(attributes: AttributesModel): AttributesModel =
+            attributes.filtering { key, _ -> key !in keys }
+    }
+
+    sealed class KeyFilter(keys: Set<String>) : AttributesProcessor {
+        protected val keys: Set<String> = keys.toSet()
+
+        override fun equals(other: Any?): Boolean =
+            this === other || (other is KeyFilter && this::class == other::class && keys == other.keys)
+
+        override fun hashCode(): Int = keys.hashCode()
+    }
 }
+
+/**
+ * Returns a copy of the receiver retaining only the entries that match [predicate]. The original is
+ * left untouched because the same attribute set may feed other streams.
+ */
+private fun AttributesModel.filtering(
+    predicate: (String, AttributeValue) -> Boolean,
+): AttributesModel = AttributesModel(
+    attrs = typedAttributes
+        .filter { (key, value) -> predicate(key, value) }
+        .toMutableMap(),
+)
