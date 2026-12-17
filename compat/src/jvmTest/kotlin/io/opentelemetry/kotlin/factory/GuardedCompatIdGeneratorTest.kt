@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.factory
 
 import io.opentelemetry.kotlin.aliases.OtelJavaIdGenerator
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import org.junit.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -86,6 +87,89 @@ internal class GuardedCompatIdGeneratorTest {
         assertSame(sdkGenerator, sdkGenerator.guarded(errorHandler))
         val guarded = assertIs<GuardedCompatIdGenerator>(ids.guarded(errorHandler))
         assertSame(guarded, guarded.guarded(errorHandler))
+    }
+
+    @Test
+    fun `invalid byte IDs fall back and report once per member`() {
+        for ((spanId, traceId) in invalidIds()) {
+            val handler = FakeSdkErrorHandler()
+            val fallback = CountingIdGenerator()
+            val delegate = object : IdGenerator {
+                override fun generateSpanIdBytes(): ByteArray = spanId
+                override fun generateTraceIdBytes(): ByteArray = traceId
+            }
+            val generator = GuardedCompatIdGenerator(delegate, handler, fallback)
+
+            repeat(3) {
+                assertContentEquals(fallback.spanId, generator.generateSpanIdBytes())
+                assertContentEquals(fallback.traceId, generator.generateTraceIdBytes())
+            }
+
+            assertEquals(6, fallback.calls)
+            assertInvalidIdWarnings(handler, "generateSpanIdBytes", "generateTraceIdBytes")
+        }
+    }
+
+    @Test
+    fun `invalid byte IDs adapted for Java fall back and report once per member`() {
+        for ((spanId, traceId) in invalidIds()) {
+            val handler = FakeSdkErrorHandler()
+            val fallback = CountingIdGenerator()
+            val delegate = object : IdGenerator {
+                override fun generateSpanIdBytes(): ByteArray = spanId
+                override fun generateTraceIdBytes(): ByteArray = traceId
+            }
+            val generator = GuardedCompatIdGenerator(delegate, handler, fallback)
+
+            repeat(3) {
+                assertEquals(fallback.spanId.toHexString(), generator.generateSpanId())
+                assertEquals(fallback.traceId.toHexString(), generator.generateTraceId())
+            }
+
+            assertEquals(6, fallback.calls)
+            assertInvalidIdWarnings(handler, "generateSpanId", "generateTraceId")
+        }
+    }
+
+    @Test
+    fun `invalid IDs from Java methods fall back and report once per member`() {
+        val invalidHexIds = invalidIds().map { (span, trace) -> span.toHexString() to trace.toHexString() } +
+            ("g".repeat(16) to "g".repeat(32))
+        for ((spanId, traceId) in invalidHexIds) {
+            val handler = FakeSdkErrorHandler()
+            val fallback = CountingIdGenerator()
+            val delegate = object : IdGenerator by JavaAwareIdGenerator, OtelJavaIdGenerator {
+                override fun generateSpanId(): String = spanId
+                override fun generateTraceId(): String = traceId
+            }
+            val generator = GuardedCompatIdGenerator(delegate, handler, fallback)
+
+            repeat(3) {
+                assertEquals(fallback.spanId.toHexString(), generator.generateSpanId())
+                assertEquals(fallback.traceId.toHexString(), generator.generateTraceId())
+            }
+
+            assertEquals(6, fallback.calls)
+            assertInvalidIdWarnings(handler, "generateSpanId", "generateTraceId")
+        }
+    }
+
+    private fun invalidIds(): List<Pair<ByteArray, ByteArray>> = listOf(
+        ByteArray(7) { 1 } to ByteArray(15) { 1 },
+        ByteArray(9) { 1 } to ByteArray(17) { 1 },
+        ByteArray(8) to ByteArray(16),
+    )
+
+    private fun assertInvalidIdWarnings(handler: FakeSdkErrorHandler, vararg members: String) {
+        assertEquals(members.size, handler.errors.size)
+        assertEquals(
+            members.map {
+                "IdGenerator.$it returned an invalid ID, using fallback. " +
+                    "Later invalid IDs from this member are not reported."
+            },
+            handler.apiMisuses.map { it.message },
+        )
+        assertTrue(handler.apiMisuses.all { it.api == "IdGenerator" && it.severity == SdkErrorSeverity.WARNING })
     }
 
     private class CountingIdGenerator : IdGenerator {
