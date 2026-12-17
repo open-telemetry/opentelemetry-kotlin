@@ -1,11 +1,11 @@
 package io.opentelemetry.kotlin.config.envar.metrics
 
-import io.opentelemetry.kotlin.behavior.metrics.ExemplarFilter
 import io.opentelemetry.kotlin.config.envar.metrics.MeterProviderEnvVars.Companion.EXEMPLAR_FILTER
 import io.opentelemetry.kotlin.config.envar.metrics.MetricExporterEnvVars.Companion.MAX_BATCH_SIZE
 import io.opentelemetry.kotlin.config.envar.metrics.MetricExporterEnvVars.Companion.METRICS_EXPORTER
 import io.opentelemetry.kotlin.config.envar.reader.EnvVarReadWarning
 import io.opentelemetry.kotlin.config.envar.reader.reportingEnvVarReader
+import io.opentelemetry.kotlin.metrics.ExemplarFilter
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

@@ -1,5 +1,6 @@
 package io.opentelemetry.kotlin.behavior.metrics
 
+import io.opentelemetry.kotlin.metrics.ExemplarFilter
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

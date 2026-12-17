@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.init
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.ImplementationRestricted
+import io.opentelemetry.kotlin.metrics.ExemplarFilter
 import io.opentelemetry.kotlin.metrics.export.MetricReader
 
 /**
@@ -11,6 +12,9 @@ import io.opentelemetry.kotlin.metrics.export.MetricReader
 @ExperimentalApi
 @ConfigDsl
 public interface MeterProviderConfigDsl : ResourceConfigDsl {
+
+    /** Which measurements are eligible to become exemplars. Defaults to [ExemplarFilter.TRACE_BASED]. */
+    public var exemplarFilter: ExemplarFilter
 
     /**
      * Adds a [MetricReader] to this provider. The Kotlin SDK runs each [action] once, in

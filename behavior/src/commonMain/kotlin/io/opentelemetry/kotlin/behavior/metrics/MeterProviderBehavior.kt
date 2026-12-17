@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.behavior.metrics
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.behavior.Behavior
+import io.opentelemetry.kotlin.metrics.ExemplarFilter
 
 /**
  * Behavior of metrics.

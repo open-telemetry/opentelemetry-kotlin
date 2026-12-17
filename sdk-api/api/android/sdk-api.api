@@ -115,7 +115,9 @@ public abstract interface class io/opentelemetry/kotlin/init/LoggerProviderConfi
 }
 
 public abstract interface class io/opentelemetry/kotlin/init/MeterProviderConfigDsl : io/opentelemetry/kotlin/init/ResourceConfigDsl {
+	public abstract fun getExemplarFilter ()Lio/opentelemetry/kotlin/metrics/ExemplarFilter;
 	public abstract fun metricReader (Lkotlin/jvm/functions/Function1;)V
+	public abstract fun setExemplarFilter (Lio/opentelemetry/kotlin/metrics/ExemplarFilter;)V
 }
 
 public abstract interface class io/opentelemetry/kotlin/init/OpenTelemetryConfigDsl : io/opentelemetry/kotlin/init/ConfigFileDsl, io/opentelemetry/kotlin/init/ResourceConfigDsl {
@@ -248,6 +250,15 @@ public abstract interface class io/opentelemetry/kotlin/logging/model/ReadWriteL
 
 public abstract interface class io/opentelemetry/kotlin/logging/model/ReadableLogRecord : io/opentelemetry/kotlin/logging/data/LogRecordData {
 	public abstract fun toLogRecordData ()Lio/opentelemetry/kotlin/logging/data/LogRecordData;
+}
+
+public final class io/opentelemetry/kotlin/metrics/ExemplarFilter : java/lang/Enum {
+	public static final field ALWAYS_OFF Lio/opentelemetry/kotlin/metrics/ExemplarFilter;
+	public static final field ALWAYS_ON Lio/opentelemetry/kotlin/metrics/ExemplarFilter;
+	public static final field TRACE_BASED Lio/opentelemetry/kotlin/metrics/ExemplarFilter;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/opentelemetry/kotlin/metrics/ExemplarFilter;
+	public static fun values ()[Lio/opentelemetry/kotlin/metrics/ExemplarFilter;
 }
 
 public final class io/opentelemetry/kotlin/metrics/data/AggregationTemporality : java/lang/Enum {
