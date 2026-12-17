@@ -34,31 +34,49 @@ public interface AttributesMutator {
 
     /**
      * Sets an attribute with a list of boolean values.
+     *
+     * List values can be slower to record than single values such as a string or number.
+     * Use a single value when you can.
      */
     public fun setBooleanListAttribute(key: String, value: List<Boolean>)
 
     /**
      * Sets an attribute with a list of string values.
+     *
+     * List values can be slower to record than single values such as a string or number.
+     * Use a single value when you can.
      */
     public fun setStringListAttribute(key: String, value: List<String>)
 
     /**
      * Sets an attribute with a list of long values.
+     *
+     * List values can be slower to record than single values such as a string or number.
+     * Use a single value when you can.
      */
     public fun setLongListAttribute(key: String, value: List<Long>)
 
     /**
      * Sets an attribute with a list of double values.
+     *
+     * List values can be slower to record than single values such as a string or number.
+     * Use a single value when you can.
      */
     public fun setDoubleListAttribute(key: String, value: List<Double>)
 
     /**
      * Sets an attribute with a byte array value.
+     *
+     * Byte array values can be slower to record than single values such as a string or number.
+     * Use a single value when you can.
      */
     public fun setByteArrayAttribute(key: String, value: ByteArray)
 
     /**
      * Sets an attribute with an [AnyValue] value.
+     *
+     * [AnyValue] lists and maps can be slower to record than single values such as a string
+     * or number. Use a single value when you can.
      */
     public fun setAnyValueAttribute(key: String, value: AnyValue)
 }
