@@ -36,17 +36,16 @@ internal fun createOtlpHttpMetricExporter(
         getEnvVar = getEnvVar,
         block = block,
     )
-    val client = createOtlpHttpClient(
+    val config = buildOtlpHttpConfig(
         sdkErrorHandler = sdkErrorHandler,
-        config = buildOtlpHttpConfig(
-            sdkErrorHandler = sdkErrorHandler,
-            signal = OtlpEndpoint.Metrics,
-            config = baseConfig,
-            getEnvVar = getEnvVar,
-        ),
+        signal = OtlpEndpoint.Metrics,
+        config = baseConfig,
+        getEnvVar = getEnvVar,
     )
+    val client = createOtlpHttpClient(sdkErrorHandler, config)
     return OtlpHttpMetricExporter(
         otlpClient = client,
+        maxConcurrentRequests = config.exporterSettings.maxConcurrentRequests,
         temporalityPreference = metricConfig.temporalityPreference,
         defaultHistogramAggregation = metricConfig.defaultHistogramAggregation,
         initialDelayMs = EXPORT_INITIAL_DELAY_MS,
