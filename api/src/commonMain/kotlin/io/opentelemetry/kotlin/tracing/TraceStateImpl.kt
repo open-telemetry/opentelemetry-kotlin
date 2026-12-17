@@ -1,5 +1,9 @@
 package io.opentelemetry.kotlin.tracing
 
+import io.opentelemetry.kotlin.AtomicBoolean
+import io.opentelemetry.kotlin.error.SdkError
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.propagation.utils.W3CTraceStateValidator
 
 internal class TraceStateImpl(
@@ -8,6 +12,40 @@ internal class TraceStateImpl(
 
     companion object {
         val EMPTY: TraceState = TraceStateImpl(linkedMapOf())
+
+        private const val MAX_REPORTED_KEY_LENGTH = 64
+
+        /**
+         * Whether an invalid trace state entry has been reported in this process.
+         */
+        internal val invalidEntryReported = AtomicBoolean(false)
+
+        /**
+         * Reports the first entry passed to [api] that is dropped because its key or value is
+         * invalid. Later drops are not reported, so repeated misuse can't flood the error handler.
+         */
+        internal fun reportInvalidEntry(api: String, key: String) {
+            if (!invalidEntryReported.compareAndSet(expect = false, update = true)) {
+                return
+            }
+            val shownKey = key.take(MAX_REPORTED_KEY_LENGTH)
+            val invalidPart = if (W3CTraceStateValidator.isValidKey(key)) {
+                "value for key '$shownKey' is not a valid W3C tracestate value"
+            } else {
+                "key '$shownKey' is not a valid W3C tracestate key"
+            }
+            reportError(
+                SdkError.ApiMisuse(
+                    api = api,
+                    message = "Trace state entry dropped because its $invalidPart. " +
+                        "Later invalid entries are not reported.",
+                    severity = SdkErrorSeverity.WARNING,
+                )
+            )
+        }
+
+        internal fun isValidEntry(key: String, value: String): Boolean =
+            W3CTraceStateValidator.isValidKey(key) && W3CTraceStateValidator.isValidValue(value)
     }
 
     override fun get(key: String): String? = data[key]
@@ -16,6 +54,9 @@ internal class TraceStateImpl(
 
     override fun put(key: String, value: String): TraceState {
         if (!W3CTraceStateValidator.canPut(data, key, value)) {
+            if (!isValidEntry(key, value)) {
+                reportInvalidEntry("TraceState.put", key)
+            }
             return this
         }
         // Per W3C spec: modified keys MUST be moved to the beginning (left) of the list

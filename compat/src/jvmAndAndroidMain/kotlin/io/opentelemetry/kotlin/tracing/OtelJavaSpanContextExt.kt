@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.tracing
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.aliases.OtelJavaSpanContext
+import io.opentelemetry.kotlin.propagation.utils.W3CTraceStateValidator
 
 private const val SAMPLED_BIT = 0b01
 private const val RANDOM_BIT = 0b10
@@ -18,7 +19,13 @@ public fun OtelJavaSpanContext.toOtelKotlinSpanContext(): SpanContext {
         isRandom = (flags and RANDOM_BIT) != 0
         isRemote = this@toOtelKotlinSpanContext.isRemote
         traceState {
-            this@toOtelKotlinSpanContext.traceState.forEach { key, value -> put(key, value) }
+            // entries come from opentelemetry-java, not from API misuse, so drop invalid ones
+            // here instead of letting put() report them
+            this@toOtelKotlinSpanContext.traceState.forEach { key, value ->
+                if (W3CTraceStateValidator.isValidKey(key) && W3CTraceStateValidator.isValidValue(value)) {
+                    put(key, value)
+                }
+            }
         }
     }
 }
