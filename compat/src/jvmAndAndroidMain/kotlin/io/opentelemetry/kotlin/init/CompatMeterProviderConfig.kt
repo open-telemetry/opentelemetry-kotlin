@@ -61,6 +61,17 @@ internal class CompatMeterProviderConfig(
         )
     }
 
+    override fun view(action: ViewConfigDsl.() -> Unit) {
+        // TODO: Adapt Kotlin Views to Java Views and register them with the builder.
+        sdkErrorHandler.reportError(
+            SdkError.ApiMisuse(
+                api = "MeterProviderConfigDsl.view",
+                message = "Compat mode does not support Kotlin Views. Ignoring this View.",
+                severity = SdkErrorSeverity.WARNING,
+            )
+        )
+    }
+
     override fun resource(schemaUrl: String?, attributes: AttributesMutator.() -> Unit) {
         resourceSchemaUrl = schemaUrl
         resourceAttrs.apply(attributes)

@@ -34,6 +34,21 @@ internal class CompatMeterProviderConfigTest {
     }
 
     @Test
+    fun `Kotlin view is ignored with a warning`() {
+        val errors = FakeSdkErrorHandler()
+        var configured = false
+
+        CompatMeterProviderConfig(clock, errors).apply {
+            view { configured = true }
+        }.build(clock)
+
+        assertFalse(configured)
+        val warning = errors.apiMisuses.single()
+        assertEquals("MeterProviderConfigDsl.view", warning.api)
+        assertEquals(SdkErrorSeverity.WARNING, warning.severity)
+    }
+
+    @Test
     fun `service name is unset by default`() {
         val cfg = CompatMeterProviderConfig(clock, NoopSdkErrorHandler)
         assertNull(cfg.serviceName)

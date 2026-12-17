@@ -1,6 +1,15 @@
 package io.opentelemetry.kotlin.metrics.view
 
 import io.opentelemetry.kotlin.InstrumentationScopeInfo
+import io.opentelemetry.kotlin.ReentrantReadWriteLock
+import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkError
+import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.error.reportError
+import io.opentelemetry.kotlin.init.ViewAggregation
+import io.opentelemetry.kotlin.metrics.MetricDescriptor
+import io.opentelemetry.kotlin.metrics.aggregation.Aggregation
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentDescriptor
 
 /**
@@ -9,15 +18,77 @@ import io.opentelemetry.kotlin.metrics.instrument.InstrumentDescriptor
  *
  * https://opentelemetry.io/docs/specs/otel/metrics/sdk/#view
  */
-internal class ViewRegistry(views: List<View>) {
+internal class ViewRegistry(
+    views: List<View>,
+    private val sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
+) {
+    private val firstMatches = mutableMapOf<View, Pair<InstrumentDescriptor, InstrumentationScopeInfo>>()
+    private val namingConflictLock = ReentrantReadWriteLock()
     private val views: List<View> = views.toList()
+    private val viewsWithReportedConflicts = mutableSetOf<View>()
 
     /**
-     * Returns every View whose selector matches, in registration order, or an empty list when the
-     * instrument should use the reader defaults.
+     * Returns matching Views in DSL registration order. Warns and skips any matching View whose
+     * aggregation is incompatible with the instrument.
      */
     fun findViews(instrument: InstrumentDescriptor, scope: InstrumentationScopeInfo): List<View> =
-        views.filter { matches(it.selector, instrument, scope) }
+        views.filter { matches(it.selector, instrument, scope) && isAggregationCompatible(instrument, it) }
+
+    /**
+     * Resolves a MetricDescriptor for each matching View that does not drop measurements.
+     * Returns the default descriptor only when no compatible View matches.
+     * Warns when a View assigns the same stream name to distinct instruments.
+     */
+    fun resolveMetricDescriptors(instrument: InstrumentDescriptor, scope: InstrumentationScopeInfo) =
+        findViews(instrument, scope)
+            .takeIf(List<View>::isNotEmpty)
+            ?.let { views ->
+                views.mapNotNull { view ->
+                    val aggregation = view.aggregation
+                    if (aggregation is Aggregation.Configured && aggregation.strategy == ViewAggregation.DROP) {
+                        null
+                    } else {
+                        warnIfMultipleMatches(view, instrument, scope)
+                        MetricDescriptor.create(instrument, view)
+                    }
+                }
+            }
+            ?: listOf(MetricDescriptor.create(instrument, view = null))
+
+    private fun isAggregationCompatible(instrument: InstrumentDescriptor, view: View): Boolean {
+        val aggregation = view.aggregation
+        if (aggregation is Aggregation.Configured && !aggregation.isCompatibleWith(instrument.kind)) {
+            sdkErrorHandler.reportError(
+                SdkError.ApiMisuse(
+                    api = "MeterProviderConfigDsl.view",
+                    message = "Ignoring View with aggregation '${aggregation.name}' because it is incompatible " +
+                        "with instrument '${instrument.name}' of kind '${instrument.kind}'.",
+                    severity = SdkErrorSeverity.WARNING,
+                )
+            )
+            return false
+        }
+        return true
+    }
+
+    private fun warnIfMultipleMatches(view: View, instrument: InstrumentDescriptor, scope: InstrumentationScopeInfo) {
+        if (view.name != null) {
+            val shouldWarn = namingConflictLock.write {
+                val match = instrument to scope
+                firstMatches.getOrPut(view) { match } != match && viewsWithReportedConflicts.add(view)
+            }
+            if (shouldWarn) {
+                sdkErrorHandler.reportError(
+                    SdkError.ApiMisuse(
+                        api = "MeterProviderConfigDsl.view",
+                        message = "View with stream name '${view.name}' matches multiple instruments. " +
+                            "Narrow the selector or omit the stream name.",
+                        severity = SdkErrorSeverity.WARNING,
+                    )
+                )
+            }
+        }
+    }
 
     /** https://opentelemetry.io/docs/specs/otel/metrics/sdk/#instrument-selection-criteria */
     private fun matches(

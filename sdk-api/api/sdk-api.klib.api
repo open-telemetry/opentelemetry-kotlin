@@ -10,6 +10,21 @@ open annotation class io.opentelemetry.kotlin.init/ConfigDsl : kotlin/Annotation
     constructor <init>() // io.opentelemetry.kotlin.init/ConfigDsl.<init>|<init>(){}[0]
 }
 
+final enum class io.opentelemetry.kotlin.init/ViewAggregation : kotlin/Enum<io.opentelemetry.kotlin.init/ViewAggregation> { // io.opentelemetry.kotlin.init/ViewAggregation|null[0]
+    enum entry BASE2_EXPONENTIAL_BUCKET_HISTOGRAM // io.opentelemetry.kotlin.init/ViewAggregation.BASE2_EXPONENTIAL_BUCKET_HISTOGRAM|null[0]
+    enum entry DEFAULT // io.opentelemetry.kotlin.init/ViewAggregation.DEFAULT|null[0]
+    enum entry DROP // io.opentelemetry.kotlin.init/ViewAggregation.DROP|null[0]
+    enum entry EXPLICIT_BUCKET_HISTOGRAM // io.opentelemetry.kotlin.init/ViewAggregation.EXPLICIT_BUCKET_HISTOGRAM|null[0]
+    enum entry LAST_VALUE // io.opentelemetry.kotlin.init/ViewAggregation.LAST_VALUE|null[0]
+    enum entry SUM // io.opentelemetry.kotlin.init/ViewAggregation.SUM|null[0]
+
+    final val entries // io.opentelemetry.kotlin.init/ViewAggregation.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.opentelemetry.kotlin.init/ViewAggregation> // io.opentelemetry.kotlin.init/ViewAggregation.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.opentelemetry.kotlin.init/ViewAggregation // io.opentelemetry.kotlin.init/ViewAggregation.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.opentelemetry.kotlin.init/ViewAggregation> // io.opentelemetry.kotlin.init/ViewAggregation.values|values#static(){}[0]
+}
+
 final enum class io.opentelemetry.kotlin.metrics.data/AggregationTemporality : kotlin/Enum<io.opentelemetry.kotlin.metrics.data/AggregationTemporality> { // io.opentelemetry.kotlin.metrics.data/AggregationTemporality|null[0]
     enum entry CUMULATIVE // io.opentelemetry.kotlin.metrics.data/AggregationTemporality.CUMULATIVE|null[0]
     enum entry DELTA // io.opentelemetry.kotlin.metrics.data/AggregationTemporality.DELTA|null[0]
@@ -139,6 +154,27 @@ abstract interface io.opentelemetry.kotlin.init/ExportConfigDsl { // io.opentele
         abstract fun <get-sdkErrorHandler>(): io.opentelemetry.kotlin.error/SdkErrorHandler // io.opentelemetry.kotlin.init/ExportConfigDsl.sdkErrorHandler.<get-sdkErrorHandler>|<get-sdkErrorHandler>(){}[0]
 }
 
+abstract interface io.opentelemetry.kotlin.init/InstrumentSelectorConfigDsl { // io.opentelemetry.kotlin.init/InstrumentSelectorConfigDsl|null[0]
+    abstract var kind // io.opentelemetry.kotlin.init/InstrumentSelectorConfigDsl.kind|{}kind[0]
+        abstract fun <get-kind>(): io.opentelemetry.kotlin.metrics.instrument/InstrumentKind? // io.opentelemetry.kotlin.init/InstrumentSelectorConfigDsl.kind.<get-kind>|<get-kind>(){}[0]
+        abstract fun <set-kind>(io.opentelemetry.kotlin.metrics.instrument/InstrumentKind?) // io.opentelemetry.kotlin.init/InstrumentSelectorConfigDsl.kind.<set-kind>|<set-kind>(io.opentelemetry.kotlin.metrics.instrument.InstrumentKind?){}[0]
+    abstract var meterName // io.opentelemetry.kotlin.init/InstrumentSelectorConfigDsl.meterName|{}meterName[0]
+        abstract fun <get-meterName>(): kotlin/String? // io.opentelemetry.kotlin.init/InstrumentSelectorConfigDsl.meterName.<get-meterName>|<get-meterName>(){}[0]
+        abstract fun <set-meterName>(kotlin/String?) // io.opentelemetry.kotlin.init/InstrumentSelectorConfigDsl.meterName.<set-meterName>|<set-meterName>(kotlin.String?){}[0]
+    abstract var meterSchemaUrl // io.opentelemetry.kotlin.init/InstrumentSelectorConfigDsl.meterSchemaUrl|{}meterSchemaUrl[0]
+        abstract fun <get-meterSchemaUrl>(): kotlin/String? // io.opentelemetry.kotlin.init/InstrumentSelectorConfigDsl.meterSchemaUrl.<get-meterSchemaUrl>|<get-meterSchemaUrl>(){}[0]
+        abstract fun <set-meterSchemaUrl>(kotlin/String?) // io.opentelemetry.kotlin.init/InstrumentSelectorConfigDsl.meterSchemaUrl.<set-meterSchemaUrl>|<set-meterSchemaUrl>(kotlin.String?){}[0]
+    abstract var meterVersion // io.opentelemetry.kotlin.init/InstrumentSelectorConfigDsl.meterVersion|{}meterVersion[0]
+        abstract fun <get-meterVersion>(): kotlin/String? // io.opentelemetry.kotlin.init/InstrumentSelectorConfigDsl.meterVersion.<get-meterVersion>|<get-meterVersion>(){}[0]
+        abstract fun <set-meterVersion>(kotlin/String?) // io.opentelemetry.kotlin.init/InstrumentSelectorConfigDsl.meterVersion.<set-meterVersion>|<set-meterVersion>(kotlin.String?){}[0]
+    abstract var name // io.opentelemetry.kotlin.init/InstrumentSelectorConfigDsl.name|{}name[0]
+        abstract fun <get-name>(): kotlin/String? // io.opentelemetry.kotlin.init/InstrumentSelectorConfigDsl.name.<get-name>|<get-name>(){}[0]
+        abstract fun <set-name>(kotlin/String?) // io.opentelemetry.kotlin.init/InstrumentSelectorConfigDsl.name.<set-name>|<set-name>(kotlin.String?){}[0]
+    abstract var unit // io.opentelemetry.kotlin.init/InstrumentSelectorConfigDsl.unit|{}unit[0]
+        abstract fun <get-unit>(): kotlin/String? // io.opentelemetry.kotlin.init/InstrumentSelectorConfigDsl.unit.<get-unit>|<get-unit>(){}[0]
+        abstract fun <set-unit>(kotlin/String?) // io.opentelemetry.kotlin.init/InstrumentSelectorConfigDsl.unit.<set-unit>|<set-unit>(kotlin.String?){}[0]
+}
+
 abstract interface io.opentelemetry.kotlin.init/LogRecordLimitsConfigDsl : io.opentelemetry.kotlin.init/AttributeLimitsConfigDsl // io.opentelemetry.kotlin.init/LogRecordLimitsConfigDsl|null[0]
 
 abstract interface io.opentelemetry.kotlin.init/LoggerProviderConfigDsl : io.opentelemetry.kotlin.init/ResourceConfigDsl { // io.opentelemetry.kotlin.init/LoggerProviderConfigDsl|null[0]
@@ -149,6 +185,7 @@ abstract interface io.opentelemetry.kotlin.init/LoggerProviderConfigDsl : io.ope
 
 abstract interface io.opentelemetry.kotlin.init/MeterProviderConfigDsl : io.opentelemetry.kotlin.init/ResourceConfigDsl { // io.opentelemetry.kotlin.init/MeterProviderConfigDsl|null[0]
     abstract fun metricReader(kotlin/Function1<io.opentelemetry.kotlin.init/ExportConfigDsl, io.opentelemetry.kotlin.metrics.export/MetricReader>) // io.opentelemetry.kotlin.init/MeterProviderConfigDsl.metricReader|metricReader(kotlin.Function1<io.opentelemetry.kotlin.init.ExportConfigDsl,io.opentelemetry.kotlin.metrics.export.MetricReader>){}[0]
+    abstract fun view(kotlin/Function1<io.opentelemetry.kotlin.init/ViewConfigDsl, kotlin/Unit>) // io.opentelemetry.kotlin.init/MeterProviderConfigDsl.view|view(kotlin.Function1<io.opentelemetry.kotlin.init.ViewConfigDsl,kotlin.Unit>){}[0]
 }
 
 abstract interface io.opentelemetry.kotlin.init/OpenTelemetryConfigDsl : io.opentelemetry.kotlin.init/ConfigFileDsl, io.opentelemetry.kotlin.init/ResourceConfigDsl { // io.opentelemetry.kotlin.init/OpenTelemetryConfigDsl|null[0]
@@ -215,6 +252,29 @@ abstract interface io.opentelemetry.kotlin.init/TracerProviderConfigDsl : io.ope
     abstract fun sampler(kotlin/Function1<io.opentelemetry.kotlin.init/SamplerConfigDsl, io.opentelemetry.kotlin.tracing.sampling/Sampler>) // io.opentelemetry.kotlin.init/TracerProviderConfigDsl.sampler|sampler(kotlin.Function1<io.opentelemetry.kotlin.init.SamplerConfigDsl,io.opentelemetry.kotlin.tracing.sampling.Sampler>){}[0]
     abstract fun spanLimits(kotlin/Function1<io.opentelemetry.kotlin.init/SpanLimitsConfigDsl, kotlin/Unit>) // io.opentelemetry.kotlin.init/TracerProviderConfigDsl.spanLimits|spanLimits(kotlin.Function1<io.opentelemetry.kotlin.init.SpanLimitsConfigDsl,kotlin.Unit>){}[0]
     abstract fun tracerConfigurator(io.opentelemetry.kotlin.tracing/TracerConfigurator) // io.opentelemetry.kotlin.init/TracerProviderConfigDsl.tracerConfigurator|tracerConfigurator(io.opentelemetry.kotlin.tracing.TracerConfigurator){}[0]
+}
+
+abstract interface io.opentelemetry.kotlin.init/ViewConfigDsl { // io.opentelemetry.kotlin.init/ViewConfigDsl|null[0]
+    abstract fun selector(kotlin/Function1<io.opentelemetry.kotlin.init/InstrumentSelectorConfigDsl, kotlin/Unit>) // io.opentelemetry.kotlin.init/ViewConfigDsl.selector|selector(kotlin.Function1<io.opentelemetry.kotlin.init.InstrumentSelectorConfigDsl,kotlin.Unit>){}[0]
+    abstract fun stream(kotlin/Function1<io.opentelemetry.kotlin.init/ViewStreamConfigDsl, kotlin/Unit>) // io.opentelemetry.kotlin.init/ViewConfigDsl.stream|stream(kotlin.Function1<io.opentelemetry.kotlin.init.ViewStreamConfigDsl,kotlin.Unit>){}[0]
+}
+
+abstract interface io.opentelemetry.kotlin.init/ViewStreamConfigDsl { // io.opentelemetry.kotlin.init/ViewStreamConfigDsl|null[0]
+    abstract var aggregation // io.opentelemetry.kotlin.init/ViewStreamConfigDsl.aggregation|{}aggregation[0]
+        abstract fun <get-aggregation>(): io.opentelemetry.kotlin.init/ViewAggregation? // io.opentelemetry.kotlin.init/ViewStreamConfigDsl.aggregation.<get-aggregation>|<get-aggregation>(){}[0]
+        abstract fun <set-aggregation>(io.opentelemetry.kotlin.init/ViewAggregation?) // io.opentelemetry.kotlin.init/ViewStreamConfigDsl.aggregation.<set-aggregation>|<set-aggregation>(io.opentelemetry.kotlin.init.ViewAggregation?){}[0]
+    abstract var attributeKeys // io.opentelemetry.kotlin.init/ViewStreamConfigDsl.attributeKeys|{}attributeKeys[0]
+        abstract fun <get-attributeKeys>(): kotlin.collections/Set<kotlin/String>? // io.opentelemetry.kotlin.init/ViewStreamConfigDsl.attributeKeys.<get-attributeKeys>|<get-attributeKeys>(){}[0]
+        abstract fun <set-attributeKeys>(kotlin.collections/Set<kotlin/String>?) // io.opentelemetry.kotlin.init/ViewStreamConfigDsl.attributeKeys.<set-attributeKeys>|<set-attributeKeys>(kotlin.collections.Set<kotlin.String>?){}[0]
+    abstract var cardinalityLimit // io.opentelemetry.kotlin.init/ViewStreamConfigDsl.cardinalityLimit|{}cardinalityLimit[0]
+        abstract fun <get-cardinalityLimit>(): kotlin/Int? // io.opentelemetry.kotlin.init/ViewStreamConfigDsl.cardinalityLimit.<get-cardinalityLimit>|<get-cardinalityLimit>(){}[0]
+        abstract fun <set-cardinalityLimit>(kotlin/Int?) // io.opentelemetry.kotlin.init/ViewStreamConfigDsl.cardinalityLimit.<set-cardinalityLimit>|<set-cardinalityLimit>(kotlin.Int?){}[0]
+    abstract var description // io.opentelemetry.kotlin.init/ViewStreamConfigDsl.description|{}description[0]
+        abstract fun <get-description>(): kotlin/String? // io.opentelemetry.kotlin.init/ViewStreamConfigDsl.description.<get-description>|<get-description>(){}[0]
+        abstract fun <set-description>(kotlin/String?) // io.opentelemetry.kotlin.init/ViewStreamConfigDsl.description.<set-description>|<set-description>(kotlin.String?){}[0]
+    abstract var name // io.opentelemetry.kotlin.init/ViewStreamConfigDsl.name|{}name[0]
+        abstract fun <get-name>(): kotlin/String? // io.opentelemetry.kotlin.init/ViewStreamConfigDsl.name.<get-name>|<get-name>(){}[0]
+        abstract fun <set-name>(kotlin/String?) // io.opentelemetry.kotlin.init/ViewStreamConfigDsl.name.<set-name>|<set-name>(kotlin.String?){}[0]
 }
 
 abstract interface io.opentelemetry.kotlin.logging.data/LogRecordData : io.opentelemetry.kotlin.attributes/AttributeContainer { // io.opentelemetry.kotlin.logging.data/LogRecordData|null[0]
