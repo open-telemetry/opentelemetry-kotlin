@@ -235,6 +235,9 @@ The OTLP exporter's settings are:
   requests. Response decompression remains controlled by the HTTP client's `ContentEncoding` plugin.
 - `maxRequestBodyBytes`: maximum encoded request body size before compression, in bytes. Defaults
   to `64 * 1024 * 1024` (64 MiB).
+- `maxResponseBodyBytes`: maximum response body size, in bytes, counted after decompression.
+  Defaults to `4 * 1024 * 1024` (4 MiB). A larger response is discarded without being retried and
+  reported to the `SdkErrorHandler`.
 - `maxConcurrentRequests`: maximum number of concurrent export requests. Defaults to 5. Must be
   positive and no greater than the queue capacity (2048).
 - `httpClient` or `httpClientEngine`: a Ktor client or engine to send requests with, if you need

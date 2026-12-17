@@ -25,17 +25,20 @@ internal class KtorOtlpHttpTransport private constructor(
     private val httpClient: HttpClient,
     private val httpClientLease: HttpClientLease?,
     private val compression: OtlpHttpCompression,
+    private val maxResponseBodyBytes: Int,
 ) : OtlpHttpTransport {
 
     constructor(
         httpClientLease: HttpClientLease,
         compression: OtlpHttpCompression = OtlpHttpCompression.GZIP,
-    ) : this(httpClientLease.client, httpClientLease, compression)
+        maxResponseBodyBytes: Int = DEFAULT_MAX_RESPONSE_BODY_BYTES,
+    ) : this(httpClientLease.client, httpClientLease, compression, maxResponseBodyBytes)
 
     constructor(
         httpClient: HttpClient,
         compression: OtlpHttpCompression = OtlpHttpCompression.GZIP,
-    ) : this(httpClient, null, compression)
+        maxResponseBodyBytes: Int = DEFAULT_MAX_RESPONSE_BODY_BYTES,
+    ) : this(httpClient, null, compression, maxResponseBodyBytes)
 
     override suspend fun send(request: OtlpHttpRequest): OtlpHttpResponse {
         val response = httpClient.post {
@@ -66,11 +69,11 @@ internal class KtorOtlpHttpTransport private constructor(
     )
 
     /**
-     * Reads the response body, capping it at [MAX_RESPONSE_BODY_BYTES] + 1 so that an oversized
+     * Reads the response body, capping it at [maxResponseBodyBytes] + 1 so that an oversized
      * body can be detected without buffering it all.
      */
     private suspend fun HttpResponse.readBoundedBody(): ByteArray =
-        bodyAsChannel().readRemaining(MAX_RESPONSE_BODY_BYTES + 1).use { packet ->
+        bodyAsChannel().readRemaining(maxResponseBodyBytes.toLong() + 1).use { packet ->
             packet.readByteArray()
         }
 

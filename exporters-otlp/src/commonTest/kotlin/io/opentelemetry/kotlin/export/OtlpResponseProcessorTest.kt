@@ -100,22 +100,31 @@ internal class OtlpResponseProcessorTest {
 
     @Test
     fun testBodyAtSizeLimitIsClassified() {
-        val body = ByteArray(MAX_RESPONSE_BODY_BYTES.toInt())
+        val body = ByteArray(DEFAULT_MAX_RESPONSE_BODY_BYTES)
         assertEquals(OtlpResponse.Success, processor.classify(response(200, body), { null }))
         assertTrue(errorHandler.errors.isEmpty())
     }
 
     @Test
     fun testOversizedBodyIsRejectedAndReported() {
-        val body = ByteArray(MAX_RESPONSE_BODY_BYTES.toInt() + 1)
+        val body = ByteArray(DEFAULT_MAX_RESPONSE_BODY_BYTES + 1)
         val result = processor.classify(response(503, body), { error("oversized body must not be parsed") })
         assertEquals(503, assertIs<OtlpResponse.ResponseTooLarge>(result).statusCode)
         val error = errorHandler.userCodeErrors.single()
         assertEquals("OTLP response discarded (status=503)", error.message)
         assertEquals(
-            "OTLP response body exceeded $MAX_RESPONSE_BODY_BYTES bytes",
+            "OTLP response body exceeded $DEFAULT_MAX_RESPONSE_BODY_BYTES bytes",
             error.cause.message,
         )
+    }
+
+    @Test
+    fun testConfiguredSizeLimitIsApplied() {
+        val limited = OtlpResponseProcessor(errorHandler, maxResponseBodyBytes = 8)
+        assertEquals(OtlpResponse.Success, limited.classify(response(200, ByteArray(8)), { null }))
+        val result = limited.classify(response(200, ByteArray(9)), { error("oversized body must not be parsed") })
+        assertEquals(200, assertIs<OtlpResponse.ResponseTooLarge>(result).statusCode)
+        assertEquals("OTLP response body exceeded 8 bytes", errorHandler.userCodeErrors.single().cause.message)
     }
 
     private fun response(

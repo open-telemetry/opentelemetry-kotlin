@@ -32,6 +32,39 @@ internal class OtlpHttpConfigTest {
     }
 
     @Test
+    fun testMaxResponseBodyBytesDefaultsToFourMebibytes() {
+        val fakeHandler = FakeSdkErrorHandler()
+        val config = buildOtlpHttpConfig(fakeHandler, OtlpEndpoint.Traces, getEnvVar = { null }, block = null)
+
+        assertEquals(4 * 1024 * 1024, config.httpConfig.maxResponseBodyBytes)
+        assertEquals(0, fakeHandler.apiMisuses.size)
+    }
+
+    @Test
+    fun testInvalidMaxResponseBodyBytesFallsBackToDefault() {
+        listOf(0, -1).forEach { value ->
+            val fakeHandler = FakeSdkErrorHandler()
+            val config = buildOtlpHttpConfig(fakeHandler, OtlpEndpoint.Traces, getEnvVar = { null }) {
+                maxResponseBodyBytes = value
+            }
+
+            assertEquals(DEFAULT_MAX_RESPONSE_BODY_BYTES, config.httpConfig.maxResponseBodyBytes)
+            assertEquals(1, fakeHandler.apiMisuses.size)
+        }
+    }
+
+    @Test
+    fun testValidMaxResponseBodyBytesIsPreserved() {
+        val fakeHandler = FakeSdkErrorHandler()
+        val config = buildOtlpHttpConfig(fakeHandler, OtlpEndpoint.Traces, getEnvVar = { null }) {
+            maxResponseBodyBytes = 1024
+        }
+
+        assertEquals(1024, config.httpConfig.maxResponseBodyBytes)
+        assertEquals(0, fakeHandler.apiMisuses.size)
+    }
+
+    @Test
     fun testMaxConcurrentRequestsAboveQueueCapacityFallsBackToDefault() {
         val fakeHandler = FakeSdkErrorHandler()
         val config = buildOtlpHttpConfig(fakeHandler, OtlpEndpoint.Traces, getEnvVar = { null }) {
@@ -52,10 +85,11 @@ internal class OtlpHttpConfigTest {
             endpoint = ""
             timeoutMs = -1
             maxRequestBodyBytes = -1
+            maxResponseBodyBytes = 0
             maxConcurrentRequests = -1
         }
         assertEquals(DEFAULT_OTLP_HTTP_ENDPOINT, createdClient.baseUrl)
-        assertEquals(4, fakeHandler.apiMisuses.size)
+        assertEquals(5, fakeHandler.apiMisuses.size)
     }
 
     @Test

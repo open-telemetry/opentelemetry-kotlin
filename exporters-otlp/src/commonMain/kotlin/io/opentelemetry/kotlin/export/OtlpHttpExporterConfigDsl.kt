@@ -14,6 +14,7 @@ import io.opentelemetry.kotlin.init.ConfigDsl
 
 internal const val DEFAULT_OTLP_HTTP_ENDPOINT = "http://localhost:4318"
 internal const val DEFAULT_MAX_REQUEST_BODY_BYTES: Int = 64 * 1024 * 1024
+internal const val DEFAULT_MAX_RESPONSE_BODY_BYTES: Int = 4 * 1024 * 1024
 internal const val DEFAULT_OTLP_HTTP_MAX_CONCURRENT_REQUESTS = 5
 
 internal class OtlpHttpConfig(
@@ -27,6 +28,7 @@ internal class OtlpHttpClientConfig(
     val headers: suspend () -> Map<String, String>,
     val timeoutMs: Long,
     val maxRequestBodyBytes: Int,
+    val maxResponseBodyBytes: Int,
     val suppliedClient: HttpClient?,
     val engine: HttpClientEngine?,
     val sdkOwnedEngine: HttpClientEngine?,
@@ -83,6 +85,13 @@ public interface OtlpHttpExporterConfigDsl {
     public var maxRequestBodyBytes: Int
 
     /**
+     * Maximum response body size in bytes, counted after decompression. Defaults to 4 MiB.
+     * Larger responses are discarded without being parsed or retried, and reported to
+     * [SdkErrorHandler]. Must be positive; invalid values are reported and replaced with the default.
+     */
+    public var maxResponseBodyBytes: Int
+
+    /**
      * Maximum number of telemetry export requests that may be sent concurrently. Defaults to 5.
      * Must be positive and no greater than the exporter's queue capacity; out-of-range values
      * are reported and replaced with the default.
@@ -125,6 +134,7 @@ internal class OtlpHttpExporterConfig : OtlpHttpExporterConfigDsl {
     internal var compressionConfigured: Boolean = false
     override var timeoutMs: Long = EXPORT_REQUEST_TIMEOUT_MS
     override var maxRequestBodyBytes: Int = DEFAULT_MAX_REQUEST_BODY_BYTES
+    override var maxResponseBodyBytes: Int = DEFAULT_MAX_RESPONSE_BODY_BYTES
     override var maxConcurrentRequests: Int = DEFAULT_OTLP_HTTP_MAX_CONCURRENT_REQUESTS
     override var httpClientEngine: HttpClientEngine? = null
     override var httpClient: HttpClient? = null
@@ -195,6 +205,13 @@ internal fun buildOtlpHttpConfig(
         value = config.maxRequestBodyBytes,
         default = DEFAULT_MAX_REQUEST_BODY_BYTES,
     ) { it > 0 }
+    val maxResponseBodyBytes = validateOrUseDefault(
+        sdkErrorHandler = sdkErrorHandler,
+        api = "OtlpHttpExporterConfig",
+        configParameterName = "maxResponseBodyBytes",
+        value = config.maxResponseBodyBytes,
+        default = DEFAULT_MAX_RESPONSE_BODY_BYTES,
+    ) { it > 0 }
     val maxConcurrentRequests = validateOrUseDefault(
         sdkErrorHandler = sdkErrorHandler,
         api = "OtlpHttpExporterConfig",
@@ -209,6 +226,7 @@ internal fun buildOtlpHttpConfig(
             headers = config.headers,
             timeoutMs = timeoutMs,
             maxRequestBodyBytes = maxRequestBodyBytes,
+            maxResponseBodyBytes = maxResponseBodyBytes,
             suppliedClient = config.httpClient,
             engine = config.httpClientEngine,
             sdkOwnedEngine = config.sdkOwnedEngine,
@@ -231,7 +249,7 @@ internal fun createOtlpHttpClient(
         sdkErrorHandler.sdkGuard("Failed to close unused OTLP HTTP engine") { sdkOwnedEngine.close() }
     }
     val transport = if (suppliedClient != null) {
-        KtorOtlpHttpTransport(suppliedClient, httpConfig.compression)
+        KtorOtlpHttpTransport(suppliedClient, httpConfig.compression, httpConfig.maxResponseBodyBytes)
     } else {
         KtorOtlpHttpTransport(
             HttpClientRegistry.lease(
@@ -244,6 +262,7 @@ internal fun createOtlpHttpClient(
                 ownsEngine = ownsEngine,
             ),
             httpConfig.compression,
+            httpConfig.maxResponseBodyBytes,
         )
     }
     return OtlpClient(
@@ -254,6 +273,7 @@ internal fun createOtlpHttpClient(
         headers = httpConfig.headers,
         headersTimeoutMs = httpConfig.timeoutMs,
         maxRequestBodyBytes = httpConfig.maxRequestBodyBytes,
+        maxResponseBodyBytes = httpConfig.maxResponseBodyBytes,
     )
 }
 

@@ -15,6 +15,7 @@ internal fun isRetryableStatus(statusCode: Int): Boolean =
  */
 internal class OtlpResponseProcessor(
     private val sdkErrorHandler: SdkErrorHandler,
+    private val maxResponseBodyBytes: Int = DEFAULT_MAX_RESPONSE_BODY_BYTES,
 ) {
 
     fun classify(
@@ -23,9 +24,9 @@ internal class OtlpResponseProcessor(
     ): OtlpResponse {
         val code = response.statusCode
         val body = response.body
-        if (body.size > MAX_RESPONSE_BODY_BYTES) {
+        if (body.size > maxResponseBodyBytes) {
             sdkErrorHandler.reportUserCodeError(
-                IllegalStateException("OTLP response body exceeded $MAX_RESPONSE_BODY_BYTES bytes"),
+                IllegalStateException("OTLP response body exceeded $maxResponseBodyBytes bytes"),
                 "OTLP response discarded (status=$code)",
             )
             return OtlpResponse.ResponseTooLarge(code)
