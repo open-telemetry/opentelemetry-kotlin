@@ -4,8 +4,10 @@ import io.opentelemetry.kotlin.attributes.AnyValue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 internal class LogBodyNormalizationTest {
 
@@ -25,11 +27,45 @@ internal class LogBodyNormalizationTest {
     }
 
     @Test
+    fun testDecimalFloatsArePreserved() {
+        assertEquals(1.1, normalizeLogBody(1.1f))
+        assertEquals(
+            AnyValue.ListValue(listOf(AnyValue.DoubleValue(1.1))),
+            normalizeLogBody(listOf(1.1f)),
+        )
+    }
+
+    @Test
+    fun testNaNAndNegativeZeroArePreserved() {
+        assertTrue(assertIs<Double>(normalizeLogBody(Float.NaN)).isNaN())
+        assertEquals((-0.0).toBits(), assertIs<Double>(normalizeLogBody(-0.0f)).toBits())
+    }
+
+    @Test
     fun testByteArrayIsCopied() {
         val bytes = byteArrayOf(1, 2)
         val observed = normalizeLogBody(bytes)
         bytes[0] = 9
         assertEquals(AnyValue.BytesValue(byteArrayOf(1, 2)), observed)
+    }
+
+    @Test
+    fun testPrimitiveArraysAreCopied() {
+        val ints = intArrayOf(1, 2)
+        val floats = floatArrayOf(1.5f, 42.0f)
+        val body = normalizeLogBody(mapOf("ints" to ints, "floats" to floats))
+        ints[0] = 9
+        floats[0] = 9.0f
+
+        assertEquals(
+            AnyValue.MapValue(
+                mapOf(
+                    "ints" to AnyValue.ListValue(listOf(AnyValue.LongValue(1), AnyValue.LongValue(2))),
+                    "floats" to AnyValue.ListValue(listOf(AnyValue.DoubleValue(1.5), AnyValue.DoubleValue(42.0))),
+                )
+            ),
+            body,
+        )
     }
 
     @Test
@@ -125,6 +161,35 @@ internal class LogBodyNormalizationTest {
         }
         assertEquals(16, depth)
         assertSame(AnyValue.NullValue, observed)
+    }
+
+    @Test
+    fun testPrimitiveArraysRespectBodyDepthLimitOnRepeatedNormalization() {
+        val arrays = listOf(
+            booleanArrayOf(true) to AnyValue.BoolValue(true),
+            longArrayOf(1) to AnyValue.LongValue(1),
+            intArrayOf(1) to AnyValue.LongValue(1),
+            shortArrayOf(1) to AnyValue.LongValue(1),
+            doubleArrayOf(1.5) to AnyValue.DoubleValue(1.5),
+            floatArrayOf(1.5f) to AnyValue.DoubleValue(1.5),
+            charArrayOf('a') to AnyValue.StringValue("a"),
+        )
+        arrays.forEach { (array, element) ->
+            for (depth in 14..16) {
+                var body: Any = array
+                repeat(depth) { body = listOf(body) }
+                var expected: AnyValue = when (depth) {
+                    14 -> AnyValue.ListValue(listOf(element))
+                    15 -> AnyValue.ListValue(listOf(AnyValue.NullValue))
+                    else -> AnyValue.NullValue
+                }
+                repeat(depth) { expected = AnyValue.ListValue(listOf(expected)) }
+
+                val normalized = normalizeLogBody(body)
+                assertEquals(expected, normalized, "${array::class.simpleName} at depth $depth")
+                assertEquals(normalized, normalizeLogBody(normalized), "Repeated normalization at depth $depth")
+            }
+        }
     }
 
     @Test
