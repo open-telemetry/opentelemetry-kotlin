@@ -38,7 +38,8 @@ internal class CompatSamplerConfig(
             ShutdownForwardingOtelJavaSampler(
                 OtelJavaAlwaysRecordSampler.create(javaRoot),
                 listOf(javaRoot),
-            )
+            ),
+            timeoutMsProvider,
         )
     }
 
@@ -77,7 +78,8 @@ internal class CompatSamplerConfig(
                     javaLocalSampled,
                     javaLocalNotSampled,
                 ),
-            )
+            ),
+            timeoutMsProvider,
         )
     }
 
@@ -146,10 +148,12 @@ private class ShutdownForwardingOtelJavaSampler(
     private val delegate: OtelJavaSampler,
     delegates: List<OtelJavaSampler>,
 ) : OtelJavaSampler by delegate {
-    private val uniqueDelegates = delegates.distinctBy { (it as? OtelJavaSamplerAdapter)?.delegate ?: it }
+    internal val leafDelegates: List<OtelJavaSampler> = delegates
+        .flatMap { (it as? ShutdownForwardingOtelJavaSampler)?.leafDelegates ?: listOf(it) }
+        .distinctBy { (it as? OtelJavaSamplerAdapter)?.delegate ?: it }
 
     override fun shutdown(): OtelJavaCompletableResultCode =
-        OtelJavaCompletableResultCode.ofAll(uniqueDelegates.map { it.shutdown() })
+        OtelJavaCompletableResultCode.ofAll(leafDelegates.map { it.shutdown() })
 }
 
 private fun Sampler.toOtelJavaSampler(

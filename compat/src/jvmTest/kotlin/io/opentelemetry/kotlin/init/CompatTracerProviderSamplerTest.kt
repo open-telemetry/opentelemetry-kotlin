@@ -634,6 +634,41 @@ internal class CompatTracerProviderSamplerTest {
             assertEquals(1, errors.size)
         }
 
+    @Test
+    fun `shutting down compat SDK forwards shutdown through Kotlin decorator around built-in sampler`() =
+        kotlinx.coroutines.runBlocking {
+            val leaf = FakeSampler()
+            val sdk = createCompatOpenTelemetry {
+                tracerProvider {
+                    sampler {
+                        object : Sampler by alwaysRecord(leaf) {}
+                    }
+                }
+            }.also(sdks::track)
+
+            assertEquals(io.opentelemetry.kotlin.export.OperationResultCode.Success, sdk.shutdown())
+            assertEquals(1, leaf.shutdownCount)
+        }
+
+    @Test
+    fun `shutting down compat SDK deduplicates shared Kotlin sampler across nesting levels`() =
+        kotlinx.coroutines.runBlocking {
+            val shared = FakeSampler()
+            val sdk = createCompatOpenTelemetry {
+                tracerProvider {
+                    sampler {
+                        parentBased(
+                            root = alwaysRecord(shared),
+                            remoteParentSampled = shared,
+                        )
+                    }
+                }
+            }.also(sdks::track)
+
+            assertEquals(io.opentelemetry.kotlin.export.OperationResultCode.Success, sdk.shutdown())
+            assertEquals(1, shared.shutdownCount)
+        }
+
     private fun createConfig(
         clock: FakeClock,
         errorHandler: SdkErrorHandler = NoopSdkErrorHandler,
