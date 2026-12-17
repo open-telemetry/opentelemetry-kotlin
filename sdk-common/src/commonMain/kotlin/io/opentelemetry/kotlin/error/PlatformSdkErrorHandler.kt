@@ -45,9 +45,6 @@ internal fun safelyPlatformLog(
         }
     }
 }
-        }
-    }
-}
 
 internal fun SdkError.toLogMessage(): String = when (this) {
     is SdkError.ApiMisuse -> "$api misused: $message"
