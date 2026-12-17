@@ -99,10 +99,10 @@ internal class LoggerAdapter(
 
         // Process user attributes first so they take precedence for attribute count limit
         // and are not overwritten by exception-derived attributes.
-        val container = compatAttributes {
-            attributes?.invoke(this)
-            exception?.let { setExceptionAttributes(it) }
-        }
+        // A throwing attributes block is reported and the log record is kept with the attributes set
+        // before the throw, as in the Kotlin SDK.
+        val container = compatAttributes(sdkErrorHandler, "Logger.emit attributes failed", attributes)
+        exception?.let { container.setExceptionAttributes(it) }
         if (exception != null || attributes != null) {
             builder.setAllAttributes(container.otelJavaAttributes())
         }

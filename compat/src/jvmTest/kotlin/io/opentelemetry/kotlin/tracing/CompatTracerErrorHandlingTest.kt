@@ -11,6 +11,7 @@ import io.opentelemetry.kotlin.framework.SdkTracker
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import io.opentelemetry.kotlin.tracing.export.compositeSpanProcessor
 import io.opentelemetry.kotlin.tracing.model.SpanLink
+import io.opentelemetry.kotlin.tracing.sampling.FakeSampler
 import io.opentelemetry.kotlin.tracing.sampling.Sampler
 import io.opentelemetry.kotlin.tracing.sampling.SamplingResult
 import org.junit.Test
@@ -30,24 +31,34 @@ internal class CompatTracerErrorHandlingTest {
     fun tearDown() = sdks.shutdownAll()
 
     @Test
-    fun `throwing span creation action degrades to a non-recording span`() {
+    fun `throwing span creation action still starts a recording span`() {
         val processor = FakeSpanProcessor()
         val tracer = createOtel(processor).tracerProvider.getTracer("test")
-        val span = tracer.startSpan("span") { boom() }
+        val span = tracer.startSpan("span") {
+            setStringAttribute("before", "kept")
+            boom()
+        }
 
-        assertFalse(span.isRecording())
-        assertFalse(span.spanContext.isValid)
-        assertTrue(processor.startCalls.isEmpty())
-        assertSingleError("Tracer.startSpan failed")
+        assertTrue(span.isRecording())
+        assertTrue(span.spanContext.isValid)
+        assertEquals(1, processor.startCalls.size)
+        assertEquals(mapOf("before" to "kept"), processor.startCalls.single().attributes)
+        assertSingleError("SpanCreationAction failed")
     }
 
     @Test
     fun `failed span creation preserves the parent span context`() {
-        val otel = createOtel(FakeSpanProcessor())
+        val otel = createCompatOpenTelemetry {
+            errorHandler(errorHandler)
+            tracerProvider {
+                sampler { HostileSampler(failFor = "child") }
+                export { FakeSpanProcessor() }
+            }
+        }.also(sdks::track)
         val tracer = otel.tracerProvider.getTracer("test")
         val parent = tracer.startSpan("parent")
         val parentCtx = Span.storeInContext(Context.root(), parent)
-        val span = tracer.startSpan("child", parentContext = parentCtx) { boom() }
+        val span = tracer.startSpan("child", parentContext = parentCtx)
 
         assertFalse(span.isRecording())
         assertEquals(parent.spanContext.traceId, span.spanContext.traceId)
@@ -98,17 +109,27 @@ internal class CompatTracerErrorHandlingTest {
     }
 
     @Test
-    fun `throwing event and link attribute lambdas do not escape`() {
-        val tracer = createOtel(FakeSpanProcessor()).tracerProvider.getTracer("test")
+    fun `throwing event and link attribute lambdas keep the event and link`() {
+        val processor = FakeSpanProcessor()
+        val tracer = createOtel(processor).tracerProvider.getTracer("test")
         val span = tracer.startSpan("span")
-        span.addEvent("event") { boom() }
-        span.addLink(span.spanContext) { boom() }
+        span.addEvent("event") {
+            setStringAttribute("before", "kept")
+            boom()
+        }
+        span.addLink(span.spanContext) {
+            setStringAttribute("before", "kept")
+            boom()
+        }
+        span.end()
 
         assertEquals(
-            listOf("Span.addEvent failed", "Span.addLink failed"),
+            listOf("Span event attributes failed", "Span link attributes failed"),
             errorHandler.userCodeErrors.map { it.message }
         )
-        assertTrue(span.isRecording())
+        val ended = processor.endCalls.single()
+        assertEquals(mapOf("before" to "kept"), ended.events.single().attributes)
+        assertEquals(mapOf("before" to "kept"), ended.links.single().attributes)
     }
 
     @Test
@@ -123,7 +144,7 @@ internal class CompatTracerErrorHandlingTest {
         val span = createOtel(processor).tracerProvider.getTracer("test").startSpan("span")
 
         assertEquals(
-            listOf("Span.addEvent failed", "Span.addLink failed"),
+            listOf("Span event attributes failed", "Span link attributes failed"),
             errorHandler.userCodeErrors.map { it.message }
         )
         assertEquals(listOf("boom", "boom"), errorHandler.userCodeErrors.map { it.cause.message })
@@ -159,7 +180,9 @@ internal class CompatTracerErrorHandlingTest {
 
     private fun boom(): Nothing = error("boom")
 
-    private inner class HostileSampler : Sampler {
+    private inner class HostileSampler(private val failFor: String? = null) : Sampler {
+        private val delegate = FakeSampler()
+
         override fun shouldSample(
             context: Context,
             traceIdBytes: ByteArray,
@@ -167,7 +190,10 @@ internal class CompatTracerErrorHandlingTest {
             spanKind: SpanKind,
             attributes: AttributeContainer,
             links: List<SpanLink>,
-        ): SamplingResult = boom()
+        ): SamplingResult = when (failFor) {
+            null, name -> boom()
+            else -> delegate.shouldSample(context, traceIdBytes, name, spanKind, attributes, links)
+        }
 
         override val description: String = "HostileSampler"
     }
