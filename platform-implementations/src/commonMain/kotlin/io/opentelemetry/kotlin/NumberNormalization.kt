@@ -24,7 +24,11 @@ fun Any.toLongOrDoubleOrNull(): Number? = when (this) {
     is UByte -> toLong()
     is UShort -> toLong()
     is UInt -> toLong()
-    is ULong -> if (this <= Long.MAX_VALUE.toULong()) toLong() else null
+    is ULong -> if (this <= Long.MAX_VALUE.toULong()) {
+        toLong()
+    } else {
+        null
+    }
     else -> null
 }
 
