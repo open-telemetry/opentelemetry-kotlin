@@ -18,6 +18,8 @@ internal class B3PropagatorTest {
 
     private val traceId = "0af7651916cd43dd8448eb211c80319c"
     private val spanId = "b7ad6b7169203331"
+    private val otherTraceId = "4bf92f3577b34da6a3ce929d0e0e4736"
+    private val otherSpanId = "00f067aa0ba902b7"
 
     @Test
     fun `b3 defaults to single format`() {
@@ -352,6 +354,61 @@ internal class B3PropagatorTest {
         val outCtx = multiPropagator.extract(Context.root(), carrier, FakeTextMapGetter)
         assertTrue(outCtx.isB3Debug())
         assertTrue(SpanContext.fromContext(outCtx).traceFlags.isSampled)
+    }
+
+    @Test
+    fun `single extract of a non-debug request clears debug flag left in the context`() {
+        val ctx = singlePropagator.extract(
+            debugContext(),
+            mapOf("b3" to "$otherTraceId-$otherSpanId-0"),
+            FakeTextMapGetter
+        )
+        assertEquals(otherTraceId, SpanContext.fromContext(ctx).traceId)
+        assertFalse(ctx.isB3Debug())
+
+        val single = mutableMapOf<String, String>()
+        singlePropagator.inject(ctx, single, FakeTextMapSetter)
+        assertEquals("$otherTraceId-$otherSpanId-0", single["b3"])
+
+        val multi = mutableMapOf<String, String>()
+        multiPropagator.inject(ctx, multi, FakeTextMapSetter)
+        assertEquals("0", multi["X-B3-Sampled"])
+        assertNull(multi["X-B3-Flags"])
+    }
+
+    @Test
+    fun `multi extract of a non-debug request clears debug flag left in the context`() {
+        val ctx = multiPropagator.extract(
+            debugContext(),
+            mapOf(
+                "X-B3-TraceId" to otherTraceId,
+                "X-B3-SpanId" to otherSpanId,
+                "X-B3-Sampled" to "0",
+            ),
+            FakeTextMapGetter
+        )
+        assertEquals(otherTraceId, SpanContext.fromContext(ctx).traceId)
+        assertFalse(ctx.isB3Debug())
+
+        val single = mutableMapOf<String, String>()
+        singlePropagator.inject(ctx, single, FakeTextMapSetter)
+        assertEquals("$otherTraceId-$otherSpanId-0", single["b3"])
+
+        val multi = mutableMapOf<String, String>()
+        multiPropagator.inject(ctx, multi, FakeTextMapSetter)
+        assertEquals("0", multi["X-B3-Sampled"])
+        assertNull(multi["X-B3-Flags"])
+    }
+
+    @Test
+    fun `extract of a debug request after a non-debug request sets the debug flag again`() {
+        val nonDebug = singlePropagator.extract(
+            debugContext(),
+            mapOf("b3" to "$otherTraceId-$otherSpanId-0"),
+            FakeTextMapGetter
+        )
+        val ctx = singlePropagator.extract(nonDebug, mapOf("b3" to "$traceId-$spanId-d"), FakeTextMapGetter)
+        assertTrue(ctx.isB3Debug())
     }
 
     private fun injectSingle(sampled: Boolean): MutableMap<String, String> {
