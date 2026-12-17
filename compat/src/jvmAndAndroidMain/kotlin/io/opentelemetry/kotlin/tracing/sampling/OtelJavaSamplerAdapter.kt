@@ -34,7 +34,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 
 internal class OtelJavaSamplerAdapter(
-    private val delegate: Sampler,
+    internal val delegate: Sampler,
     private val sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
     private val timeoutMsProvider: () -> Long = { COMPAT_DEFAULT_TIMEOUT_MS },
 ) : OtelJavaSampler {

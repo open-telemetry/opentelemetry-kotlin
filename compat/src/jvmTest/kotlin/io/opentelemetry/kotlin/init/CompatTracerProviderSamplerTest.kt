@@ -593,6 +593,7 @@ internal class CompatTracerProviderSamplerTest {
     fun `hanging sampler shutdown times out and reports error to SdkErrorHandler`() =
         kotlinx.coroutines.runBlocking {
             val errors = mutableListOf<io.opentelemetry.kotlin.error.SdkError>()
+            val errorReported = kotlinx.coroutines.CompletableDeferred<Unit>()
             val hangingSampler = object : Sampler {
                 override fun shouldSample(
                     context: io.opentelemetry.kotlin.context.Context,
@@ -618,13 +619,17 @@ internal class CompatTracerProviderSamplerTest {
             }
             val sdk = createCompatOpenTelemetry {
                 shutdownTimeout(50)
-                errorHandler { errors += it }
+                errorHandler {
+                    errors += it
+                    errorReported.complete(Unit)
+                }
                 tracerProvider {
                     sampler { hangingSampler }
                 }
             }.also(sdks::track)
 
             val result = sdk.shutdown()
+            kotlinx.coroutines.withTimeout(5000) { errorReported.await() }
             assertTrue(result is io.opentelemetry.kotlin.export.OperationResultCode.Failure)
             assertEquals(1, errors.size)
         }

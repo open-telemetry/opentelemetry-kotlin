@@ -146,7 +146,7 @@ private class ShutdownForwardingOtelJavaSampler(
     private val delegate: OtelJavaSampler,
     delegates: List<OtelJavaSampler>,
 ) : OtelJavaSampler by delegate {
-    private val uniqueDelegates = delegates.distinct()
+    private val uniqueDelegates = delegates.distinctBy { (it as? OtelJavaSamplerAdapter)?.delegate ?: it }
 
     override fun shutdown(): OtelJavaCompletableResultCode =
         OtelJavaCompletableResultCode.ofAll(uniqueDelegates.map { it.shutdown() })
