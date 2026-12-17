@@ -1,7 +1,9 @@
 package io.opentelemetry.kotlin.tracing.sampling
 
+import io.opentelemetry.kotlin.COMPAT_DEFAULT_TIMEOUT_MS
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.aliases.OtelJavaAlwaysRecordSampler
+import io.opentelemetry.kotlin.aliases.OtelJavaCompletableResultCode
 import io.opentelemetry.kotlin.aliases.OtelJavaComposableSampler
 import io.opentelemetry.kotlin.aliases.OtelJavaCompositeSampler
 import io.opentelemetry.kotlin.aliases.OtelJavaSampler
@@ -23,14 +25,22 @@ import io.opentelemetry.sdk.extension.incubator.trace.samplers.SamplingPredicate
 @OptIn(ExperimentalApi::class)
 internal class CompatSamplerConfig(
     private val sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
+    private val timeoutMsProvider: () -> Long = { COMPAT_DEFAULT_TIMEOUT_MS },
 ) : SamplerConfigDsl {
 
     override fun alwaysOn(): Sampler = SamplerAdapter(OtelJavaSampler.alwaysOn())
 
     override fun alwaysOff(): Sampler = SamplerAdapter(OtelJavaSampler.alwaysOff())
 
-    override fun alwaysRecord(root: Sampler): Sampler =
-        SamplerAdapter(OtelJavaAlwaysRecordSampler.create(root.toOtelJavaSampler(sdkErrorHandler)))
+    override fun alwaysRecord(root: Sampler): Sampler {
+        val javaRoot = root.toOtelJavaSampler(sdkErrorHandler, timeoutMsProvider)
+        return SamplerAdapter(
+            ShutdownForwardingOtelJavaSampler(
+                OtelJavaAlwaysRecordSampler.create(javaRoot),
+                listOf(javaRoot),
+            )
+        )
+    }
 
     override fun probability(ratio: Double): Sampler {
         // opentelemetry-java does not reject out-of-range ratios, but silently drops spans.
@@ -45,14 +55,31 @@ internal class CompatSamplerConfig(
         remoteParentNotSampled: Sampler,
         localParentSampled: Sampler,
         localParentNotSampled: Sampler,
-    ): Sampler = SamplerAdapter(
-        OtelJavaSampler.parentBasedBuilder(root.toOtelJavaSampler(sdkErrorHandler))
-            .setRemoteParentSampled(remoteParentSampled.toOtelJavaSampler(sdkErrorHandler))
-            .setRemoteParentNotSampled(remoteParentNotSampled.toOtelJavaSampler(sdkErrorHandler))
-            .setLocalParentSampled(localParentSampled.toOtelJavaSampler(sdkErrorHandler))
-            .setLocalParentNotSampled(localParentNotSampled.toOtelJavaSampler(sdkErrorHandler))
+    ): Sampler {
+        val javaRoot = root.toOtelJavaSampler(sdkErrorHandler, timeoutMsProvider)
+        val javaRemoteSampled = remoteParentSampled.toOtelJavaSampler(sdkErrorHandler, timeoutMsProvider)
+        val javaRemoteNotSampled = remoteParentNotSampled.toOtelJavaSampler(sdkErrorHandler, timeoutMsProvider)
+        val javaLocalSampled = localParentSampled.toOtelJavaSampler(sdkErrorHandler, timeoutMsProvider)
+        val javaLocalNotSampled = localParentNotSampled.toOtelJavaSampler(sdkErrorHandler, timeoutMsProvider)
+        val built = OtelJavaSampler.parentBasedBuilder(javaRoot)
+            .setRemoteParentSampled(javaRemoteSampled)
+            .setRemoteParentNotSampled(javaRemoteNotSampled)
+            .setLocalParentSampled(javaLocalSampled)
+            .setLocalParentNotSampled(javaLocalNotSampled)
             .build()
-    )
+        return SamplerAdapter(
+            ShutdownForwardingOtelJavaSampler(
+                built,
+                listOf(
+                    javaRoot,
+                    javaRemoteSampled,
+                    javaRemoteNotSampled,
+                    javaLocalSampled,
+                    javaLocalNotSampled,
+                ),
+            )
+        )
+    }
 
     override fun composite(block: SamplerConfigDsl.() -> ComposableSampler): Sampler =
         SamplerAdapter(OtelJavaCompositeSampler.wrap(block().toOtelJavaComposableSampler()))
@@ -115,9 +142,22 @@ private fun SamplingPredicate.toOtelJavaSamplingPredicate(): OtelJavaSamplingPre
         )
     }
 
-private fun Sampler.toOtelJavaSampler(sdkErrorHandler: SdkErrorHandler): OtelJavaSampler = when (this) {
+private class ShutdownForwardingOtelJavaSampler(
+    private val delegate: OtelJavaSampler,
+    delegates: List<OtelJavaSampler>,
+) : OtelJavaSampler by delegate {
+    private val uniqueDelegates = delegates.distinct()
+
+    override fun shutdown(): OtelJavaCompletableResultCode =
+        OtelJavaCompletableResultCode.ofAll(uniqueDelegates.map { it.shutdown() })
+}
+
+private fun Sampler.toOtelJavaSampler(
+    sdkErrorHandler: SdkErrorHandler,
+    timeoutMsProvider: () -> Long,
+): OtelJavaSampler = when (this) {
     is SamplerAdapter -> impl
-    else -> OtelJavaSamplerAdapter(this, sdkErrorHandler)
+    else -> OtelJavaSamplerAdapter(this, sdkErrorHandler, timeoutMsProvider)
 }
 
 private fun ComposableSampler.toOtelJavaComposableSampler(): OtelJavaComposableSampler = when (this) {

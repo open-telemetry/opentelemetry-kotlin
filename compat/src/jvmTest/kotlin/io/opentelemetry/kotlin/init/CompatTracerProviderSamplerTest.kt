@@ -557,15 +557,76 @@ internal class CompatTracerProviderSamplerTest {
     @Test
     fun `shutting down compat SDK shuts down wrapped Kotlin sampler inside built-in sampler`() =
         kotlinx.coroutines.test.runTest {
-            val kotlinSampler = FakeSampler()
+            val rootSampler = FakeSampler()
+            val delegateSampler = FakeSampler()
             val sdk = createCompatOpenTelemetry {
                 tracerProvider {
-                    sampler { parentBased(root = kotlinSampler) }
+                    sampler {
+                        parentBased(
+                            root = rootSampler,
+                            remoteParentSampled = delegateSampler,
+                            localParentSampled = delegateSampler,
+                        )
+                    }
                 }
             }.also(sdks::track)
 
             assertEquals(io.opentelemetry.kotlin.export.OperationResultCode.Success, sdk.shutdown())
-            assertEquals(1, kotlinSampler.shutdownCount)
+            assertEquals(1, rootSampler.shutdownCount)
+            assertEquals(1, delegateSampler.shutdownCount)
+        }
+
+    @Test
+    fun `shutting down compat SDK shuts down alwaysRecord Kotlin sampler`() = kotlinx.coroutines.test.runTest {
+        val kotlinSampler = FakeSampler()
+        val sdk = createCompatOpenTelemetry {
+            tracerProvider {
+                sampler { alwaysRecord(kotlinSampler) }
+            }
+        }.also(sdks::track)
+
+        assertEquals(io.opentelemetry.kotlin.export.OperationResultCode.Success, sdk.shutdown())
+        assertEquals(1, kotlinSampler.shutdownCount)
+    }
+
+    @Test
+    fun `hanging sampler shutdown times out and reports error to SdkErrorHandler`() =
+        kotlinx.coroutines.test.runTest {
+            val errors = mutableListOf<io.opentelemetry.kotlin.error.SdkError>()
+            val hangingSampler = object : Sampler {
+                override fun shouldSample(
+                    context: io.opentelemetry.kotlin.context.Context,
+                    traceIdBytes: ByteArray,
+                    name: String,
+                    spanKind: io.opentelemetry.kotlin.tracing.SpanKind,
+                    attributes: io.opentelemetry.kotlin.attributes.AttributeContainer,
+                    links: List<io.opentelemetry.kotlin.tracing.model.SpanLink>,
+                ): SamplingResult = FakeSampler().shouldSample(
+                    context,
+                    traceIdBytes,
+                    name,
+                    spanKind,
+                    attributes,
+                    links,
+                )
+
+                override val description: String = "hanging"
+
+                override suspend fun shutdown(): io.opentelemetry.kotlin.export.OperationResultCode {
+                    kotlinx.coroutines.awaitCancellation()
+                }
+            }
+            val sdk = createCompatOpenTelemetry {
+                shutdownTimeout(50)
+                errorHandler { errors += it }
+                tracerProvider {
+                    sampler { hangingSampler }
+                }
+            }.also(sdks::track)
+
+            val result = sdk.shutdown()
+            assertTrue(result is io.opentelemetry.kotlin.export.OperationResultCode.Failure)
+            assertEquals(1, errors.size)
         }
 
     private fun createConfig(

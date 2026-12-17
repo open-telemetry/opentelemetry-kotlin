@@ -15,7 +15,10 @@ import io.opentelemetry.kotlin.attributes.attrsFromMap
 import io.opentelemetry.kotlin.context.toOtelKotlinContext
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.reportUserCodeError
 import io.opentelemetry.kotlin.error.userCode
+import io.opentelemetry.kotlin.export.OperationResultCode
+import io.opentelemetry.kotlin.export.runWithTimeout
 import io.opentelemetry.kotlin.export.telemetryExceptionHandler
 import io.opentelemetry.kotlin.factory.hexToByteArray
 import io.opentelemetry.kotlin.launchAsCompletableResultCode
@@ -33,7 +36,7 @@ import kotlinx.coroutines.cancel
 internal class OtelJavaSamplerAdapter(
     private val delegate: Sampler,
     private val sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
-    private val timeoutMs: Long = COMPAT_DEFAULT_TIMEOUT_MS,
+    private val timeoutMsProvider: () -> Long = { COMPAT_DEFAULT_TIMEOUT_MS },
 ) : OtelJavaSampler {
 
     private val scope by lazy {
@@ -71,8 +74,17 @@ internal class OtelJavaSamplerAdapter(
 
     override fun getDescription(): String = delegate.description
 
-    override fun shutdown(): OtelJavaCompletableResultCode =
-        scope.launchAsCompletableResultCode(sdkErrorHandler, "Sampler.shutdown", timeoutMs) {
-            delegate.shutdown()
+    override fun shutdown(): OtelJavaCompletableResultCode {
+        val timeout = timeoutMsProvider()
+        return scope.launchAsCompletableResultCode(sdkErrorHandler, "Sampler.shutdown", timeout) {
+            val code = runWithTimeout(timeout) { delegate.shutdown() }
+            if (code == OperationResultCode.Timeout) {
+                sdkErrorHandler.reportUserCodeError(
+                    IllegalStateException("Sampler.shutdown timed out after ${timeout}ms"),
+                    "Sampler.shutdown",
+                )
+            }
+            code
         }.whenComplete { scope.cancel() }
+    }
 }
