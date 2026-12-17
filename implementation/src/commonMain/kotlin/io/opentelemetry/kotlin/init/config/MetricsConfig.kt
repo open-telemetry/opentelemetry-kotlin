@@ -25,6 +25,6 @@ internal class MetricsConfig(
     /** Readers in DSL registration order. */
     val readers: List<MetricReader> = emptyList(),
 
-    /** Views registered for the provider in declaration order. */
+    /** Views in DSL registration order. */
     val viewRegistry: ViewRegistry = ViewRegistry(emptyList()),
 )

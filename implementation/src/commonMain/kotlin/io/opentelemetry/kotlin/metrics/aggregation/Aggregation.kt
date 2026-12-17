@@ -12,7 +12,7 @@ import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
 internal sealed interface Aggregation {
     val name: String
 
-    /** An explicit View choice, including DEFAULT, distinct from an unset reader override. */
+    /** An explicit `View` configured. */
     data class Configured(val strategy: ViewAggregation) : Aggregation {
         override val name: String get() = strategy.name
 
