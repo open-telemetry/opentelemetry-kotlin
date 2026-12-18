@@ -344,12 +344,15 @@ class CommonProtobufConversionTest {
     }
 
     @Test
-    fun testDeserializedTraceState_putNewKeyAtMaxEntriesReturnsSameInstance() {
+    fun testDeserializedTraceState_putNewKeyAtMaxEntriesEvictsLastEntry() {
         val header = (0 until MAX_TRACE_STATE_ENTRIES).joinToString(",") { "key$it=value$it" }
         val state = deserializedTraceState(header)
         assertEquals(MAX_TRACE_STATE_ENTRIES, state.asMap().size)
 
-        assertSame(state, state.put("extra", "value"))
+        val next = state.put("extra", "value")
+        assertEquals(MAX_TRACE_STATE_ENTRIES, next.asMap().size)
+        assertEquals("extra" to "value", next.asMap().toList().first())
+        assertNull(next.get("key31"))
     }
 
     @Test

@@ -53,18 +53,16 @@ internal class TraceStateImpl(
     override fun asMap(): Map<String, String> = data.toMap()
 
     override fun put(key: String, value: String): TraceState {
-        if (!W3CTraceStateValidator.canPut(data, key, value)) {
-            if (!isValidEntry(key, value)) {
-                reportInvalidEntry("TraceState.put", key)
-            }
+        if (!isValidEntry(key, value)) {
+            reportInvalidEntry("TraceState.put", key)
             return this
         }
-        // Per W3C spec: modified keys MUST be moved to the beginning (left) of the list
-        // New keys SHOULD be added to the beginning of the list
+        // Per W3C spec: modified keys MUST be moved to the beginning (left) of the list.
+        // New keys SHOULD be added to the beginning, evicting the right-most entry if full.
         val newData = linkedMapOf<String, String>()
         newData[key] = value
         data.forEach { (k, v) ->
-            if (k != key) {
+            if (k != key && newData.size < W3CTraceStateValidator.MAX_ENTRIES) {
                 newData[k] = v
             }
         }
