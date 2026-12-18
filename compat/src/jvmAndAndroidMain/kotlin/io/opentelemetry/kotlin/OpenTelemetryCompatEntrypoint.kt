@@ -59,18 +59,13 @@ public fun createCompatOpenTelemetry(
 
     // configFactory is legacy - use behavior to control SDK functionality instead
     val configFactory = CompatSdkConfigFactory(cfg, behavior, clock)
-    val tracerProvider = configFactory.buildTracerProvider()
-    val loggerProvider = configFactory.buildLoggerProvider()
-    val meterProvider = configFactory.buildMeterProvider()
+    val javaSdk = configFactory.buildJavaSdk(propagator)
 
     // claim process-wide state last, so that a failure earlier in init doesn't leave it claimed.
     val processWideState = claimCompatProcessWideState("createCompatOpenTelemetry", cfg.sdkErrorHandler)
     return CompatOpenTelemetryImpl(
-        tracerProvider = tracerProvider,
-        loggerProvider = loggerProvider,
-        meterProvider = meterProvider,
+        javaOpenTelemetry = javaSdk,
         clock = clock,
-        propagator = propagator,
         sdkErrorHandler = cfg.sdkErrorHandler,
         processWideState = processWideState,
         timeoutMs = cfg.shutdownTimeoutMs,

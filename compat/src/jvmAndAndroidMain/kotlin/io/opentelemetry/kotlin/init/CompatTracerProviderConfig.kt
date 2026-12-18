@@ -35,8 +35,6 @@ import io.opentelemetry.kotlin.resource.ResourceAdapter
 import io.opentelemetry.kotlin.scope.toOtelKotlinInstrumentationScopeInfo
 import io.opentelemetry.kotlin.semconv.ServiceAttributes
 import io.opentelemetry.kotlin.tracing.TracerConfigurator
-import io.opentelemetry.kotlin.tracing.TracerProvider
-import io.opentelemetry.kotlin.tracing.TracerProviderAdapter
 import io.opentelemetry.kotlin.tracing.export.OtelJavaSpanProcessorAdapter
 import io.opentelemetry.kotlin.tracing.export.SpanProcessor
 import io.opentelemetry.kotlin.tracing.sampling.CompatSamplerConfig
@@ -173,7 +171,7 @@ internal class CompatTracerProviderConfig(
         baseResource: Resource = ResourceAdapter(OtelJavaResource.builder().build()),
         spanLimits: SpanLimitsBehavior,
         timeoutMs: Long = COMPAT_DEFAULT_TIMEOUT_MS,
-    ): TracerProvider {
+    ): OtelJavaSdkTracerProvider {
         builder.setIdGenerator(
             when (idGenerator) {
                 is OtelJavaIdGenerator -> idGenerator
@@ -203,7 +201,7 @@ internal class CompatTracerProviderConfig(
         }?.let { processor ->
             builder.addSpanProcessor(OtelJavaSpanProcessorAdapter(processor, sdkErrorHandler, timeoutMs))
         }
-        return TracerProviderAdapter(builder.build(), sdkErrorHandler, timeoutMs)
+        return builder.build()
     }
 
     fun toBehavior(): TracerProviderBehavior =

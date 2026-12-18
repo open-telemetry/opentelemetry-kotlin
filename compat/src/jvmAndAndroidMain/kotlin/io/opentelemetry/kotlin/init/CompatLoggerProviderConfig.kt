@@ -28,8 +28,6 @@ import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.logging.LoggerConfigurator
-import io.opentelemetry.kotlin.logging.LoggerProvider
-import io.opentelemetry.kotlin.logging.LoggerProviderAdapter
 import io.opentelemetry.kotlin.logging.export.LogRecordProcessor
 import io.opentelemetry.kotlin.logging.export.OtelJavaLogRecordProcessorAdapter
 import io.opentelemetry.kotlin.logging.toOtelJavaSeverityNumber
@@ -142,7 +140,7 @@ internal class CompatLoggerProviderConfig(
         baseResource: Resource = ResourceAdapter(OtelJavaResource.builder().build()),
         logRecordLimits: LogRecordLimitsBehavior,
         timeoutMs: Long = COMPAT_DEFAULT_TIMEOUT_MS,
-    ): LoggerProvider {
+    ): OtelJavaSdkLoggerProvider {
         this.logRecordLimits = logRecordLimits
         val otelJavaLogLimits = logRecordLimits.toOtelJavaLogLimits()
         builder.setLogLimits { otelJavaLogLimits }
@@ -161,7 +159,7 @@ internal class CompatLoggerProviderConfig(
         }?.let { processor ->
             builder.addLogRecordProcessor(OtelJavaLogRecordProcessorAdapter(processor, sdkErrorHandler, timeoutMs))
         }
-        return LoggerProviderAdapter(builder.build(), sdkErrorHandler, timeoutMs)
+        return builder.build()
     }
 
     fun toBehavior(): LoggerProviderBehavior =

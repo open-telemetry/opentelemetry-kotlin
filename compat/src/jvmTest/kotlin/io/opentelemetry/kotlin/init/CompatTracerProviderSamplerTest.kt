@@ -36,7 +36,7 @@ internal class CompatTracerProviderSamplerTest {
     fun `default sampler records and samples spans`() {
         val clock = FakeClock()
         val config = createConfig(clock)
-        val provider = config.build(clock, idGenerator, spanLimits = noSpanLimits)
+        val provider = config.build(clock, idGenerator, spanLimits = noSpanLimits).toKotlinProvider()
         val span = provider.getTracer("test").startSpan("span")
         assertTrue(span.isRecording())
         assertTrue(span.spanContext.traceFlags.isSampled)
@@ -52,7 +52,7 @@ internal class CompatTracerProviderSamplerTest {
             clock,
             idGenerator,
             spanLimits = noSpanLimits
-        ).getTracer("test").startSpan("span")
+        ).toKotlinProvider().getTracer("test").startSpan("span")
         assertTrue(span.isRecording())
         assertTrue(span.spanContext.traceFlags.isSampled)
     }
@@ -67,7 +67,7 @@ internal class CompatTracerProviderSamplerTest {
             clock,
             idGenerator,
             spanLimits = noSpanLimits
-        ).getTracer("test").startSpan("span")
+        ).toKotlinProvider().getTracer("test").startSpan("span")
         assertFalse(span.isRecording())
     }
 
@@ -81,7 +81,7 @@ internal class CompatTracerProviderSamplerTest {
             clock,
             idGenerator,
             spanLimits = noSpanLimits
-        ).getTracer("test").startSpan("span")
+        ).toKotlinProvider().getTracer("test").startSpan("span")
         assertTrue(span.isRecording())
         assertTrue(span.spanContext.traceFlags.isSampled)
     }
@@ -96,7 +96,7 @@ internal class CompatTracerProviderSamplerTest {
             clock,
             idGenerator,
             spanLimits = noSpanLimits
-        ).getTracer("test").startSpan("span")
+        ).toKotlinProvider().getTracer("test").startSpan("span")
         assertFalse(span.isRecording())
         assertFalse(span.spanContext.traceFlags.isSampled)
     }
@@ -124,7 +124,7 @@ internal class CompatTracerProviderSamplerTest {
             clock,
             idGenerator,
             spanLimits = noSpanLimits
-        ).getTracer("test").startSpan("span")
+        ).toKotlinProvider().getTracer("test").startSpan("span")
         assertTrue(span.isRecording())
         assertTrue(span.spanContext.traceFlags.isSampled)
     }
@@ -139,7 +139,7 @@ internal class CompatTracerProviderSamplerTest {
             clock,
             idGenerator,
             spanLimits = noSpanLimits
-        ).getTracer("test").startSpan("span")
+        ).toKotlinProvider().getTracer("test").startSpan("span")
         assertFalse(span.isRecording())
         assertFalse(span.spanContext.traceFlags.isSampled)
     }
@@ -169,7 +169,7 @@ internal class CompatTracerProviderSamplerTest {
             clock,
             idGenerator,
             spanLimits = noSpanLimits
-        ).getTracer("test").startSpan("span")
+        ).toKotlinProvider().getTracer("test").startSpan("span")
         assertTrue(span.isRecording())
         assertTrue(span.spanContext.traceFlags.isSampled)
     }
@@ -184,7 +184,7 @@ internal class CompatTracerProviderSamplerTest {
             clock,
             idGenerator,
             spanLimits = noSpanLimits
-        ).getTracer("test").startSpan("span")
+        ).toKotlinProvider().getTracer("test").startSpan("span")
         assertFalse(span.isRecording())
         assertFalse(span.spanContext.traceFlags.isSampled)
     }
@@ -199,7 +199,7 @@ internal class CompatTracerProviderSamplerTest {
             clock,
             idGenerator,
             spanLimits = noSpanLimits
-        ).getTracer("test").startSpan("span")
+        ).toKotlinProvider().getTracer("test").startSpan("span")
         assertTrue(span.isRecording())
         assertTrue(span.spanContext.traceFlags.isSampled)
     }
@@ -214,7 +214,7 @@ internal class CompatTracerProviderSamplerTest {
             clock,
             idGenerator,
             spanLimits = noSpanLimits
-        ).getTracer("test").startSpan("span")
+        ).toKotlinProvider().getTracer("test").startSpan("span")
         assertFalse(span.isRecording())
         assertFalse(span.spanContext.traceFlags.isSampled)
     }
@@ -229,7 +229,7 @@ internal class CompatTracerProviderSamplerTest {
             clock,
             idGenerator,
             spanLimits = noSpanLimits
-        ).getTracer("test").startSpan("span")
+        ).toKotlinProvider().getTracer("test").startSpan("span")
         assertTrue(span.isRecording())
         assertTrue(span.spanContext.traceFlags.isSampled)
     }
@@ -245,7 +245,7 @@ internal class CompatTracerProviderSamplerTest {
                 clock,
                 idGenerator,
                 spanLimits = noSpanLimits
-            ).getTracer("test").startSpan("span")
+            ).toKotlinProvider().getTracer("test").startSpan("span")
             assertFalse(span.isRecording())
             assertFalse(span.spanContext.traceFlags.isSampled)
         }
@@ -262,7 +262,7 @@ internal class CompatTracerProviderSamplerTest {
             clock,
             idGenerator,
             spanLimits = noSpanLimits
-        ).getTracer("test").startSpan("span")
+        ).toKotlinProvider(errorHandler).getTracer("test").startSpan("span")
         assertTrue(span.isRecording())
         assertTrue(span.spanContext.traceFlags.isSampled)
         assertTrue(errorHandler.userCodeErrors.single().cause is IllegalArgumentException)
@@ -279,7 +279,7 @@ internal class CompatTracerProviderSamplerTest {
             clock,
             idGenerator,
             spanLimits = noSpanLimits
-        ).getTracer("test").startSpan("span")
+        ).toKotlinProvider(errorHandler).getTracer("test").startSpan("span")
         assertTrue(span.isRecording())
         assertTrue(span.spanContext.traceFlags.isSampled)
         assertTrue(errorHandler.userCodeErrors.single().cause is IllegalArgumentException)
@@ -296,7 +296,7 @@ internal class CompatTracerProviderSamplerTest {
             clock,
             idGenerator,
             spanLimits = noSpanLimits
-        ).getTracer("test").startSpan("span")
+        ).toKotlinProvider(errorHandler).getTracer("test").startSpan("span")
         assertTrue(span.isRecording())
         assertEquals("boom", errorHandler.userCodeErrors.single().cause.message)
     }
@@ -311,7 +311,7 @@ internal class CompatTracerProviderSamplerTest {
             clock,
             idGenerator,
             spanLimits = noSpanLimits
-        ).getTracer("test").startSpan("span")
+        ).toKotlinProvider().getTracer("test").startSpan("span")
         assertTrue(span.isRecording())
         assertTrue(span.spanContext.traceFlags.isSampled)
     }
@@ -326,7 +326,7 @@ internal class CompatTracerProviderSamplerTest {
             clock,
             idGenerator,
             spanLimits = noSpanLimits
-        ).getTracer("test").startSpan("span")
+        ).toKotlinProvider().getTracer("test").startSpan("span")
         assertFalse(span.isRecording())
         assertFalse(span.spanContext.traceFlags.isSampled)
     }
@@ -403,7 +403,7 @@ internal class CompatTracerProviderSamplerTest {
             clock,
             idGenerator,
             spanLimits = noSpanLimits
-        ).getTracer("test").startSpan("span")
+        ).toKotlinProvider().getTracer("test").startSpan("span")
         assertTrue(span.isRecording())
         assertTrue(span.spanContext.traceFlags.isSampled)
     }
@@ -424,7 +424,7 @@ internal class CompatTracerProviderSamplerTest {
             clock,
             idGenerator,
             spanLimits = noSpanLimits
-        ).getTracer("test").startSpan("span")
+        ).toKotlinProvider().getTracer("test").startSpan("span")
         assertFalse(span.isRecording())
         assertFalse(span.spanContext.traceFlags.isSampled)
     }
@@ -439,7 +439,7 @@ internal class CompatTracerProviderSamplerTest {
             clock,
             idGenerator,
             spanLimits = noSpanLimits
-        ).getTracer("test").startSpan("span")
+        ).toKotlinProvider().getTracer("test").startSpan("span")
         assertFalse(span.isRecording())
         assertFalse(span.spanContext.traceFlags.isSampled)
     }
@@ -461,7 +461,7 @@ internal class CompatTracerProviderSamplerTest {
             clock,
             idGenerator,
             spanLimits = noSpanLimits
-        ).getTracer("test").startSpan("span")
+        ).toKotlinProvider().getTracer("test").startSpan("span")
         assertTrue(span.isRecording())
         assertTrue(span.spanContext.traceFlags.isSampled)
     }
@@ -557,6 +557,6 @@ internal class CompatTracerProviderSamplerTest {
             clock,
             idGenerator,
             spanLimits = noSpanLimits
-        ).getTracer("test")
+        ).toKotlinProvider().getTracer("test")
     }
 }

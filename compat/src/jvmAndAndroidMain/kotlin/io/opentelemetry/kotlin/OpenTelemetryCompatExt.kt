@@ -34,11 +34,13 @@ import java.util.WeakHashMap
  */
 @ExperimentalApi
 public fun OpenTelemetry.toOtelJavaApi(): OtelJavaOpenTelemetry {
+    if (this is CompatOpenTelemetryImpl) {
+        return javaOpenTelemetry
+    }
     if (this == NoopOpenTelemetry) {
         return OtelJavaOpenTelemetry.noop()
     }
     val sdkErrorHandler = when (this) {
-        is CompatOpenTelemetryImpl -> this.sdkErrorHandler
         is ContextStorageOwner -> this.sdkErrorHandler
         else -> PlatformSdkErrorHandler
     }

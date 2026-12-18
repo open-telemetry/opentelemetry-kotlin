@@ -7,6 +7,7 @@ import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.TelemetryCloseable
 import io.opentelemetry.kotlin.metrics.ExemplarFilter
+import io.opentelemetry.kotlin.metrics.MeterProviderAdapter
 import io.opentelemetry.kotlin.metrics.data.SumData
 import io.opentelemetry.kotlin.metrics.export.FakeMetricExporter
 import io.opentelemetry.kotlin.tracing.Span
@@ -46,8 +47,11 @@ internal class CompatExemplarFilterTest {
                         }
                     }
 
-                    val provider = CompatSdkConfigFactory(config, behavior, clock).buildMeterProvider()
-                    val lifecycle = provider as TelemetryCloseable
+                    val provider = MeterProviderAdapter(
+                        CompatSdkConfigFactory(config, behavior, clock).buildMeterProvider(),
+                        config.sdkErrorHandler,
+                    )
+                    val lifecycle: TelemetryCloseable = provider
                     try {
                         provider.getMeter("test").createLongUpDownCounter("counter").add(1, context)
                         assertEquals(OperationResultCode.Success, lifecycle.forceFlush())

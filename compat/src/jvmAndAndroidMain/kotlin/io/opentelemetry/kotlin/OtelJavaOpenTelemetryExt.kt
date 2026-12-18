@@ -1,20 +1,11 @@
 package io.opentelemetry.kotlin
 
 import io.opentelemetry.kotlin.aliases.OtelJavaClock
-import io.opentelemetry.kotlin.aliases.OtelJavaLoggerProvider
-import io.opentelemetry.kotlin.aliases.OtelJavaMeterProvider
 import io.opentelemetry.kotlin.aliases.OtelJavaOpenTelemetry
-import io.opentelemetry.kotlin.aliases.OtelJavaOpenTelemetrySdk
-import io.opentelemetry.kotlin.aliases.OtelJavaTracerProvider
 import io.opentelemetry.kotlin.clock.ClockAdapter
 import io.opentelemetry.kotlin.error.GuardedSdkErrorHandler
 import io.opentelemetry.kotlin.error.PlatformSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorHandler
-import io.opentelemetry.kotlin.logging.LoggerProviderAdapter
-import io.opentelemetry.kotlin.metrics.MeterProviderAdapter
-import io.opentelemetry.kotlin.propagation.TextMapPropagatorAdapter
-import io.opentelemetry.kotlin.propagation.guarded
-import io.opentelemetry.kotlin.tracing.TracerProviderAdapter
 
 /**
  * Constructs an [OpenTelemetrySdk] instance that exposes OpenTelemetry as a Kotlin API.
@@ -43,35 +34,9 @@ public fun OtelJavaOpenTelemetry.toOtelKotlinApi(
     val errorHandler = GuardedSdkErrorHandler(sdkErrorHandler)
     val processWideState = claimCompatProcessWideState("toOtelKotlinApi", errorHandler)
     return CompatOpenTelemetryImpl(
-        tracerProvider = TracerProviderAdapter(
-            unobfuscatedTracerProvider(),
-            errorHandler,
-        ),
-        loggerProvider = LoggerProviderAdapter(unobfuscatedLoggerProvider(), errorHandler),
-        meterProvider = MeterProviderAdapter(unobfuscatedMeterProvider(), errorHandler),
+        javaOpenTelemetry = this,
         clock = clock,
-        propagator = TextMapPropagatorAdapter(propagators.textMapPropagator).guarded(errorHandler),
         sdkErrorHandler = errorHandler,
         processWideState = processWideState,
     )
-}
-
-/**
- * [OtelJavaOpenTelemetrySdk] hides its SDK providers behind obfuscated wrappers, which prevents
- * the adapters from delegating flush/shutdown to them. These functions return the SDK providers
- * where they are available.
- */
-private fun OtelJavaOpenTelemetry.unobfuscatedTracerProvider(): OtelJavaTracerProvider = when (this) {
-    is OtelJavaOpenTelemetrySdk -> sdkTracerProvider
-    else -> tracerProvider
-}
-
-private fun OtelJavaOpenTelemetry.unobfuscatedLoggerProvider(): OtelJavaLoggerProvider = when (this) {
-    is OtelJavaOpenTelemetrySdk -> sdkLoggerProvider
-    else -> logsBridge
-}
-
-private fun OtelJavaOpenTelemetry.unobfuscatedMeterProvider(): OtelJavaMeterProvider = when (this) {
-    is OtelJavaOpenTelemetrySdk -> sdkMeterProvider
-    else -> meterProvider
 }

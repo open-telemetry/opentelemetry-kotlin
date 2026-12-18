@@ -5,6 +5,7 @@ import io.opentelemetry.kotlin.aliases.OtelJavaBaggage
 import io.opentelemetry.kotlin.aliases.OtelJavaContext
 import io.opentelemetry.kotlin.aliases.OtelJavaContextKey
 import io.opentelemetry.kotlin.aliases.OtelJavaOpenTelemetrySdk
+import io.opentelemetry.kotlin.aliases.OtelJavaReadableSpan
 import io.opentelemetry.kotlin.aliases.OtelJavaSdkTracerProvider
 import io.opentelemetry.kotlin.aliases.OtelJavaSpan
 import io.opentelemetry.kotlin.baggage.Baggage
@@ -16,7 +17,6 @@ import io.opentelemetry.kotlin.toOtelKotlinApi
 import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
-import io.opentelemetry.kotlin.tracing.model.OtelJavaSpanAdapter
 import org.junit.After
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -112,7 +112,7 @@ internal class CompatCurrentContextIntegrationTest {
             parent.end()
         }
         assertEquals(parent.spanContext.traceId, child.spanContext.traceId)
-        assertEquals(parent.spanContext.spanId, (child as OtelJavaSpanAdapter).span.parent.spanId)
+        assertEquals(parent.spanContext.spanId, (child as OtelJavaReadableSpan).parentSpanContext.spanId)
     }
 
     @Test

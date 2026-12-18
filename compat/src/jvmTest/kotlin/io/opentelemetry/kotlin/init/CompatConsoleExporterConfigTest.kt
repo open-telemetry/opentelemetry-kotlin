@@ -16,7 +16,6 @@ import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.factory.CompatIdGenerator
-import io.opentelemetry.kotlin.logging.LoggerProviderAdapter
 import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
 import io.opentelemetry.kotlin.tracing.TracerProviderAdapter
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
@@ -87,7 +86,7 @@ internal class CompatConsoleExporterConfigTest {
                     SimpleSpanProcessorBehavior(exporter = SpanExporterBehavior(console = ConsoleExporterBehavior()))
                 )
             )
-        }.build(clock, idGenerator, spanLimits = noSpanLimits)
+        }.build(clock, idGenerator, spanLimits = noSpanLimits).toKotlinProvider()
         provider.getTracer("test").startSpan("dsl-span").end()
         assertEquals(1, dslProcessor.endCalls.size)
     }
@@ -110,7 +109,7 @@ internal class CompatConsoleExporterConfigTest {
                         ),
                     )
                 )
-            }.build(clock, logRecordLimits = noLogRecordLimits) as LoggerProviderAdapter
+            }.build(clock, logRecordLimits = noLogRecordLimits).toKotlinProvider()
             provider.getLogger("test").emit(body = "console-once")
             runBlocking { provider.forceFlush() }
         } finally {
@@ -131,7 +130,7 @@ internal class CompatConsoleExporterConfigTest {
                     )
                 )
             )
-        }.build(clock, logRecordLimits = noLogRecordLimits)
+        }.build(clock, logRecordLimits = noLogRecordLimits).toKotlinProvider()
         provider.getLogger("test").emit(body = "dsl-log")
         assertEquals(1, dslProcessor.logs.size)
     }
@@ -151,14 +150,14 @@ internal class CompatConsoleExporterConfigTest {
                         )
                     ),
                 )
-            }.build(clock, logRecordLimits = noLogRecordLimits)
+            }.build(clock, logRecordLimits = noLogRecordLimits).toKotlinProvider()
 
             provider.getLogger("test").emit(body = "multi-console-log")
             assertEquals(1, outputOccurrences(output, "multi-console-log"))
             runBlocking {
                 assertEquals(
                     OperationResultCode.Success,
-                    (provider as LoggerProviderAdapter).forceFlush(),
+                    provider.forceFlush(),
                 )
             }
             assertEquals(2, outputOccurrences(output, "multi-console-log"))
@@ -168,7 +167,7 @@ internal class CompatConsoleExporterConfigTest {
     private fun provider(behavior: SpanProcessorBehavior): TracerProviderAdapter =
         CompatTracerProviderConfig(clock, NoopSdkErrorHandler).apply {
             applyResolvedProcessors(listOf(behavior))
-        }.build(clock, idGenerator, spanLimits = noSpanLimits) as TracerProviderAdapter
+        }.build(clock, idGenerator, spanLimits = noSpanLimits).toKotlinProvider()
 
     private fun captureJul(loggerName: String, block: () -> Unit): List<String> {
         val messages = mutableListOf<String>()
