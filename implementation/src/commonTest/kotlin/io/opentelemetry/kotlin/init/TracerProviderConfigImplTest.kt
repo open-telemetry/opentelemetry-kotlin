@@ -5,9 +5,12 @@ import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_LIMIT
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
 import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanExporterBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
 import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
@@ -43,6 +46,37 @@ internal class TracerProviderConfigImplTest {
 
     private val clock = FakeClock()
     private val base = ResourceFactoryImpl(NoopSdkErrorHandler).sdkDefaultResource(SdkMode.REGULAR)
+
+    @Test
+    fun testToBehavior() {
+        val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).apply {
+            sampler {
+                alwaysOn()
+            }
+            spanLimits {
+                attributeCountLimit = 1
+                attributeValueLengthLimit = 2
+                linkCountLimit = 3
+                eventCountLimit = 4
+                attributeCountPerEventLimit = 5
+                attributeCountPerLinkLimit = 6
+            }
+        }
+        assertEquals(
+            TracerProviderBehavior(
+                sampler = SamplerBehavior.AlwaysOn,
+                spanLimits = SpanLimitsBehavior(
+                    attributeCountLimit = 1,
+                    attributeValueLengthLimit = 2,
+                    linkCountLimit = 3,
+                    eventCountLimit = 4,
+                    attributeCountPerEventLimit = 5,
+                    attributeCountPerLinkLimit = 6,
+                ),
+            ),
+            cfg.toBehavior()
+        )
+    }
 
     @Test
     fun testDefaultSamplerParentBased() {

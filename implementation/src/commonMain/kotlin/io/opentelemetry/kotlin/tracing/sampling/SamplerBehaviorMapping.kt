@@ -1,7 +1,11 @@
 package io.opentelemetry.kotlin.tracing.sampling
 
+import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
 import io.opentelemetry.kotlin.config.dsl.tracing.mapToSampler
+import io.opentelemetry.kotlin.error.SdkError
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.init.SamplerConfigDsl
 
 /**
@@ -22,3 +26,28 @@ internal fun SamplerConfigDsl.toSampler(behavior: SamplerBehavior): Sampler =
             )
         },
     )
+
+@OptIn(ExperimentalApi::class)
+internal fun SamplerConfigDsl.mapToBehavior(sampler: Sampler): SamplerBehavior? =
+    when (sampler) {
+        is AlwaysOnSampler -> SamplerBehavior.AlwaysOn
+        is AlwaysOffSampler -> SamplerBehavior.AlwaysOff
+        is ProbabilitySampler -> SamplerBehavior.Probability(sampler.ratio)
+        is ParentBasedSampler -> SamplerBehavior.ParentBased(
+            root = mapToBehavior(sampler.root),
+            remoteParentSampled = mapToBehavior(sampler.remoteParentSampled),
+            remoteParentNotSampled = mapToBehavior(sampler.remoteParentNotSampled),
+            localParentSampled = mapToBehavior(sampler.localParentSampled),
+            localParentNotSampled = mapToBehavior(sampler.localParentNotSampled),
+        )
+        else -> {
+            reportError(
+                SdkError.ApiMisuse(
+                    "SamplerBehaviorMapping.mapToBehavior",
+                    "Unknown sampler type: ${sampler::class.simpleName}, cannot map to SamplerBehavior",
+                    SdkErrorSeverity.WARNING,
+                )
+            )
+            null
+        }
+    }

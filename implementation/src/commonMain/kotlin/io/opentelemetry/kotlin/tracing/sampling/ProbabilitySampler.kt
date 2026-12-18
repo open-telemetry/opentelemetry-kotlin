@@ -14,7 +14,7 @@ import io.opentelemetry.kotlin.tracing.sampling.SamplingResult.Decision
 import kotlin.concurrent.Volatile
 
 internal class ProbabilitySampler(
-    ratio: Double,
+    internal val ratio: Double,
     private val sdkErrorHandler: SdkErrorHandler,
 ) : Sampler {
 
