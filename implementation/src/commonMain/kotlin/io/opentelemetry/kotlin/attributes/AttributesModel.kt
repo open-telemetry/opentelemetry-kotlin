@@ -9,7 +9,7 @@ internal class AttributesModel(
 ) : AttributesMutator, TypedAttributeContainer {
 
     private val attributeLimit: Int = limitOrUnset(attributeLimit) ?: DEFAULT_ATTRIBUTE_LIMIT
-    private val lengthLimit: Int = limitOrUnset(attributeValueLengthLimit) ?: DEFAULT_ATTRIBUTE_VALUE_LENGTH_LIMIT
+    val lengthLimit: Int = limitOrUnset(attributeValueLengthLimit) ?: DEFAULT_ATTRIBUTE_VALUE_LENGTH_LIMIT
 
     override fun setBooleanAttribute(key: String, value: Boolean) {
         set(key) { AttributeValue.Bool(value) }
@@ -72,21 +72,27 @@ internal class AttributesModel(
             else -> attrs.mapValues { it.value.toAny() }
         }
 
-    /**
-     * Stores the result of [value] only if [key] passes the attribute preconditions, keeping the
-     * drop check and the write coupled so an attribute can never be counted as dropped without
-     * also being skipped. [value] is only evaluated when the write happens, so dropped values are
-     * never copied.
-     */
+    fun set(key: String, value: AttributeValue) {
+        set(key) { value }
+    }
+
     private inline fun set(key: String, value: () -> AttributeValue) {
+        if (canSetOrDrop(key)) {
+            attrs[key] = value()
+        }
+    }
+
+    // Callers copying user input outside the lock must check again when storing the value.
+    // A failed capacity check counts the drop, so the caller must skip the write.
+    fun canSetOrDrop(key: String): Boolean {
         if (key.isEmpty()) {
-            return
+            return false
         }
         if (!attrs.contains(key) && attrs.size >= attributeLimit) {
             droppedAttributesCountImpl++
-            return
+            return false
         }
-        attrs[key] = value()
+        return true
     }
 
     override fun equals(other: Any?): Boolean {

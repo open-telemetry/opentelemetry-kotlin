@@ -4,6 +4,7 @@ import io.opentelemetry.kotlin.InstrumentationScopeInfo
 import io.opentelemetry.kotlin.ReentrantReadWriteLock
 import io.opentelemetry.kotlin.ReportOnce
 import io.opentelemetry.kotlin.attributes.AnyValue
+import io.opentelemetry.kotlin.attributes.AttributeValue
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_LIMIT
 import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_VALUE_LENGTH_LIMIT
@@ -13,7 +14,6 @@ import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.guard
 import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.error.sdkGuard
-import io.opentelemetry.kotlin.error.userCode
 import io.opentelemetry.kotlin.logging.LogRecordDataImpl
 import io.opentelemetry.kotlin.logging.SeverityNumber
 import io.opentelemetry.kotlin.logging.data.LogRecordData
@@ -142,6 +142,18 @@ internal class LogRecordModel(
         }
     }
 
+    private inline fun setCopiedAttribute(key: String, details: String, copy: (Int) -> AttributeValue) {
+        var lengthLimit: Int? = null
+        mutateAttribute(details) {
+            if (attrs.canSetOrDrop(key)) {
+                lengthLimit = attrs.lengthLimit
+            }
+        }
+        val limit = lengthLimit ?: return
+        val copied = sdkErrorHandler.guardOrDefault(null, details) { copy(limit) } ?: return
+        mutateAttribute(details) { attrs.set(key, copied) }
+    }
+
     override fun setBooleanAttribute(key: String, value: Boolean) {
         mutateAttribute("LogRecord.setBooleanAttribute failed") {
             attrs.setBooleanAttribute(key, value)
@@ -170,8 +182,8 @@ internal class LogRecordModel(
         key: String,
         value: List<Boolean>
     ) {
-        mutateAttribute("LogRecord.setBooleanListAttribute failed") {
-            userCode { attrs.setBooleanListAttribute(key, value) }
+        setCopiedAttribute(key, "LogRecord.setBooleanListAttribute failed") {
+            AttributeValue.BoolList(value)
         }
     }
 
@@ -179,8 +191,8 @@ internal class LogRecordModel(
         key: String,
         value: List<String>
     ) {
-        mutateAttribute("LogRecord.setStringListAttribute failed") {
-            userCode { attrs.setStringListAttribute(key, value) }
+        setCopiedAttribute(key, "LogRecord.setStringListAttribute failed") {
+            AttributeValue.StrList(value, it)
         }
     }
 
@@ -188,8 +200,8 @@ internal class LogRecordModel(
         key: String,
         value: List<Long>
     ) {
-        mutateAttribute("LogRecord.setLongListAttribute failed") {
-            userCode { attrs.setLongListAttribute(key, value) }
+        setCopiedAttribute(key, "LogRecord.setLongListAttribute failed") {
+            AttributeValue.LongList(value)
         }
     }
 
@@ -197,8 +209,8 @@ internal class LogRecordModel(
         key: String,
         value: List<Double>
     ) {
-        mutateAttribute("LogRecord.setDoubleListAttribute failed") {
-            userCode { attrs.setDoubleListAttribute(key, value) }
+        setCopiedAttribute(key, "LogRecord.setDoubleListAttribute failed") {
+            AttributeValue.DoubleList(value)
         }
     }
 
@@ -209,8 +221,8 @@ internal class LogRecordModel(
     }
 
     override fun setAnyValueAttribute(key: String, value: AnyValue) {
-        mutateAttribute("LogRecord.setAnyValueAttribute failed") {
-            userCode { attrs.setAnyValueAttribute(key, value) }
+        setCopiedAttribute(key, "LogRecord.setAnyValueAttribute failed") {
+            AttributeValue.Value(value, it)
         }
     }
 
