@@ -38,7 +38,8 @@ data class ResourceBehavior(
             higher.attributes?.containsKey(SERVICE_NAME) == true -> null
             else -> serviceName
         },
-        schemaUrl = higher.schemaUrl ?: schemaUrl,
+        // An empty schema URL is treated as unset, so it does not override the lower layer.
+        schemaUrl = higher.schemaUrl?.takeIf { it.isNotEmpty() } ?: schemaUrl,
         attributes = mergeMap(attributes, higher.attributes),
         detection = mergeNode(detection, higher.detection),
     )
