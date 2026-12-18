@@ -43,15 +43,23 @@ internal class CompatMetricExportConfigTest {
         val provider = CompatSdkConfigFactory(cfg, cfg.toBehavior(), clock)
             .buildMeterProvider() as MeterProviderAdapter
         try {
+            assertEquals(OperationResultCode.Success, provider.forceFlush())
+            first.exportCalls.clear()
+            second.exportCalls.clear()
+
             provider.getMeter("test", version = "1.0").createLongUpDownCounter("active").add(7)
             provider.getMeter("test", version = "1.0").createLongUpDownCounter("queued").add(3)
             assertEquals(OperationResultCode.Success, provider.forceFlush())
 
             // Both readers receive both streams, using their own batch sizes.
-            val firstMetrics = first.exportCalls.flatten()
-            val secondMetrics = second.exportCalls.single()
-            assertEquals(2, first.exportCalls.size)
-            assertTrue(first.exportCalls.all { it.size == 1 })
+            val firstMetrics = first.exportCalls.flatten().filter { it.instrumentationScopeInfo.name == "test" }
+            val secondMetrics = second.exportCalls.flatten().filter { it.instrumentationScopeInfo.name == "test" }
+            val firstBatchSizes = first.exportCalls.map { batch -> batch.sumOf { it.data.points.size } }
+            val secondBatchSizes = second.exportCalls.map { batch -> batch.sumOf { it.data.points.size } }
+            assertTrue(firstBatchSizes.all { it == 1 })
+            assertTrue(secondBatchSizes.all { it in 1..2 })
+            assertTrue(secondBatchSizes.any { it == 2 })
+            assertEquals(2, firstMetrics.size)
             assertEquals(2, secondMetrics.size)
             assertEquals(setOf("active", "queued"), firstMetrics.map { it.name }.toSet())
             assertEquals(setOf("active", "queued"), secondMetrics.map { it.name }.toSet())

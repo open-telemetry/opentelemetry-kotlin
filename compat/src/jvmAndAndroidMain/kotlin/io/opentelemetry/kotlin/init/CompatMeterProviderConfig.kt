@@ -19,12 +19,14 @@ import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.export.BatchTelemetryDefaults
+import io.opentelemetry.kotlin.metrics.ExemplarFilter
 import io.opentelemetry.kotlin.metrics.MeterProvider
 import io.opentelemetry.kotlin.metrics.MeterProviderAdapter
 import io.opentelemetry.kotlin.metrics.export.MetricExporter
 import io.opentelemetry.kotlin.metrics.export.MetricReader
 import io.opentelemetry.kotlin.metrics.export.OtelJavaMetricExporterAdapter
 import io.opentelemetry.kotlin.metrics.export.stdoutMetricExporter
+import io.opentelemetry.kotlin.metrics.ext.toOtelJavaExemplarFilter
 import io.opentelemetry.kotlin.resource.Resource
 import io.opentelemetry.kotlin.resource.ResourceAdapter
 import io.opentelemetry.kotlin.semconv.ServiceAttributes
@@ -49,6 +51,20 @@ internal class CompatMeterProviderConfig(
 
     private val resourceAttrs = CompatAttributesModel()
     private var resourceSchemaUrl: String? = null
+
+    private var configuredExemplarFilter: ExemplarFilter? = null
+
+    override var exemplarFilter: ExemplarFilter
+        get() = configuredExemplarFilter ?: ExemplarFilter.TRACE_BASED
+        set(value) {
+            configuredExemplarFilter = value
+        }
+
+    internal fun applyResolvedExemplarFilter(behavior: ExemplarFilter?) {
+        if (configuredExemplarFilter == null) {
+            configuredExemplarFilter = behavior
+        }
+    }
 
     override fun metricReader(action: ExportConfigDsl.() -> MetricReader) {
         // TODO: Adapt Kotlin MetricReaders to Java MetricReaders and register them with the builder.
@@ -158,6 +174,7 @@ internal class CompatMeterProviderConfig(
             builder.setResource(OtelJavaResource.create(attrs, merged.schemaUrl))
         }
         builder.setClock(clock.toOtelJavaClock())
+        builder.setExemplarFilter(exemplarFilter.toOtelJavaExemplarFilter())
         return MeterProviderAdapter(builder.build(), sdkErrorHandler, timeoutMs)
     }
 }

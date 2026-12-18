@@ -1,6 +1,7 @@
 package io.opentelemetry.kotlin.init
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.tracing.sampling.ComposableSampler
 import io.opentelemetry.kotlin.tracing.sampling.SamplingPredicate
 
@@ -12,6 +13,7 @@ import io.opentelemetry.kotlin.tracing.sampling.SamplingPredicate
  *
  * https://opentelemetry.io/docs/specs/otel/trace/sdk/#composablerulebased
  */
+@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 @ConfigDsl
 public interface ComposableRuleBasedConfigDsl : SamplerConfigDsl {

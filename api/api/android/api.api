@@ -1,6 +1,9 @@
 public abstract interface annotation class io/opentelemetry/kotlin/ExperimentalApi : java/lang/annotation/Annotation {
 }
 
+public abstract interface annotation class io/opentelemetry/kotlin/ImplementationRestricted : java/lang/annotation/Annotation {
+}
+
 public abstract interface annotation class io/opentelemetry/kotlin/InternalApi : java/lang/annotation/Annotation {
 }
 

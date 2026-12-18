@@ -43,11 +43,11 @@ class OpenTelemetryEnvVars(
         tracerProvider = TracerProviderBehavior(
             spanLimits = SpanLimitsEnvVars(reader).toBehavior(),
             sampler = SamplerEnvVars(reader).toBehavior(),
-            processors = listOf(SpanProcessorEnvVars(reader).toBehavior()),
+            processors = SpanProcessorEnvVars(reader).toBehavior(),
         ),
         loggerProvider = LoggerProviderBehavior(
             logRecordLimits = LogRecordLimitsEnvVars(reader).toBehavior(),
-            processors = listOf(LogRecordProcessorEnvVars(reader).toBehavior()),
+            processors = LogRecordProcessorEnvVars(reader).toBehavior(),
         ),
         meterProvider = MeterProviderEnvVars(reader).toBehavior(),
     )

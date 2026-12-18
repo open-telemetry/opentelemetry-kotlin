@@ -5,6 +5,7 @@ import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
+import io.opentelemetry.kotlin.behavior.logging.OtlpHttpLogsExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
@@ -89,6 +90,33 @@ internal class CompatConsoleExporterConfigTest {
         }.build(clock, idGenerator, spanLimits = noSpanLimits)
         provider.getTracer("test").startSpan("dsl-span").end()
         assertEquals(1, dslProcessor.endCalls.size)
+    }
+
+    @Test
+    fun testOnlyTheLogNodeWithAConsoleExporterIsUsed() {
+        val out = ByteArrayOutputStream()
+        val original = System.out
+        System.setOut(PrintStream(out, true))
+        try {
+            val provider = CompatLoggerProviderConfig(clock, NoopSdkErrorHandler).apply {
+                applyResolvedProcessors(
+                    listOf(
+                        SimpleLogRecordProcessorBehavior(
+                            exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
+                        ),
+                        BatchLogRecordProcessorBehavior(
+                            scheduleDelay = 60_000,
+                            exporter = LogRecordExporterBehavior(http = OtlpHttpLogsExporterBehavior()),
+                        ),
+                    )
+                )
+            }.build(clock, logRecordLimits = noLogRecordLimits) as LoggerProviderAdapter
+            provider.getLogger("test").emit(body = "console-once")
+            runBlocking { provider.forceFlush() }
+        } finally {
+            System.setOut(original)
+        }
+        assertEquals(1, Regex("console-once").findAll(out.toString()).count())
     }
 
     @Test

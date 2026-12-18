@@ -89,6 +89,9 @@ internal class AttributeValueTest {
         assertEquals(AttributeValue.Double(1.0), AttributeValue.fromPublic(1.0))
         assertEquals(AttributeValue.Long(1), AttributeValue.fromPublic(1L))
         assertEquals(AttributeValue.Double(1.5), AttributeValue.fromPublic(1.5f))
+        assertEquals(AttributeValue.Double(42.0), AttributeValue.fromPublic(42.0f))
+        assertEquals(AttributeValue.Double(1.1), AttributeValue.fromPublic(1.1f))
+        assertEquals(AttributeValue.DoubleList(listOf(1.0, 1.1)), AttributeValue.fromPublic(listOf(1.0f, 1.1f)))
         assertEquals(AttributeValue.DoubleList(listOf(1.0, 2.0)), AttributeValue.fromPublic(listOf(1.0, 2.0)))
         assertEquals(AttributeValue.LongList(listOf(1, 2)), AttributeValue.fromPublic(listOf(1L, 2L)))
         assertEquals(AttributeValue.DoubleList(listOf(1.0, 2.5)), AttributeValue.fromPublic(listOf(1L, 2.5f)))
@@ -395,6 +398,36 @@ internal class AttributeValueTest {
     fun testToString() {
         assertEquals("Str(value=s)", AttributeValue.Str("s").toString())
         assertEquals("LongList(value=[1, 2])", AttributeValue.LongList(listOf(1, 2)).toString())
+    }
+
+    @Test
+    fun testFromPublicUnsignedIntegers() {
+        val maxSigned = Long.MAX_VALUE.toULong()
+        val overflow = maxSigned + 1uL
+
+        assertEquals(AttributeValue.Long(5L), AttributeValue.fromPublic(5u.toUByte()))
+        assertEquals(AttributeValue.Long(12L), AttributeValue.fromPublic(12u.toUShort()))
+        assertEquals(AttributeValue.Long(5L), AttributeValue.fromPublic(5u))
+        assertEquals(AttributeValue.Long(Long.MAX_VALUE), AttributeValue.fromPublic(maxSigned))
+        assertEquals(AttributeValue.Str(overflow.toString()), AttributeValue.fromPublic(overflow))
+        assertEquals(AttributeValue.LongList(listOf(1L, 2L)), AttributeValue.fromPublic(listOf(1u, 2u)))
+        assertEquals(
+            AttributeValue.Value(
+                AnyValue.ListValue(listOf(AnyValue.LongValue(1L), AnyValue.StringValue(overflow.toString())))
+            ),
+            AttributeValue.fromPublic(listOf(1uL, overflow))
+        )
+        assertEquals(
+            AttributeValue.Value(
+                AnyValue.MapValue(
+                    mapOf(
+                        "uByte" to AnyValue.LongValue(7L),
+                        "overflow" to AnyValue.StringValue(ULong.MAX_VALUE.toString()),
+                    )
+                )
+            ),
+            AttributeValue.fromPublic(mapOf("uByte" to 7u.toUByte(), "overflow" to ULong.MAX_VALUE))
+        )
     }
 
     private fun Any.toAnyForm(): Any = when (this) {

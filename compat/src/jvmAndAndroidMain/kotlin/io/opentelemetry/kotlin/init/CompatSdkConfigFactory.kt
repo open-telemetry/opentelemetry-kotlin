@@ -52,6 +52,8 @@ internal class CompatSdkConfigFactory(
 
     private val metricReaders: List<MetricReaderBehavior> = behavior.meterProvider?.readers ?: emptyList()
 
+    private val exemplarFilter = behavior.meterProvider?.exemplarFilter
+
     val baseResource: Resource = CompatResourceFactory.sdkDefaultResource(SdkMode.COMPAT)
         .merge(
             cfg.resourceDetectionConfig.detectors.detectResource(
@@ -76,6 +78,7 @@ internal class CompatSdkConfigFactory(
     }
 
     fun buildMeterProvider(): MeterProvider {
+        cfg.meterProviderConfig.applyResolvedExemplarFilter(exemplarFilter)
         cfg.meterProviderConfig.applyResolvedReaders(metricReaders)
         return cfg.meterProviderConfig.build(clock, baseResource, cfg.shutdownTimeoutMs)
     }

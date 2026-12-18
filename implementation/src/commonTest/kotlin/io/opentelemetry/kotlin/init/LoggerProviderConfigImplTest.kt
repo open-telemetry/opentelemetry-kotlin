@@ -4,6 +4,7 @@ import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_LIMIT
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
+import io.opentelemetry.kotlin.behavior.logging.OtlpHttpLogsExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
@@ -84,6 +85,26 @@ internal class LoggerProviderConfigImplTest {
             )
         )
         assertSame(dslProcessor, cfg.processor)
+    }
+
+    @Test
+    fun testNodeWithoutAConsoleExporterIsSkipped() {
+        val otlpOnly = listOf(
+            BatchLogRecordProcessorBehavior(
+                exporter = LogRecordExporterBehavior(http = OtlpHttpLogsExporterBehavior())
+            ),
+        )
+        val noProcessor = LoggerProviderConfigImpl(clock, NoopSdkErrorHandler).generateLoggingConfig(base, otlpOnly)
+        assertNull(noProcessor.processor)
+
+        val consoleOnSimple = listOf(
+            SimpleLogRecordProcessorBehavior(
+                exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
+            ),
+        ) + otlpOnly
+        val processor = LoggerProviderConfigImpl(clock, NoopSdkErrorHandler)
+            .generateLoggingConfig(base, consoleOnSimple).processor
+        assertNotNull(processor)
     }
 
     @Test

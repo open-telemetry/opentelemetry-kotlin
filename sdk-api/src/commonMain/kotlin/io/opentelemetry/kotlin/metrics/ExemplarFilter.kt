@@ -1,11 +1,14 @@
-package io.opentelemetry.kotlin.behavior.metrics
+package io.opentelemetry.kotlin.metrics
+
+import io.opentelemetry.kotlin.ExperimentalApi
 
 /**
  * Determines which measurements are eligible to become exemplars.
  *
  * https://opentelemetry.io/docs/specs/otel/metrics/sdk/#exemplarfilter
  */
-enum class ExemplarFilter {
+@ExperimentalApi
+public enum class ExemplarFilter {
     /** All measurements are eligible. */
     ALWAYS_ON,
 

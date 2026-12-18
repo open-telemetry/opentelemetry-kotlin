@@ -88,6 +88,7 @@ import io.opentelemetry.sdk.logs.export.LogRecordExporter
 import io.opentelemetry.sdk.logs.internal.LoggerConfig
 import io.opentelemetry.sdk.logs.internal.SdkLoggerProviderUtil
 import io.opentelemetry.sdk.metrics.Aggregation
+import io.opentelemetry.sdk.metrics.ExemplarFilter
 import io.opentelemetry.sdk.metrics.InstrumentType
 import io.opentelemetry.sdk.metrics.SdkMeterProvider
 import io.opentelemetry.sdk.metrics.SdkMeterProviderBuilder
@@ -224,6 +225,7 @@ typealias OtelJavaMetricExporter = MetricExporter
 typealias OtelJavaPeriodicMetricReader = PeriodicMetricReader
 typealias OtelJavaInstrumentType = InstrumentType
 typealias OtelJavaAggregation = Aggregation
+typealias OtelJavaExemplarFilter = ExemplarFilter
 typealias OtelJavaSdkTracerProvider = SdkTracerProvider
 typealias OtelJavaSdkTracerProviderBuilder = SdkTracerProviderBuilder
 typealias OtelJavaSdkTracerProviderUtil = SdkTracerProviderUtil

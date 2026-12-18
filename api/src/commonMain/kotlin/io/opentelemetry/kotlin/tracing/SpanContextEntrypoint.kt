@@ -1,5 +1,6 @@
 package io.opentelemetry.kotlin.tracing
 
+import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.error.reportApiUserCodeError
 import io.opentelemetry.kotlin.propagation.utils.SPAN_ID_BYTES
 import io.opentelemetry.kotlin.propagation.utils.TRACE_ID_BYTES
@@ -70,6 +71,7 @@ internal fun createSpanContextImpl(
     )
 }
 
+@OptIn(ImplementationRestricted::class)
 private class SpanContextCreationActionImpl : SpanContextCreationAction {
 
     override var isSampled: Boolean = false
@@ -90,17 +92,40 @@ private class SpanContextCreationActionImpl : SpanContextCreationAction {
     }
 
     override fun traceState(action: TraceStateCreationAction.() -> Unit) {
-        traceState = TraceStateCreationActionImpl().apply(action).build()
+        traceState = TraceStateCreationActionImpl(reportInvalidEntries = true).apply(action).build()
+    }
+
+    /**
+     * Sets the trace state from entries decoded from an incoming `tracestate` header. Malformed
+     * entries there come from another service, not from API misuse, so they are dropped silently.
+     */
+    fun decodedTraceState(entries: Map<String, String>) {
+        traceState = TraceStateCreationActionImpl(reportInvalidEntries = false).apply {
+            entries.forEach { (key, value) -> put(key, value) }
+        }.build()
     }
 }
 
-private class TraceStateCreationActionImpl : TraceStateCreationAction {
+/**
+ * Sets the trace state from entries decoded from an incoming `tracestate` header, without
+ * reporting malformed entries as API misuse.
+ */
+internal fun SpanContextCreationAction.decodedTraceState(entries: Map<String, String>) {
+    (this as? SpanContextCreationActionImpl)?.decodedTraceState(entries)
+}
+
+@OptIn(ImplementationRestricted::class)
+private class TraceStateCreationActionImpl(
+    private val reportInvalidEntries: Boolean,
+) : TraceStateCreationAction {
 
     private val entries = linkedMapOf<String, String>()
 
     override fun put(key: String, value: String) {
         if (W3CTraceStateValidator.canPut(entries, key, value)) {
             entries[key] = value
+        } else if (reportInvalidEntries && !TraceStateImpl.isValidEntry(key, value)) {
+            TraceStateImpl.reportInvalidEntry("SpanContext.create traceState", key)
         }
     }
 

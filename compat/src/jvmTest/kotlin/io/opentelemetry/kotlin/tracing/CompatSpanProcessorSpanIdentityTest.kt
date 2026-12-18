@@ -48,15 +48,26 @@ internal class CompatSpanProcessorSpanIdentityTest {
     }
 
     @Test
-    fun `span context override is not reflected on the returned span`() {
-        val processor = FakeSpanProcessor(startAction = { span, _ -> span.spanContext = FakeSpanContext.VALID })
+    fun `span context remains the same throughout its lifetime`() {
+        lateinit var onStartContext: SpanContext
+        lateinit var onEndingContext: SpanContext
+        val processor = FakeSpanProcessor(
+            startAction = { span, _ -> onStartContext = span.spanContext },
+            endingAction = { span -> onEndingContext = span.spanContext },
+        )
         val api = createCompatOpenTelemetry {
             tracerProvider { export { processor } }
         }.also(sdks::track)
 
         val span = api.tracerProvider.getTracer("test").startSpan("span")
-        assertNotEquals(FakeSpanContext.VALID, span.spanContext)
-        assertNotEquals(FakeSpanContext.VALID, processor.startCalls.single().createdSpan.spanContext)
+        val originalContext = span.spanContext
+        assertEquals(originalContext, onStartContext)
         span.end()
+
+        assertEquals(originalContext, onEndingContext)
+        assertEquals(originalContext, span.spanContext)
+        assertEquals(originalContext, processor.startCalls.single().spanContext)
+        assertEquals(originalContext, processor.endingCalls.single().spanContext)
+        assertEquals(originalContext, processor.endCalls.single().spanContext)
     }
 }

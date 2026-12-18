@@ -16,6 +16,7 @@ import kotlin.time.TimeSource
 @OptIn(ExperimentalApi::class)
 internal class OtlpHttpMetricExporter(
     private val otlpClient: OtlpClient,
+    maxConcurrentRequests: Int,
     private val temporalityPreference: OtlpMetricTemporalityPreference,
     private val defaultHistogramAggregation: OtlpDefaultHistogramAggregation,
     initialDelayMs: Long,
@@ -34,6 +35,7 @@ internal class OtlpHttpMetricExporter(
         sdkErrorHandler,
         coroutineContext,
         timeSource,
+        workerCount = maxConcurrentRequests,
         exportTimeoutMs = exportTimeoutMs,
     ) {
         otlpClient.exportMetrics(it)

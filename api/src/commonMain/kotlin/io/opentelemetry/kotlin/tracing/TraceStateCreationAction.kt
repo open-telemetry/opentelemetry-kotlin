@@ -1,17 +1,20 @@
 package io.opentelemetry.kotlin.tracing
 
+import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.OpenTelemetryDsl
 
 /**
  * Configures the entries of a [TraceState].
  */
+@SubclassOptInRequired(ImplementationRestricted::class)
 @OpenTelemetryDsl
 public interface TraceStateCreationAction {
 
     /**
      * Adds an entry. Entries are kept in insertion order. If a key is added twice, its value is
      * replaced and its position is kept. Entries that fail W3C validation, or that would exceed
-     * the maximum number of entries, are ignored.
+     * the maximum number of entries, are ignored. The first entry in the process that fails W3C
+     * validation is reported to the SDK error handler as API misuse; later ones are not.
      */
     public fun put(key: String, value: String)
 

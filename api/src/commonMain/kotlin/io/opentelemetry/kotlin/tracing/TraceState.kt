@@ -25,7 +25,8 @@ public interface TraceState {
      * Returns a new TraceState with the given key-value pair added.
      * If the key already exists, its value is updated.
      *
-     * If the key or the value are invalid, the same TraceState instance is returned.
+     * If the key or the value are invalid, the same TraceState instance is returned. The first invalid
+     * entry in the process is reported to the SDK error handler as API misuse; later ones are not.
      *
      * Key requirements (according to https://www.w3.org/TR/trace-context/#key):
      * - Must not be blank

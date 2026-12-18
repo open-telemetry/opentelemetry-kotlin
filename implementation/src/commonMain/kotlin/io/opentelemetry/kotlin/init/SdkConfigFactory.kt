@@ -36,6 +36,8 @@ internal class SdkConfigFactory(
 
     private val logProcessors: List<LogRecordProcessorBehavior> = behavior.loggerProvider?.processors ?: emptyList()
 
+    private val exemplarFilter = behavior.meterProvider?.exemplarFilter
+
     private val baseResource = resourceFactory.sdkDefaultResource(SdkMode.REGULAR)
         .merge(
             cfg.resourceDetectionConfig.detectors.detectResource(
@@ -57,5 +59,5 @@ internal class SdkConfigFactory(
         cfg.loggingConfig.generateLoggingConfig(baseResource, logProcessors)
 
     fun generateMetricsConfig(): MetricsConfig =
-        cfg.metricsConfig.generateMetricsConfig(baseResource)
+        cfg.metricsConfig.generateMetricsConfig(baseResource, exemplarFilter)
 }

@@ -63,6 +63,18 @@ final enum class io.opentelemetry.kotlin.metrics.instrument/InstrumentValueType 
     final fun values(): kotlin/Array<io.opentelemetry.kotlin.metrics.instrument/InstrumentValueType> // io.opentelemetry.kotlin.metrics.instrument/InstrumentValueType.values|values#static(){}[0]
 }
 
+final enum class io.opentelemetry.kotlin.metrics/ExemplarFilter : kotlin/Enum<io.opentelemetry.kotlin.metrics/ExemplarFilter> { // io.opentelemetry.kotlin.metrics/ExemplarFilter|null[0]
+    enum entry ALWAYS_OFF // io.opentelemetry.kotlin.metrics/ExemplarFilter.ALWAYS_OFF|null[0]
+    enum entry ALWAYS_ON // io.opentelemetry.kotlin.metrics/ExemplarFilter.ALWAYS_ON|null[0]
+    enum entry TRACE_BASED // io.opentelemetry.kotlin.metrics/ExemplarFilter.TRACE_BASED|null[0]
+
+    final val entries // io.opentelemetry.kotlin.metrics/ExemplarFilter.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.opentelemetry.kotlin.metrics/ExemplarFilter> // io.opentelemetry.kotlin.metrics/ExemplarFilter.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.opentelemetry.kotlin.metrics/ExemplarFilter // io.opentelemetry.kotlin.metrics/ExemplarFilter.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.opentelemetry.kotlin.metrics/ExemplarFilter> // io.opentelemetry.kotlin.metrics/ExemplarFilter.values|values#static(){}[0]
+}
+
 abstract fun interface io.opentelemetry.kotlin.logging/LoggerConfigurator { // io.opentelemetry.kotlin.logging/LoggerConfigurator|null[0]
     abstract fun loggerConfig(io.opentelemetry.kotlin/InstrumentationScopeInfo): io.opentelemetry.kotlin.logging/LoggerConfig // io.opentelemetry.kotlin.logging/LoggerConfigurator.loggerConfig|loggerConfig(io.opentelemetry.kotlin.InstrumentationScopeInfo){}[0]
 }
@@ -148,6 +160,10 @@ abstract interface io.opentelemetry.kotlin.init/LoggerProviderConfigDsl : io.ope
 }
 
 abstract interface io.opentelemetry.kotlin.init/MeterProviderConfigDsl : io.opentelemetry.kotlin.init/ResourceConfigDsl { // io.opentelemetry.kotlin.init/MeterProviderConfigDsl|null[0]
+    abstract var exemplarFilter // io.opentelemetry.kotlin.init/MeterProviderConfigDsl.exemplarFilter|{}exemplarFilter[0]
+        abstract fun <get-exemplarFilter>(): io.opentelemetry.kotlin.metrics/ExemplarFilter // io.opentelemetry.kotlin.init/MeterProviderConfigDsl.exemplarFilter.<get-exemplarFilter>|<get-exemplarFilter>(){}[0]
+        abstract fun <set-exemplarFilter>(io.opentelemetry.kotlin.metrics/ExemplarFilter) // io.opentelemetry.kotlin.init/MeterProviderConfigDsl.exemplarFilter.<set-exemplarFilter>|<set-exemplarFilter>(io.opentelemetry.kotlin.metrics.ExemplarFilter){}[0]
+
     abstract fun metricReader(kotlin/Function1<io.opentelemetry.kotlin.init/ExportConfigDsl, io.opentelemetry.kotlin.metrics.export/MetricReader>) // io.opentelemetry.kotlin.init/MeterProviderConfigDsl.metricReader|metricReader(kotlin.Function1<io.opentelemetry.kotlin.init.ExportConfigDsl,io.opentelemetry.kotlin.metrics.export.MetricReader>){}[0]
 }
 
@@ -495,12 +511,10 @@ abstract interface io.opentelemetry.kotlin.tracing.export/SpanProcessor : io.ope
 }
 
 abstract interface io.opentelemetry.kotlin.tracing.model/ReadWriteSpan : io.opentelemetry.kotlin.tracing.model/ReadableSpan, io.opentelemetry.kotlin.tracing/Span { // io.opentelemetry.kotlin.tracing.model/ReadWriteSpan|null[0]
+    abstract val spanContext // io.opentelemetry.kotlin.tracing.model/ReadWriteSpan.spanContext|{}spanContext[0]
+        abstract fun <get-spanContext>(): io.opentelemetry.kotlin.tracing/SpanContext // io.opentelemetry.kotlin.tracing.model/ReadWriteSpan.spanContext.<get-spanContext>|<get-spanContext>(){}[0]
     open val createdSpan // io.opentelemetry.kotlin.tracing.model/ReadWriteSpan.createdSpan|{}createdSpan[0]
         open fun <get-createdSpan>(): io.opentelemetry.kotlin.tracing/Span // io.opentelemetry.kotlin.tracing.model/ReadWriteSpan.createdSpan.<get-createdSpan>|<get-createdSpan>(){}[0]
-
-    abstract var spanContext // io.opentelemetry.kotlin.tracing.model/ReadWriteSpan.spanContext|{}spanContext[0]
-        abstract fun <get-spanContext>(): io.opentelemetry.kotlin.tracing/SpanContext // io.opentelemetry.kotlin.tracing.model/ReadWriteSpan.spanContext.<get-spanContext>|<get-spanContext>(){}[0]
-        abstract fun <set-spanContext>(io.opentelemetry.kotlin.tracing/SpanContext) // io.opentelemetry.kotlin.tracing.model/ReadWriteSpan.spanContext.<set-spanContext>|<set-spanContext>(io.opentelemetry.kotlin.tracing.SpanContext){}[0]
 }
 
 abstract interface io.opentelemetry.kotlin.tracing.model/ReadableSpan : io.opentelemetry.kotlin.tracing.data/SpanData { // io.opentelemetry.kotlin.tracing.model/ReadableSpan|null[0]
