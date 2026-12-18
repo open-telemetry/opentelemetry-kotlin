@@ -3,6 +3,7 @@ package io.opentelemetry.kotlin.tracing.sampling
 import io.opentelemetry.kotlin.attributes.CompatAttributesModel
 import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
 import io.opentelemetry.kotlin.context.Context
+import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.factory.hexToByteArray
 import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanContext
@@ -13,7 +14,7 @@ import kotlin.test.assertEquals
 
 internal class CompatSamplerBehaviorMappingTest {
 
-    private val samplerDsl = CompatSamplerConfig()
+    private val samplerDsl = CompatSamplerConfig(NoopSdkErrorHandler)
 
     private fun contextWithParent(sampled: Boolean, isRemote: Boolean): Context {
         val parentSpanContext = SpanContext.create("12345678901234567890123456789012", "1234567890123456") {

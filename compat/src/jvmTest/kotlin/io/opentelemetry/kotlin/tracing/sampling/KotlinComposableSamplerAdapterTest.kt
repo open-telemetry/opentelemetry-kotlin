@@ -9,11 +9,14 @@ import io.opentelemetry.kotlin.aliases.OtelJavaSpanKind
 import io.opentelemetry.kotlin.aliases.OtelJavaTraceState
 import io.opentelemetry.kotlin.attributes.AttributeContainer
 import io.opentelemetry.kotlin.attributes.CompatAttributesModel
+import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
+import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.tracing.TraceState
 import io.opentelemetry.kotlin.tracing.ext.toOtelKotlinSpanKind
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 private const val NEVER_SAMPLE_THRESHOLD: Long = 1L shl 56
@@ -24,7 +27,7 @@ internal class KotlinComposableSamplerAdapterTest {
     @Test
     fun `description delegates to the kotlin sampler`() {
         val delegate = FakeComposableSampler(description = "custom description")
-        val adapter = KotlinComposableSamplerAdapter(delegate)
+        val adapter = KotlinComposableSamplerAdapter(delegate, NoopSdkErrorHandler)
 
         assertEquals("custom description", adapter.getDescription())
     }
@@ -32,7 +35,7 @@ internal class KotlinComposableSamplerAdapterTest {
     @Test
     fun `null threshold maps to the never sample sentinel`() {
         val delegate = FakeComposableSampler(intent = FakeSamplingIntent(threshold = null))
-        val adapter = KotlinComposableSamplerAdapter(delegate)
+        val adapter = KotlinComposableSamplerAdapter(delegate, NoopSdkErrorHandler)
 
         val intent = adapter.getSamplingIntent(
             OtelJavaContext.root(),
@@ -48,7 +51,7 @@ internal class KotlinComposableSamplerAdapterTest {
     @Test
     fun `non null threshold and reliability are preserved`() {
         val delegate = FakeComposableSampler(intent = FakeSamplingIntent(threshold = 7L, adjustedCountReliable = false))
-        val adapter = KotlinComposableSamplerAdapter(delegate)
+        val adapter = KotlinComposableSamplerAdapter(delegate, NoopSdkErrorHandler)
 
         val intent = adapter.getSamplingIntent(
             OtelJavaContext.root(),
@@ -65,7 +68,7 @@ internal class KotlinComposableSamplerAdapterTest {
     @Test
     fun `missing attributes provider yields empty java attributes`() {
         val delegate = FakeComposableSampler(intent = FakeSamplingIntent(attributesProvider = null))
-        val adapter = KotlinComposableSamplerAdapter(delegate)
+        val adapter = KotlinComposableSamplerAdapter(delegate, NoopSdkErrorHandler)
 
         val intent = adapter.getSamplingIntent(
             OtelJavaContext.root(),
@@ -86,7 +89,7 @@ internal class KotlinComposableSamplerAdapterTest {
         val delegate = FakeComposableSampler(
             intent = FakeSamplingIntent(attributesProvider = { nonCompatAttributes }),
         )
-        val adapter = KotlinComposableSamplerAdapter(delegate)
+        val adapter = KotlinComposableSamplerAdapter(delegate, NoopSdkErrorHandler)
 
         val intent = adapter.getSamplingIntent(
             OtelJavaContext.root(),
@@ -106,7 +109,7 @@ internal class KotlinComposableSamplerAdapterTest {
         val delegate = FakeComposableSampler(
             intent = FakeSamplingIntent(attributesProvider = { compatAttributes }),
         )
-        val adapter = KotlinComposableSamplerAdapter(delegate)
+        val adapter = KotlinComposableSamplerAdapter(delegate, NoopSdkErrorHandler)
 
         val intent = adapter.getSamplingIntent(
             OtelJavaContext.root(),
@@ -122,7 +125,7 @@ internal class KotlinComposableSamplerAdapterTest {
     @Test
     fun `missing trace state provider yields an identity updater`() {
         val delegate = FakeComposableSampler(intent = FakeSamplingIntent(traceStateProvider = null))
-        val adapter = KotlinComposableSamplerAdapter(delegate)
+        val adapter = KotlinComposableSamplerAdapter(delegate, NoopSdkErrorHandler)
 
         val intent = adapter.getSamplingIntent(
             OtelJavaContext.root(),
@@ -149,7 +152,7 @@ internal class KotlinComposableSamplerAdapterTest {
                 },
             ),
         )
-        val adapter = KotlinComposableSamplerAdapter(delegate)
+        val adapter = KotlinComposableSamplerAdapter(delegate, NoopSdkErrorHandler)
 
         val intent = adapter.getSamplingIntent(
             OtelJavaContext.root(),
@@ -166,9 +169,27 @@ internal class KotlinComposableSamplerAdapterTest {
     }
 
     @Test
+    fun `throwing trace state provider preserves the supplied parent state`() {
+        val handler = FakeSdkErrorHandler()
+        val delegate = FakeComposableSampler(FakeSamplingIntent(traceStateProvider = { _, _ -> error("boom") }))
+        val adapter = KotlinComposableSamplerAdapter(delegate, handler)
+        val intent = adapter.getSamplingIntent(
+            OtelJavaContext.root(),
+            "span",
+            OtelJavaSpanKind.INTERNAL,
+            OtelJavaAttributes.empty(),
+            emptyList(),
+        )
+        val parent = OtelJavaTraceState.builder().put("vendor", "value").build()
+
+        assertSame(parent, intent.traceStateUpdater?.apply(parent, OtelJavaSamplingDecision.RECORD_AND_SAMPLE))
+        assertEquals("boom", handler.userCodeErrors.single().cause.message)
+    }
+
+    @Test
     fun `context name and span kind are forwarded to the delegate`() {
         val delegate = FakeComposableSampler()
-        val adapter = KotlinComposableSamplerAdapter(delegate)
+        val adapter = KotlinComposableSamplerAdapter(delegate, NoopSdkErrorHandler)
         val context = OtelJavaContext.root()
 
         adapter.getSamplingIntent(

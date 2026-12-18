@@ -8,11 +8,17 @@ import io.opentelemetry.kotlin.createCompatOpenTelemetry
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.framework.SdkTracker
+import io.opentelemetry.kotlin.init.SamplerConfigDsl
+import io.opentelemetry.kotlin.toOtelJavaApi
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import io.opentelemetry.kotlin.tracing.export.compositeSpanProcessor
 import io.opentelemetry.kotlin.tracing.model.SpanLink
+import io.opentelemetry.kotlin.tracing.sampling.FakeComposableSampler
+import io.opentelemetry.kotlin.tracing.sampling.FakeSamplingIntent
+import io.opentelemetry.kotlin.tracing.sampling.OtelJavaSamplerAdapter
 import io.opentelemetry.kotlin.tracing.sampling.Sampler
 import io.opentelemetry.kotlin.tracing.sampling.SamplingResult
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import kotlin.test.AfterTest
 import kotlin.test.assertEquals
@@ -67,7 +73,51 @@ internal class CompatTracerErrorHandlingTest {
         val span = otel.tracerProvider.getTracer("test").startSpan("span")
 
         assertFalse(span.isRecording())
-        assertSingleError("Tracer.startSpan failed")
+        assertSingleError("Sampler.shouldSample failed")
+    }
+
+    @Test
+    fun `Java instrumentation recovers from direct nested and composable sampler failures`() = runBlocking {
+        val samplers = listOf<SamplerConfigDsl.() -> Sampler>(
+            { HostileSampler() },
+            { parentBased(root = HostileSampler()) },
+            { composite { composableRuleBased { rule({ _, _, _, _, _ -> boom() }) { composableAlwaysOn() } } } },
+            { composite { FakeComposableSampler(FakeSamplingIntent(attributesProvider = { boom() })) } },
+            {
+                HostileSampler(object : SamplingResult {
+                    override val decision: SamplingResult.Decision get() = boom()
+                    override val attributes: AttributeContainer get() = boom()
+                    override val traceState: TraceState get() = boom()
+                })
+            },
+        )
+        for (configure in samplers) {
+            val handler = FakeSdkErrorHandler()
+            val processor = FakeSpanProcessor()
+            val sdk = createCompatOpenTelemetry {
+                errorHandler(handler)
+                tracerProvider {
+                    sampler(configure)
+                    export { processor }
+                }
+            }.also(sdks::track)
+            val span = sdk.toOtelJavaApi().tracerProvider.get("java").spanBuilder("span").setNoParent().startSpan()
+            assertFalse(span.isRecording)
+            assertTrue(span.spanContext.isValid)
+            assertTrue(processor.startCalls.isEmpty())
+            assertEquals(1, handler.errors.size)
+            assertEquals("boom", handler.userCodeErrors.single().cause.message)
+            sdk.shutdown()
+        }
+    }
+
+    @Test
+    fun `throwing sampler description is reported with a safe fallback`() {
+        val sampler = object : Sampler by HostileSampler() {
+            override val description: String get() = boom()
+        }
+        assertEquals("Sampler", OtelJavaSamplerAdapter(sampler, errorHandler).description)
+        assertSingleError("Sampler.description failed")
     }
 
     @Test
@@ -159,7 +209,7 @@ internal class CompatTracerErrorHandlingTest {
 
     private fun boom(): Nothing = error("boom")
 
-    private inner class HostileSampler : Sampler {
+    private inner class HostileSampler(private val result: SamplingResult? = null) : Sampler {
         override fun shouldSample(
             context: Context,
             traceIdBytes: ByteArray,
@@ -167,7 +217,7 @@ internal class CompatTracerErrorHandlingTest {
             spanKind: SpanKind,
             attributes: AttributeContainer,
             links: List<SpanLink>,
-        ): SamplingResult = boom()
+        ): SamplingResult = result ?: boom()
 
         override val description: String = "HostileSampler"
     }

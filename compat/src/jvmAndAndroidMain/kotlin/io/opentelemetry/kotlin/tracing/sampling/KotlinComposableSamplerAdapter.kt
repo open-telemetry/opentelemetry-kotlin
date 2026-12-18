@@ -11,6 +11,8 @@ import io.opentelemetry.kotlin.aliases.OtelJavaTraceState
 import io.opentelemetry.kotlin.attributes.CompatAttributesModel
 import io.opentelemetry.kotlin.attributes.toOtelJavaAttributes
 import io.opentelemetry.kotlin.context.toOtelKotlinContext
+import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.tracing.ext.toOtelJavaTraceState
 import io.opentelemetry.kotlin.tracing.ext.toOtelKotlinSpanKind
 import io.opentelemetry.kotlin.tracing.ext.toOtelKotlinSpanLink
@@ -20,7 +22,17 @@ import java.util.function.BiFunction
 /** Sentinel used when the delegate's intent is `null` (never sample); `R` is always < 2^56. */
 private const val NEVER_SAMPLE_THRESHOLD: Long = 1L shl 56
 
-internal class KotlinComposableSamplerAdapter(private val delegate: ComposableSampler) : OtelJavaComposableSampler {
+private val NEVER_SAMPLE_INTENT = OtelJavaSamplingIntent.create(
+    NEVER_SAMPLE_THRESHOLD,
+    false,
+    OtelJavaAttributes.empty(),
+    BiFunction { state, _ -> state },
+)
+
+internal class KotlinComposableSamplerAdapter(
+    private val delegate: ComposableSampler,
+    private val sdkErrorHandler: SdkErrorHandler,
+) : OtelJavaComposableSampler {
 
     override fun getSamplingIntent(
         context: OtelJavaContext,
@@ -28,7 +40,10 @@ internal class KotlinComposableSamplerAdapter(private val delegate: ComposableSa
         spanKind: OtelJavaSpanKind,
         attributes: OtelJavaAttributes,
         links: List<OtelJavaLinkData>,
-    ): OtelJavaSamplingIntent {
+    ): OtelJavaSamplingIntent = sdkErrorHandler.guardOrDefault(
+        NEVER_SAMPLE_INTENT,
+        "ComposableSampler.getSamplingIntent failed",
+    ) {
         val intent = delegate.getSamplingIntent(
             context.toOtelKotlinContext(),
             name,
@@ -46,14 +61,17 @@ internal class KotlinComposableSamplerAdapter(private val delegate: ComposableSa
                 BiFunction { state, _ -> state }
             } else {
                 BiFunction { javaTraceState, decision ->
-                    val kotlinDecision = SamplingResult.Decision.valueOf(decision.name)
-                    traceStateProvider(javaTraceState.toOtelKotlinTraceState(), kotlinDecision)
-                        .toOtelJavaTraceState()
+                    sdkErrorHandler.guardOrDefault(javaTraceState, "SamplingIntent.traceStateProvider failed") {
+                        val kotlinDecision = SamplingResult.Decision.valueOf(decision.name)
+                        traceStateProvider(javaTraceState.toOtelKotlinTraceState(), kotlinDecision)
+                            .toOtelJavaTraceState()
+                    }
                 }
             }
 
-        return OtelJavaSamplingIntent.create(threshold, intent.adjustedCountReliable, javaAttributes, traceStateUpdater)
+        OtelJavaSamplingIntent.create(threshold, intent.adjustedCountReliable, javaAttributes, traceStateUpdater)
     }
 
-    override fun getDescription(): String = delegate.description
+    override fun getDescription(): String =
+        sdkErrorHandler.guardOrDefault("ComposableSampler", "ComposableSampler.description failed") { delegate.description }
 }

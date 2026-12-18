@@ -138,14 +138,14 @@ internal class CompatTracerProviderConfig(
         }
     }
 
-    private val newSamplerDsl: SamplerConfigDsl = CompatSamplerConfig()
+    private val newSamplerDsl: SamplerConfigDsl = CompatSamplerConfig(sdkErrorHandler)
 
     private val defaultSampler: Sampler = newSamplerDsl.parentBased(root = newSamplerDsl.alwaysOn())
 
     private fun setSampler(sampler: Sampler) {
         val otelJavaSampler = when (sampler) {
             is SamplerAdapter -> sampler.impl
-            else -> OtelJavaSamplerAdapter(sampler)
+            else -> OtelJavaSamplerAdapter(sampler, sdkErrorHandler)
         }
         builder.setSampler(otelJavaSampler)
     }
