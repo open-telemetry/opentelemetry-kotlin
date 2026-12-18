@@ -33,6 +33,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal class OtelJavaSamplerAdapter(
     internal val delegate: Sampler,
@@ -81,11 +82,12 @@ internal class OtelJavaSamplerAdapter(
         shutdownResult ?: run {
             val timeout = timeoutMsProvider()
             val result = OtelJavaCompletableResultCode()
+            val completed = AtomicBoolean(false)
             val delegateJob = scope.launch {
                 val code = sdkErrorHandler.guardOrDefaultSuspend(OperationResultCode.Failure, "Sampler.shutdown") {
                     delegate.shutdown()
                 }
-                if (!result.isDone) {
+                if (completed.compareAndSet(false, true)) {
                     when (code) {
                         OperationResultCode.Success -> result.succeed()
                         else -> result.fail()
@@ -94,7 +96,7 @@ internal class OtelJavaSamplerAdapter(
             }
             val timeoutJob = scope.launch {
                 delay(timeout)
-                if (!result.isDone) {
+                if (completed.compareAndSet(false, true)) {
                     sdkErrorHandler.reportUserCodeError(
                         IllegalStateException("Sampler.shutdown timed out after ${timeout}ms"),
                         "Sampler.shutdown",

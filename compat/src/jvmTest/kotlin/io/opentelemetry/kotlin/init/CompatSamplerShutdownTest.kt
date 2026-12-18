@@ -174,6 +174,51 @@ internal class CompatSamplerShutdownTest {
     }
 
     @Test
+    fun `throwing sampler shutdown reports error and still shuts down healthy delegates`() = runBlocking {
+        val errors = mutableListOf<SdkError>()
+        val healthy = FakeSampler()
+        val throwingSampler = object : Sampler {
+            override fun shouldSample(
+                context: Context,
+                traceIdBytes: ByteArray,
+                name: String,
+                spanKind: SpanKind,
+                attributes: AttributeContainer,
+                links: List<SpanLink>,
+            ): SamplingResult = FakeSampler().shouldSample(
+                context,
+                traceIdBytes,
+                name,
+                spanKind,
+                attributes,
+                links,
+            )
+
+            override val description: String = "throwing"
+
+            override suspend fun shutdown(): OperationResultCode {
+                throw IllegalStateException("boom")
+            }
+        }
+        val sdk = createCompatOpenTelemetry {
+            errorHandler { errors += it }
+            tracerProvider {
+                sampler {
+                    parentBased(
+                        root = throwingSampler,
+                        remoteParentSampled = healthy,
+                    )
+                }
+            }
+        }.also(sdks::track)
+
+        val result = sdk.shutdown()
+        assertEquals(OperationResultCode.Failure, result)
+        assertEquals(1, healthy.shutdownCount)
+        assertEquals(1, errors.size)
+    }
+
+    @Test
     fun `shutting down compat SDK forwards shutdown through Kotlin decorator around built-in sampler`() =
         runBlocking {
             val leaf = FakeSampler()
