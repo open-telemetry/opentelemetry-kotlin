@@ -1,6 +1,5 @@
 package io.opentelemetry.kotlin.export
 
-import io.ktor.client.engine.okhttp.OkHttp
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.metrics.export.OtlpHttpMetricExporterConfig
 import java.io.File
@@ -68,7 +67,7 @@ public fun OtlpHttpExporterConfigDsl.configureTls(
     val sslContext = SSLContext.getInstance("TLS").apply {
         init(keyManagers, arrayOf(trustManager), null)
     }
-    val engine = OkHttp.create {
+    val engine = otlpOkHttpEngineFactory.create {
         config { sslSocketFactory(sslContext.socketFactory, trustManager) }
     }
     httpClientEngine = engine
