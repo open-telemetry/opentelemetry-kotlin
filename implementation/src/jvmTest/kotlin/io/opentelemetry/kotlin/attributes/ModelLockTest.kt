@@ -3,6 +3,7 @@ package io.opentelemetry.kotlin.attributes
 import io.opentelemetry.kotlin.FakeInstrumentationScopeInfo
 import io.opentelemetry.kotlin.behavior.AttributeLimitsBehavior
 import io.opentelemetry.kotlin.clock.FakeClock
+import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.init.config.SpanLimitConfig
 import io.opentelemetry.kotlin.logging.SeverityNumber
@@ -17,13 +18,18 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 internal class ModelLockTest {
 
     private var completed = false
     private lateinit var read: () -> Unit
-    private val errorHandler = SdkErrorHandler { completed = fromOtherThread(read) }
+    private val errorHandler = SdkErrorHandler { error ->
+        if (error is SdkError.ApiMisuse) {
+            completed = fromOtherThread(read)
+        }
+    }
 
     @Test
     fun spanLimitHandlerCanReadSpan() {
@@ -45,16 +51,18 @@ internal class ModelLockTest {
 
     @Test
     fun endCheckCanReadEndedSpan() {
+        var ended = false
         lateinit var span: SpanModel
         val processor = object : SpanProcessor by FakeSpanProcessor() {
             override fun isEndRequired(): Boolean {
-                completed = fromOtherThread { check(!span.isRecording()) }
+                completed = fromOtherThread { ended = !span.isRecording() }
                 return true
             }
         }
         span = createSpan(processor)
         span.end()
         assertTrue(completed)
+        assertTrue(ended)
     }
 
     @Test
@@ -86,16 +94,23 @@ internal class ModelLockTest {
     fun listCopyAllowsConcurrentSpanWrite() {
         val span = createSpan()
         read = { span.attributes }
+        var wrote = false
         val values = object : AbstractList<String>() {
             override val size = 1
             override fun get(index: Int): String {
-                check(fromOtherThread { span.setLongAttribute("first", 1) })
+                wrote = fromOtherThread { span.setLongAttribute("first", 1) }
                 return "value"
             }
         }
         span.setStringListAttribute("second", values)
+        assertTrue(wrote)
         assertEquals(mapOf("first" to 1L), span.attributes)
         assertEquals(1, span.droppedAttributesCount)
+
+        wrote = false
+        span.setStringListAttribute("third", values)
+        assertFalse(wrote)
+        assertEquals(2, span.droppedAttributesCount)
     }
 
     @Test
