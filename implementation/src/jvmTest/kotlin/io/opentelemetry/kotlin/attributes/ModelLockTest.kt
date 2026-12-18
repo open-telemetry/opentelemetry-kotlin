@@ -14,20 +14,22 @@ import io.opentelemetry.kotlin.tracing.SpanKind
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import io.opentelemetry.kotlin.tracing.export.SpanProcessor
 import io.opentelemetry.kotlin.tracing.model.SpanModel
-import java.util.concurrent.CountDownLatch
+import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 internal class ModelLockTest {
 
-    private var completed = false
+    private var workerResult: Result<Unit>? = null
     private lateinit var read: () -> Unit
     private val errorHandler = SdkErrorHandler { error ->
         if (error is SdkError.ApiMisuse) {
-            completed = fromOtherThread(read)
+            workerResult = fromOtherThread(read)
         }
     }
 
@@ -37,7 +39,7 @@ internal class ModelLockTest {
         read = { span.attributes }
         span.setLongAttribute("first", 1)
         span.setLongAttribute("second", 2)
-        assertTrue(completed)
+        assertNotNull(workerResult).getOrThrow()
     }
 
     @Test
@@ -46,7 +48,7 @@ internal class ModelLockTest {
         read = { log.attributes }
         log.setLongAttribute("first", 1)
         log.setLongAttribute("second", 2)
-        assertTrue(completed)
+        assertNotNull(workerResult).getOrThrow()
     }
 
     @Test
@@ -55,13 +57,13 @@ internal class ModelLockTest {
         lateinit var span: SpanModel
         val processor = object : SpanProcessor by FakeSpanProcessor() {
             override fun isEndRequired(): Boolean {
-                completed = fromOtherThread { ended = !span.isRecording() }
+                workerResult = fromOtherThread { ended = !span.isRecording() }
                 return true
             }
         }
         span = createSpan(processor)
         span.end()
-        assertTrue(completed)
+        assertNotNull(workerResult).getOrThrow()
         assertTrue(ended)
     }
 
@@ -70,22 +72,22 @@ internal class ModelLockTest {
         for (fillDuringBuild in listOf(false, true)) {
             val span = createSpan()
             read = { span.events }
-            completed = false
+            workerResult = null
             if (!fillDuringBuild) {
                 span.addEvent("first")
             }
             span.addEvent("second") { fromOtherThread { span.addEvent("first") } }
-            assertTrue(completed)
+            assertNotNull(workerResult).getOrThrow()
             assertEquals(1, span.droppedEventsCount)
 
             val other = createSpan()
             read = { other.links }
-            completed = false
+            workerResult = null
             if (!fillDuringBuild) {
                 other.addLink(FakeSpanContext.VALID)
             }
             other.addLink(FakeSpanContext.VALID) { fromOtherThread { other.addLink(FakeSpanContext.VALID) } }
-            assertTrue(completed)
+            assertNotNull(workerResult).getOrThrow()
             assertEquals(1, other.droppedLinksCount)
         }
     }
@@ -94,22 +96,22 @@ internal class ModelLockTest {
     fun listCopyAllowsConcurrentSpanWrite() {
         val span = createSpan()
         read = { span.attributes }
-        var wrote = false
+        var writeResult: Result<Unit>? = null
         val values = object : AbstractList<String>() {
             override val size = 1
             override fun get(index: Int): String {
-                wrote = fromOtherThread { span.setLongAttribute("first", 1) }
+                writeResult = fromOtherThread { span.setLongAttribute("first", 1) }
                 return "value"
             }
         }
         span.setStringListAttribute("second", values)
-        assertTrue(wrote)
+        assertNotNull(writeResult).getOrThrow()
         assertEquals(mapOf("first" to 1L), span.attributes)
         assertEquals(1, span.droppedAttributesCount)
 
-        wrote = false
+        writeResult = null
         span.setStringListAttribute("third", values)
-        assertFalse(wrote)
+        assertNull(writeResult)
         assertEquals(2, span.droppedAttributesCount)
     }
 
@@ -119,22 +121,20 @@ internal class ModelLockTest {
         val values = object : AbstractList<AnyValue>() {
             override val size = 1
             override fun get(index: Int): AnyValue {
-                completed = fromOtherThread { log.body = "updated" }
+                workerResult = fromOtherThread { log.body = "updated" }
                 return AnyValue.NullValue
             }
         }
         log.setAnyValueAttribute("key", AnyValue.ListValue(values))
-        assertTrue(completed)
+        assertNotNull(workerResult).getOrThrow()
         assertEquals("updated", log.body)
     }
 
-    private fun fromOtherThread(action: () -> Unit): Boolean {
-        val finished = CountDownLatch(1)
-        Thread {
-            action()
-            finished.countDown()
-        }.start()
-        return finished.await(5, TimeUnit.SECONDS)
+    // Rethrow failures outside the SDK callback, where the SDK cannot swallow them.
+    private fun fromOtherThread(action: () -> Unit): Result<Unit> {
+        val task = FutureTask { action() }
+        thread(isDaemon = true) { task.run() }
+        return runCatching { task.get(5, TimeUnit.SECONDS) }
     }
 
     private fun createSpan(processor: SpanProcessor? = null) = SpanModel(
