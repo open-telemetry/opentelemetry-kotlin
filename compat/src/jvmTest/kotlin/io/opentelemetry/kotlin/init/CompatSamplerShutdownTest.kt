@@ -197,7 +197,7 @@ internal class CompatSamplerShutdownTest {
             override val description: String = "throwing"
 
             override suspend fun shutdown(): OperationResultCode {
-                throw IllegalStateException("boom")
+                error("boom")
             }
         }
         val sdk = createCompatOpenTelemetry {
