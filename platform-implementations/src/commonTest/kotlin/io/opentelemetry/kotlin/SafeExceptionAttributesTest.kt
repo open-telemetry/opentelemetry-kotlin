@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 internal class SafeExceptionAttributesTest {
 
@@ -36,6 +37,105 @@ internal class SafeExceptionAttributesTest {
 
         assertEquals(assertNotNull(attributes.type), attributes.message)
         assertEquals(attributes.type, attributes.stacktrace)
+    }
+
+    @Test
+    fun stacktraceContainsFramesAndCauses() {
+        val thrown = try {
+            throwWithCause()
+        } catch (e: IllegalStateException) {
+            e
+        }
+
+        val stacktrace = assertNotNull(safeExceptionAttributes(thrown).stacktrace)
+
+        assertTrue(stacktrace.lines().any { it.startsWith("\tat ") }, stacktrace)
+        assertTrue(stacktrace.contains("Caused by: "), stacktrace)
+        assertTrue(stacktrace.contains("outer"), stacktrace)
+        assertTrue(stacktrace.contains("inner"), stacktrace)
+    }
+
+    @Test
+    fun stacktraceToleratesHostileMessageAccessor() {
+        val attributes = safeExceptionAttributes(HostileMessageThrowable())
+
+        assertTrue(assertNotNull(attributes.stacktrace).isNotEmpty())
+    }
+
+    @Test
+    fun framesAreBounded() {
+        val attributes = safeExceptionAttributesWithFrames(IllegalStateException("boom")) {
+            List(500) { index -> "frame$index" }
+        }
+
+        val frames = assertNotNull(attributes.stacktrace).lines().count { it.startsWith("\tat ") }
+        assertEquals(200, frames)
+    }
+
+    @Test
+    fun frameAccessorThatThrowsIsTolerated() {
+        val attributes = safeExceptionAttributesWithFrames(IllegalStateException("boom")) {
+            error("frames accessed")
+        }
+
+        assertEquals("${attributes.type}: boom\n", attributes.stacktrace)
+    }
+
+    @Test
+    fun circularCauseIsBounded() {
+        val attributes = safeExceptionAttributesWithFrames(CircularThrowable()) { emptyList() }
+
+        assertTrue(assertNotNull(attributes.stacktrace).contains("[CIRCULAR REFERENCE: "))
+    }
+
+    @Test
+    fun suppressedExceptionsAreBounded() {
+        val throwable = IllegalStateException("outer")
+        repeat(5) { throwable.addSuppressed(IllegalArgumentException("suppressed$it")) }
+
+        val stacktrace = assertNotNull(
+            safeExceptionAttributesWithFrames(throwable) { emptyList() }.stacktrace
+        )
+
+        assertEquals(3, stacktrace.lines().count { it.contains("Suppressed: ") }, stacktrace)
+    }
+
+    @Test
+    fun causesAreBounded() {
+        var throwable: Throwable = IllegalArgumentException("root")
+        repeat(5) { throwable = IllegalStateException("level$it", throwable) }
+
+        val stacktrace = assertNotNull(
+            safeExceptionAttributesWithFrames(throwable) { emptyList() }.stacktrace
+        )
+
+        assertEquals(3, stacktrace.lines().count { it.startsWith("Caused by: ") }, stacktrace)
+    }
+
+    @Test
+    fun hostileCauseAndSuppressedAccessorsAreTolerated() {
+        val attributes = safeExceptionAttributesWithFrames(HostileRelationsThrowable()) { emptyList() }
+
+        assertEquals("${attributes.type}: hostile\n", attributes.stacktrace)
+    }
+
+    private fun throwWithCause(): Nothing {
+        try {
+            throw IllegalArgumentException("inner")
+        } catch (e: IllegalArgumentException) {
+            throw IllegalStateException("outer", e)
+        }
+    }
+
+    @Suppress("ExceptionRaisedInUnexpectedLocation")
+    private class HostileRelationsThrowable : Throwable("hostile") {
+        override val cause: Throwable
+            get() = error("cause accessed")
+    }
+
+    private class CircularThrowable : Throwable("circular") {
+        override val cause: Throwable
+            get() = this
     }
 
     @Suppress("ExceptionRaisedInUnexpectedLocation")
