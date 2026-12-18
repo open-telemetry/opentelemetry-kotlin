@@ -3,6 +3,9 @@ package io.opentelemetry.kotlin.attributes
 /**
  * Represents an attribute value as defined by the OpenTelemetry specification.
  *
+ * [ListValue], [MapValue] and [BytesValue] can be slower to record than single values
+ * such as a string or number. Use a single value when you can.
+ *
  * https://opentelemetry.io/docs/specs/otel/common/#anyvalue
  */
 public sealed class AnyValue {
