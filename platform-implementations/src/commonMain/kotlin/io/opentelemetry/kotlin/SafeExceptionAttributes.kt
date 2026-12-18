@@ -38,7 +38,7 @@ internal const val MAX_SAFE_EXCEPTION_MESSAGE_LENGTH: Int = 1024
 
 private const val MAX_CAUSES = 3
 private const val MAX_SUPPRESSED = 3
-private const val MAX_FRAMES = 200
+internal const val MAX_FRAMES: Int = 200
 
 /**
  * Extracts exception fields like [safeExceptionAttributesFallback], but also writes the stack frames

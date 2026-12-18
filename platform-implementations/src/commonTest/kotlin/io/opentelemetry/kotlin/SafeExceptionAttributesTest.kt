@@ -49,8 +49,7 @@ internal class SafeExceptionAttributesTest {
 
         val stacktrace = assertNotNull(safeExceptionAttributes(thrown).stacktrace)
 
-        assertTrue(stacktrace.lines().size > 1, stacktrace)
-        assertTrue(stacktrace.contains("\tat "), stacktrace)
+        assertTrue(stacktrace.lines().any { it.startsWith("\tat ") }, stacktrace)
         assertTrue(stacktrace.contains("Caused by: "), stacktrace)
         assertTrue(stacktrace.contains("outer"), stacktrace)
         assertTrue(stacktrace.contains("inner"), stacktrace)
@@ -89,12 +88,49 @@ internal class SafeExceptionAttributesTest {
         assertTrue(assertNotNull(attributes.stacktrace).contains("[CIRCULAR REFERENCE: "))
     }
 
+    @Test
+    fun suppressedExceptionsAreBounded() {
+        val throwable = IllegalStateException("outer")
+        repeat(5) { throwable.addSuppressed(IllegalArgumentException("suppressed$it")) }
+
+        val stacktrace = assertNotNull(
+            safeExceptionAttributesWithFrames(throwable) { emptyList() }.stacktrace
+        )
+
+        assertEquals(3, stacktrace.lines().count { it.contains("Suppressed: ") }, stacktrace)
+    }
+
+    @Test
+    fun causesAreBounded() {
+        var throwable: Throwable = IllegalArgumentException("root")
+        repeat(5) { throwable = IllegalStateException("level$it", throwable) }
+
+        val stacktrace = assertNotNull(
+            safeExceptionAttributesWithFrames(throwable) { emptyList() }.stacktrace
+        )
+
+        assertEquals(3, stacktrace.lines().count { it.startsWith("Caused by: ") }, stacktrace)
+    }
+
+    @Test
+    fun hostileCauseAndSuppressedAccessorsAreTolerated() {
+        val attributes = safeExceptionAttributesWithFrames(HostileRelationsThrowable()) { emptyList() }
+
+        assertEquals("${attributes.type}: hostile\n", attributes.stacktrace)
+    }
+
     private fun throwWithCause(): Nothing {
         try {
             throw IllegalArgumentException("inner")
         } catch (e: IllegalArgumentException) {
             throw IllegalStateException("outer", e)
         }
+    }
+
+    @Suppress("ExceptionRaisedInUnexpectedLocation")
+    private class HostileRelationsThrowable : Throwable("hostile") {
+        override val cause: Throwable
+            get() = error("cause accessed")
     }
 
     private class CircularThrowable : Throwable("circular") {

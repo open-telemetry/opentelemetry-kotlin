@@ -114,7 +114,7 @@ internal class LoggerExportTest {
             val stacktrace = assertIs<String>(attrs[ExceptionAttributes.EXCEPTION_STACKTRACE])
             assertContains(stacktrace, "IllegalStateException")
             assertContains(stacktrace, "test error")
-            assertTrue(stacktrace.lines().size > 1, "expected stack frames: $stacktrace")
+            assertTrue(stacktrace.lines().any { it.startsWith("\tat ") }, "expected stack frames: $stacktrace")
             assertEquals("test error", attrs[ExceptionAttributes.EXCEPTION_MESSAGE])
             assertNotNull(attrs[ExceptionAttributes.EXCEPTION_TYPE])
         }
