@@ -196,18 +196,16 @@ internal class SpanModel(
                 }
             }
 
-            val toExport = lock.write {
+            lock.write {
                 state = State.ENDED
-                // take a snapshot so that processors retain plain data rather than this
-                // model, releasing its properties once the span
-                // has ended. Only built if a processor needs it.
-                processor?.takeIf { userCode { it.isEndRequired() } }?.let { endProcessor ->
-                    endProcessor to toSpanData()
-                }
             }
 
-            if (toExport != null) {
-                val (endProcessor, snapshot) = toExport
+            val endProcessor = processor ?: return
+            val endRequired = sdkErrorHandler.guardOrDefault(true, "SpanProcessor.isEndRequired failed") {
+                endProcessor.isEndRequired()
+            }
+            if (endRequired) {
+                val snapshot = toSpanData()
                 sdkErrorHandler.guard {
                     endProcessor.onEnd(snapshot)
                 }
