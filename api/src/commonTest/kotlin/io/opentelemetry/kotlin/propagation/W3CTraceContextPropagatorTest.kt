@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
 
 /**
  * Asserts behaviour against the W3C Trace Context spec:
- * https://www.w3.org/TR/trace-context/
+ * https://www.w3.org/TR/trace-context-2/
  */
 @OptIn(ExperimentalApi::class)
 internal class W3CTraceContextPropagatorTest {
@@ -322,6 +322,21 @@ internal class W3CTraceContextPropagatorTest {
         assertEquals(original.traceFlags.isSampled, sc.traceFlags.isSampled)
         assertEquals(original.traceState.asMap(), sc.traceState.asMap())
         assertTrue(sc.isRemote)
+    }
+
+    @Test
+    fun `extract then inject preserves Level 2 tracestate keys in order`() {
+        val carrier = mapOf(
+            "traceparent" to "00-$traceId-$spanId-01",
+            "tracestate" to "1vendor=one,a@b@c=two,tenant@0vendor=three",
+        )
+        val extracted = propagator.extract(Context.root(), carrier, MapTextMapGetter)
+
+        assertEquals(
+            listOf("1vendor" to "one", "a@b@c" to "two", "tenant@0vendor" to "three"),
+            SpanContext.fromContext(extracted).traceState.asMap().toList(),
+        )
+        assertEquals(carrier, injectInto(extracted))
     }
 
     private fun spanContext(

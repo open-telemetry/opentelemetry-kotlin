@@ -154,9 +154,9 @@ internal class TraceStateMarshallerTest {
     }
 
     @Test
-    fun `decode skips multi-at-sign keys and keeps the rest`() {
+    fun `decode preserves multi-at-sign keys and their order`() {
         val ts = TraceStateMarshaller.decode("a@b@c=bad,foo=bar")
-        assertEquals("foo=bar", ts.encode())
+        assertEquals("a@b@c=bad,foo=bar", ts.encode())
     }
 
     @Test

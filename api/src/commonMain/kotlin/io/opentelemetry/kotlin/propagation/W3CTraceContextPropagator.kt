@@ -9,7 +9,7 @@ import io.opentelemetry.kotlin.tracing.decodedTraceState
 /**
  * W3C Trace Context HTTP header propagator.
  *
- * https://www.w3.org/TR/trace-context/
+ * https://www.w3.org/TR/trace-context-2/
  */
 @OptIn(ExperimentalApi::class)
 internal object W3CTraceContextPropagator : TextMapPropagator {
