@@ -117,9 +117,6 @@ internal class LogRecordModel(
             attributeValueLengthLimit = logRecordLimits.attributeValueLengthLimit
                 ?: DEFAULT_ATTRIBUTE_VALUE_LENGTH_LIMIT,
             attrs = mutableMapOf(),
-            onDropped = {
-                sdkErrorHandler.reportLimitDrop(limitDropReported, "LogRecord.setAttribute", "log record", "Attribute")
-            },
         )
     }
 
@@ -133,26 +130,38 @@ internal class LogRecordModel(
             attrs.droppedAttributesCount
         }
 
+    private inline fun mutateAttribute(details: String, action: () -> Unit) {
+        var dropped = false
+        mutate(details) {
+            val before = attrs.droppedAttributesCount
+            action()
+            dropped = attrs.droppedAttributesCount != before
+        }
+        if (dropped) {
+            sdkErrorHandler.reportLimitDrop(limitDropReported, "LogRecord.setAttribute", "log record", "Attribute")
+        }
+    }
+
     override fun setBooleanAttribute(key: String, value: Boolean) {
-        mutate("LogRecord.setBooleanAttribute failed") {
+        mutateAttribute("LogRecord.setBooleanAttribute failed") {
             attrs.setBooleanAttribute(key, value)
         }
     }
 
     override fun setStringAttribute(key: String, value: String) {
-        mutate("LogRecord.setStringAttribute failed") {
+        mutateAttribute("LogRecord.setStringAttribute failed") {
             attrs.setStringAttribute(key, value)
         }
     }
 
     override fun setLongAttribute(key: String, value: Long) {
-        mutate("LogRecord.setLongAttribute failed") {
+        mutateAttribute("LogRecord.setLongAttribute failed") {
             attrs.setLongAttribute(key, value)
         }
     }
 
     override fun setDoubleAttribute(key: String, value: Double) {
-        mutate("LogRecord.setDoubleAttribute failed") {
+        mutateAttribute("LogRecord.setDoubleAttribute failed") {
             attrs.setDoubleAttribute(key, value)
         }
     }
@@ -161,7 +170,7 @@ internal class LogRecordModel(
         key: String,
         value: List<Boolean>
     ) {
-        mutate("LogRecord.setBooleanListAttribute failed") {
+        mutateAttribute("LogRecord.setBooleanListAttribute failed") {
             userCode { attrs.setBooleanListAttribute(key, value) }
         }
     }
@@ -170,7 +179,7 @@ internal class LogRecordModel(
         key: String,
         value: List<String>
     ) {
-        mutate("LogRecord.setStringListAttribute failed") {
+        mutateAttribute("LogRecord.setStringListAttribute failed") {
             userCode { attrs.setStringListAttribute(key, value) }
         }
     }
@@ -179,7 +188,7 @@ internal class LogRecordModel(
         key: String,
         value: List<Long>
     ) {
-        mutate("LogRecord.setLongListAttribute failed") {
+        mutateAttribute("LogRecord.setLongListAttribute failed") {
             userCode { attrs.setLongListAttribute(key, value) }
         }
     }
@@ -188,19 +197,19 @@ internal class LogRecordModel(
         key: String,
         value: List<Double>
     ) {
-        mutate("LogRecord.setDoubleListAttribute failed") {
+        mutateAttribute("LogRecord.setDoubleListAttribute failed") {
             userCode { attrs.setDoubleListAttribute(key, value) }
         }
     }
 
     override fun setByteArrayAttribute(key: String, value: ByteArray) {
-        mutate("LogRecord.setByteArrayAttribute failed") {
+        mutateAttribute("LogRecord.setByteArrayAttribute failed") {
             attrs.setByteArrayAttribute(key, value)
         }
     }
 
     override fun setAnyValueAttribute(key: String, value: AnyValue) {
-        mutate("LogRecord.setAnyValueAttribute failed") {
+        mutateAttribute("LogRecord.setAnyValueAttribute failed") {
             userCode { attrs.setAnyValueAttribute(key, value) }
         }
     }

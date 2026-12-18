@@ -376,7 +376,6 @@ internal class SpanModel(
             attributeLimit = spanLimitConfig.attributeCountLimit,
             attributeValueLengthLimit = spanLimitConfig.attributeValueLengthLimit,
             attrs = mutableMapOf(),
-            onDropped = { reportLimitDrop("Span.setAttribute", "Attribute") },
         )
     }
 
@@ -390,26 +389,38 @@ internal class SpanModel(
             attrs.droppedAttributesCount + initialDroppedAttributesCount
         }
 
+    private inline fun mutateAttribute(details: String, action: () -> Unit) {
+        var dropped = false
+        mutate(details) {
+            val before = attrs.droppedAttributesCount
+            action()
+            dropped = attrs.droppedAttributesCount != before
+        }
+        if (dropped) {
+            reportLimitDrop("Span.setAttribute", "Attribute")
+        }
+    }
+
     override fun setBooleanAttribute(key: String, value: Boolean) {
-        mutate("Span.setBooleanAttribute failed") {
+        mutateAttribute("Span.setBooleanAttribute failed") {
             attrs.setBooleanAttribute(key, value)
         }
     }
 
     override fun setStringAttribute(key: String, value: String) {
-        mutate("Span.setStringAttribute failed") {
+        mutateAttribute("Span.setStringAttribute failed") {
             attrs.setStringAttribute(key, value)
         }
     }
 
     override fun setLongAttribute(key: String, value: Long) {
-        mutate("Span.setLongAttribute failed") {
+        mutateAttribute("Span.setLongAttribute failed") {
             attrs.setLongAttribute(key, value)
         }
     }
 
     override fun setDoubleAttribute(key: String, value: Double) {
-        mutate("Span.setDoubleAttribute failed") {
+        mutateAttribute("Span.setDoubleAttribute failed") {
             attrs.setDoubleAttribute(key, value)
         }
     }
@@ -418,7 +429,7 @@ internal class SpanModel(
         key: String,
         value: List<Boolean>
     ) {
-        mutate("Span.setBooleanListAttribute failed") {
+        mutateAttribute("Span.setBooleanListAttribute failed") {
             userCode { attrs.setBooleanListAttribute(key, value) }
         }
     }
@@ -427,7 +438,7 @@ internal class SpanModel(
         key: String,
         value: List<String>
     ) {
-        mutate("Span.setStringListAttribute failed") {
+        mutateAttribute("Span.setStringListAttribute failed") {
             userCode { attrs.setStringListAttribute(key, value) }
         }
     }
@@ -436,7 +447,7 @@ internal class SpanModel(
         key: String,
         value: List<Long>
     ) {
-        mutate("Span.setLongListAttribute failed") {
+        mutateAttribute("Span.setLongListAttribute failed") {
             userCode { attrs.setLongListAttribute(key, value) }
         }
     }
@@ -445,19 +456,19 @@ internal class SpanModel(
         key: String,
         value: List<Double>
     ) {
-        mutate("Span.setDoubleListAttribute failed") {
+        mutateAttribute("Span.setDoubleListAttribute failed") {
             userCode { attrs.setDoubleListAttribute(key, value) }
         }
     }
 
     override fun setByteArrayAttribute(key: String, value: ByteArray) {
-        mutate("Span.setByteArrayAttribute failed") {
+        mutateAttribute("Span.setByteArrayAttribute failed") {
             attrs.setByteArrayAttribute(key, value)
         }
     }
 
     override fun setAnyValueAttribute(key: String, value: AnyValue) {
-        mutate("Span.setAnyValueAttribute failed") {
+        mutateAttribute("Span.setAnyValueAttribute failed") {
             userCode { attrs.setAnyValueAttribute(key, value) }
         }
     }
