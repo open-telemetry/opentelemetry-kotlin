@@ -3,6 +3,7 @@ package io.opentelemetry.kotlin.metrics
 import io.opentelemetry.kotlin.Clock
 import io.opentelemetry.kotlin.InstrumentationScopeInfo
 import io.opentelemetry.kotlin.ReentrantReadWriteLock
+import io.opentelemetry.kotlin.attributes.AnyValue
 import io.opentelemetry.kotlin.attributes.AttributeValue
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.context.Context
@@ -41,7 +42,7 @@ internal class AggregatingMetricStorage(
     override val descriptor: MetricDescriptor,
     private val aggregation: Aggregation,
     private val temporality: AggregationTemporality,
-    clock: Clock,
+    private val clock: Clock,
 ) : MetricStorage, WritableMetricStorage {
 
     @Volatile
@@ -49,6 +50,7 @@ internal class AggregatingMetricStorage(
 
     private val lock = ReentrantReadWriteLock()
     private val series: MutableMap<AttributesModel, Aggregator> = linkedMapOf()
+    private val lastSampleEpochNanos: MutableMap<AttributesModel, Long> = mutableMapOf()
     private val creationEpochNanos: Long = clock.now()
     private var lastCollectionEpochNanos: Long = creationEpochNanos
 
@@ -87,12 +89,18 @@ internal class AggregatingMetricStorage(
             creationEpochNanos
         }
         val points = keys.mapNotNull { key ->
-            series[key]?.collect(key, startEpochNanos, timestampEpochNanos)
+            val epochNanos = if (aggregation is Aggregation.LastValue) {
+                lastSampleEpochNanos[key] ?: timestampEpochNanos
+            } else {
+                timestampEpochNanos
+            }
+            series[key]?.collect(key, startEpochNanos, epochNanos)
         }
         val data = data(points)
 
-        if (temporality == AggregationTemporality.DELTA || aggregation is Aggregation.LastValue) {
+        if (temporality == AggregationTemporality.DELTA) {
             series.clear()
+            lastSampleEpochNanos.clear()
         }
         lastCollectionEpochNanos = timestampEpochNanos
 
@@ -112,14 +120,23 @@ internal class AggregatingMetricStorage(
         }
         lock.write {
             val processed = descriptor.attributesProcessor.process(attributes)
-            val aggregator = series[processed] ?: aggregatorFor(processed)
+            val key = stripOverflowMarker(processed)
+            val (resolvedKey, aggregator) = if (key in series) {
+                key to series.getValue(key)
+            } else {
+                aggregatorFor(key)
+            }
             action(aggregator)
+            if (aggregation is Aggregation.LastValue) {
+                lastSampleEpochNanos[resolvedKey] = clock.now()
+            }
         }
     }
 
-    private fun aggregatorFor(attributes: AttributesModel): Aggregator {
+    private fun aggregatorFor(attributes: AttributesModel): Pair<AttributesModel, Aggregator> {
         if (attributes == overflowAttributes) {
-            return series.getOrPut(overflowAttributes) { newAggregator() }
+            val aggregator = series.getOrPut(overflowAttributes) { newAggregator() }
+            return overflowAttributes to aggregator
         }
         // The overflow series occupies one of the cardinality limit's slots, so at most
         // `limit - 1` ordinary attribute sets may exist before overflow starts.
@@ -128,10 +145,12 @@ internal class AggregatingMetricStorage(
         val ordinarySeries = series.size - if (overflowExists) 1 else 0
         if (ordinarySeries < maxOrdinarySeries) {
             val aggregator = newAggregator()
-            series[attributes.snapshot()] = aggregator
-            return aggregator
+            val key = attributes.snapshot()
+            series[key] = aggregator
+            return key to aggregator
         }
-        return series.getOrPut(overflowAttributes) { newAggregator() }
+        val aggregator = series.getOrPut(overflowAttributes) { newAggregator() }
+        return overflowAttributes to aggregator
     }
 
     private fun newAggregator(): Aggregator = aggregation.newAggregator(valueType, recordSum)
@@ -158,7 +177,7 @@ internal class AggregatingMetricStorage(
     }
 
     private fun AttributesModel.snapshot(): AttributesModel =
-        AttributesModel(attrs = typedAttributes.toMutableMap())
+        AttributesModel(attrs = typedAttributes.mapValues { it.value.deepCopy() }.toMutableMap())
 
     private fun InstrumentKind.isMonotonic(): Boolean = when (this) {
         InstrumentKind.COUNTER,
@@ -182,6 +201,41 @@ internal class AggregatingMetricStorage(
         InstrumentKind.OBSERVABLE_COUNTER,
         InstrumentKind.HISTOGRAM,
         -> true
+    }
+
+    private fun stripOverflowMarker(attributes: AttributesModel): AttributesModel {
+        if (!attributes.typedAttributes.containsKey(OVERFLOW_ATTRIBUTE)) {
+            return attributes
+        }
+        return AttributesModel(
+            attrs = attributes.typedAttributes
+                .filterKeys { it != OVERFLOW_ATTRIBUTE }
+                .mapValues { it.value.deepCopy() }
+                .toMutableMap(),
+        )
+    }
+
+    private fun AttributeValue.deepCopy(): AttributeValue = when (this) {
+        is AttributeValue.Str -> AttributeValue.Str(value, -1)
+        is AttributeValue.Bool -> this
+        is AttributeValue.Long -> this
+        is AttributeValue.Double -> this
+        is AttributeValue.StrList -> AttributeValue.StrList(value, -1)
+        is AttributeValue.BoolList -> AttributeValue.BoolList(value)
+        is AttributeValue.LongList -> AttributeValue.LongList(value)
+        is AttributeValue.DoubleList -> AttributeValue.DoubleList(value)
+        is AttributeValue.Value -> AttributeValue.Value(value.deepCopy(), -1)
+    }
+
+    private fun AnyValue.deepCopy(): AnyValue = when (this) {
+        is AnyValue.NullValue -> this
+        is AnyValue.StringValue -> this
+        is AnyValue.BoolValue -> this
+        is AnyValue.LongValue -> this
+        is AnyValue.DoubleValue -> this
+        is AnyValue.BytesValue -> AnyValue.BytesValue(value.copyOf())
+        is AnyValue.ListValue -> AnyValue.ListValue(value.map { it.deepCopy() })
+        is AnyValue.MapValue -> AnyValue.MapValue(value.mapValues { it.value.deepCopy() })
     }
 
     private companion object {

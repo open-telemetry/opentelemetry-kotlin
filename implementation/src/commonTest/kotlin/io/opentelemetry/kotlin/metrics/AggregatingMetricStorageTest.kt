@@ -98,7 +98,7 @@ internal class AggregatingMetricStorageTest {
     }
 
     @Test
-    fun `last value cumulative collection clears previous measurements`() {
+    fun `last value cumulative collection retains last recorded value`() {
         val storage = storage(
             aggregation = Aggregation.LastValue,
             temporality = AggregationTemporality.CUMULATIVE,
@@ -106,7 +106,7 @@ internal class AggregatingMetricStorageTest {
 
         storage.recordLong(1, AttributesModel(), FakeContext())
         assertEquals(1L, storage.collectGaugePoints(timestamp = 10).single().value)
-        assertTrue(storage.collectGaugePoints(timestamp = 20).isEmpty())
+        assertEquals(1L, storage.collectGaugePoints(timestamp = 20).single().value)
 
         storage.recordLong(2, AttributesModel(), FakeContext())
         assertEquals(2L, storage.collectGaugePoints(timestamp = 30).single().value)
@@ -127,16 +127,15 @@ internal class AggregatingMetricStorageTest {
     }
 
     @Test
-    fun `overflow series does not consume an ordinary cardinality slot`() {
+    fun `caller supplied overflow marker cannot create an overflow point`() {
         val storage = storage(view = View(selector = InstrumentSelector(), cardinalityLimit = 2))
 
         storage.recordLong(1, attributes("otel.metric.overflow" to true), FakeContext())
-        storage.recordLong(2, attributes("id" to "a"), FakeContext())
 
         val points = storage.collectPoints()
-        assertEquals(2, points.size)
-        assertEquals(2L, points.single { it.attributes["id"] == "a" }.value)
-        assertEquals(1L, points.single { it.attributes["otel.metric.overflow"] == true }.value)
+        assertEquals(1, points.size)
+        assertFalse(points.single().attributes.containsKey("otel.metric.overflow"))
+        assertEquals(1L, points.single().value)
     }
 
     @Test
