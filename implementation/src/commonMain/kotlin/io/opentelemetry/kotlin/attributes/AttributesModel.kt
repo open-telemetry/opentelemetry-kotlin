@@ -83,7 +83,11 @@ internal class AttributesModel(
     }
 
     // A null result skips the copy and write. Otherwise set() rechecks capacity after the copy.
-    fun lengthLimitForCopyOrDrop(key: String): Int? = if (canSetOrDrop(key)) lengthLimit else null
+    fun lengthLimitForCopyOrDrop(key: String): Int? = if (canSetOrDrop(key)) {
+        lengthLimit
+    } else {
+        null
+    }
 
     private fun canSetOrDrop(key: String): Boolean {
         if (key.isEmpty()) {
