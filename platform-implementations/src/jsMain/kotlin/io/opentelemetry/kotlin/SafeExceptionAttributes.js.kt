@@ -6,8 +6,15 @@ package io.opentelemetry.kotlin
  * `global code@file.js:10:5` or `map@[native code]`. The header line with the type and message is
  * not treated as a frame.
  */
-public actual fun safeExceptionAttributes(throwable: Throwable): SafeExceptionAttributes =
+public actual fun safeExceptionAttributes(throwable: Throwable): SafeExceptionAttributes = try {
     safeExceptionAttributesWithFrames(throwable, ::jsStackFrames)
+} catch (_: dynamic) {
+    // A getter (such as `message` or `cause`) threw a value that is not a Throwable, such as
+    // `throw 'boom'`. Kotlin's `catch (_: Throwable)` doesn't catch those, so they're caught here
+    // and only the type, which doesn't run user code, is reported.
+    val type = throwable::class.simpleName
+    SafeExceptionAttributes(type = type, message = null, stacktrace = type ?: "Throwable")
+}
 
 private const val NATIVE_CODE = "[native code]"
 

@@ -87,4 +87,21 @@ internal class JsStackFramesTest {
         val attributes = safeExceptionAttributes(throwable)
         assertEquals("${attributes.type}: boom\n", attributes.stacktrace)
     }
+
+    @Test
+    fun toleratesCauseGetterThatThrowsNonError() {
+        val attributes = safeExceptionAttributes(NonErrorCauseThrowable())
+
+        assertEquals("NonErrorCauseThrowable", attributes.type)
+        assertEquals("NonErrorCauseThrowable", attributes.stacktrace)
+    }
+
+    @Suppress("ExceptionRaisedInUnexpectedLocation")
+    private class NonErrorCauseThrowable : Throwable("boom") {
+        override val cause: Throwable
+            get() {
+                js("throw 'boom'")
+                error("unreachable")
+            }
+    }
 }
