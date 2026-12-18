@@ -141,6 +141,8 @@ fun chargeCard(tracer: Tracer, charge: () -> Unit) {
 The exception is recorded as an `exception` event with `exception.type`, `exception.message` and
 `exception.stacktrace` attributes, following the
 [exception semantic conventions](https://opentelemetry.io/docs/specs/semconv/exceptions/exceptions-spans/).
+The format of `exception.stacktrace` on each platform is described in
+[Logging](logging.md#exceptions).
 
 ### Parent and child spans
 
