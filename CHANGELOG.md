@@ -6,6 +6,10 @@
   context or change its sampling decision. The context remains the same throughout the span's
   lifetime and after it ends. `ReadWriteLogRecord.spanContext` remains writable.
   ([#1969](https://github.com/open-telemetry/opentelemetry-kotlin/issues/1969))
+- `OTEL_METRICS_EXPORTER` accepts a comma-separated list such as `otlp,console`, like
+  `OTEL_TRACES_EXPORTER` and `OTEL_LOGS_EXPORTER`. Each known exporter gets its own reader, and
+  unknown names are reported and skipped.
+  ([#2002](https://github.com/open-telemetry/opentelemetry-kotlin/issues/2002))
 
 ## Version 0.12.0 (2026-12-14)
 
