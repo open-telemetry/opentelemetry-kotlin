@@ -4,8 +4,8 @@ package io.opentelemetry.kotlin.export
  * A transport-independent OTLP/HTTP request. Header names in [headers] are unique, ignoring case,
  * and never include Content-Type, which is carried by [contentType].
  *
- * Transports must read at most [MAX_RESPONSE_BODY_BYTES] + 1 bytes of the response body, so that
- * an oversized body can be detected without buffering it all.
+ * Transports must read at most their configured maximum response size + 1 bytes of the response
+ * body, so that an oversized body can be detected without buffering it all.
  */
 internal class OtlpHttpRequest(
     val url: String,

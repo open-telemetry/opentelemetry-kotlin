@@ -334,6 +334,19 @@ internal class OtlpServerResponseTest {
         assertIs<OtlpResponse.ResponseTooLarge>(responses.single())
     }
 
+    @Test
+    fun testResponseOverConfiguredLimitIsNotRetried() = runTest {
+        val limit = 16
+        val (server, responses) = export(
+            FakeOtlpServer.Respond(HttpStatusCode.ServiceUnavailable, ByteArray(limit + 1)),
+            traceSuccess(),
+            maxResponseBodyBytes = limit,
+        )
+        assertEquals(1, server.requestCount)
+        assertIs<OtlpResponse.ResponseTooLarge>(responses.single())
+        assertEquals("OTLP response body exceeded $limit bytes", errorHandler.userCodeErrors.single().cause.message)
+    }
+
     private enum class Signal { TRACES, LOGS }
 
     private data class ExportResult(val server: FakeOtlpServer, val responses: List<OtlpResponse>)
@@ -345,13 +358,18 @@ internal class OtlpServerResponseTest {
     private suspend fun TestScope.export(
         vararg replies: FakeOtlpServer.Reply,
         signal: Signal = Signal.TRACES,
+        maxResponseBodyBytes: Int = DEFAULT_MAX_RESPONSE_BODY_BYTES,
     ): ExportResult {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val server = FakeOtlpServer(testScheduler, dispatcher, *replies)
         val client = OtlpClient(
             baseUrl = "http://localhost:4318",
-            transport = KtorOtlpHttpTransport(createDefaultHttpClient(REQUEST_TIMEOUT_MS, server.engine)),
+            transport = KtorOtlpHttpTransport(
+                createDefaultHttpClient(REQUEST_TIMEOUT_MS, server.engine),
+                maxResponseBodyBytes = maxResponseBodyBytes,
+            ),
             sdkErrorHandler = errorHandler,
+            maxResponseBodyBytes = maxResponseBodyBytes,
         )
         val responses = mutableListOf<OtlpResponse>()
         val exporter = TelemetryExporter<Any>(

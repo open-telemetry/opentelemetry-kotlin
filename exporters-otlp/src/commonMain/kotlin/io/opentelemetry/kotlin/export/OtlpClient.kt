@@ -26,6 +26,7 @@ internal class OtlpClient(
     private val headers: suspend () -> Map<String, String> = { emptyMap() },
     private val headersTimeoutMs: Long = EXPORT_REQUEST_TIMEOUT_MS,
     private val maxRequestBodyBytes: Int = DEFAULT_MAX_REQUEST_BODY_BYTES,
+    maxResponseBodyBytes: Int = DEFAULT_MAX_RESPONSE_BODY_BYTES,
 ) {
 
     /** Releases resources owned by the transport, such as an SDK-owned HTTP client. */
@@ -36,7 +37,7 @@ internal class OtlpClient(
     }
 
     private val userAgent = "OTel-OTLP-Exporter-Kotlin/${BuildKonfig.VERSION}"
-    private val responseProcessor = OtlpResponseProcessor(sdkErrorHandler)
+    private val responseProcessor = OtlpResponseProcessor(sdkErrorHandler, maxResponseBodyBytes)
 
     suspend fun exportLogs(telemetry: List<LogRecordData>): OtlpResponse = exportTelemetry(
         OtlpEndpoint.Logs,
