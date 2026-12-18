@@ -75,8 +75,8 @@ public interface AttributesMutator {
     /**
      * Sets an attribute with an [AnyValue] value.
      *
-     * [AnyValue] lists and maps can be slower to record than single values such as a string
-     * or number. Use a single value when you can.
+     * [AnyValue.ListValue], [AnyValue.MapValue], and [AnyValue.BytesValue] can be slower to
+     * record than single values such as a string or number. Use a single value when you can.
      */
     public fun setAnyValueAttribute(key: String, value: AnyValue)
 }

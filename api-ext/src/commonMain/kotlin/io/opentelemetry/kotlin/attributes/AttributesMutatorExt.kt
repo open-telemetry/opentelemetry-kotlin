@@ -8,8 +8,9 @@ import io.opentelemetry.kotlin.toLongOrDoubleOrNull
  * Sets attributes on an [io.opentelemetry.kotlin.attributes.AttributesMutator] from a [Map],
  * converting each value as described in [setAttribute].
  *
- * Lists, maps and byte arrays can be slower to record than single values such as a string
- * or number. Use single values when you can.
+ * Attribute values that are collections (such as lists), arrays (including byte arrays),
+ * or maps can be slower to record than simple values such as strings or numbers.
+ * Use simple attribute values when you can.
  *
  * https://opentelemetry.io/docs/specs/otel/common/#attribute
  */
