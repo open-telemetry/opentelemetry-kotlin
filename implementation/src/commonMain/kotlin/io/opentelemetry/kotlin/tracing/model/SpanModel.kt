@@ -256,11 +256,7 @@ internal class SpanModel(
         attributes: (AttributesMutator.() -> Unit)?
     ) {
         sdkErrorHandler.sdkGuard("Span.addLink failed") {
-            val hasCapacity = reserve(
-                hasCapacity = { linksList.size < spanLimitConfig.linkCountLimit },
-                onDropped = ::dropLink
-            )
-            if (!hasCapacity) {
+            if (!tryAddLink()) {
                 return
             }
             // avoid running user code under the lock
@@ -268,13 +264,7 @@ internal class SpanModel(
             if (hasDroppedAttributes(link)) {
                 reportLimitDrop("Span.addLink", "Link attribute")
             }
-            mutate("Span.addLink failed") {
-                if (linksList.size < spanLimitConfig.linkCountLimit) {
-                    linksList.add(link)
-                } else {
-                    dropLink()
-                }
-            }
+            tryAddLink(link)
         }
     }
 
@@ -284,11 +274,7 @@ internal class SpanModel(
         attributes: (AttributesMutator.() -> Unit)?
     ) {
         sdkErrorHandler.sdkGuard("Span.addEvent failed") {
-            val hasCapacity = reserve(
-                hasCapacity = { eventsList.size < spanLimitConfig.eventCountLimit },
-                onDropped = ::dropEvent
-            )
-            if (!hasCapacity) {
+            if (!tryAddEvent()) {
                 return
             }
             // avoid running user code under the lock
@@ -308,24 +294,8 @@ internal class SpanModel(
             if (hasDroppedAttributes(event)) {
                 reportLimitDrop("Span.addEvent", "Event attribute")
             }
-            mutate("Span.addEvent failed") {
-                if (eventsList.size < spanLimitConfig.eventCountLimit) {
-                    eventsList.add(event)
-                } else {
-                    dropEvent()
-                }
-            }
+            tryAddEvent(event)
         }
-    }
-
-    private fun dropLink() {
-        droppedLinksCountImpl++
-        reportLimitDrop("Span.addLink", "Link")
-    }
-
-    private fun dropEvent() {
-        droppedEventsCountImpl++
-        reportLimitDrop("Span.addEvent", "Event")
     }
 
     private fun reportLimitDrop(api: String, dropped: String) {
@@ -335,21 +305,37 @@ internal class SpanModel(
     private fun hasDroppedAttributes(item: Any): Boolean =
         item is LazyAttributesHolder && item.droppedAttributesCount > 0
 
-    private inline fun reserve(hasCapacity: () -> Boolean, onDropped: () -> Unit): Boolean =
+    // Check capacity before building the link, then check again when adding it.
+    private fun tryAddLink(link: SpanLinkData? = null): Boolean {
         lock.write {
-            when {
-                !canMutateInternal() -> {
-                    false
-                }
-                hasCapacity() -> {
-                    true
-                }
-                else -> {
-                    onDropped()
-                    false
-                }
+            if (!canMutateInternal()) {
+                return false
             }
+            if (linksList.size < spanLimitConfig.linkCountLimit) {
+                link?.let { linksList.add(it) }
+                return true
+            }
+            droppedLinksCountImpl++
         }
+        reportLimitDrop("Span.addLink", "Link")
+        return false
+    }
+
+    // Check capacity before building the event, then check again when adding it.
+    private fun tryAddEvent(event: SpanEventData? = null): Boolean {
+        lock.write {
+            if (!canMutateInternal()) {
+                return false
+            }
+            if (eventsList.size < spanLimitConfig.eventCountLimit) {
+                event?.let { eventsList.add(it) }
+                return true
+            }
+            droppedEventsCountImpl++
+        }
+        reportLimitDrop("Span.addEvent", "Event")
+        return false
+    }
 
     /**
      * Takes the snapshot under a single read lock so that the returned [ReadableSpan] is internally
