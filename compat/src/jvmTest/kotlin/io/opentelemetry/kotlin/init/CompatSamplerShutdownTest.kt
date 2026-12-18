@@ -13,8 +13,10 @@ import io.opentelemetry.kotlin.tracing.sampling.FakeSampler
 import io.opentelemetry.kotlin.tracing.sampling.Sampler
 import io.opentelemetry.kotlin.tracing.sampling.SamplingResult
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -118,6 +120,55 @@ internal class CompatSamplerShutdownTest {
 
         val result = sdk.shutdown()
         withTimeout(5000) { errorReported.await() }
+        assertTrue(result is OperationResultCode.Failure)
+        assertEquals(1, errors.size)
+    }
+
+    @Test
+    fun `non-cancellable hanging sampler shutdown times out without hanging`() = runBlocking {
+        val errors = mutableListOf<SdkError>()
+        val errorReported = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val nonCancellableSampler = object : Sampler {
+            override fun shouldSample(
+                context: Context,
+                traceIdBytes: ByteArray,
+                name: String,
+                spanKind: SpanKind,
+                attributes: AttributeContainer,
+                links: List<SpanLink>,
+            ): SamplingResult = FakeSampler().shouldSample(
+                context,
+                traceIdBytes,
+                name,
+                spanKind,
+                attributes,
+                links,
+            )
+
+            override val description: String = "non-cancellable"
+
+            override suspend fun shutdown(): OperationResultCode = withContext(NonCancellable) {
+                withTimeout(5000) {
+                    release.await()
+                }
+                OperationResultCode.Success
+            }
+        }
+        val sdk = createCompatOpenTelemetry {
+            shutdownTimeout(50)
+            errorHandler {
+                errors += it
+                errorReported.complete(Unit)
+            }
+            tracerProvider {
+                sampler { nonCancellableSampler }
+            }
+        }.also(sdks::track)
+
+        val result = sdk.shutdown()
+        withTimeout(5000) { errorReported.await() }
+        release.complete(Unit)
         assertTrue(result is OperationResultCode.Failure)
         assertEquals(1, errors.size)
     }

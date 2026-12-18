@@ -15,13 +15,12 @@ import io.opentelemetry.kotlin.attributes.attrsFromMap
 import io.opentelemetry.kotlin.context.toOtelKotlinContext
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.guardOrDefaultSuspend
 import io.opentelemetry.kotlin.error.reportUserCodeError
 import io.opentelemetry.kotlin.error.userCode
 import io.opentelemetry.kotlin.export.OperationResultCode
-import io.opentelemetry.kotlin.export.runWithTimeout
 import io.opentelemetry.kotlin.export.telemetryExceptionHandler
 import io.opentelemetry.kotlin.factory.hexToByteArray
-import io.opentelemetry.kotlin.launchAsCompletableResultCode
 import io.opentelemetry.kotlin.tracing.ext.toOtelJavaTraceState
 import io.opentelemetry.kotlin.tracing.ext.toOtelKotlinSpanKind
 import io.opentelemetry.kotlin.tracing.ext.toOtelKotlinSpanLink
@@ -32,6 +31,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 internal class OtelJavaSamplerAdapter(
     internal val delegate: Sampler,
@@ -79,16 +80,34 @@ internal class OtelJavaSamplerAdapter(
     override fun shutdown(): OtelJavaCompletableResultCode = synchronized(shutdownLock) {
         shutdownResult ?: run {
             val timeout = timeoutMsProvider()
-            scope.launchAsCompletableResultCode(sdkErrorHandler, "Sampler.shutdown", timeout) {
-                val code = runWithTimeout(timeout) { delegate.shutdown() }
-                if (code == OperationResultCode.Timeout) {
+            val result = OtelJavaCompletableResultCode()
+            val delegateJob = scope.launch {
+                val code = sdkErrorHandler.guardOrDefaultSuspend(OperationResultCode.Failure, "Sampler.shutdown") {
+                    delegate.shutdown()
+                }
+                if (!result.isDone) {
+                    when (code) {
+                        OperationResultCode.Success -> result.succeed()
+                        else -> result.fail()
+                    }
+                }
+            }
+            val timeoutJob = scope.launch {
+                delay(timeout)
+                if (!result.isDone) {
                     sdkErrorHandler.reportUserCodeError(
                         IllegalStateException("Sampler.shutdown timed out after ${timeout}ms"),
                         "Sampler.shutdown",
                     )
+                    result.fail()
+                    delegateJob.cancel()
                 }
-                code
-            }.whenComplete { scope.cancel() }.also { shutdownResult = it }
+            }
+            result.whenComplete {
+                timeoutJob.cancel()
+                scope.cancel()
+            }
+            result.also { shutdownResult = it }
         }
     }
 }
