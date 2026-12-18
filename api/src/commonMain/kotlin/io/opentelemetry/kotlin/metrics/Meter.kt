@@ -20,6 +20,10 @@ public interface Meter {
     /**
      * Creates a [LongGauge] for recording current integer values.
      *
+     * [name] is required and should conform to the
+     * [instrument name syntax](https://opentelemetry.io/docs/specs/otel/metrics/api/#instrument-name-syntax).
+     * [unit] and [description] are optional.
+     *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#gauge-creation
      */
     public fun createLongGauge(
@@ -30,6 +34,10 @@ public interface Meter {
 
     /**
      * Creates a [DoubleGauge] for recording current floating-point values.
+     *
+     * [name] is required and should conform to the
+     * [instrument name syntax](https://opentelemetry.io/docs/specs/otel/metrics/api/#instrument-name-syntax).
+     * [unit] and [description] are optional.
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#gauge-creation
      */
@@ -77,6 +85,7 @@ public interface Meter {
      * [instrument name syntax](https://opentelemetry.io/docs/specs/otel/metrics/api/#instrument-name-syntax).
      * [unit] and [description] are optional. [callbacks] are registered with the instrument at
      * creation and remain registered until the instrument is closed.
+     * Callbacks should follow the rules described in [AsynchronousInstrument.registerCallback].
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#asynchronous-counter-creation
      */
@@ -95,6 +104,7 @@ public interface Meter {
      * [instrument name syntax](https://opentelemetry.io/docs/specs/otel/metrics/api/#instrument-name-syntax).
      * [unit] and [description] are optional. [callbacks] are registered with the instrument at
      * creation and remain registered until the instrument is closed.
+     * Callbacks should follow the rules described in [AsynchronousInstrument.registerCallback].
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#asynchronous-counter-creation
      */
@@ -113,6 +123,7 @@ public interface Meter {
      * [instrument name syntax](https://opentelemetry.io/docs/specs/otel/metrics/api/#instrument-name-syntax).
      * [unit] and [description] are optional. [callbacks] are registered with the instrument at
      * creation and remain registered until the instrument is closed.
+     * Callbacks should follow the rules described in [AsynchronousInstrument.registerCallback].
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#asynchronous-updowncounter-creation
      */
@@ -131,6 +142,7 @@ public interface Meter {
      * [instrument name syntax](https://opentelemetry.io/docs/specs/otel/metrics/api/#instrument-name-syntax).
      * [unit] and [description] are optional. [callbacks] are registered with the instrument at
      * creation and remain registered until the instrument is closed.
+     * Callbacks should follow the rules described in [AsynchronousInstrument.registerCallback].
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#asynchronous-updowncounter-creation
      */
@@ -148,6 +160,7 @@ public interface Meter {
      * [instrument name syntax](https://opentelemetry.io/docs/specs/otel/metrics/api/#instrument-name-syntax).
      * [unit] and [description] are optional. [callbacks] are registered with the instrument at
      * creation and remain registered until the instrument is closed.
+     * Callbacks should follow the rules described in [AsynchronousInstrument.registerCallback].
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#asynchronous-gauge-creation
      */
@@ -165,6 +178,7 @@ public interface Meter {
      * [instrument name syntax](https://opentelemetry.io/docs/specs/otel/metrics/api/#instrument-name-syntax).
      * [unit] and [description] are optional. [callbacks] are registered with the instrument at
      * creation and remain registered until the instrument is closed.
+     * Callbacks should follow the rules described in [AsynchronousInstrument.registerCallback].
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#asynchronous-gauge-creation
      */
@@ -182,6 +196,8 @@ public interface Meter {
      *
      * The callback should finish promptly and be safe to invoke repeatedly, including from different threads.
      * Closing the returned registration prevents the callback from running on future collections.
+     *
+     * Callbacks should follow the rules described in [AsynchronousInstrument.registerCallback].
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#multiple-instrument-callbacks
      */
