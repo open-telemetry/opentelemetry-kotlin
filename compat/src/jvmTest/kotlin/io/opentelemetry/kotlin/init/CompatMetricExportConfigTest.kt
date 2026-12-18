@@ -143,7 +143,8 @@ internal class CompatMetricExportConfigTest {
 
     private suspend fun consoleReaderIntervalNanos(interval: Long?): Long {
         val console = PushMetricExporterBehavior(console = ConsoleExporterBehavior())
-        val reader = MetricReaderBehavior(periodic = PeriodicMetricReaderBehavior(interval = interval, exporter = console))
+        val reader =
+            MetricReaderBehavior(periodic = PeriodicMetricReaderBehavior(interval = interval, exporter = console))
         val provider = CompatMeterProviderConfig(clock, errors).apply {
             applyResolvedReaders(listOf(reader))
         }.build(clock) as MeterProviderAdapter
