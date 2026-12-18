@@ -4,6 +4,7 @@ import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.export.MutableShutdownState
 import io.opentelemetry.kotlin.export.OperationResultCode
+import io.opentelemetry.kotlin.metrics.data.AggregationTemporality
 import io.opentelemetry.kotlin.metrics.data.DoublePoint
 import io.opentelemetry.kotlin.metrics.data.ExponentialHistogramData
 import io.opentelemetry.kotlin.metrics.data.ExponentialHistogramPoint
@@ -14,6 +15,7 @@ import io.opentelemetry.kotlin.metrics.data.LongPoint
 import io.opentelemetry.kotlin.metrics.data.MetricData
 import io.opentelemetry.kotlin.metrics.data.PointData
 import io.opentelemetry.kotlin.metrics.data.SumData
+import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
 import io.opentelemetry.kotlin.platformLog
 
 /**
@@ -25,9 +27,17 @@ import io.opentelemetry.kotlin.platformLog
 internal class StdoutMetricExporter(
     private val sdkErrorHandler: SdkErrorHandler,
     private val logger: (String) -> Unit = ::platformLog,
+    private val aggregationTemporality: (InstrumentKind) -> AggregationTemporality,
+    private val defaultAggregation: (InstrumentKind) -> DefaultAggregation,
 ) : MetricExporter {
 
     private val shutdownState = MutableShutdownState()
+
+    override fun aggregationTemporality(instrumentKind: InstrumentKind): AggregationTemporality =
+        aggregationTemporality.invoke(instrumentKind)
+
+    override fun defaultAggregation(instrumentKind: InstrumentKind): DefaultAggregation =
+        defaultAggregation.invoke(instrumentKind)
 
     override suspend fun export(telemetry: List<MetricData>): OperationResultCode =
         shutdownState.ifActive {
