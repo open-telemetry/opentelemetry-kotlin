@@ -332,7 +332,7 @@ class CommonProtobufConversionTest {
         val state = deserializedTraceState("foo=bar")
         assertSame(state, state.put("UPPERCASE", "value"))
         assertSame(state, state.put("", "value"))
-        assertSame(state, state.put("too@many@parts", "value"))
+        assertSame(state, state.put("@invalid", "value"))
     }
 
     @Test

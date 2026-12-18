@@ -6,7 +6,7 @@ import kotlin.test.assertTrue
 
 /**
  * Asserts the key/value rules of the W3C `tracestate` header:
- * https://www.w3.org/TR/trace-context/#tracestate-header
+ * https://www.w3.org/TR/trace-context-2/#tracestate-header
  */
 internal class W3CTraceStateValidatorTest {
 
@@ -14,6 +14,9 @@ internal class W3CTraceStateValidatorTest {
     fun testValidSimpleKeys() {
         assertTrue(W3CTraceStateValidator.isValidKey("foo"))
         assertTrue(W3CTraceStateValidator.isValidKey("a"))
+        assertTrue(W3CTraceStateValidator.isValidKey("0"))
+        assertTrue(W3CTraceStateValidator.isValidKey("0leading-digit"))
+        assertTrue(W3CTraceStateValidator.isValidKey("1vendor"))
         assertTrue(W3CTraceStateValidator.isValidKey("a-b_c*d/e"))
         assertTrue(W3CTraceStateValidator.isValidKey("a0123456789"))
         assertTrue(W3CTraceStateValidator.isValidKey("a".repeat(256)))
@@ -24,27 +27,39 @@ internal class W3CTraceStateValidatorTest {
         assertFalse(W3CTraceStateValidator.isValidKey(""))
         assertFalse(W3CTraceStateValidator.isValidKey("   "))
         assertFalse(W3CTraceStateValidator.isValidKey("UPPERCASE"))
-        assertFalse(W3CTraceStateValidator.isValidKey("0leading-digit"))
+        assertFalse(W3CTraceStateValidator.isValidKey("_vendor"))
+        assertFalse(W3CTraceStateValidator.isValidKey("-vendor"))
+        assertFalse(W3CTraceStateValidator.isValidKey("*vendor"))
+        assertFalse(W3CTraceStateValidator.isValidKey("/vendor"))
         assertFalse(W3CTraceStateValidator.isValidKey("has space"))
         assertFalse(W3CTraceStateValidator.isValidKey("has.dot"))
+        assertFalse(W3CTraceStateValidator.isValidKey("has,comma"))
+        assertFalse(W3CTraceStateValidator.isValidKey("has=equals"))
+        assertFalse(W3CTraceStateValidator.isValidKey("has\nnewline"))
+        assertFalse(W3CTraceStateValidator.isValidKey("non-ascii-\u00e9"))
         assertFalse(W3CTraceStateValidator.isValidKey("a".repeat(257)))
     }
 
     @Test
-    fun testValidMultiTenantKeys() {
+    fun testValidKeysContainingAtSigns() {
         assertTrue(W3CTraceStateValidator.isValidKey("tenant@vendor"))
         assertTrue(W3CTraceStateValidator.isValidKey("0tenant@vendor"))
         assertTrue(W3CTraceStateValidator.isValidKey("${"a".repeat(241)}@${"v".repeat(14)}"))
+        assertTrue(W3CTraceStateValidator.isValidKey("tenant@"))
+        assertTrue(W3CTraceStateValidator.isValidKey("tenant@0vendor"))
+        assertTrue(W3CTraceStateValidator.isValidKey("a@b@c"))
+        assertTrue(W3CTraceStateValidator.isValidKey("a@@b"))
+        assertTrue(W3CTraceStateValidator.isValidKey("${"a".repeat(242)}@vendor"))
+        assertTrue(W3CTraceStateValidator.isValidKey("tenant@${"v".repeat(15)}"))
+        assertTrue(W3CTraceStateValidator.isValidKey("1" + "@".repeat(255)))
     }
 
     @Test
-    fun testInvalidMultiTenantKeys() {
+    fun testInvalidKeysContainingAtSigns() {
         assertFalse(W3CTraceStateValidator.isValidKey("@vendor"))
-        assertFalse(W3CTraceStateValidator.isValidKey("tenant@"))
-        assertFalse(W3CTraceStateValidator.isValidKey("tenant@0vendor"))
-        assertFalse(W3CTraceStateValidator.isValidKey("too@many@parts"))
-        assertFalse(W3CTraceStateValidator.isValidKey("${"a".repeat(242)}@vendor"))
-        assertFalse(W3CTraceStateValidator.isValidKey("tenant@${"v".repeat(15)}"))
+        assertFalse(W3CTraceStateValidator.isValidKey("@"))
+        assertFalse(W3CTraceStateValidator.isValidKey("tenant@Vendor"))
+        assertFalse(W3CTraceStateValidator.isValidKey("1" + "@".repeat(256)))
     }
 
     @Test

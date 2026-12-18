@@ -28,13 +28,11 @@ public interface TraceState {
      * If the key or the value are invalid, the same TraceState instance is returned. The first invalid
      * entry in the process is reported to the SDK error handler as API misuse; later ones are not.
      *
-     * Key requirements (according to https://www.w3.org/TR/trace-context/#key):
+     * Key requirements (according to https://www.w3.org/TR/trace-context-2/#key):
      * - Must not be blank
      * - Must be max 256 characters
-     * - Simple keys: Must begin with a lowercase letter or digit, can contain a-z, 0-9, _, -, *, /
-     * - Multi-tenant keys: Format "tenant@system" where:
-     *   - Tenant: max 241 chars, begins with lowercase letter or digit, can contain a-z, 0-9, _, -, *, /
-     *   - System: max 14 chars, begins with lowercase letter, can contain a-z, 0-9, _, -, *, /
+     * - Must begin with a lowercase letter or digit
+     * - Can contain a-z, 0-9, _, -, *, /, @, with no separate limits on parts around @
      *
      * Value requirements:
      * - Must be max 256 characters
