@@ -109,6 +109,64 @@ The following guidelines should be followed during development:
 11. Platform-specific code that isn't specific to a module (e.g. getting the current time) should go in `platform-implementations` to promote reuse
 12. Don't add global state to the public API (e.g. a global `OpenTelemetry` instance or propagator), even where the OTel specification allows it. Callers should pass an instance they created themselves. See [spec notes](SPEC_NOTES.md#global-state-is-discouraged)
 
+## Pull requests
+
+Following this section keeps your PR moving and makes it more likely to get shipped.
+
+### Before you start
+
+- **Comment on the issue** You don't need to wait to be assigned, but don't pick up an
+  issue that someone else has claimed or already has an open PR.
+- **Agree the approach first** if the issue says it needs discussion or further scoping.
+- **Keep PRs small and independent.** Each PR should be one logical change. If the work might exceed the size limit of 500 lines,
+  propose a split on the issue before writing code.
+
+### Size
+
+- Diffs MUST be under 500 lines (additions + deletions); larger PRs will likely be closed without review. Aim for 400 to
+  leave room for review changes. You can check the size with with `git diff --shortstat <base>...HEAD`.
+
+### Opening the PR
+
+- **Title**: a Conventional Commits summary, e.g. `fix(compat): forward shutdown to the Kotlin sampler`. PRs are
+  squash-merged, so the title becomes the commit message and CHANGELOG entry.
+- **Description**: fill in the PR template. Use `Fixes #123` only if the PR fully resolves the issue, otherwise
+  `Part of #123`. Link the relevant spec section where it applies.
+- **Checks**: run `./gradlew verify` before pushing.
+
+### CI
+
+- PRs must pass CI before review, unless `main` is broken. If you suspect `main` is broken please open an issue
+  and optionally a PR to fix that, if there isn't one already.
+- Resolve merge conflicts by merging the latest upstream `main`, not by rebasing or force-pushing, then make sure
+  `./gradlew verify` and CI pass again.
+- Add tests for any new code that Codecov reports as uncovered.
+
+### Review
+
+- Maintainers may request initial reviews from an AI reviewer.
+- Fix all review comments or explain why it's not necessary, then mark comments as resolved. Once every conversation is resolved and CI is
+  green, comment that the PR is ready for another review.
+- If a comment needs a design decision, ask for one rather than guessing.
+- Some labels trigger automation:
+  - `needs author feedback`: waiting on you. This is removed when you comment, or marked 'stale' after 14 days, then closed another 14 days later.
+  - `requires CLA`: closed if the CLA isn't signed within 7 days.
+
+### CLA
+
+Every commit author and co-author must have signed the OpenTelemetry CLA, or the `EasyCLA` check fails. The EasyCLA bot
+comments with a signing link. AI tools can't sign, so don't add them as co-authors.
+
+### AI-assisted contributions
+
+You may use AI tools, but you are responsible for every line:
+
+- **Review it yourself.** Understand all generated code well enough to explain it to a reviewer.
+- **Run an adversarial review locally before pushing.** Ask a separate AI session to find problems in the diff: bugs,
+  spec violations, errors that could escape to the host app (see [error handling](AGENTS.md#error-handling)), missing
+  tests and unrelated changes. Fix the findings, or be ready to explain why they don't apply.
+- AI agents should also follow [AGENTS.md](AGENTS.md).
+
 ## Adding a new target
 
 Each Kotlin Multiplatform target adds an ongoing maintenance cost, so please [open an issue](https://github.com/open-telemetry/opentelemetry-kotlin/issues)
