@@ -27,6 +27,7 @@ import io.opentelemetry.kotlin.init.ExportConfigDsl
 import io.opentelemetry.kotlin.logging.data.FakeLogRecordData
 import io.opentelemetry.kotlin.logging.data.LogRecordData
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -36,7 +37,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -113,9 +113,8 @@ internal class OtlpHttpLogRecordExporterTest {
         exporter().withShutdown { exporter ->
             mockResponseStatus = HttpStatusCode.OK
             serverDelayMs = 1000
-            // export() waits for delivery, so start it in the background and shut down while it's in flight.
-            val export = async { exporter.export(logRecords) }
-            runCurrent()
+            // export() waits for delivery, so start it in the background and shut down while it's pending.
+            val export = async(start = CoroutineStart.UNDISPATCHED) { exporter.export(logRecords) }
             assertEquals(OperationResultCode.Success, exporter.shutdown())
             assertEquals(OperationResultCode.Success, export.await())
             requestBody.await()

@@ -16,9 +16,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * Tests that one export timeout covers every attempt to send a batch, and that export() reports the result.
- */
+/** Tests that one export timeout covers every attempt to send a batch, and that export() reports the result. */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class TelemetryExporterTimeoutTest {
 
@@ -77,7 +75,7 @@ internal class TelemetryExporterTimeoutTest {
         }
         exporter.withShutdown {
             val start = currentTime
-            assertEquals(OperationResultCode.Failure, exporter.export(listOf("data")))
+            assertEquals(OperationResultCode.Timeout, exporter.export(listOf("data")))
             assertTrue(currentTime <= start + 1000, "export took ${currentTime - start}ms")
             assertTrue(attempts > 1, "attempts $attempts")
 
@@ -98,7 +96,7 @@ internal class TelemetryExporterTimeoutTest {
         }
         exporter.withShutdown {
             val start = currentTime
-            assertEquals(OperationResultCode.Failure, exporter.export(listOf("data")))
+            assertEquals(OperationResultCode.Timeout, exporter.export(listOf("data")))
             assertEquals(start, currentTime)
             assertEquals(1, attempts)
         }
@@ -120,7 +118,7 @@ internal class TelemetryExporterTimeoutTest {
         }
         exporter.withShutdown {
             val start = currentTime
-            assertEquals(OperationResultCode.Failure, exporter.export(listOf("slow")))
+            assertEquals(OperationResultCode.Timeout, exporter.export(listOf("slow")))
             assertEquals(start + 1000, currentTime)
             runCurrent()
             assertTrue(cancelled)

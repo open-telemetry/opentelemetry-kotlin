@@ -30,15 +30,17 @@ import io.opentelemetry.kotlin.metrics.data.FakeMetricData
 import io.opentelemetry.kotlin.metrics.data.MetricData
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -117,9 +119,8 @@ internal class OtlpHttpMetricExporterTest {
         exporter().withShutdown { exporter ->
             mockResponseStatus = HttpStatusCode.OK
             serverDelayMs = 1000
-            // export() waits for delivery, so start it in the background and shut down while it's in flight.
-            val export = async { exporter.export(metrics) }
-            runCurrent()
+            // export() waits for delivery, so start it in the background and shut down while it's pending.
+            val export = async(start = CoroutineStart.UNDISPATCHED) { exporter.export(metrics) }
             assertEquals(OperationResultCode.Success, exporter.shutdown())
             assertEquals(OperationResultCode.Success, export.await())
             requestBody.await()
@@ -363,7 +364,7 @@ internal class OtlpHttpMetricExporterTest {
         assertFactoryConcurrency(limit = 6)
     }
 
-    private suspend fun assertFactoryConcurrency(limit: Int) {
+    private suspend fun TestScope.assertFactoryConcurrency(limit: Int) {
         val gate = CompletableDeferred<Unit>()
         val mutex = Mutex()
         var startedRequests = 0
@@ -387,8 +388,9 @@ internal class OtlpHttpMetricExporterTest {
         }
         try {
             val batchCount = limit + 3
-            repeat(batchCount) {
-                assertEquals(OperationResultCode.Success, factoryExporter.export(metrics))
+            // export() waits for delivery, so start every export before opening the gate.
+            val results = List(batchCount) {
+                backgroundScope.async(Dispatchers.Default) { factoryExporter.export(metrics) }
             }
 
             // Workers run on the real IO dispatcher, so wait on a real dispatcher for the
@@ -403,6 +405,7 @@ internal class OtlpHttpMetricExporterTest {
             assertNull(exceeded)
 
             gate.complete(Unit)
+            assertEquals(List(batchCount) { OperationResultCode.Success }, results.awaitAll())
             assertEquals(
                 OperationResultCode.Success,
                 withContext(Dispatchers.Default) { factoryExporter.shutdown() },

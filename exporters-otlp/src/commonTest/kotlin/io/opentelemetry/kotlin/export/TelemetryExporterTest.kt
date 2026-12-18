@@ -686,7 +686,7 @@ internal class TelemetryExporterTest {
         )
         throwingExporter.withShutdown {
             // The failure occurs on a background coroutine whose scope has a CoroutineExceptionHandler,
-            // so it must not propagate to the caller nor crash the process. The caller sees a failed export.
+            // so it must not propagate to the caller nor crash the process.
             assertEquals(OperationResultCode.Failure, throwingExporter.export(listOf("data")))
         }
     }

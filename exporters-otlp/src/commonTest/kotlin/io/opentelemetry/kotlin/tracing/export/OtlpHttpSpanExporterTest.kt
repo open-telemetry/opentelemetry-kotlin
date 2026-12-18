@@ -29,6 +29,7 @@ import io.opentelemetry.kotlin.ioDispatcher
 import io.opentelemetry.kotlin.tracing.data.FakeSpanData
 import io.opentelemetry.kotlin.tracing.data.SpanData
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -40,7 +41,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -118,9 +118,8 @@ internal class OtlpHttpSpanExporterTest {
         exporter().withShutdown { exporter ->
             mockResponseStatus = HttpStatusCode.OK
             serverDelayMs = 1000
-            // export() waits for delivery, so start it in the background and shut down while it's in flight.
-            val export = async { exporter.export(spans) }
-            runCurrent()
+            // export() waits for delivery, so start it in the background and shut down while it's pending.
+            val export = async(start = CoroutineStart.UNDISPATCHED) { exporter.export(spans) }
             assertEquals(OperationResultCode.Success, exporter.shutdown())
             assertEquals(OperationResultCode.Success, export.await())
             requestBody.await()

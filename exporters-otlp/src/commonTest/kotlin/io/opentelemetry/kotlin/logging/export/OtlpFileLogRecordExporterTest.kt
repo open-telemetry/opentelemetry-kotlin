@@ -124,7 +124,7 @@ internal class OtlpFileLogRecordExporterTest {
         advanceUntilIdle()
         exporter.shutdown()
 
-        assertEquals(OperationResultCode.Success, result)
+        assertEquals(OperationResultCode.Failure, result)
         assertTrue(errorHandler.errors.isNotEmpty())
     }
 }

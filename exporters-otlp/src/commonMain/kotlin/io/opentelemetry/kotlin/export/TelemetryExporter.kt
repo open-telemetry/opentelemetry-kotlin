@@ -5,6 +5,7 @@ import io.opentelemetry.kotlin.error.guardOrDefaultSuspend
 import io.opentelemetry.kotlin.error.sdkGuardOrDefaultSuspend
 import io.opentelemetry.kotlin.export.OperationResultCode.Failure
 import io.opentelemetry.kotlin.export.OperationResultCode.Success
+import io.opentelemetry.kotlin.export.OperationResultCode.Timeout
 import io.opentelemetry.kotlin.ioDispatcher
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -58,6 +59,9 @@ private class QueuedTelemetry<T>(
 
     // Set once the export() call stops waiting, so that the entry isn't retried.
     var abandoned = false
+
+    // Set when the entry fails because of its deadline, so that export() reports a timeout.
+    var timedOut = false
 }
 
 /**
@@ -104,8 +108,7 @@ internal class TelemetryExporter<T>(
     private val scope: CoroutineScope =
         CoroutineScope(ioDispatcher + coroutineContext + exportJob + telemetryExceptionHandler("OTLP exporter", sdkErrorHandler))
 
-    // Callers wait for the export deadline on the exporter's dispatcher, so that the deadline follows
-    // the same clock as the workers whichever dispatcher the caller runs on.
+    // Callers wait for the deadline on the exporter's dispatcher, so it follows the same clock as the workers.
     private val deadlineContext: CoroutineContext = (ioDispatcher + coroutineContext).minusKey(Job)
 
     // Shared endpoint backoff state.
@@ -160,7 +163,7 @@ internal class TelemetryExporter<T>(
         is WorkerAction.WaitUntil -> {
             // Another request may extend the endpoint cooldown while this worker sleeps.
             // Recheck the endpoint state on the next iteration.
-            delay(action.deadline - timeSource.markNow())
+            withTimeoutOrNull(action.deadline - timeSource.markNow()) { workAvailable.receiveCatching() }
             true
         }
 
@@ -222,9 +225,9 @@ internal class TelemetryExporter<T>(
                 }
             }
             when (response) {
-                // The request was cut short by the caller's deadline rather than by the endpoint,
-                // so don't back off the endpoint for the other entries.
+                // The caller's deadline cut the request short, so don't back off the endpoint for other entries.
                 null -> {
+                    entry.timedOut = true
                     onExportComplete(entry, epoch, delivered = false)
                 }
 
@@ -357,12 +360,10 @@ internal class TelemetryExporter<T>(
         }
         val deadline = entry.deadline ?: return true
         val blockedUntil = state.blockedUntil ?: return true
-        return blockedUntil < deadline
+        return (blockedUntil < deadline).also { entry.timedOut = !it }
     }
 
-    /**
-     * Runs [action] until [deadline] and returns null if the deadline passes first.
-     */
+    /** Runs [action] until [deadline] and returns null if the deadline passes first. */
     private suspend fun <R : Any> withDeadline(deadline: ComparableTimeMark?, action: suspend () -> R): R? {
         if (deadline == null) {
             return action()
@@ -375,10 +376,9 @@ internal class TelemetryExporter<T>(
     /**
      * Exports telemetry and waits for the result.
      *
-     * Returns [Success] once the telemetry is delivered (partial success counts as delivered). Returns
-     * [Failure] if it is rejected, runs out of retries, is discarded at shutdown, or isn't delivered within
-     * the export timeout. The timeout covers every attempt and the waits between them, and no further
-     * attempt is made once it has passed.
+     * Returns [Success] once the telemetry is delivered (partial success counts as delivered), [Timeout] if it isn't
+     * delivered within the export timeout, which covers every attempt and the waits between them, and [Failure] if
+     * it is rejected, runs out of retries or is discarded at shutdown.
      */
     suspend fun export(telemetry: List<T>): OperationResultCode {
         if (shutdownState.isShutdown) {
@@ -392,17 +392,19 @@ internal class TelemetryExporter<T>(
         } else {
             null
         }
+        // No attempt could finish in time while the endpoint is backed off past the deadline.
+        if (deadline != null && mutex.withLock { state.blockedUntil?.let { it >= deadline } == true }) {
+            return Timeout
+        }
         val entry = enqueue(telemetry, deadline) ?: return Failure
-        return if (awaitResult(entry)) {
-            Success
-        } else {
-            Failure
+        return when {
+            awaitResult(entry) -> Success
+            entry.timedOut -> Timeout
+            else -> Failure
         }
     }
 
-    /**
-     * Adds [telemetry] to the queue. Returns null if the queue is full or the exporter is shut down.
-     */
+    /** Adds [telemetry] to the queue. Returns null if the queue is full or the exporter is shut down. */
     private suspend fun enqueue(telemetry: List<T>, deadline: ComparableTimeMark?): QueuedTelemetry<T>? {
         // Drop rather than wait when the queue is full: waiting would stall the caller
         // (e.g. the batch worker) while the endpoint is backed off.
@@ -435,7 +437,7 @@ internal class TelemetryExporter<T>(
                 withDeadline(entry.deadline) {
                     entry.result.await()
                 }
-            } ?: false
+            } ?: false.also { entry.timedOut = true }
         } finally {
             if (!entry.result.isCompleted) {
                 withContext(NonCancellable) {
@@ -443,6 +445,7 @@ internal class TelemetryExporter<T>(
                         entry.abandoned = true
                         if (entry.state == QueuedTelemetryState.Pending) {
                             removeEntry(entry, delivered = false)
+                            workAvailable.trySend(Unit)
                         }
                     }
                 }
@@ -538,12 +541,13 @@ internal class TelemetryExporter<T>(
             exportJob.join()
             true
         } ?: false
-        // Clear retained entries only after all workers have stopped accessing the queue.
-        if (cancelled) {
-            mutex.withLock {
-                queue.forEach { entry ->
-                    entry.result.complete(false)
-                }
+        mutex.withLock {
+            // Release export() callers even if a worker didn't stop in time, so none waits forever.
+            queue.forEach { entry ->
+                entry.result.complete(false)
+            }
+            // Clear retained entries only after all workers have stopped accessing the queue.
+            if (cancelled) {
                 queue.clear()
                 flushWaiters.forEach { waiter ->
                     waiter.result.complete(false)
