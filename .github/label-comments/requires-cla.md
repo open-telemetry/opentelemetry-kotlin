@@ -12,9 +12,9 @@ CNCF Contributor License Agreement.
    git log upstream/{{base}}..HEAD --format='%h %an <%ae> %(trailers:key=Co-authored-by)'
    ```
    To fix them, run `git rebase -i --rebase-merges upstream/{{base}}` and mark the affected commits as `edit`. At each one,
-   run `git commit --amend --reset-author` (which makes you the author), delete any AI `Co-authored-by:` line in the
-   editor, then run `git rebase --continue`. Force-push when you're done. This is the one case where we ask you to
-   rewrite history instead of adding commits.
+   run `git commit --amend` and delete any AI `Co-authored-by:` line in the editor. Add `--reset-author` only if the
+   commit's author is an AI tool; otherwise preserve the original human author. Then run `git rebase --continue`.
+   Force-push when you're done. This is the one case where we ask you to rewrite history instead of adding commits.
 
 The `requires CLA` label is removed automatically within a day of the EasyCLA check passing. If the check still isn't
 passing 7 days after this label was added, the PR is closed automatically.
