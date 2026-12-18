@@ -22,8 +22,11 @@ public interface TraceState {
     public fun asMap(): Map<String, String>
 
     /**
-     * Returns a new TraceState with the given key-value pair added.
-     * If the key already exists, its value is updated.
+     * Returns a new TraceState with the given key-value pair added at the front (left) of the
+     * list. If the key already exists, its value is updated and the entry moves to the front.
+     *
+     * A TraceState holds at most 32 entries. Adding a new key when 32 entries are already present
+     * removes the last (right-most) entry.
      *
      * If the key or the value are invalid, the same TraceState instance is returned. The first invalid
      * entry in the process is reported to the SDK error handler as API misuse; later ones are not.

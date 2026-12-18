@@ -93,6 +93,26 @@ internal class BuiltInCompositeSamplerTest {
     }
 
     @Test
+    fun `records ot entry when parent tracestate already has 32 other entries`() {
+        val parentSpanContext = SpanContext.create("12345678901234567890123456789012", "1234567890123456") {
+            isSampled = true
+            isRemote = true
+            traceState {
+                for (i in 1..32) {
+                    put("k$i", "v$i")
+                }
+            }
+        }
+        val parentContext = Span.storeInContext(Context.root(), Span.nonRecording(parentSpanContext))
+        val result = samplerDsl.composite { composableAlwaysOn() }.sample(context = parentContext)
+
+        assertEquals(SamplingResult.Decision.RECORD_AND_SAMPLE, result.decision)
+        assertEquals("th:0", result.traceState.get("ot"))
+        assertEquals(32, result.traceState.asMap().size)
+        assertNull(result.traceState.get("k32"))
+    }
+
+    @Test
     fun `never samples when delegate is composableAlwaysOff`() {
         val result = samplerDsl.composite { composableAlwaysOff() }.sample()
         assertEquals(SamplingResult.Decision.DROP, result.decision)
