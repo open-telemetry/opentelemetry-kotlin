@@ -22,7 +22,7 @@ import java.util.concurrent.ConcurrentHashMap
 @ThreadSafe
 @OptIn(ExperimentalApi::class)
 internal class MeterProviderAdapter(
-    private val impl: OtelJavaMeterProvider,
+    internal val impl: OtelJavaMeterProvider,
     private val sdkErrorHandler: SdkErrorHandler,
     private val timeoutMs: Long = COMPAT_DEFAULT_TIMEOUT_MS,
 ) : MeterProvider, TelemetryCloseable {

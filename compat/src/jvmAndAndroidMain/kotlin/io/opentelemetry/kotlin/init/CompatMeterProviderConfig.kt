@@ -33,6 +33,9 @@ import io.opentelemetry.kotlin.semconv.ServiceAttributes
 import java.util.concurrent.TimeUnit
 
 private const val DEFAULT_EXPORT_INTERVAL_MS = 60_000L
+
+// https://opentelemetry.io/docs/specs/otel/metrics/sdk_exporters/stdout/
+private const val CONSOLE_EXPORT_INTERVAL_MS = 10_000L
 private const val METRIC_READER_API = "MetricReader"
 
 @OptIn(ExperimentalApi::class)
@@ -104,7 +107,7 @@ internal class CompatMeterProviderConfig(
                 periodic?.exporter?.console != null -> {
                     addMetricReader(
                         exporter = exportConfig.stdoutMetricExporter(),
-                        intervalMs = periodic.interval ?: DEFAULT_EXPORT_INTERVAL_MS,
+                        intervalMs = periodic.interval ?: CONSOLE_EXPORT_INTERVAL_MS,
                         timeoutMs = periodic.timeout,
                         maxExportBatchSize = periodic.maxExportBatchSize,
                     )
