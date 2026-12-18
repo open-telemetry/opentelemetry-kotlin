@@ -49,6 +49,8 @@ internal class AggregatorTest {
     fun `last value keeps the latest finite measurement`() {
         val aggregator = Aggregation.LastValue.createAggregator(InstrumentValueType.DOUBLE)
 
+        aggregator.recordDouble(3.0)
+        aggregator.recordDouble(1.0)
         aggregator.recordDouble(2.0)
         listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY).forEach { value ->
             aggregator.recordDouble(value)
@@ -63,7 +65,7 @@ internal class AggregatorTest {
         )
         val aggregator = aggregation.createAggregator(InstrumentValueType.DOUBLE)
 
-        listOf(-1.0, 0.0, 1.0, 5.0, 6.0, 10.0, 11.0, Double.NaN, Double.POSITIVE_INFINITY)
+        listOf(-1.0, 0.0, 1.0, 5.0, 6.0, 10.0, 11.0, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)
             .forEach(aggregator::recordDouble)
         val point = aggregator.collectPoint() as HistogramPoint
 

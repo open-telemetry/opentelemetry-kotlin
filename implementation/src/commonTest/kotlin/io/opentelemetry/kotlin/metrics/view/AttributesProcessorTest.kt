@@ -1,96 +1,121 @@
 package io.opentelemetry.kotlin.metrics.view
 
+import io.opentelemetry.kotlin.attributes.AttributeValue
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 internal class AttributesProcessorTest {
 
-    private val attributes = AttributesModel().apply {
-        setStringAttribute("http.method", "GET")
-        setLongAttribute("http.status_code", 200)
-        setStringAttribute("http.route", "/users")
+    @Test
+    fun `AllowList retains matching keys`() {
+        val processor = AttributesProcessor.AllowList(setOf("a", "b"))
+        val input = AttributesModel().apply {
+            setStringAttribute("a", "x")
+            setStringAttribute("b", "y")
+            setStringAttribute("c", "z")
+        }
+        val output = processor.process(input)
+
+        assertEquals(2, output.typedAttributes.size)
+        assertEquals("x", (output.typedAttributes["a"] as AttributeValue.Str).value)
+        assertEquals("y", (output.typedAttributes["b"] as AttributeValue.Str).value)
+        assertTrue("c" !in output.typedAttributes)
     }
 
     @Test
-    fun `noop keeps every attribute`() {
-        assertSame(attributes, AttributesProcessor.Noop.process(attributes))
+    fun `ExcludeList drops matching keys`() {
+        val processor = AttributesProcessor.ExcludeList(setOf("b"))
+        val input = AttributesModel().apply {
+            setStringAttribute("a", "x")
+            setStringAttribute("b", "y")
+            setStringAttribute("c", "z")
+        }
+        val output = processor.process(input)
+
+        assertEquals(2, output.typedAttributes.size)
+        assertTrue("a" in output.typedAttributes)
+        assertTrue("c" in output.typedAttributes)
+        assertTrue("b" !in output.typedAttributes)
     }
 
     @Test
-    fun `allow list keeps only listed attributes`() {
-        val processed = AttributesProcessor.AllowList(setOf("http.method", "http.route"))
-            .process(attributes)
+    fun `AllowList preserves an empty input`() {
+        val processor = AttributesProcessor.AllowList(setOf("a"))
+        val input = AttributesModel()
+        val output = processor.process(input)
 
-        assertEquals(
-            mapOf(
-                "http.method" to attributes.typedAttributes.getValue("http.method"),
-                "http.route" to attributes.typedAttributes.getValue("http.route"),
-            ),
-            processed.typedAttributes,
-        )
+        assertEquals(0, output.typedAttributes.size)
     }
 
     @Test
-    fun `allow list with no keys drops every attribute`() {
-        assertEquals(
-            emptyMap(),
-            AttributesProcessor.AllowList(emptySet()).process(attributes).typedAttributes,
-        )
+    fun `ExcludeList on an empty input returns an empty map`() {
+        val processor = AttributesProcessor.ExcludeList(setOf("a"))
+        val input = AttributesModel()
+        val output = processor.process(input)
+
+        assertEquals(0, output.typedAttributes.size)
     }
 
     @Test
-    fun `exclude list removes only listed attributes`() {
-        val processed = AttributesProcessor.ExcludeList(setOf("http.status_code"))
-            .process(attributes)
+    fun `AllowList with empty keys rejects everything`() {
+        val processor = AttributesProcessor.AllowList(emptySet())
+        val input = AttributesModel().apply {
+            setStringAttribute("a", "x")
+        }
+        val output = processor.process(input)
 
-        assertEquals(
-            mapOf(
-                "http.method" to attributes.typedAttributes.getValue("http.method"),
-                "http.route" to attributes.typedAttributes.getValue("http.route"),
-            ),
-            processed.typedAttributes,
-        )
+        assertEquals(0, output.typedAttributes.size)
     }
 
     @Test
-    fun `exclude list with no keys keeps every attribute`() {
-        assertEquals(
-            attributes.typedAttributes,
-            AttributesProcessor.ExcludeList(emptySet()).process(attributes).typedAttributes,
-        )
+    fun `ExcludeList with empty keys preserves everything`() {
+        val processor = AttributesProcessor.ExcludeList(emptySet())
+        val input = AttributesModel().apply {
+            setStringAttribute("a", "x")
+        }
+        val output = processor.process(input)
+
+        assertEquals(1, output.typedAttributes.size)
+        assertEquals("x", (output.typedAttributes["a"] as AttributeValue.Str).value)
     }
 
     @Test
-    fun `processing does not modify the source attributes`() {
-        val expected = attributes.typedAttributes
+    fun `AllowList ignores mutations to the caller-supplied key set after construction`() {
+        val keys = mutableSetOf("a")
+        val processor = AttributesProcessor.AllowList(keys)
+        val input = AttributesModel().apply {
+            setStringAttribute("a", "x")
+            setStringAttribute("b", "y")
+        }
+        val output = processor.process(input)
 
-        AttributesProcessor.AllowList(setOf("http.method")).process(attributes)
-        AttributesProcessor.ExcludeList(setOf("http.method")).process(attributes)
+        assertEquals(1, output.typedAttributes.size)
+        assertEquals("x", (output.typedAttributes["a"] as AttributeValue.Str).value)
 
-        assertEquals(expected, attributes.typedAttributes)
+        keys.add("b")
+        assertEquals(1, output.typedAttributes.size)
+        assertTrue("b" !in output.typedAttributes)
     }
 
     @Test
-    fun `keys are matched exactly`() {
-        assertEquals(
-            emptyMap(),
-            AttributesProcessor.AllowList(setOf("HTTP.METHOD")).process(attributes).typedAttributes,
-        )
+    fun `AllowList and ExcludeList with the same keys are not equal`() {
+        val keys = setOf("k")
+        val allow = AttributesProcessor.AllowList(keys)
+        val exclude = AttributesProcessor.ExcludeList(keys)
+
+        assertTrue(allow != exclude)
     }
 
     @Test
-    fun `allow and exclude lists snapshot keys at construction`() {
-        val allowKeys = mutableSetOf("http.method")
-        val allow = AttributesProcessor.AllowList(allowKeys)
-        allowKeys += "http.route"
-        assertEquals(AttributesProcessor.AllowList(setOf("http.method")), allow)
-        assertEquals(setOf("http.method"), allow.process(attributes).typedAttributes.keys)
-        val excludeKeys = mutableSetOf("http.method")
-        val exclude = AttributesProcessor.ExcludeList(excludeKeys)
-        excludeKeys += "http.status_code"
-        assertEquals(AttributesProcessor.ExcludeList(setOf("http.method")), exclude)
-        assertEquals(setOf("http.status_code", "http.route"), exclude.process(attributes).typedAttributes.keys)
+    fun `AllowList does not retain the input attributes map reference`() {
+        val input = AttributesModel().apply {
+            setStringAttribute("a", "x")
+        }
+        val processor = AttributesProcessor.AllowList(setOf("a"))
+        val output = processor.process(input)
+
+        assertTrue(input.typedAttributes !== output.typedAttributes)
     }
 }

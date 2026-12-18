@@ -10,6 +10,10 @@ import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
 /**
  * Resolves the specification's default aggregation for an instrument when no View matches it.
  *
+ * The default also applies when a matching View leaves its aggregation unset, as documented in
+ * `View.kt` and `Advice.kt`. Calling out that case here helps callers avoid skipping histogram
+ * advice for a View that only changes the stream name or attributes.
+ *
  * https://opentelemetry.io/docs/specs/otel/metrics/sdk/#default-aggregation
  */
 internal object DefaultAggregationResolver : AggregationResolver {
@@ -34,7 +38,9 @@ internal object DefaultAggregationResolver : AggregationResolver {
 
     private fun explicitHistogram(advice: Advice.Histogram?): Aggregation {
         val boundaries = advice?.explicitBucketBoundaries
-            ?: return Aggregation.ExplicitBucketHistogram()
+        if (boundaries == null) {
+            return Aggregation.ExplicitBucketHistogram()
+        }
         return try {
             Aggregation.ExplicitBucketHistogram(boundaries = boundaries)
         } catch (e: IllegalArgumentException) {
