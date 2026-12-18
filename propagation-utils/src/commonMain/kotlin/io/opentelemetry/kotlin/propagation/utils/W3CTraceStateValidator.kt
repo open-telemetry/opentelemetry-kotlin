@@ -11,7 +11,7 @@ package io.opentelemetry.kotlin.propagation.utils
  */
 public object W3CTraceStateValidator {
 
-    private const val MAX_ENTRIES = 32
+    public const val MAX_ENTRIES: Int = 32
     private const val MAX_KEY_LENGTH = 256
     private const val MAX_VALUE_LENGTH = 256
     private const val CHR_MIN = 0x20

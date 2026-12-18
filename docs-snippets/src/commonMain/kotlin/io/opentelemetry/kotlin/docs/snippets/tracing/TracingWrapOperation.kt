@@ -10,7 +10,7 @@ fun chargeCard(tracer: Tracer, charge: () -> Unit) {
     // the span, the status is set to Error and the exception is rethrown.
     tracer.startSpan("charge-card").wrapOperation {
         charge()
-        StatusData.Ok
+        StatusData.Unset
     }
 }
 // end-region

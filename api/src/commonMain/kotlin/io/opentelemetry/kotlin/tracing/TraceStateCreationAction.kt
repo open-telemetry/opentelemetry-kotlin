@@ -11,10 +11,11 @@ import io.opentelemetry.kotlin.OpenTelemetryDsl
 public interface TraceStateCreationAction {
 
     /**
-     * Adds an entry. Entries are kept in insertion order. If a key is added twice, its value is
-     * replaced and its position is kept. Entries that fail W3C validation, or that would exceed
-     * the maximum number of entries, are ignored. The first entry in the process that fails W3C
-     * validation is reported to the SDK error handler as API misuse; later ones are not.
+     * Adds an entry. Entries are kept in insertion order, up to a maximum of 32 entries. If a key
+     * is added twice, its value is replaced and its position is kept. Entries that fail W3C
+     * validation, or new keys added after 32 entries are already present, are ignored. The first
+     * entry in the process that fails W3C validation is reported to the SDK error handler as API
+     * misuse; later ones are not.
      */
     public fun put(key: String, value: String)
 

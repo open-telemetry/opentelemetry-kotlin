@@ -210,14 +210,21 @@ internal class TraceStateImplTest {
         }
         assertEquals(32, traceState.asMap().size)
 
-        // reject 33rd unique key
+        // Adding a 33rd unique key places it first and removes the right-most entry (key1)
         val result = traceState.put("key33", "value33")
-        assertSame(traceState, result)
+        val keysAfterPut = result.asMap().keys.toList()
+        assertEquals(32, keysAfterPut.size)
+        assertEquals("key33", keysAfterPut.first())
+        assertEquals("value33", result.get("key33"))
+        assertNull(result.get("key1"))
+        assertEquals("value2", result.get("key2"))
 
-        // updating existing keys is allowed
+        // Updating an existing key moves it to the front without evicting any entry
         val updated = traceState.put("key1", "newvalue")
+        val keysAfterUpdate = updated.asMap().keys.toList()
+        assertEquals(32, keysAfterUpdate.size)
+        assertEquals("key1", keysAfterUpdate.first())
         assertEquals("newvalue", updated.get("key1"))
-        assertEquals(32, updated.asMap().size)
     }
 
     @Test
