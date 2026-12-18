@@ -13,7 +13,6 @@ import io.opentelemetry.kotlin.attributes.compatAttributes
 import io.opentelemetry.kotlin.context.toOtelKotlinContext
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorHandler
-import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.init.ComposableRuleBasedConfigDsl
 import io.opentelemetry.kotlin.init.SamplerConfigDsl
 import io.opentelemetry.kotlin.tracing.ext.toOtelKotlinSpanKind
@@ -88,7 +87,7 @@ internal class CompatSamplerConfig(
     }
 
     override fun composite(block: SamplerConfigDsl.() -> ComposableSampler): Sampler =
-        SamplerAdapter(OtelJavaCompositeSampler.wrap(block().toOtelJavaComposableSampler(sdkErrorHandler)))
+        SamplerAdapter(OtelJavaCompositeSampler.wrap(block().toOtelJavaComposableSampler()))
 
     override fun composableAlwaysOn(): ComposableSampler =
         OtelJavaBackedComposableSampler(OtelJavaComposableSampler.alwaysOn())
@@ -104,20 +103,20 @@ internal class CompatSamplerConfig(
     }
 
     override fun composableParentThreshold(root: ComposableSampler): ComposableSampler =
-        OtelJavaBackedComposableSampler(OtelJavaComposableSampler.parentThreshold(root.toOtelJavaComposableSampler(sdkErrorHandler)))
+        OtelJavaBackedComposableSampler(OtelJavaComposableSampler.parentThreshold(root.toOtelJavaComposableSampler()))
 
     override fun composableAnnotating(
         delegate: ComposableSampler,
         attributes: AttributesMutator.() -> Unit,
     ): ComposableSampler = OtelJavaBackedComposableSampler(
         OtelJavaComposableSampler.annotating(
-            delegate.toOtelJavaComposableSampler(sdkErrorHandler),
+            delegate.toOtelJavaComposableSampler(),
             compatAttributes(attributes).otelJavaAttributes(),
         )
     )
 
     override fun composableRuleBased(block: ComposableRuleBasedConfigDsl.() -> Unit): ComposableSampler =
-        OtelJavaBackedComposableSampler(CompatComposableRuleBasedConfig(this, sdkErrorHandler).apply(block).build())
+        OtelJavaBackedComposableSampler(CompatComposableRuleBasedConfig(this).apply(block).build())
 
     private fun Sampler.toOtelJavaSampler(): OtelJavaSampler = when (this) {
         is SamplerAdapter -> impl
@@ -130,32 +129,29 @@ internal class CompatSamplerConfig(
 @OptIn(ExperimentalApi::class)
 private class CompatComposableRuleBasedConfig(
     private val dsl: SamplerConfigDsl,
-    private val sdkErrorHandler: SdkErrorHandler,
 ) : ComposableRuleBasedConfigDsl, SamplerConfigDsl by dsl {
 
     private val builder = OtelJavaComposableSampler.ruleBasedBuilder()
 
     override fun rule(predicate: SamplingPredicate, sampler: SamplerConfigDsl.() -> ComposableSampler) {
         builder.add(
-            predicate.toOtelJavaSamplingPredicate(sdkErrorHandler),
-            dsl.sampler().toOtelJavaComposableSampler(sdkErrorHandler),
+            predicate.toOtelJavaSamplingPredicate(),
+            dsl.sampler().toOtelJavaComposableSampler(),
         )
     }
 
     fun build(): OtelJavaComposableSampler = builder.build()
 }
 
-private fun SamplingPredicate.toOtelJavaSamplingPredicate(sdkErrorHandler: SdkErrorHandler): OtelJavaSamplingPredicate =
+private fun SamplingPredicate.toOtelJavaSamplingPredicate(): OtelJavaSamplingPredicate =
     OtelJavaSamplingPredicate { parentContext, name, spanKind, attributes, parentLinks ->
-        sdkErrorHandler.guardOrDefault(false, "SamplingPredicate.matches failed") {
-            matches(
-                parentContext.toOtelKotlinContext(),
-                name,
-                spanKind.toOtelKotlinSpanKind(),
-                CompatAttributesModel(attributes.toBuilder()),
-                parentLinks.map { it.toOtelKotlinSpanLink() },
-            )
-        }
+        matches(
+            parentContext.toOtelKotlinContext(),
+            name,
+            spanKind.toOtelKotlinSpanKind(),
+            CompatAttributesModel(attributes.toBuilder()),
+            parentLinks.map { it.toOtelKotlinSpanLink() },
+        )
     }
 
 private class IdentityKey(val value: Any) {
@@ -175,8 +171,7 @@ private class ShutdownForwardingOtelJavaSampler(
         OtelJavaCompletableResultCode.ofAll(leafDelegates.map { it.shutdown() })
 }
 
-private fun ComposableSampler.toOtelJavaComposableSampler(sdkErrorHandler: SdkErrorHandler): OtelJavaComposableSampler =
-    when (this) {
-        is OtelJavaBackedComposableSampler -> impl
-        else -> KotlinComposableSamplerAdapter(this, sdkErrorHandler)
-    }
+private fun ComposableSampler.toOtelJavaComposableSampler(): OtelJavaComposableSampler = when (this) {
+    is OtelJavaBackedComposableSampler -> impl
+    else -> KotlinComposableSamplerAdapter(this)
+}

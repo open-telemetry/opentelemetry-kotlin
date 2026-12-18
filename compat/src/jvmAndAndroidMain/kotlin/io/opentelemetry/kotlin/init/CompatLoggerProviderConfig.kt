@@ -123,17 +123,14 @@ internal class CompatLoggerProviderConfig(
     }
 
     private fun applyLoggerConfigurator(configurator: LoggerConfigurator) {
-        val disabledConfig = OtelJavaLoggerConfig.builder().setEnabled(false).build()
         val scopeConfigurator = OtelJavaScopeConfigurator<OtelJavaLoggerConfig> { javaScope ->
-            sdkErrorHandler.guardOrDefault(disabledConfig, "LoggerConfigurator.loggerConfig failed") {
-                val scope = javaScope.toOtelKotlinInstrumentationScopeInfo()
-                val config = configurator.loggerConfig(scope)
-                OtelJavaLoggerConfig.builder()
-                    .setEnabled(config.enabled)
-                    .setMinimumSeverity(config.minimumSeverity.toOtelJavaSeverityNumber())
-                    .setTraceBased(config.traceBased)
-                    .build()
-            }
+            val scope = javaScope.toOtelKotlinInstrumentationScopeInfo()
+            val config = configurator.loggerConfig(scope)
+            OtelJavaLoggerConfig.builder()
+                .setEnabled(config.enabled)
+                .setMinimumSeverity(config.minimumSeverity.toOtelJavaSeverityNumber())
+                .setTraceBased(config.traceBased)
+                .build()
         }
         OtelJavaSdkLoggerProviderUtil.setLoggerConfigurator(builder, scopeConfigurator)
     }

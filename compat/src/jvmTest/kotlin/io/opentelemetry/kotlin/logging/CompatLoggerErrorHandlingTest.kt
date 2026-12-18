@@ -9,9 +9,7 @@ import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
 import io.opentelemetry.kotlin.logging.export.compositeLogRecordProcessor
 import io.opentelemetry.kotlin.logging.model.ReadWriteLogRecord
 import io.opentelemetry.kotlin.semconv.ExceptionAttributes
-import io.opentelemetry.kotlin.toOtelJavaApi
 import io.opentelemetry.kotlin.tracing.SpanContext
-import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import kotlin.test.AfterTest
 import kotlin.test.assertEquals
@@ -59,45 +57,6 @@ internal class CompatLoggerErrorHandlingTest {
 
         assertTrue(processor.logs.isEmpty())
         assertSingleError("LoggerProvider.getLogger failed")
-    }
-
-    @Test
-    fun `Java instrumentation recovers from logger configurator and config getter failures`() = runBlocking {
-        val configurators = listOf(
-            LoggerConfigurator { boom() },
-            LoggerConfigurator { object : LoggerConfig { override val enabled: Boolean get() = boom() } },
-            LoggerConfigurator { object : LoggerConfig { override val minimumSeverity: SeverityNumber get() = boom() } },
-            LoggerConfigurator { object : LoggerConfig { override val traceBased: Boolean get() = boom() } },
-        )
-        for (configurator in configurators) {
-            val handler = FakeSdkErrorHandler()
-            val processor = FakeLogRecordProcessor()
-            val sdk = createCompatOpenTelemetry {
-                errorHandler(handler)
-                loggerProvider {
-                    loggerConfigurator { scope ->
-                        if (scope.name == "failing") {
-                            configurator.loggerConfig(scope)
-                        } else {
-                            object : LoggerConfig {}
-                        }
-                    }
-                    export { processor }
-                }
-            }.also(sdks::track)
-            val javaProvider = sdk.toOtelJavaApi().logsBridge
-            javaProvider.get("failing").logRecordBuilder().setBody("dropped").emit()
-            assertTrue(processor.logs.isEmpty())
-
-            javaProvider.get("healthy").logRecordBuilder().setBody("kept").emit()
-            assertEquals("kept", processor.logs.single().body)
-            assertEquals(1, handler.errors.size)
-            val error = handler.userCodeErrors.single()
-            assertEquals("LoggerConfigurator.loggerConfig failed", error.message)
-            assertEquals(SdkErrorSeverity.WARNING, error.severity)
-            assertEquals("boom", error.cause.message)
-            sdk.shutdown()
-        }
     }
 
     @Test

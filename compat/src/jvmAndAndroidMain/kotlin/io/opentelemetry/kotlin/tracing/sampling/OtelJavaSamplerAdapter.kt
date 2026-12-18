@@ -15,10 +15,8 @@ import io.opentelemetry.kotlin.attributes.attrsFromMap
 import io.opentelemetry.kotlin.context.toOtelKotlinContext
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorHandler
-import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.error.guardOrDefaultSuspend
 import io.opentelemetry.kotlin.error.reportUserCodeError
-import io.opentelemetry.kotlin.error.sdkGuardOrDefault
 import io.opentelemetry.kotlin.error.userCode
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.telemetryExceptionHandler
@@ -56,10 +54,7 @@ internal class OtelJavaSamplerAdapter(
         spanKind: OtelJavaSpanKind,
         attributes: OtelJavaAttributes,
         parentLinks: List<OtelJavaLinkData>,
-    ): OtelJavaSamplingResult = sdkErrorHandler.sdkGuardOrDefault(
-        OtelJavaSamplingResult.drop(),
-        "Sampler.shouldSample failed",
-    ) {
+    ): OtelJavaSamplingResult {
         val ctx = parentContext.toOtelKotlinContext()
         val kind = spanKind.toOtelKotlinSpanKind()
         val attrs = CompatAttributesModel(attributes.toBuilder())
@@ -73,7 +68,7 @@ internal class OtelJavaSamplerAdapter(
         }
         val javaAttributes = attrsFromMap(userCode { result.attributes.attributes })
         val javaTraceState = userCode { result.traceState }.toOtelJavaTraceState()
-        object : OtelJavaSamplingResult {
+        return object : OtelJavaSamplingResult {
             override fun getDecision(): OtelJavaSamplingDecision = decision
             override fun getAttributes(): OtelJavaAttributes = javaAttributes
             override fun getUpdatedTraceState(parentTraceState: OtelJavaTraceState): OtelJavaTraceState =
@@ -81,8 +76,7 @@ internal class OtelJavaSamplerAdapter(
         }
     }
 
-    override fun getDescription(): String =
-        sdkErrorHandler.guardOrDefault("Sampler", "Sampler.description failed") { delegate.description }
+    override fun getDescription(): String = delegate.description
 
     override fun shutdown(): OtelJavaCompletableResultCode = synchronized(shutdownLock) {
         shutdownResult ?: run {
