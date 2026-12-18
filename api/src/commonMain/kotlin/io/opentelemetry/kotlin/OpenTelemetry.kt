@@ -15,7 +15,6 @@ import io.opentelemetry.kotlin.tracing.TracerProvider
  * This contains interfaces in the SDK package and is intended for use by instrumentation
  * authors and application developers: https://opentelemetry.io/docs/specs/otel/overview/#api
  */
-@ExperimentalApi
 public interface OpenTelemetry {
 
     /**
@@ -38,6 +37,7 @@ public interface OpenTelemetry {
      *
      * https://opentelemetry.io/docs/specs/otel/configuration/api/
      */
+    @ExperimentalApi
     public val configProvider: ConfigProvider
 
     /**

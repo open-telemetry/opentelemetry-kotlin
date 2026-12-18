@@ -73,7 +73,7 @@ public interface Baggage {
          *
          * https://opentelemetry.io/docs/specs/otel/baggage/api/#context-interaction
          */
-        @ExperimentalApi
+        @OptIn(ExperimentalApi::class)
         public fun fromContext(context: Context): Baggage = baggageFromContext(context)
 
         /**
@@ -82,7 +82,7 @@ public interface Baggage {
          *
          * https://opentelemetry.io/docs/specs/otel/baggage/api/#context-interaction
          */
-        @ExperimentalApi
+        @OptIn(ExperimentalApi::class)
         public fun storeInContext(context: Context, baggage: Baggage): Context =
             storeBaggageInContext(context, baggage)
 
@@ -91,7 +91,7 @@ public interface Baggage {
          *
          * https://opentelemetry.io/docs/specs/otel/baggage/api/#clear-baggage-in-the-context
          */
-        @ExperimentalApi
+        @OptIn(ExperimentalApi::class)
         public fun clearFromContext(context: Context): Context = clearBaggageFromContext(context)
 
         /**
@@ -99,7 +99,7 @@ public interface Baggage {
          *
          * https://opentelemetry.io/docs/specs/otel/baggage/api/#context-interaction
          */
-        @ExperimentalApi
+        @OptIn(ExperimentalApi::class)
         public fun current(): Baggage = fromContext(Context.current())
     }
 }
