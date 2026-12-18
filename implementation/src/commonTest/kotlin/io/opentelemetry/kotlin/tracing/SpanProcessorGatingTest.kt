@@ -117,6 +117,7 @@ internal class SpanProcessorGatingTest {
 
         // failure is handled, not propagated
         assertEquals(3, errorHandler.userCodeErrors.size)
+        assertEquals(1, processor.endCalls.size)
         assertTrue(errorHandler.userCodeErrors.all { it.cause.message == "boom" })
     }
 }
