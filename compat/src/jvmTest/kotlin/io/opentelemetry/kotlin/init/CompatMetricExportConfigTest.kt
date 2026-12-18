@@ -1,8 +1,10 @@
 package io.opentelemetry.kotlin.init
 
+import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
 import io.opentelemetry.kotlin.behavior.metrics.MetricReaderBehavior
 import io.opentelemetry.kotlin.behavior.metrics.PeriodicMetricReaderBehavior
 import io.opentelemetry.kotlin.behavior.metrics.PullMetricReaderBehavior
+import io.opentelemetry.kotlin.behavior.metrics.PushMetricExporterBehavior
 import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.export.OperationResultCode
@@ -116,6 +118,46 @@ internal class CompatMetricExportConfigTest {
             provider.shutdown()
         }
     }
+
+    @Test
+    fun `console reader defaults to a 10 second interval`() = runBlocking {
+        assertEquals(TimeUnit.SECONDS.toNanos(10), consoleReaderIntervalNanos(interval = null))
+    }
+
+    @Test
+    fun `console reader keeps a configured interval`() = runBlocking {
+        assertEquals(TimeUnit.SECONDS.toNanos(30), consoleReaderIntervalNanos(interval = 30_000))
+    }
+
+    @Test
+    fun `other readers keep the 60 second default interval`() = runBlocking {
+        val provider = CompatMeterProviderConfig(clock, errors).apply {
+            addMetricReader(FakeMetricExporter())
+        }.build(clock) as MeterProviderAdapter
+        try {
+            assertEquals(TimeUnit.SECONDS.toNanos(60), provider.readerIntervalNanos())
+        } finally {
+            provider.shutdown()
+        }
+    }
+
+    private suspend fun consoleReaderIntervalNanos(interval: Long?): Long {
+        val console = PushMetricExporterBehavior(console = ConsoleExporterBehavior())
+        val reader =
+            MetricReaderBehavior(periodic = PeriodicMetricReaderBehavior(interval = interval, exporter = console))
+        val provider = CompatMeterProviderConfig(clock, errors).apply {
+            applyResolvedReaders(listOf(reader))
+        }.build(clock) as MeterProviderAdapter
+        try {
+            return provider.readerIntervalNanos()
+        } finally {
+            provider.shutdown()
+        }
+    }
+
+    // The Java reader exposes its interval only through toString().
+    private fun MeterProviderAdapter.readerIntervalNanos(): Long =
+        Regex("intervalNanos=(\\d+)").find(impl.toString())!!.groupValues[1].toLong()
 
     @Test
     fun `unsupported readers are reported without discarding configured exporters`() = runBlocking {
