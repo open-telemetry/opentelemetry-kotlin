@@ -121,6 +121,44 @@ internal class CompatTracerErrorHandlingTest {
     }
 
     @Test
+    fun `Java instrumentation recovers from tracer configurator and config getter failures`() = runBlocking {
+        val configurators = listOf(
+            TracerConfigurator { boom() },
+            TracerConfigurator { object : TracerConfig { override val enabled: Boolean get() = boom() } },
+        )
+        for (configurator in configurators) {
+            val handler = FakeSdkErrorHandler()
+            val processor = FakeSpanProcessor()
+            val sdk = createCompatOpenTelemetry {
+                errorHandler(handler)
+                tracerProvider {
+                    tracerConfigurator { scope ->
+                        if (scope.name == "failing") {
+                            configurator.tracerConfig(scope)
+                        } else {
+                            object : TracerConfig { override val enabled = true }
+                        }
+                    }
+                    export { processor }
+                }
+            }.also(sdks::track)
+            val javaProvider = sdk.toOtelJavaApi().tracerProvider
+            val span = javaProvider.get("failing").spanBuilder("dropped").startSpan()
+            assertFalse(span.isRecording)
+            assertTrue(processor.startCalls.isEmpty())
+
+            javaProvider.get("healthy").spanBuilder("kept").startSpan().end()
+            assertEquals("kept", processor.endCalls.single().name)
+            assertEquals(1, handler.errors.size)
+            val error = handler.userCodeErrors.single()
+            assertEquals("TracerConfigurator.tracerConfig failed", error.message)
+            assertEquals(SdkErrorSeverity.WARNING, error.severity)
+            assertEquals("boom", error.cause.message)
+            sdk.shutdown()
+        }
+    }
+
+    @Test
     fun `throwing onStart does not escape and other processors still run`() {
         val hostile = FakeSpanProcessor(startAction = { _, _ -> boom() })
         val healthy = FakeSpanProcessor()
