@@ -5,11 +5,11 @@ import io.opentelemetry.kotlin.Clock
 import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.init.ExportConfigDsl
+import io.opentelemetry.kotlin.ioDispatcher
 import io.opentelemetry.kotlin.logging.data.FakeLogRecordData
 import io.opentelemetry.kotlin.logging.export.otlpHttpLogRecordExporter
 import io.opentelemetry.kotlin.tracing.data.FakeSpanData
 import io.opentelemetry.kotlin.tracing.export.otlpHttpSpanExporter
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.runInterruptible
 import java.net.InetSocketAddress
@@ -122,7 +122,7 @@ internal class OtlpHttpConcurrencyTest {
 
         val endpoint: String = "http://127.0.0.1:${server.address.port}"
 
-        suspend fun awaitRequest(timeoutMs: Long): String? = runInterruptible(Dispatchers.IO) {
+        suspend fun awaitRequest(timeoutMs: Long): String? = runInterruptible(ioDispatcher) {
             requests.poll(timeoutMs, TimeUnit.MILLISECONDS)
         }
 
