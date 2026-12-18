@@ -39,3 +39,9 @@ internal class TextMapPropagatorAdapter(
         return OtelJavaTextMapGetterAdapter(delegate) as? OtelJavaTextMapGetter<T>
     }
 }
+
+@OptIn(ExperimentalApi::class)
+internal fun OtelJavaTextMapPropagator.toOtelKotlinTextMapPropagator(): TextMapPropagator = when (this) {
+    is OtelJavaTextMapPropagatorAdapter -> impl
+    else -> TextMapPropagatorAdapter(this)
+}

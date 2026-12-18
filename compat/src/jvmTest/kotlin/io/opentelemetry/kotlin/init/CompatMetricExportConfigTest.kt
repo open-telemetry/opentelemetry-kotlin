@@ -42,8 +42,10 @@ internal class CompatMetricExportConfigTest {
         }
         cfg.meterProviderConfig.addMetricReader(first, intervalMs = intervalMs, maxExportBatchSize = 1)
         cfg.meterProviderConfig.addMetricReader(second, intervalMs = intervalMs, maxExportBatchSize = 2)
-        val provider = CompatSdkConfigFactory(cfg, cfg.toBehavior(), clock)
-            .buildMeterProvider() as MeterProviderAdapter
+        val provider = MeterProviderAdapter(
+            CompatSdkConfigFactory(cfg, cfg.toBehavior(), clock).buildMeterProvider(),
+            errors,
+        )
         try {
             assertEquals(OperationResultCode.Success, provider.forceFlush())
             first.exportCalls.clear()
@@ -97,7 +99,7 @@ internal class CompatMetricExportConfigTest {
         }
         assertEquals(1, errors.apiMisuses.size)
         assertTrue(errors.apiMisuses.single().message.contains("intervalMs"))
-        val provider = cfg.build(clock) as MeterProviderAdapter
+        val provider = cfg.build(clock).toKotlinProvider(errors)
         assertEquals(OperationResultCode.Success, provider.shutdown())
     }
 
@@ -106,7 +108,7 @@ internal class CompatMetricExportConfigTest {
         val exporter = FakeMetricExporter()
         val provider = CompatMeterProviderConfig(clock, errors).apply {
             addMetricReader(exporter, intervalMs = intervalMs, timeoutMs = -1, maxExportBatchSize = 0)
-        }.build(clock) as MeterProviderAdapter
+        }.build(clock).toKotlinProvider(errors)
         try {
             provider.getMeter("test").createLongUpDownCounter("fallback").add(1)
             assertEquals(OperationResultCode.Success, provider.forceFlush())
@@ -133,7 +135,7 @@ internal class CompatMetricExportConfigTest {
     fun `other readers keep the 60 second default interval`() = runBlocking {
         val provider = CompatMeterProviderConfig(clock, errors).apply {
             addMetricReader(FakeMetricExporter())
-        }.build(clock) as MeterProviderAdapter
+        }.build(clock).toKotlinProvider()
         try {
             assertEquals(TimeUnit.SECONDS.toNanos(60), provider.readerIntervalNanos())
         } finally {
@@ -145,9 +147,9 @@ internal class CompatMetricExportConfigTest {
         val console = PushMetricExporterBehavior(console = ConsoleExporterBehavior())
         val reader =
             MetricReaderBehavior(periodic = PeriodicMetricReaderBehavior(interval = interval, exporter = console))
-        val provider = CompatMeterProviderConfig(clock, errors).apply {
+        val provider: MeterProviderAdapter = CompatMeterProviderConfig(clock, errors).apply {
             applyResolvedReaders(listOf(reader))
-        }.build(clock) as MeterProviderAdapter
+        }.build(clock).toKotlinProvider()
         try {
             return provider.readerIntervalNanos()
         } finally {
@@ -174,7 +176,7 @@ internal class CompatMetricExportConfigTest {
         }
         assertEquals(3, errors.apiMisuses.size)
         assertTrue(errors.apiMisuses.any { it.message.contains("Pull metric readers") })
-        val provider = cfg.build(clock) as MeterProviderAdapter
+        val provider = cfg.build(clock).toKotlinProvider(errors)
         try {
             provider.getMeter("test").createLongUpDownCounter("configured").add(1)
             assertEquals(OperationResultCode.Success, provider.forceFlush())
@@ -192,7 +194,7 @@ internal class CompatMetricExportConfigTest {
         )
         val provider = CompatMeterProviderConfig(clock, errors).apply {
             addMetricReader(exporter, intervalMs = intervalMs)
-        }.build(clock) as MeterProviderAdapter
+        }.build(clock).toKotlinProvider(errors)
         try {
             provider.getMeter("test").createLongUpDownCounter("failure").add(1)
             assertEquals(OperationResultCode.Failure, provider.forceFlush())

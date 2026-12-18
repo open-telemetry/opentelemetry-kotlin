@@ -9,6 +9,7 @@ import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.tracing.Span
+import io.opentelemetry.kotlin.tracing.TracerProviderAdapter
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import io.opentelemetry.kotlin.tracing.sampling.FakeSampler
 import io.opentelemetry.kotlin.tracing.sampling.SamplingResult
@@ -41,8 +42,8 @@ internal class CompatResolvedSamplerConfigTest {
             envVarReader = EnvVarReader(getEnvVar),
             sdkErrorHandler = cfg.sdkErrorHandler,
         ).read(cfg.configFilePath, cfg::toBehavior)
-        return CompatSdkConfigFactory(cfg, behavior, clock)
-            .buildTracerProvider()
+        val provider = CompatSdkConfigFactory(cfg, behavior, clock).buildTracerProvider()
+        return TracerProviderAdapter(provider, cfg.sdkErrorHandler)
             .getTracer("test")
             .startSpan("span")
     }

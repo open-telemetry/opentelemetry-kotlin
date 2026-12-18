@@ -16,6 +16,7 @@ import io.opentelemetry.kotlin.toOtelKotlinApi
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -36,6 +37,7 @@ internal class CompatGuardedPropagatorTest {
         }.also(sdks::track).propagator
         val ctx = Context.root()
 
+        assertSame(HostilePropagator, assertIs<SdkGuardedTextMapPropagator>(propagator).delegate)
         assertTrue(propagator.fields().isEmpty())
         propagator.inject(ctx, mutableMapOf(), FakeTextMapSetter)
         assertSame(ctx, propagator.extract(ctx, emptyMap(), FakeTextMapGetter))
