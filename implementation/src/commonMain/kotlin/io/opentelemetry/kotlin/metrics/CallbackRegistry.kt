@@ -1,11 +1,16 @@
 package io.opentelemetry.kotlin.metrics
 
 import io.opentelemetry.kotlin.ReentrantReadWriteLock
+import io.opentelemetry.kotlin.ReportOnce
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.attributes.AttributesMutator
+import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.error.sdkGuard
 import io.opentelemetry.kotlin.error.userCode
+import kotlin.concurrent.Volatile
 
 /**
  * Registry for asynchronous metric callbacks and collection wiring.
@@ -16,7 +21,10 @@ import io.opentelemetry.kotlin.error.userCode
 internal class CallbackRegistry(
     private val sdkErrorHandler: SdkErrorHandler,
 ) {
-    private val lock = ReentrantReadWriteLock()
+    private val registrationLock = ReentrantReadWriteLock()
+    private val collectionLock = ReentrantReadWriteLock()
+    private var collecting = false
+    private val reentrantCollectionReported = ReportOnce()
     private val registrations = mutableListOf<CallbackRegistration>()
 
     fun register(
@@ -24,7 +32,7 @@ internal class CallbackRegistry(
         callback: () -> Unit,
     ): AutoCloseable {
         val registration = CallbackRegistration(instruments, callback)
-        lock.write {
+        registrationLock.write {
             registrations.add(registration)
         }
         return AutoCloseable {
@@ -33,13 +41,13 @@ internal class CallbackRegistry(
     }
 
     fun unregisterAll(instrument: SdkObservableInstrument) {
-        lock.write {
+        registrationLock.write {
             registrations.removeAll { instrument in it.instruments }
         }
     }
 
     private fun unregister(registration: CallbackRegistration) {
-        lock.write {
+        registrationLock.write {
             registrations.remove(registration)
         }
     }
@@ -52,7 +60,39 @@ internal class CallbackRegistry(
         activeInstruments: Map<SdkObservableInstrument, ObservableStorageWriter>,
         timestampEpochNanos: Long,
     ) {
-        val snapshot = lock.read {
+        // Measurements are shared across readers. Serialize whole rounds, but keep registration
+        // and close independent so callbacks can change registrations from any thread.
+        collectionLock.write {
+            if (collecting) {
+                reportRecursiveCollection()
+                return
+            }
+            collecting = true
+            try {
+                runCallbacks(activeInstruments, timestampEpochNanos)
+            } finally {
+                collecting = false
+            }
+        }
+    }
+
+    private fun reportRecursiveCollection() {
+        if (reentrantCollectionReported.tryAcquire()) {
+            sdkErrorHandler.reportError(
+                SdkError.ApiMisuse(
+                    api = "CallbackRegistry.collect",
+                    message = "Ignoring recursive collection from an observable callback.",
+                    severity = SdkErrorSeverity.WARNING,
+                )
+            )
+        }
+    }
+
+    private fun runCallbacks(
+        activeInstruments: Map<SdkObservableInstrument, ObservableStorageWriter>,
+        timestampEpochNanos: Long,
+    ) {
+        val snapshot = registrationLock.read {
             registrations.filter { reg -> reg.instruments.any { it in activeInstruments } }
         }
         for (registration in snapshot) {
@@ -88,50 +128,49 @@ internal interface SdkObservableInstrument : Instrument {
     fun deactivate()
 }
 
+private class ActiveCollection(
+    val writer: ObservableStorageWriter,
+    val timestampEpochNanos: Long,
+)
+
 internal class SdkObservableLongMeasurement : ObservableLongMeasurement {
-    private var activeWriter: ObservableStorageWriter? = null
-    private var activeTimestamp: Long = 0L
+    @Volatile private var activeCollection: ActiveCollection? = null
 
     fun activate(writer: ObservableStorageWriter?, timestampEpochNanos: Long) {
-        activeWriter = writer
-        activeTimestamp = timestampEpochNanos
+        activeCollection = writer?.let { ActiveCollection(it, timestampEpochNanos) }
     }
 
     fun deactivate() {
-        activeWriter = null
-        activeTimestamp = 0L
+        activeCollection = null
     }
 
     override fun record(value: Long, attributes: (AttributesMutator.() -> Unit)?) {
-        val writer = activeWriter ?: return
+        val collection = activeCollection ?: return
         val attrs = AttributesModel()
         if (attributes != null) {
             attrs.attributes()
         }
-        writer.recordLong(value, attrs, activeTimestamp)
+        collection.writer.recordLong(value, attrs, collection.timestampEpochNanos)
     }
 }
 
 internal class SdkObservableDoubleMeasurement : ObservableDoubleMeasurement {
-    private var activeWriter: ObservableStorageWriter? = null
-    private var activeTimestamp: Long = 0L
+    @Volatile private var activeCollection: ActiveCollection? = null
 
     fun activate(writer: ObservableStorageWriter?, timestampEpochNanos: Long) {
-        activeWriter = writer
-        activeTimestamp = timestampEpochNanos
+        activeCollection = writer?.let { ActiveCollection(it, timestampEpochNanos) }
     }
 
     fun deactivate() {
-        activeWriter = null
-        activeTimestamp = 0L
+        activeCollection = null
     }
 
     override fun record(value: Double, attributes: (AttributesMutator.() -> Unit)?) {
-        val writer = activeWriter ?: return
+        val collection = activeCollection ?: return
         val attrs = AttributesModel()
         if (attributes != null) {
             attrs.attributes()
         }
-        writer.recordDouble(value, attrs, activeTimestamp)
+        collection.writer.recordDouble(value, attrs, collection.timestampEpochNanos)
     }
 }
