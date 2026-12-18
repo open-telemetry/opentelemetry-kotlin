@@ -63,6 +63,34 @@ internal class MetricDescriptorTest {
     }
 
     @Test
+    fun `null and empty descriptions are equivalent`() {
+        val nullDescription = InstrumentDescriptor(
+            name = instrument.name,
+            unit = instrument.unit,
+            description = null,
+            kind = instrument.kind,
+            valueType = instrument.valueType,
+        )
+        val emptyDescription = InstrumentDescriptor(
+            name = instrument.name,
+            unit = instrument.unit,
+            description = "",
+            kind = instrument.kind,
+            valueType = instrument.valueType,
+        )
+
+        listOf(null, view()).forEach { view ->
+            val first = MetricDescriptor.create(sourceInstrument = nullDescription, view = view)
+            val second = MetricDescriptor.create(sourceInstrument = emptyDescription, view = view)
+
+            assertEquals(null, first.description)
+            assertEquals("", second.description)
+            assertEquals(first, second)
+            assertEquals(first.hashCode(), second.hashCode())
+        }
+    }
+
+    @Test
     fun `invalid cardinality limit falls back to the SDK default`() {
         listOf(0, -1).forEach { invalidLimit ->
             val descriptor = MetricDescriptor.create(
