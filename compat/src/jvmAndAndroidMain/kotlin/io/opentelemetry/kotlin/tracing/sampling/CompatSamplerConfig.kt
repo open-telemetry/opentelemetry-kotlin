@@ -117,6 +117,13 @@ internal class CompatSamplerConfig(
 
     override fun composableRuleBased(block: ComposableRuleBasedConfigDsl.() -> Unit): ComposableSampler =
         OtelJavaBackedComposableSampler(CompatComposableRuleBasedConfig(this).apply(block).build())
+
+    private fun Sampler.toOtelJavaSampler(): OtelJavaSampler = when (this) {
+        is SamplerAdapter -> impl
+        else -> adaptersBySampler.getOrPut(this) {
+            OtelJavaSamplerAdapter(this, sdkErrorHandler, timeoutMsProvider)
+        }
+    }
 }
 
 @OptIn(ExperimentalApi::class)
@@ -145,13 +152,7 @@ private fun SamplingPredicate.toOtelJavaSamplingPredicate(): OtelJavaSamplingPre
             CompatAttributesModel(attributes.toBuilder()),
             parentLinks.map { it.toOtelKotlinSpanLink() },
         )
-        private fun Sampler.toOtelJavaSampler(): OtelJavaSampler = when (this) {
-        is SamplerAdapter -> impl
-        else -> adaptersBySampler.getOrPut(this) {
-            OtelJavaSamplerAdapter(this, sdkErrorHandler, timeoutMsProvider)
-        }
     }
-}
 
 private class IdentityKey(val value: Any) {
     override fun equals(other: Any?): Boolean = other is IdentityKey && value === other.value
