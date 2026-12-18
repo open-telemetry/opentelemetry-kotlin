@@ -19,6 +19,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 
 @OptIn(ExperimentalApi::class)
@@ -158,7 +159,7 @@ internal class CompatSamplerShutdownTest {
 
     @Test
     fun `shutting down compat SDK shuts down distinct but equal Kotlin samplers`() = runBlocking {
-        var shutdownCount = 0
+        val shutdownCount = AtomicInteger(0)
         data class EqualSampler(val id: String) : Sampler {
             override fun shouldSample(
                 context: Context,
@@ -179,7 +180,7 @@ internal class CompatSamplerShutdownTest {
             override val description: String = "equal"
 
             override suspend fun shutdown(): OperationResultCode {
-                shutdownCount++
+                shutdownCount.incrementAndGet()
                 return OperationResultCode.Success
             }
 
@@ -201,7 +202,7 @@ internal class CompatSamplerShutdownTest {
         }.also(sdks::track)
 
         assertEquals(OperationResultCode.Success, sdk.shutdown())
-        assertEquals(2, shutdownCount)
+        assertEquals(2, shutdownCount.get())
     }
 
     @Test
