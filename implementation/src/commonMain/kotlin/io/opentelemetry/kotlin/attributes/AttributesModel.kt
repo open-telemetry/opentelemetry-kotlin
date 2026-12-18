@@ -9,7 +9,7 @@ internal class AttributesModel(
 ) : AttributesMutator, TypedAttributeContainer {
 
     private val attributeLimit: Int = limitOrUnset(attributeLimit) ?: DEFAULT_ATTRIBUTE_LIMIT
-    val lengthLimit: Int = limitOrUnset(attributeValueLengthLimit) ?: DEFAULT_ATTRIBUTE_VALUE_LENGTH_LIMIT
+    private val lengthLimit: Int = limitOrUnset(attributeValueLengthLimit) ?: DEFAULT_ATTRIBUTE_VALUE_LENGTH_LIMIT
 
     override fun setBooleanAttribute(key: String, value: Boolean) {
         set(key) { AttributeValue.Bool(value) }
@@ -82,9 +82,10 @@ internal class AttributesModel(
         }
     }
 
-    // Callers copying user input outside the lock must check again when storing the value.
-    // A failed capacity check counts the drop, so the caller must skip the write.
-    fun canSetOrDrop(key: String): Boolean {
+    // A null result skips the copy and write. Otherwise set() rechecks capacity after the copy.
+    fun lengthLimitForCopyOrDrop(key: String): Int? = if (canSetOrDrop(key)) lengthLimit else null
+
+    private fun canSetOrDrop(key: String): Boolean {
         if (key.isEmpty()) {
             return false
         }

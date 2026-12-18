@@ -404,11 +404,7 @@ internal class SpanModel(
 
     private inline fun setCopiedAttribute(key: String, details: String, copy: (Int) -> AttributeValue) {
         var lengthLimit: Int? = null
-        mutateAttribute(details) {
-            if (attrs.canSetOrDrop(key)) {
-                lengthLimit = attrs.lengthLimit
-            }
-        }
+        mutateAttribute(details) { lengthLimit = attrs.lengthLimitForCopyOrDrop(key) }
         val limit = lengthLimit ?: return
         val copied = sdkErrorHandler.guardOrDefault(null, details) { copy(limit) } ?: return
         mutateAttribute(details) { attrs.set(key, copied) }
