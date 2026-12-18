@@ -669,6 +669,74 @@ internal class CompatTracerProviderSamplerTest {
             assertEquals(1, shared.shutdownCount)
         }
 
+    @Test
+    fun `shutting down compat SDK shuts down distinct but equal Kotlin samplers`() =
+        kotlinx.coroutines.runBlocking {
+            var shutdownCount = 0
+            data class EqualSampler(val id: String) : Sampler {
+                override fun shouldSample(
+                    context: io.opentelemetry.kotlin.context.Context,
+                    traceIdBytes: ByteArray,
+                    name: String,
+                    spanKind: io.opentelemetry.kotlin.tracing.SpanKind,
+                    attributes: io.opentelemetry.kotlin.attributes.AttributeContainer,
+                    links: List<io.opentelemetry.kotlin.tracing.model.SpanLink>,
+                ): SamplingResult = FakeSampler().shouldSample(
+                    context,
+                    traceIdBytes,
+                    name,
+                    spanKind,
+                    attributes,
+                    links,
+                )
+
+                override val description: String = "equal"
+
+                override suspend fun shutdown(): io.opentelemetry.kotlin.export.OperationResultCode {
+                    shutdownCount++
+                    return io.opentelemetry.kotlin.export.OperationResultCode.Success
+                }
+
+                override fun equals(other: Any?): Boolean = other is EqualSampler
+                override fun hashCode(): Int = 0
+            }
+
+            val first = EqualSampler("first")
+            val second = EqualSampler("second")
+            val sdk = createCompatOpenTelemetry {
+                tracerProvider {
+                    sampler {
+                        parentBased(
+                            root = first,
+                            remoteParentSampled = second,
+                        )
+                    }
+                }
+            }.also(sdks::track)
+
+            assertEquals(io.opentelemetry.kotlin.export.OperationResultCode.Success, sdk.shutdown())
+            assertEquals(2, shutdownCount)
+        }
+
+    @Test
+    fun `shutting down compat SDK deduplicates shared sampler across decorated and direct branches`() =
+        kotlinx.coroutines.runBlocking {
+            val shared = FakeSampler()
+            val sdk = createCompatOpenTelemetry {
+                tracerProvider {
+                    sampler {
+                        parentBased(
+                            root = object : Sampler by alwaysRecord(shared) {},
+                            remoteParentSampled = shared,
+                        )
+                    }
+                }
+            }.also(sdks::track)
+
+            assertEquals(io.opentelemetry.kotlin.export.OperationResultCode.Success, sdk.shutdown())
+            assertEquals(1, shared.shutdownCount)
+        }
+
     private fun createConfig(
         clock: FakeClock,
         errorHandler: SdkErrorHandler = NoopSdkErrorHandler,

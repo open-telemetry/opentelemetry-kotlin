@@ -17,6 +17,7 @@ import io.opentelemetry.kotlin.init.ComposableRuleBasedConfigDsl
 import io.opentelemetry.kotlin.init.SamplerConfigDsl
 import io.opentelemetry.kotlin.tracing.ext.toOtelKotlinSpanKind
 import io.opentelemetry.kotlin.tracing.ext.toOtelKotlinSpanLink
+import java.util.IdentityHashMap
 import io.opentelemetry.sdk.extension.incubator.trace.samplers.SamplingPredicate as OtelJavaSamplingPredicate
 
 /**
@@ -28,12 +29,14 @@ internal class CompatSamplerConfig(
     private val timeoutMsProvider: () -> Long = { COMPAT_DEFAULT_TIMEOUT_MS },
 ) : SamplerConfigDsl {
 
+    private val adaptersBySampler = IdentityHashMap<Sampler, OtelJavaSampler>()
+
     override fun alwaysOn(): Sampler = SamplerAdapter(OtelJavaSampler.alwaysOn())
 
     override fun alwaysOff(): Sampler = SamplerAdapter(OtelJavaSampler.alwaysOff())
 
     override fun alwaysRecord(root: Sampler): Sampler {
-        val javaRoot = root.toOtelJavaSampler(sdkErrorHandler, timeoutMsProvider)
+        val javaRoot = root.toOtelJavaSampler()
         return SamplerAdapter(
             ShutdownForwardingOtelJavaSampler(
                 OtelJavaAlwaysRecordSampler.create(javaRoot),
@@ -57,11 +60,11 @@ internal class CompatSamplerConfig(
         localParentSampled: Sampler,
         localParentNotSampled: Sampler,
     ): Sampler {
-        val javaRoot = root.toOtelJavaSampler(sdkErrorHandler, timeoutMsProvider)
-        val javaRemoteSampled = remoteParentSampled.toOtelJavaSampler(sdkErrorHandler, timeoutMsProvider)
-        val javaRemoteNotSampled = remoteParentNotSampled.toOtelJavaSampler(sdkErrorHandler, timeoutMsProvider)
-        val javaLocalSampled = localParentSampled.toOtelJavaSampler(sdkErrorHandler, timeoutMsProvider)
-        val javaLocalNotSampled = localParentNotSampled.toOtelJavaSampler(sdkErrorHandler, timeoutMsProvider)
+        val javaRoot = root.toOtelJavaSampler()
+        val javaRemoteSampled = remoteParentSampled.toOtelJavaSampler()
+        val javaRemoteNotSampled = remoteParentNotSampled.toOtelJavaSampler()
+        val javaLocalSampled = localParentSampled.toOtelJavaSampler()
+        val javaLocalNotSampled = localParentNotSampled.toOtelJavaSampler()
         val built = OtelJavaSampler.parentBasedBuilder(javaRoot)
             .setRemoteParentSampled(javaRemoteSampled)
             .setRemoteParentNotSampled(javaRemoteNotSampled)
@@ -142,7 +145,18 @@ private fun SamplingPredicate.toOtelJavaSamplingPredicate(): OtelJavaSamplingPre
             CompatAttributesModel(attributes.toBuilder()),
             parentLinks.map { it.toOtelKotlinSpanLink() },
         )
+        private fun Sampler.toOtelJavaSampler(): OtelJavaSampler = when (this) {
+        is SamplerAdapter -> impl
+        else -> adaptersBySampler.getOrPut(this) {
+            OtelJavaSamplerAdapter(this, sdkErrorHandler, timeoutMsProvider)
+        }
     }
+}
+
+private class IdentityKey(val value: Any) {
+    override fun equals(other: Any?): Boolean = other is IdentityKey && value === other.value
+    override fun hashCode(): Int = System.identityHashCode(value)
+}
 
 private class ShutdownForwardingOtelJavaSampler(
     private val delegate: OtelJavaSampler,
@@ -150,18 +164,10 @@ private class ShutdownForwardingOtelJavaSampler(
 ) : OtelJavaSampler by delegate {
     internal val leafDelegates: List<OtelJavaSampler> = delegates
         .flatMap { (it as? ShutdownForwardingOtelJavaSampler)?.leafDelegates ?: listOf(it) }
-        .distinctBy { (it as? OtelJavaSamplerAdapter)?.delegate ?: it }
+        .distinctBy { IdentityKey((it as? OtelJavaSamplerAdapter)?.delegate ?: it) }
 
     override fun shutdown(): OtelJavaCompletableResultCode =
         OtelJavaCompletableResultCode.ofAll(leafDelegates.map { it.shutdown() })
-}
-
-private fun Sampler.toOtelJavaSampler(
-    sdkErrorHandler: SdkErrorHandler,
-    timeoutMsProvider: () -> Long,
-): OtelJavaSampler = when (this) {
-    is SamplerAdapter -> impl
-    else -> OtelJavaSamplerAdapter(this, sdkErrorHandler, timeoutMsProvider)
 }
 
 private fun ComposableSampler.toOtelJavaComposableSampler(): OtelJavaComposableSampler = when (this) {

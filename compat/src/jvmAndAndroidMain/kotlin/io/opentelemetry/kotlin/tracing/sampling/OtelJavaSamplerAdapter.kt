@@ -42,6 +42,8 @@ internal class OtelJavaSamplerAdapter(
     private val scope by lazy {
         CoroutineScope(SupervisorJob() + Dispatchers.Default + telemetryExceptionHandler("Sampler", sdkErrorHandler))
     }
+    private val shutdownLock = Any()
+    private var shutdownResult: OtelJavaCompletableResultCode? = null
 
     override fun shouldSample(
         parentContext: OtelJavaContext,
@@ -74,17 +76,19 @@ internal class OtelJavaSamplerAdapter(
 
     override fun getDescription(): String = delegate.description
 
-    override fun shutdown(): OtelJavaCompletableResultCode {
-        val timeout = timeoutMsProvider()
-        return scope.launchAsCompletableResultCode(sdkErrorHandler, "Sampler.shutdown", timeout) {
-            val code = runWithTimeout(timeout) { delegate.shutdown() }
-            if (code == OperationResultCode.Timeout) {
-                sdkErrorHandler.reportUserCodeError(
-                    IllegalStateException("Sampler.shutdown timed out after ${timeout}ms"),
-                    "Sampler.shutdown",
-                )
-            }
-            code
-        }.whenComplete { scope.cancel() }
+    override fun shutdown(): OtelJavaCompletableResultCode = synchronized(shutdownLock) {
+        shutdownResult ?: run {
+            val timeout = timeoutMsProvider()
+            scope.launchAsCompletableResultCode(sdkErrorHandler, "Sampler.shutdown", timeout) {
+                val code = runWithTimeout(timeout) { delegate.shutdown() }
+                if (code == OperationResultCode.Timeout) {
+                    sdkErrorHandler.reportUserCodeError(
+                        IllegalStateException("Sampler.shutdown timed out after ${timeout}ms"),
+                        "Sampler.shutdown",
+                    )
+                }
+                code
+            }.whenComplete { scope.cancel() }.also { shutdownResult = it }
+        }
     }
 }
