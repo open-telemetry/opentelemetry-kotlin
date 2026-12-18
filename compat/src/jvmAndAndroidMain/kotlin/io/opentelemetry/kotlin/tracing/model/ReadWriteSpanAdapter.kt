@@ -30,6 +30,9 @@ internal class ReadWriteSpanAdapter(
         get() = SpanAdapter(impl, readableSpan.parent, readableSpan.spanKind, sdkErrorHandler)
 
     override fun setName(name: String) {
+        if (sdkErrorHandler.reportBlankSpanName(name, "Span.setName")) {
+            return
+        }
         impl.updateName(name)
     }
 

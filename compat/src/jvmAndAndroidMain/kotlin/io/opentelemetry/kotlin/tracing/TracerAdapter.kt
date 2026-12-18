@@ -11,6 +11,7 @@ import io.opentelemetry.kotlin.error.userCode
 import io.opentelemetry.kotlin.tracing.ext.toOtelJavaSpanKind
 import io.opentelemetry.kotlin.tracing.model.CompatSpanCreationState
 import io.opentelemetry.kotlin.tracing.model.SpanAdapter
+import io.opentelemetry.kotlin.tracing.model.reportBlankSpanName
 import java.util.concurrent.TimeUnit
 
 internal class TracerAdapter(
@@ -38,6 +39,11 @@ internal class TracerAdapter(
         val parentCtx = sdkErrorHandler.sdkGuardOrDefault(null, "Tracer.startSpan failed") {
             (parentContext ?: Context.current()).toOtelJavaContext()
         } ?: return invalidSpan
+
+        if (sdkErrorHandler.reportBlankSpanName(name, "Tracer.startSpan")) {
+            // the name is required but the parent must not be dropped, so propagate it
+            return fallbackSpan(parentCtx)
+        }
 
         return sdkErrorHandler.sdkGuardOrDefault(null, "Tracer.startSpan failed") {
             createSpan(name, parentCtx, spanKind, startTimestamp, action)
