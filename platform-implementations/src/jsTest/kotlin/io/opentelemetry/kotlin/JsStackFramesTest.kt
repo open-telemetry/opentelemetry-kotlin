@@ -50,4 +50,41 @@ internal class JsStackFramesTest {
 
         assertEquals(MAX_FRAMES, parseJsStackFrames(stack).size)
     }
+
+    @Test
+    fun ignoresV8HeaderEndingInLocation() {
+        val stack = "Error: failed to load user@bundle.js:10:5\n" +
+            "    at foo (file.js:10:5)"
+
+        assertEquals(listOf("foo (file.js:10:5)"), parseJsStackFrames(stack))
+    }
+
+    @Test
+    fun ignoresAtSignHeaderEndingInLocation() {
+        val stack = "Error: failed to load user@bundle.js:10:5\n" +
+            "foo@file.js:10:5"
+
+        assertEquals(listOf("foo@file.js:10:5"), parseJsStackFrames(stack))
+    }
+
+    @Test
+    fun stopsScanningAfterCharacterBudget() {
+        val stack = "x\n".repeat(100_000) + "    at foo (file.js:1:1)"
+
+        assertEquals(emptyList(), parseJsStackFrames(stack))
+    }
+
+    @Test
+    fun toleratesStackGetterThatThrowsNonError() {
+        val throwable = IllegalStateException("boom")
+        js("Object").defineProperty(
+            throwable.asDynamic(),
+            "stack",
+            js("({ get: function() { throw 'boom'; } })"),
+        )
+
+        assertEquals(emptyList(), jsStackFrames(throwable))
+        val attributes = safeExceptionAttributes(throwable)
+        assertEquals("${attributes.type}: boom\n", attributes.stacktrace)
+    }
 }

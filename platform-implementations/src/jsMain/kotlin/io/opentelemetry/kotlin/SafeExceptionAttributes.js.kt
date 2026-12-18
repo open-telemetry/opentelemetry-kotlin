@@ -11,34 +11,60 @@ public actual fun safeExceptionAttributes(throwable: Throwable): SafeExceptionAt
 
 private const val NATIVE_CODE = "[native code]"
 
+/**
+ * Only the first part of a stack is scanned, so a huge message or overridden `stack` can't make
+ * exception formatting slow.
+ */
+private const val MAX_STACK_SCAN_CHARS = 128 * 1024
+
 internal fun jsStackFrames(throwable: Throwable): List<String> {
-    val stack = throwable.asDynamic().stack
-    if (stack !is String) {
-        return emptyList()
-    }
+    val stack = readStack(throwable) ?: return emptyList()
     return parseJsStackFrames(stack)
 }
 
 /**
- * Parses at most [MAX_FRAMES] frames from [stack]. Each line is checked in linear time, without
- * regular expressions, so a long or hostile exception message can't stall the caller.
+ * Reads `stack`, catching anything a custom getter throws, including values that are not a
+ * [Throwable], such as `throw 'boom'`.
  */
-internal fun parseJsStackFrames(stack: String): List<String> =
-    stack.lineSequence()
-        .mapNotNull(::parseJsStackFrame)
-        .take(MAX_FRAMES)
-        .toList()
+private fun readStack(throwable: Throwable): String? = try {
+    throwable.asDynamic().stack as? String
+} catch (_: dynamic) {
+    null
+}
 
-private fun parseJsStackFrame(line: String): String? {
-    val trimmed = line.trim()
-    if (trimmed.isEmpty()) {
+/**
+ * Parses at most [MAX_FRAMES] frames from the first [MAX_STACK_SCAN_CHARS] characters of [stack].
+ * If the stack contains V8 frames, only V8 frames are accepted, so the V8 header line can't be
+ * mistaken for an `@`-style frame. Each line is checked in linear time, without regular expressions.
+ */
+internal fun parseJsStackFrames(stack: String): List<String> {
+    val lines = stack.take(MAX_STACK_SCAN_CHARS).lineSequence()
+    val parse: (String) -> String? = when {
+        lines.any { parseV8Frame(it) != null } -> ::parseV8Frame
+        else -> ::parseAtSignFrame
+    }
+    return lines.mapNotNull(parse).take(MAX_FRAMES).toList()
+}
+
+private fun parseV8Frame(line: String): String? {
+    if (line.isEmpty() || !line.first().isWhitespace()) {
         return null
     }
-    if (line.first().isWhitespace() && trimmed.startsWith("at ")) {
-        return trimmed.removePrefix("at ").trim().takeIf { it.isNotEmpty() }
+    val trimmed = line.trim()
+    if (!trimmed.startsWith("at ")) {
+        return null
     }
+    return trimmed.removePrefix("at ").trim().takeIf { it.isNotEmpty() }
+}
+
+private fun parseAtSignFrame(line: String): String? {
+    val trimmed = line.trim()
     val atSign = trimmed.lastIndexOf('@')
     if (atSign < 0) {
+        return null
+    }
+    // a "Type: message" header is not a frame, even if the message ends in a location
+    if (trimmed.substring(0, atSign).contains(": ")) {
         return null
     }
     val location = trimmed.substring(atSign + 1)
