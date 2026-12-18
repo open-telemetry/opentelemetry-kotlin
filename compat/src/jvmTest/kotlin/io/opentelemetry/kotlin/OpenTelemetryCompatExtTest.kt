@@ -3,12 +3,18 @@ package io.opentelemetry.kotlin
 import io.opentelemetry.kotlin.aliases.OtelJavaOpenTelemetry
 import io.opentelemetry.kotlin.aliases.OtelJavaOpenTelemetrySdk
 import io.opentelemetry.kotlin.aliases.OtelJavaSdkMeterProvider
+import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.fakes.otel.java.FakeOtelJavaMetricReader
 import io.opentelemetry.kotlin.framework.SdkTracker
+import io.opentelemetry.kotlin.init.CompatOpenTelemetryConfig
 import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
+import io.opentelemetry.kotlin.metrics.data.HistogramData
+import io.opentelemetry.kotlin.metrics.data.SumData
+import io.opentelemetry.kotlin.metrics.export.FakeMetricExporter
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
+import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -61,12 +67,17 @@ internal class OpenTelemetryCompatExtTest {
     }
 
     @Test
-    fun `DSL-created SDK exposes its backing Java SDK and configured providers`() = runTest {
+    fun `DSL-created SDK exposes its backing Java SDK and configured providers`() = runBlocking {
         var spans = 0
         var logs = 0
+        val metricExporter = FakeMetricExporter()
         val kotlin = createCompatOpenTelemetry {
             tracerProvider { export { FakeSpanProcessor(endAction = { spans++ }) } }
             loggerProvider { export { FakeLogRecordProcessor(action = { _, _ -> logs++ }) } }
+            (this as CompatOpenTelemetryConfig).meterProviderConfig.addMetricReader(
+                metricExporter,
+                intervalMs = TimeUnit.DAYS.toMillis(1),
+            )
         }.also(sdks::track)
         val java = assertIs<OtelJavaOpenTelemetrySdk>(kotlin.toOtelJavaApi())
 
@@ -75,6 +86,16 @@ internal class OpenTelemetryCompatExtTest {
         kotlin.tracerProvider.getTracer("kotlin").startSpan("kotlin-span").end()
         java.logsBridge.get("java").logRecordBuilder().setBody("java-log").emit()
         kotlin.loggerProvider.getLogger("kotlin").emit("kotlin-log")
+        val meter = java.meterProvider.get("java")
+        meter.counterBuilder("requests").build().add(7)
+        meter.histogramBuilder("duration").build().record(2.5)
+        assertEquals(OperationResultCode.Success, kotlin.forceFlush())
+
+        val metrics = metricExporter.exportCalls.flatten().associateBy { it.name }
+        assertEquals(7L, assertIs<SumData.LongSumData>(metrics.getValue("requests").data).points.single().value)
+        val histogram = assertIs<HistogramData>(metrics.getValue("duration").data).points.single()
+        assertEquals(1L, histogram.count)
+        assertEquals(2.5, histogram.sum)
 
         assertEquals(2, spans)
         assertEquals(2, logs)

@@ -10,7 +10,7 @@ import io.opentelemetry.kotlin.context.toOtelKotlinContext
 
 @OptIn(ExperimentalApi::class)
 internal class OtelJavaTextMapPropagatorAdapter(
-    private val impl: TextMapPropagator,
+    internal val impl: TextMapPropagator,
 ) : OtelJavaTextMapPropagator {
 
     override fun fields(): Collection<String> = impl.fields()

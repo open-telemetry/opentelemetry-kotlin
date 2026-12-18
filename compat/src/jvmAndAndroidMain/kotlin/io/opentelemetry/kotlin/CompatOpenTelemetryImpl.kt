@@ -16,8 +16,8 @@ import io.opentelemetry.kotlin.logging.LoggerProviderAdapter
 import io.opentelemetry.kotlin.metrics.MeterProvider
 import io.opentelemetry.kotlin.metrics.MeterProviderAdapter
 import io.opentelemetry.kotlin.propagation.TextMapPropagator
-import io.opentelemetry.kotlin.propagation.TextMapPropagatorAdapter
 import io.opentelemetry.kotlin.propagation.guarded
+import io.opentelemetry.kotlin.propagation.toOtelKotlinTextMapPropagator
 import io.opentelemetry.kotlin.tracing.TracerProvider
 import io.opentelemetry.kotlin.tracing.TracerProviderAdapter
 
@@ -36,7 +36,7 @@ internal class CompatOpenTelemetryImpl(
     override val meterProvider: MeterProvider =
         MeterProviderAdapter(javaOpenTelemetry.unobfuscatedMeterProvider(), sdkErrorHandler, timeoutMs)
     override val propagator: TextMapPropagator =
-        TextMapPropagatorAdapter(javaOpenTelemetry.propagators.textMapPropagator).guarded(sdkErrorHandler)
+        javaOpenTelemetry.propagators.textMapPropagator.toOtelKotlinTextMapPropagator().guarded(sdkErrorHandler)
 
     // TODO: delegate to opentelemetry-java once it ships the Instrumentation Configuration API.
     override val configProvider: ConfigProvider = NoopOpenTelemetry.configProvider
