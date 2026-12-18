@@ -27,10 +27,12 @@ internal class PropagatingNoopTracer(
             if (ctx == root) {
                 return@sdkGuardOrDefault invalidSpan
             }
-            val parentSpanContext = SpanContext.fromContext(ctx)
+            val parentSpan = Span.fromContext(ctx)
+            val parentSpanContext = parentSpan.spanContext
             when {
-                parentSpanContext.isValid -> Span.nonRecording(parentSpanContext)
-                else -> invalidSpan
+                !parentSpanContext.isValid -> invalidSpan
+                !parentSpan.isRecording() -> parentSpan
+                else -> Span.nonRecording(parentSpanContext)
             }
         }
 }
