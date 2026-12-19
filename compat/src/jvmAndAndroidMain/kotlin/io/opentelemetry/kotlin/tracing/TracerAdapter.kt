@@ -7,7 +7,7 @@ import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.toOtelJavaContext
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.sdkGuardOrDefault
-import io.opentelemetry.kotlin.error.userCode
+import io.opentelemetry.kotlin.error.guard
 import io.opentelemetry.kotlin.tracing.ext.toOtelJavaSpanKind
 import io.opentelemetry.kotlin.tracing.model.CompatSpanCreationState
 import io.opentelemetry.kotlin.tracing.model.SpanAdapter
@@ -60,8 +60,13 @@ internal class TracerAdapter(
             builder.setStartTimestamp(startTimestamp, TimeUnit.NANOSECONDS)
         }
 
-        val creationState = action?.let { userCode { CompatSpanCreationState().apply(it) } }
-        creationState?.applyTo(builder)
+        // A throwing creation block is reported and the span is still started, with the attributes
+        // and links set before the throw, as in the Kotlin SDK.
+        if (action != null) {
+            val creationState = CompatSpanCreationState(sdkErrorHandler)
+            sdkErrorHandler.guard("SpanCreationAction failed") { action(creationState) }
+            creationState.applyTo(builder)
+        }
 
         return SpanAdapter(
             impl = builder.startSpan(),

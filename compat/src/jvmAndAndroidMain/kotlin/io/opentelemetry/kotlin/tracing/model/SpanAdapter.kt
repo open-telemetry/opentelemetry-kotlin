@@ -78,7 +78,10 @@ internal class SpanAdapter(
         spanContext: SpanContext,
         attributes: (AttributesMutator.() -> Unit)?
     ) = sdkErrorHandler.sdkGuard("Span.addLink failed") {
-        impl.addLink(spanContext.toOtelJavaSpanContext(), compatOtelJavaAttributes(attributes))
+        impl.addLink(
+            spanContext.toOtelJavaSpanContext(),
+            compatOtelJavaAttributes(sdkErrorHandler, "Span link attributes failed", attributes),
+        )
     }
 
     override fun addEvent(
@@ -86,7 +89,7 @@ internal class SpanAdapter(
         timestamp: Long,
         attributes: (AttributesMutator.() -> Unit)?
     ) = sdkErrorHandler.sdkGuard("Span.addEvent failed") {
-        val otelJavaAttributes = compatOtelJavaAttributes(attributes)
+        val otelJavaAttributes = compatOtelJavaAttributes(sdkErrorHandler, "Span event attributes failed", attributes)
         // As with the span start: left unset, the SDK stamps the event with the clock it times the span by.
         if (timestamp > 0) {
             impl.addEvent(name, otelJavaAttributes, timestamp, TimeUnit.NANOSECONDS)

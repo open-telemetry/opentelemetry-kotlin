@@ -19,6 +19,7 @@ kotlin {
                 implementation(libs.kotlin.serialization)
                 implementation(libs.kotlinx.coroutines)
                 implementation(libs.kotlinx.coroutines.test)
+                implementation(libs.kotlin.test)
             }
         }
     }
