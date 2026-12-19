@@ -1,6 +1,7 @@
 package io.opentelemetry.kotlin.logging
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.InstrumentationScopeInfo
 import io.opentelemetry.kotlin.aliases.OtelJavaLogger
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.attributes.compatAttributes
@@ -12,12 +13,15 @@ import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.error.sdkGuard
 import io.opentelemetry.kotlin.error.sdkGuardOrDefault
+import io.opentelemetry.kotlin.logging.export.LogRecordProcessor
 import java.util.concurrent.TimeUnit
 
 @OptIn(ExperimentalApi::class)
 internal class LoggerAdapter(
     private val impl: OtelJavaLogger,
     private val sdkErrorHandler: SdkErrorHandler,
+    private val scope: InstrumentationScopeInfo? = null,
+    private val processor: LogRecordProcessor? = null,
 ) : Logger {
 
     override fun enabled(
@@ -25,11 +29,29 @@ internal class LoggerAdapter(
         severityNumber: SeverityNumber?,
         eventName: String?,
     ): Boolean = sdkErrorHandler.sdkGuardOrDefault(false, "Logger.enabled failed") {
-        // eventName has no equivalent in opentelemetry-java, so it is not taken into account
+        // eventName has no equivalent in opentelemetry-java, so only the Kotlin processor sees it
         val severity = (severityNumber ?: SeverityNumber.UNKNOWN).toOtelJavaSeverityNumber()
-        when (context) {
+        val javaEnabled = when (context) {
             null -> impl.isEnabled(severity)
             else -> impl.isEnabled(severity, context.toOtelJavaContext())
+        }
+        javaEnabled && processorEnabled(context, severityNumber, eventName)
+    }
+
+    /**
+     * opentelemetry-java has no processor hook for `isEnabled`, so the Kotlin processor configured
+     * through `export { }` is asked directly. A processor that throws is reported and treated as
+     * enabled, as in the Kotlin SDK.
+     */
+    private fun processorEnabled(
+        context: Context?,
+        severityNumber: SeverityNumber?,
+        eventName: String?,
+    ): Boolean {
+        val processor = processor ?: return true
+        val scope = scope ?: return true
+        return sdkErrorHandler.guardOrDefault(true, "LogRecordProcessor.enabled failed") {
+            processor.enabled(context ?: Context.current(), scope, severityNumber, eventName)
         }
     }
 

@@ -132,7 +132,8 @@ drops them:
 - Instrumentation scope attributes passed to `getTracer()`, `getLogger()` and `getMeter()` aren't
   exported. They're still used to tell scopes apart.
 - The `spanType` passed to `Tracer.startSpan()` is ignored.
-- `Logger.enabled()` doesn't pass `eventName` on to processors.
+- `Logger.enabled()` doesn't pass `eventName` on to opentelemetry-java. The Kotlin processor set with
+  `export { }` is still asked, with the event name.
 
 The `implementation` module isn't affected. See the
 [spec notes](../SPEC_NOTES.md#compat-mode-limitations) for the details.
