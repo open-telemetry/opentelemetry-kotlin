@@ -545,6 +545,9 @@ The SDK supports the following part of the format so far:
   and `probability/development`. Both ratio samplers use the SDK's `probability(ratio)` sampler.
   Other samplers are ignored, and reported to the error handler.
 - `processors` on `tracer_provider` and `logger_provider`, with `simple` and `batch` processors.
+- `meter_provider.exemplar_filter`. `meter_provider.readers` is read and checked, but only compat mode
+  builds readers from it so far, and only `periodic` readers with a `console` exporter. `pull`
+  readers and `views` are ignored, and reported to the error handler.
 
 YAML file configuration is currently in active development.
 
