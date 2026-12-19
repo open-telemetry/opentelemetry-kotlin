@@ -350,7 +350,11 @@ val otel = createOpenTelemetry {
 - If nothing is configured, the SDK installs a single-slot storage.
 - If a storage is already installed, the SDK uses that one instead.
 - A disabled or noop SDK installs nothing.
-- `shutdown()` uninstalls the storage, but only if that SDK installed it.
+
+Kotlin and compat SDKs share one storage. If SDK A installs it and SDK B starts later, shutting
+down A leaves the current context in place for B. B also takes over reporting errors from the
+`api` module to its own `SdkErrorHandler`. The last SDK to shut down uninstalls the storage
+unless you installed it manually.
 
 You can also install a storage before an SDK instance is created:
 
