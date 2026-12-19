@@ -10,6 +10,7 @@ import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.init.config.MetricsConfig
 import io.opentelemetry.kotlin.metrics.ExemplarFilter
+import io.opentelemetry.kotlin.metrics.MeterConfigurator
 import io.opentelemetry.kotlin.metrics.export.MetricReader
 import io.opentelemetry.kotlin.resource.Resource
 
@@ -29,6 +30,12 @@ internal class MeterProviderConfigImpl(
             configuredExemplarFilter = value
         }
 
+    private var meterConfigurator: MeterConfigurator? = null
+
+    override fun meterConfigurator(configurator: MeterConfigurator) {
+        meterConfigurator = configurator
+    }
+
     override fun metricReader(action: ExportConfigDsl.() -> MetricReader) {
         readerFactories.add(action)
     }
@@ -37,6 +44,7 @@ internal class MeterProviderConfigImpl(
         resource = base.merge(resourceConfig.toBehavior().toResource()),
         sdkErrorHandler = sdkErrorHandler,
         readers = buildReaders(),
+        meterConfigurator = meterConfigurator,
         exemplarFilter = configuredExemplarFilter ?: filter ?: ExemplarFilter.TRACE_BASED,
     )
 
