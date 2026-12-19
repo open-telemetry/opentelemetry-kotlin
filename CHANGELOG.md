@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `stdoutMetricExporter()` now accepts per-instrument temporality and default aggregation callbacks.
+  Replace positional logger arguments such as `stdoutMetricExporter(output::add)` with
+  `stdoutMetricExporter(logger = output::add)`. Trailing-lambda logger calls still work.
+  ([#1963](https://github.com/open-telemetry/opentelemetry-kotlin/issues/1963))
+
 - `ReadWriteSpan.spanContext` is now read-only. Span processors can no longer replace a span's
   context or change its sampling decision. The context remains the same throughout the span's
   lifetime and after it ends. `ReadWriteLogRecord.spanContext` remains writable.
