@@ -20,7 +20,6 @@ import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 internal class ModelLockTest {
@@ -96,10 +95,12 @@ internal class ModelLockTest {
     fun listCopyAllowsConcurrentSpanWrite() {
         val span = createSpan()
         read = { span.attributes }
+        var accesses = 0
         var writeResult: Result<Unit>? = null
         val values = object : AbstractList<String>() {
             override val size = 1
             override fun get(index: Int): String {
+                accesses++
                 writeResult = fromOtherThread { span.setLongAttribute("first", 1) }
                 return "value"
             }
@@ -109,9 +110,9 @@ internal class ModelLockTest {
         assertEquals(mapOf("first" to 1L), span.attributes)
         assertEquals(1, span.droppedAttributesCount)
 
-        writeResult = null
+        val accessesBeforeDrop = accesses
         span.setStringListAttribute("third", values)
-        assertNull(writeResult)
+        assertEquals(accessesBeforeDrop, accesses)
         assertEquals(2, span.droppedAttributesCount)
     }
 
