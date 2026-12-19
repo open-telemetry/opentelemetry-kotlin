@@ -6,6 +6,7 @@ import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.createCompatOpenTelemetry
 import io.opentelemetry.kotlin.createOpenTelemetry
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.framework.SdkTracker
 import io.opentelemetry.kotlin.init.OpenTelemetryConfigDsl
 import io.opentelemetry.kotlin.tracing.Span
@@ -60,7 +61,18 @@ internal class BlankSpanNameCrossCheckTest {
         assertEquals(listOf("Span.setName", "Span.setName"), misuses())
     }
 
-    /** Runs [block] against both SDKs. Its last argument lists API misuses reported after SDK startup. */
+    @Test
+    fun `blank setName from a processor keeps the old name`() = forEachSdk { otel, processor, misuses ->
+        processor.startAction = { span, _ ->
+            span.setName("")
+            span.setName(" ")
+        }
+        otel.tracerProvider.getTracer("test").startSpan("original").end()
+        assertEquals("original", processor.endCalls.single().name)
+        assertEquals(listOf("Span.setName", "Span.setName"), misuses())
+    }
+
+    /** Runs [block] against both SDKs. Its last argument lists API misuse warnings reported after SDK startup. */
     private fun forEachSdk(block: (OpenTelemetry, FakeSpanProcessor, () -> List<String>) -> Unit) {
         val factories = mapOf<String, ((OpenTelemetryConfigDsl.() -> Unit)?) -> OpenTelemetry>(
             "implementation" to ::createOpenTelemetry,
@@ -75,7 +87,11 @@ internal class BlankSpanNameCrossCheckTest {
             }.also(sdks::track)
             val startupMisuses = errors.apiMisuses.size
             try {
-                block(otel, processor) { errors.apiMisuses.drop(startupMisuses).map { it.api } }
+                block(otel, processor) {
+                    errors.apiMisuses.drop(startupMisuses)
+                        .onEach { assertEquals(SdkErrorSeverity.WARNING, it.severity) }
+                        .map { it.api }
+                }
             } catch (e: AssertionError) {
                 throw AssertionError("$mode: ${e.message}", e)
             }
