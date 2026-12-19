@@ -155,7 +155,7 @@ internal class CompatConfigFileTest {
         val sdk = create {
             errorHandler(handler)
             configFile(yamlConfigReader(), writeConfigFile(yaml))
-            resource {
+            resourceDetection {
                 detector(deviceDetector)
                 detector(customDetector)
                 detector(hostDetector)
