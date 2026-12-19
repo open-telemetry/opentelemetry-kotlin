@@ -64,4 +64,24 @@ internal class ResourceDetectorNodeReaderTest {
         assertEquals(2, handler.apiMisuses.size)
         assertTrue(handler.apiMisuses.all { it.api == "resource.detection/development.detectors" })
     }
+
+    @Test
+    fun ignoresNullValuedDetectorConfigurations() {
+        val handler = FakeSdkErrorHandler()
+        val yaml = """
+            file_format: "1.0"
+            resource:
+              detection/development:
+                detectors:
+                  - host: null
+                  - host: null
+                    device: {}
+        """.trimIndent()
+
+        val names = readResourceDetectorNames(yaml, handler)
+
+        assertEquals(listOf("device"), names)
+        assertEquals(1, handler.apiMisuses.size)
+        assertEquals("resource.detection/development.detectors", handler.apiMisuses.single().api)
+    }
 }

@@ -220,7 +220,7 @@ private fun SdkErrorHandler.reportAttributeEntryError(message: String) {
     )
 }
 
-private fun SdkErrorHandler.reportDetectionError(message: String) {
+internal fun SdkErrorHandler.reportDetectionError(message: String) {
     runCatching {
         onError(
             SdkError.ApiMisuse(

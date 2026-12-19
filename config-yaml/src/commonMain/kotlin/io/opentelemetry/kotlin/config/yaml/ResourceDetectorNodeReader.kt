@@ -27,22 +27,23 @@ internal fun readResourceDetectorNames(
 
 private fun Any?.toDetectorName(sdkErrorHandler: SdkErrorHandler): String? {
     val map = this as? Map<*, *>
+    val configured = map?.entries?.filter { (_, value) -> value != null }.orEmpty()
     return when {
-        map == null || map.isEmpty() -> {
+        map == null || configured.isEmpty() -> {
             sdkErrorHandler.reportDetectionError(
                 "Resource detector entry is empty or unsupported; ignoring entry."
             )
             null
         }
-        map.size > 1 -> {
-            val names = map.keys.joinToString { it.toString() }
+        configured.size > 1 -> {
+            val names = configured.joinToString { (key) -> key.toString() }
             sdkErrorHandler.reportDetectionError(
                 "Resource detector entry configures multiple detectors ($names); ignoring entry."
             )
             null
         }
         else -> {
-            val name = map.keys.single()?.toString()?.takeIf(String::isNotBlank)
+            val name = configured.single().key?.toString()?.takeIf(String::isNotBlank)
             if (name == null) {
                 sdkErrorHandler.reportDetectionError(
                     "Resource detector entry is empty or unsupported; ignoring entry."
