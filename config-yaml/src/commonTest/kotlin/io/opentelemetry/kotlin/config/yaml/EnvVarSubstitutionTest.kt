@@ -8,8 +8,7 @@ import kotlin.test.assertFailsWith
  * Cases from the table in
  * https://opentelemetry.io/docs/specs/otel/configuration/data-model/#environment-variable-substitution
  *
- * yamlkt cannot read `{`, `}` or `:` in an unquoted scalar, so cases that leave them in the value
- * are quoted.
+ * yamlkt cannot read literal braces in plain scalars, so escaped references in the input are quoted.
  */
 internal class EnvVarSubstitutionTest {
 
@@ -47,6 +46,8 @@ internal class EnvVarSubstitutionTest {
             "\"\${UNDEFINED_KEY}\"" to "",
             "\${UNDEFINED_KEY:-fallback}" to "fallback",
             "\${EMPTY_VALUE:-fallback}" to "fallback",
+            "\${UNDEFINED_KEY:-Shop: EU}" to "Shop: EU",
+            "\${REPLACE_ME}" to "\${DO_NOT_REPLACE_ME}",
             "\"\${REPLACE_ME}\"" to "\${DO_NOT_REPLACE_ME}",
             "\"\${UNDEFINED_KEY:-\${STRING_VALUE}}\"" to "\${STRING_VALUE}",
             "\"\$\${STRING_VALUE}\"" to "\${STRING_VALUE}",
@@ -127,28 +128,73 @@ internal class EnvVarSubstitutionTest {
     }
 
     @Test
-    fun valueCannotInjectStructure() {
-        val documents = listOf(
-            "key: \${INVALID_MAP_VALUE}",
-            "other: \${INVALID_MAP_VALUE}",
-            "other: \${INVALID_MAP_VALUE}\nkey: 1",
-            "list:\n  - \${INVALID_LIST_VALUE}",
-            "{key: \"\${QUOTE_BREAKING_VALUE}\"}",
+    fun preservesSpecialCharactersInScalarValues() {
+        val values = listOf(
+            "Shop: EU",
+            "a #1",
+            "\"quoted\"",
+            "it's 'quoted'",
+            "line one\nline two",
+            "\n",
+            "value\nkey:value",
+            "{nested: true}",
+            "[one, two]",
+            "C:\\new\\file",
+            "first\r\nsecond\t\"quoted\"",
         )
 
-        documents.forEach { yaml ->
-            assertFailsWith<IllegalArgumentException>("parsing <$yaml> should fail") {
-                parser.parse(yaml)
-            }
+        values.forEach { value ->
+            val parser = YamlConfigParser { value }
+            val expected = mapOf("key" to value)
+            assertEquals(expected, parser.parse("key: \${SERVICE_NAME}"), "substituting <$value>")
+            assertEquals(expected, parser.parse("key: '\${SERVICE_NAME}'"))
+            assertEquals(expected, parser.parse("key: \"\${SERVICE_NAME}\""))
+            assertEquals(mapOf("key" to "prefix-$value-suffix"), parser.parse("key: prefix-\${SERVICE_NAME}-suffix"))
         }
     }
 
     @Test
-    fun quotedValueWithStructureStaysScalar() {
-        val result = parser.parse("key: \"\${INVALID_MAP_VALUE}\"") as Map<*, *>
+    fun preservesEscapedSingleQuotesAroundReference() {
+        assertEquals(mapOf("key" to "'value'"), parser.parse("key: '''\${STRING_VALUE}'''"))
+    }
 
-        assertEquals(setOf("key"), result.keys)
-        assertEquals(String::class, result["key"]!!::class)
+    @Test
+    fun preservesEscapedBackslashBeforeReference() {
+        assertEquals(mapOf("key" to "\\server-value"), parser.parse("key: \"\\\\server-\${STRING_VALUE}\""))
+    }
+
+    @Test
+    fun escapesEnvironmentValueIndependentlyOfSurroundingEscapes() {
+        val value = "\"shop\"\nnew: true"
+        val yaml = "key: \"with\\t\${VAR}\\\\end\""
+        assertEquals(mapOf("key" to "with\t$value\\end"), YamlConfigParser { value }.parse(yaml))
+    }
+
+    @Test
+    fun keepsScalarBoundaries() {
+        val value = "a #1"
+        val parser = YamlConfigParser { value }
+        assertEquals(mapOf("key" to value), parser.parse("key: \${VAR} # comment\n"))
+        assertEquals(mapOf("key" to value), parser.parse("key: |-\n  \${VAR}\n"))
+        assertEquals(mapOf("key" to value), parser.parse("key: >-\n  \${VAR}\n"))
+        assertEquals(mapOf("key" to listOf(value, 1)), parser.parse("key: [\${VAR}, 1]"))
+        assertEquals(mapOf("key" to "$value/$value"), parser.parse("key: \${VAR}/\${VAR}"))
+    }
+
+    @Test
+    fun valueCannotInjectStructure() {
+        val value = envVars.getValue("INVALID_MAP_VALUE")
+        assertEquals(mapOf("key" to value), parser.parse("key: \${INVALID_MAP_VALUE}"))
+        assertEquals(mapOf("key" to value), parser.parse("key: \"\${INVALID_MAP_VALUE}\""))
+        assertEquals(mapOf("other" to value, "key" to 1), parser.parse("other: \${INVALID_MAP_VALUE}\nkey: 1"))
+        assertEquals(
+            mapOf("list" to listOf(envVars.getValue("INVALID_LIST_VALUE"))),
+            parser.parse("list:\n  - \${INVALID_LIST_VALUE}"),
+        )
+        assertEquals(
+            mapOf("key" to envVars.getValue("QUOTE_BREAKING_VALUE")),
+            parser.parse("{key: \"\${QUOTE_BREAKING_VALUE}\"}"),
+        )
     }
 
     @Test
