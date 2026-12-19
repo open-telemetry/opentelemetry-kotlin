@@ -4,12 +4,15 @@ import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.behavior.AttributeLimitsBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
 import io.opentelemetry.kotlin.clock.FakeClock
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.factory.FakeIdGenerator
+import io.opentelemetry.kotlin.factory.IdGenerator
+import io.opentelemetry.kotlin.factory.IdGeneratorImpl
 import io.opentelemetry.kotlin.init.SamplerConfigImpl
 import io.opentelemetry.kotlin.init.config.DefaultSampler
 import io.opentelemetry.kotlin.init.config.TracingConfig
@@ -19,6 +22,7 @@ import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import io.opentelemetry.kotlin.tracing.export.SpanProcessor
 import io.opentelemetry.kotlin.tracing.sampling.FakeSampler
 import io.opentelemetry.kotlin.tracing.sampling.Sampler
+import io.opentelemetry.kotlin.tracing.sampling.SamplingResult
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -236,12 +240,76 @@ internal class TracerProviderImplTest {
     }
 
     @Test
-    fun testNoProcessorReturnsPropagatingNoopTracer() {
+    fun testNoProcessorTracerIsNotEnabled() {
         val provider = createProvider(processor = null)
         val tracer = provider.getTracer(name = "test")
-        assertIs<PropagatingNoopTracer>(tracer)
         assertFalse(tracer.enabled())
         assertFalse(tracer.startSpan("test-span").isRecording())
+    }
+
+    @Test
+    fun testNoProcessorRootSpanGetsGeneratedIds() {
+        val provider = createProvider(processor = null, idGenerator = IdGeneratorImpl())
+        val span = provider.getTracer(name = "test").startSpan("root", parentContext = Context.root())
+
+        assertFalse(span.isRecording())
+        assertTrue(span.spanContext.isValid)
+        assertTrue(span.spanContext.traceFlags.isSampled)
+    }
+
+    @Test
+    fun testNoProcessorChildSpanInheritsTraceIdWithNewSpanId() {
+        val provider = createProvider(processor = null, idGenerator = IdGeneratorImpl())
+        val tracer = provider.getTracer(name = "test")
+        val parent = tracer.startSpan("parent", parentContext = Context.root())
+        val child = tracer.startSpan("child", parentContext = Span.storeInContext(Context.root(), parent))
+
+        assertTrue(child.spanContext.isValid)
+        assertEquals(parent.spanContext.traceId, child.spanContext.traceId)
+        assertNotEquals(parent.spanContext.spanId, child.spanContext.spanId)
+    }
+
+    @Test
+    fun testNoProcessorQueriesSampler() {
+        val sampler = FakeSampler(
+            decision = SamplingResult.Decision.DROP,
+            samplerTraceState = FakeTraceState(mapOf("vendor" to "value")),
+        )
+        val provider = createProvider(processor = null, samplerFactory = { sampler })
+        val span = provider.getTracer(name = "test").startSpan("root", parentContext = Context.root())
+
+        assertEquals(1, sampler.callCount)
+        assertTrue(span.spanContext.isValid)
+        assertFalse(span.spanContext.traceFlags.isSampled)
+        assertEquals(mapOf("vendor" to "value"), span.spanContext.traceState.asMap())
+    }
+
+    @Test
+    fun testNoProcessorDisabledTracerIsNoop() {
+        val sampler = FakeSampler()
+        val provider = createProvider(
+            processor = null,
+            samplerFactory = { sampler },
+            tracerConfigurator = TracerConfigurator { TracerConfigImpl(false) },
+        )
+        val tracer = provider.getTracer(name = "test")
+        val span = tracer.startSpan("root", parentContext = Context.root())
+
+        assertIs<PropagatingNoopTracer>(tracer)
+        assertFalse(span.spanContext.isValid)
+        assertEquals(0, sampler.callCount)
+    }
+
+    @Test
+    fun testNoProcessorTracerIsNoopAfterShutdown() = runTest {
+        val sampler = FakeSampler()
+        val provider = createProvider(processor = null, samplerFactory = { sampler })
+        val tracer = provider.getTracer(name = "test")
+        provider.shutdown()
+
+        assertFalse(tracer.startSpan("root", parentContext = Context.root()).spanContext.isValid)
+        assertFalse(provider.getTracer(name = "test").startSpan("root").spanContext.isValid)
+        assertEquals(0, sampler.callCount)
     }
 
     @Test
@@ -405,6 +473,7 @@ internal class TracerProviderImplTest {
         errorHandler: SdkErrorHandler = NoopSdkErrorHandler,
         samplerFactory: () -> Sampler = { DefaultSampler },
         tracerConfigurator: TracerConfigurator = TracerConfigurator { TracerConfigImpl(true) },
+        idGenerator: IdGenerator = FakeIdGenerator(),
     ) = TracerProviderImpl(
         clock = FakeClock(),
         tracingConfig = TracingConfig(
@@ -414,7 +483,7 @@ internal class TracerProviderImplTest {
             samplerFactory = samplerFactory,
             tracerConfigurator = tracerConfigurator,
         ),
-        idGenerator = FakeIdGenerator(),
+        idGenerator = idGenerator,
         attributeLimits = AttributeLimitsBehavior(),
         spanLimits = SpanLimitsBehavior(),
     )

@@ -524,5 +524,10 @@ after it's shut down, or when the SDK is disabled.
 **`get()` returns null for a value I set.** You're probably using a different key instance with the
 same name. See [Context keys](#context-keys).
 
-**Spans have all-zero IDs.** No span processor is configured, so the SDK hands out non-recording
-spans. Add an exporter in the `tracerProvider { export { } }` block.
+**Spans aren't exported.** No span processor is configured. The SDK still generates trace and span
+IDs and asks the sampler, so logs and outgoing requests carry the trace context, but the spans don't
+record anything and `Tracer.enabled()` returns false. Add an exporter in the
+`tracerProvider { export { } }` block.
+
+**Spans have all-zero IDs.** The tracer is disabled by its `TracerConfig`, or the SDK has been shut
+down, so the SDK hands out non-recording spans that only pass on their parent's context.
