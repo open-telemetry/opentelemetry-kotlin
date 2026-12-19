@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.metrics.export
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.export.EXPORT_REQUEST_TIMEOUT_MS
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.OtlpClient
 import io.opentelemetry.kotlin.export.TelemetryExporter
@@ -24,6 +25,7 @@ internal class OtlpHttpMetricExporter(
     sdkErrorHandler: SdkErrorHandler,
     coroutineContext: CoroutineContext = ioDispatcher,
     timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
+    exportTimeoutMs: Long = EXPORT_REQUEST_TIMEOUT_MS,
 ) : MetricExporter {
 
     private val exporter = TelemetryExporter(
@@ -34,6 +36,7 @@ internal class OtlpHttpMetricExporter(
         coroutineContext,
         timeSource,
         workerCount = maxConcurrentRequests,
+        exportTimeoutMs = exportTimeoutMs,
     ) {
         otlpClient.exportMetrics(it)
     }

@@ -227,7 +227,9 @@ The OTLP exporter's settings are:
   `/v1/metrics`. Defaults to `http://localhost:4318`.
 - `headers`: a `suspend` function that returns headers for each export request. Because it's
   called for every request, it's a good place to refresh an authentication token.
-- `timeoutMs`: how long a request can take. Defaults to 10 seconds (0 means no limit).
+- `timeoutMs`: how long an export can take, including every retry and the waits between them.
+  Once it has passed, the exporter stops retrying and the export fails. It also limits each request.
+  Defaults to 10 seconds (0 means no limit).
 - `compression`: `OtlpHttpCompression.GZIP` (the default) or `OtlpHttpCompression.NONE`.
   A signal-specific `OTEL_EXPORTER_OTLP_{TRACES,LOGS,METRICS}_COMPRESSION` setting takes precedence
   over `OTEL_EXPORTER_OTLP_COMPRESSION`; both accept `gzip` or `none`. Explicit DSL configuration

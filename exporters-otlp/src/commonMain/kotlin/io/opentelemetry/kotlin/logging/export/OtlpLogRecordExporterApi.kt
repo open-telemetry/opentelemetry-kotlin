@@ -28,6 +28,7 @@ public fun ExportConfigDsl.otlpHttpLogRecordExporter(
         EXPORT_MAX_ATTEMPT_INTERVAL_MS,
         EXPORT_MAX_ATTEMPTS,
         sdkErrorHandler,
+        exportTimeoutMs = config.httpConfig.timeoutMs,
     )
 }
 

@@ -21,6 +21,7 @@ import io.opentelemetry.kotlin.tracing.export.otlpHttpSpanExporter
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlin.test.AfterTest
@@ -120,7 +121,8 @@ internal class OpenTelemetryKtorClientPluginTest {
             this.httpClient = httpClient
         }
         try {
-            assertEquals(OperationResultCode.Success, exporter.export(listOf(FakeSpanData())))
+            // export() waits for delivery, which is held until the application request has been made.
+            val export = backgroundScope.async(Dispatchers.Default) { exporter.export(listOf(FakeSpanData())) }
             withContext(Dispatchers.Default) {
                 exportStarted.await()
             }
@@ -132,6 +134,7 @@ internal class OpenTelemetryKtorClientPluginTest {
 
             releaseExport.complete(Unit)
             withContext(Dispatchers.Default) {
+                assertEquals(OperationResultCode.Success, export.await())
                 assertEquals(OperationResultCode.Success, exporter.shutdown())
             }
             assertEquals(listOf("GET"), spans.map { it.name })
