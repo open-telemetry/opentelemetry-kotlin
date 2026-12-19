@@ -1,6 +1,7 @@
 package io.opentelemetry.kotlin.config.yaml
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.behavior.BatchProcessor
 import io.opentelemetry.kotlin.behavior.limitOrUnset
 import io.opentelemetry.kotlin.error.GuardedSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkError
@@ -59,4 +60,27 @@ private fun SdkErrorHandler.reportInvalidValue(key: String, value: Long, require
             severity = SdkErrorSeverity.WARNING,
         )
     )
+}
+
+/**
+ * Reports an explicitly configured batch size that was capped by the batch processor.
+ * An unset batch size can be capped without warning.
+ */
+@OptIn(ExperimentalApi::class)
+internal fun SdkErrorHandler.warnIfBatchSizeCapped(
+    processor: BatchProcessor,
+    batchKey: String,
+    queueKey: String,
+) {
+    val requested = processor.requestedQueueSize ?: return
+    val effective = processor.maxExportBatchSize ?: return
+    if (requested > effective) {
+        GuardedSdkErrorHandler(this).onError(
+            SdkError.ApiMisuse(
+                api = batchKey,
+                message = "Value $requested exceeds $queueKey ($effective); using $effective instead",
+                severity = SdkErrorSeverity.WARNING,
+            )
+        )
+    }
 }

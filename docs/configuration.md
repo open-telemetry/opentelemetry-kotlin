@@ -68,6 +68,9 @@ fun initConfiguredTelemetry(): OpenTelemetrySdk = createOpenTelemetry {
 
 The SDK consumes the configuration once when `createOpenTelemetry` is called. Invalid values
 such as negative limits are ignored, and default values are used instead.
+When reading YAML or environment settings, the SDK caps an explicitly configured span or log
+export batch size that exceeds the queue size and reports a warning. An omitted batch size is
+capped silently when the queue is smaller than the default batch size.
 
 ### Defaults
 

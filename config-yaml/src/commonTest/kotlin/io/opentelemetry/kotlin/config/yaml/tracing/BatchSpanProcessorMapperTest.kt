@@ -10,6 +10,7 @@ import io.opentelemetry.kotlin.config.schema.model.NameStringValuePair
 import io.opentelemetry.kotlin.config.schema.model.OtlpHttpExporter
 import io.opentelemetry.kotlin.config.schema.model.SpanExporter
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -114,5 +115,50 @@ internal class BatchSpanProcessorMapperTest {
             )
         ).toBehavior()
         assertEquals(mapOf("key" to "value"), behavior.exporter?.http?.headers)
+    }
+
+    @Test
+    fun warnsWhenExplicitBatchSizeIsCapped() {
+        for ((queue, requested, effective) in listOf(
+            Triple(100L, 200L, 100),
+            Triple(null, 4096L, 2048),
+        )) {
+            val handler = FakeSdkErrorHandler()
+            val behavior = BatchSpanProcessor(
+                maxQueueSize = queue,
+                maxExportBatchSize = requested,
+                exporter = SpanExporter(),
+            ).toBehavior(handler)
+
+            assertEquals(effective, behavior.maxExportBatchSize)
+            val warning = handler.apiMisuses.single()
+            assertEquals(SdkErrorSeverity.WARNING, warning.severity)
+            assertEquals("tracer_provider.processors.batch.max_export_batch_size", warning.api)
+            assertEquals(
+                "Value $requested exceeds tracer_provider.processors.batch.max_queue_size ($effective); " +
+                    "using $effective instead",
+                warning.message,
+            )
+        }
+    }
+
+    @Test
+    fun doesNotWarnForValidOrDefaultBatchSize() {
+        for ((queue, requested, effective) in listOf(
+            Triple(100L, null, 100),
+            Triple(100L, 100L, 100),
+            Triple(100L, 50L, 50),
+            Triple(null, null, null),
+        )) {
+            val handler = FakeSdkErrorHandler()
+            val behavior = BatchSpanProcessor(
+                maxQueueSize = queue,
+                maxExportBatchSize = requested,
+                exporter = SpanExporter(),
+            ).toBehavior(handler)
+
+            assertEquals(effective, behavior.maxExportBatchSize)
+            assertEquals(emptyList(), handler.errors)
+        }
     }
 }
