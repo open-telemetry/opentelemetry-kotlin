@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.opentelemetry.example.app.initializeOtelSdk
+import io.opentelemetry.kotlin.context.Scope
 import io.opentelemetry.kotlin.tracing.Span
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,7 +36,7 @@ fun App() {
     }
     MaterialTheme {
         var selectedTab by remember { mutableStateOf(0) }
-        var activeSpan by remember { mutableStateOf<Span?>(null) }
+        var activeSpan by remember { mutableStateOf<Pair<Span, Scope?>?>(null) }
         val tabs = listOf("Spans", "Logs")
 
         Column(
