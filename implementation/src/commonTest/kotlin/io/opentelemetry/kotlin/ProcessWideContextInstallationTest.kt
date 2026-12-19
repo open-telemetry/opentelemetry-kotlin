@@ -13,6 +13,7 @@ import io.opentelemetry.kotlin.error.setProcessSdkErrorHandler
 import io.opentelemetry.kotlin.framework.SdkTracker
 import io.opentelemetry.kotlin.tracing.FakeSpan
 import io.opentelemetry.kotlin.tracing.Span
+import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -90,6 +91,95 @@ internal class ProcessWideContextInstallationTest {
         val errorHandler = FakeSdkErrorHandler()
         createOpenTelemetry { errorHandler(errorHandler) }.also(sdks::track)
         assertFalse(errorHandler.hasErrors())
+    }
+
+    @Test
+    fun testSecondSdkStillParentsSpansAfterFirstShutdown() = runTest {
+        val first = createOpenTelemetry().also(sdks::track)
+        val handler = FakeSdkErrorHandler()
+        val second = createOpenTelemetry {
+            errorHandler(handler)
+            tracerProvider { export { FakeSpanProcessor() } }
+        }.also(sdks::track)
+
+        first.shutdown()
+
+        val tracer = second.tracerProvider.getTracer("test")
+        val parent = tracer.startSpan("parent")
+        val context = Span.storeInContext(Context.root(), parent)
+        val scope = context.attach()
+        try {
+            assertTrue(parent.spanContext.isValid)
+            assertSame(context, Context.current())
+            val child = tracer.startSpan("child")
+            child.end()
+            assertEquals(parent.spanContext.traceId, child.spanContext.traceId)
+            assertEquals(parent.spanContext.spanId, child.parent.spanId)
+        } finally {
+            scope.detach()
+            parent.end()
+        }
+        val error = SdkError.ApiMisuse("api", "message", SdkErrorSeverity.WARNING)
+        reportError(error)
+        assertSame(error, handler.errors.last())
+        second.shutdown()
+        assertSlotAndSinkFree()
+    }
+
+    @Test
+    fun testOwnerShutdownPreservesAttachedContext() = runTest {
+        val first = createOpenTelemetry().also(sdks::track)
+        createOpenTelemetry().also(sdks::track)
+        val context = Span.storeInContext(Context.root(), FakeSpan())
+        val scope = context.attach()
+        try {
+            first.shutdown()
+            assertSame(context, Context.current())
+        } finally {
+            scope.detach()
+        }
+        assertSame(Context.root(), Context.current())
+    }
+
+    @Test
+    fun testApiErrorsGoOnlyToEarliestRunningSdk() = runTest {
+        val firstHandler = FakeSdkErrorHandler()
+        val secondHandler = FakeSdkErrorHandler()
+        val thirdHandler = FakeSdkErrorHandler()
+        val error = SdkError.ApiMisuse("api", "message", SdkErrorSeverity.WARNING)
+        reportError(error)
+        val first = createOpenTelemetry { errorHandler(firstHandler) }.also(sdks::track)
+        val second = createOpenTelemetry { errorHandler(secondHandler) }.also(sdks::track)
+        createOpenTelemetry { errorHandler(thirdHandler) }.also(sdks::track)
+
+        assertSame(error, firstHandler.errors.last())
+        reportError(error)
+        assertFalse(secondHandler.hasErrors())
+        first.shutdown()
+        val firstCount = firstHandler.errors.size
+        reportError(error)
+        assertEquals(firstCount, firstHandler.errors.size)
+        assertSame(error, secondHandler.errors.single())
+        assertFalse(thirdHandler.hasErrors())
+
+        second.shutdown()
+        reportError(error)
+        assertSame(error, thirdHandler.errors.single())
+    }
+
+    @Test
+    fun testPreinstalledErrorHandlerSurvivesShutdown() = runTest {
+        val handler = FakeSdkErrorHandler()
+        assertTrue(setProcessSdkErrorHandler(handler))
+        try {
+            val sdk = createOpenTelemetry().also(sdks::track)
+            sdk.shutdown()
+            val error = SdkError.ApiMisuse("api", "message", SdkErrorSeverity.WARNING)
+            reportError(error)
+            assertSame(error, handler.errors.last())
+        } finally {
+            setProcessSdkErrorHandler(null)
+        }
     }
 
     @Test
