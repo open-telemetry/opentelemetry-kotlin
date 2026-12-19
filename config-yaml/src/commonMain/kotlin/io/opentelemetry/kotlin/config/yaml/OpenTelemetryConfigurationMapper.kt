@@ -20,13 +20,19 @@ import io.opentelemetry.kotlin.error.SdkErrorSeverity
 @OptIn(ExperimentalApi::class)
 fun OpenTelemetryConfiguration.toBehavior(
     sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
+): OpenTelemetryBehavior = toBehavior(sdkErrorHandler, detectorNamesOverride = null)
+
+@OptIn(ExperimentalApi::class)
+internal fun OpenTelemetryConfiguration.toBehavior(
+    sdkErrorHandler: SdkErrorHandler,
+    detectorNamesOverride: List<String>?,
 ): OpenTelemetryBehavior = OpenTelemetryBehavior(
     fileFormat = fileFormat,
     disabled = disabled,
     logLevel = logLevel?.toSeverityLevel(),
     distribution = distribution,
     attributeLimits = attributeLimits?.toBehavior(sdkErrorHandler),
-    resource = resource?.toBehavior(sdkErrorHandler),
+    resource = resource?.toBehavior(sdkErrorHandler, detectorNamesOverride),
     propagator = propagator?.toBehavior(sdkErrorHandler),
     loggerProvider = loggerProvider?.toBehavior(sdkErrorHandler),
     tracerProvider = tracerProvider?.toBehavior(sdkErrorHandler),
