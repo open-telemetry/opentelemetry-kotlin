@@ -10,7 +10,7 @@ import io.opentelemetry.kotlin.error.setProcessSdkErrorHandler
  * Shares process-wide state between the Kotlin and compat SDKs. Storage must outlive the SDK
  * that installed it, while API errors go to the earliest registered SDK still running.
  */
-@OptIn(ExperimentalApi::class)
+@InternalApi
 public object ProcessWideSdkRegistry {
 
     private val lock = ReentrantReadWriteLock()
@@ -24,25 +24,23 @@ public object ProcessWideSdkRegistry {
     }
 
     public fun register(storage: CurrentContextStorage, errorHandler: SdkErrorHandler): Registration {
-        val (registration, first) = lock.write {
+        val registration = lock.write {
             val installed = storage.takeIf { installContextStorage(it) }
             if (installed != null) {
                 ownedStorage = installed
             }
-            val registration = Registration(installed, errorHandler)
-            registrations.add(registration)
-            registration to (registrations.size == 1)
+            Registration(installed, errorHandler).also(registrations::add)
         }
 
-        // Installing can replay buffered errors into user code. Keep it outside the lock.
-        // The first registration can't be released until we return it.
-        if (first) {
-            val installed = setProcessSdkErrorHandler(errorSink)
-            lock.write { ownsErrorSink = installed }
+        // A manually installed handler may have been cleared since the last registration.
+        // Installation can replay buffered errors into user code, so keep it outside the lock.
+        if (setProcessSdkErrorHandler(errorSink)) {
+            lock.write { ownsErrorSink = true }
         }
         return registration
     }
 
+    @InternalApi
     public class Registration internal constructor(
         public val installedStorage: CurrentContextStorage?,
         internal val errorHandler: SdkErrorHandler,

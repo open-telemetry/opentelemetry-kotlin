@@ -168,6 +168,31 @@ internal class ProcessWideContextInstallationTest {
     }
 
     @Test
+    fun testNextSdkClaimsErrorSinkAfterManualHandlerIsCleared() = runTest {
+        val firstHandler = FakeSdkErrorHandler()
+        val secondHandler = FakeSdkErrorHandler()
+        assertTrue(setProcessSdkErrorHandler(FakeSdkErrorHandler()))
+        val first = try {
+            createOpenTelemetry { errorHandler(firstHandler) }.also(sdks::track)
+        } finally {
+            setProcessSdkErrorHandler(null)
+        }
+
+        val buffered = SdkError.ApiMisuse("api", "buffered", SdkErrorSeverity.WARNING)
+        reportError(buffered)
+        val second = createOpenTelemetry { errorHandler(secondHandler) }.also(sdks::track)
+        assertSame(buffered, firstHandler.errors.single())
+        assertFalse(secondHandler.hasErrors())
+
+        first.shutdown()
+        val error = SdkError.ApiMisuse("api", "message", SdkErrorSeverity.WARNING)
+        reportError(error)
+        assertSame(error, secondHandler.errors.single())
+        second.shutdown()
+        assertSlotAndSinkFree()
+    }
+
+    @Test
     fun testPreinstalledErrorHandlerSurvivesShutdown() = runTest {
         val handler = FakeSdkErrorHandler()
         assertTrue(setProcessSdkErrorHandler(handler))
