@@ -29,7 +29,7 @@ import io.opentelemetry.kotlin.tracing.TracerProviderAdapter
  * The returned instance stores the current context in opentelemetry-java's `ContextStorage`, so the
  * Kotlin and Java APIs share one current context. Errors that `:api` reports go to [sdkErrorHandler]
  * unless another SDK already receives them. Calling [OpenTelemetrySdk.shutdown] shuts down the Java
- * SDK's providers and releases that process-wide state.
+ * SDK's providers and releases this instance's share of the process-wide state.
  *
  * @param clock the clock used to timestamp telemetry created via the Kotlin API.
  * @param sdkErrorHandler receives errors raised while delegating to the Java SDK, such as
@@ -41,7 +41,6 @@ public fun OtelJavaOpenTelemetry.toOtelKotlinApi(
     sdkErrorHandler: SdkErrorHandler = PlatformSdkErrorHandler,
 ): OpenTelemetrySdk {
     val errorHandler = GuardedSdkErrorHandler(sdkErrorHandler)
-    val processWideState = claimCompatProcessWideState("toOtelKotlinApi", errorHandler)
     return CompatOpenTelemetryImpl(
         tracerProvider = TracerProviderAdapter(
             unobfuscatedTracerProvider(),
@@ -52,7 +51,7 @@ public fun OtelJavaOpenTelemetry.toOtelKotlinApi(
         clock = clock,
         propagator = TextMapPropagatorAdapter(propagators.textMapPropagator).guarded(errorHandler),
         sdkErrorHandler = errorHandler,
-        processWideState = processWideState,
+        processWideState = claimCompatProcessWideState("toOtelKotlinApi", errorHandler),
     )
 }
 

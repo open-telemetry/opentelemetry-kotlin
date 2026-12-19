@@ -19,6 +19,7 @@ import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.error.setProcessSdkErrorHandler
 import io.opentelemetry.kotlin.framework.SdkTracker
 import io.opentelemetry.kotlin.tracing.Span
+import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import io.opentelemetry.kotlin.tracing.model.OtelJavaSpanAdapter
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
@@ -55,6 +56,39 @@ internal class CompatProcessWideStateTest {
         assertEquals(parent.spanContext.traceId, child.spanContext.traceId)
         assertEquals(parent.spanContext.spanId, (child as OtelJavaSpanAdapter).span.parent.spanId)
         assertSame(OtelJavaContext.root(), OtelJavaContext.current())
+    }
+
+    @Test
+    fun `second SDK still parents spans after the first shuts down`() = runTest {
+        val first = createCompatOpenTelemetry().also(sdks::track)
+        val handler = FakeSdkErrorHandler()
+        val second = createCompatOpenTelemetry {
+            errorHandler(handler)
+            tracerProvider { export { FakeSpanProcessor() } }
+        }.also(sdks::track)
+
+        first.shutdown()
+
+        val tracer = second.tracerProvider.getTracer("test")
+        val parent = tracer.startSpan("parent")
+        val context = Span.storeInContext(Context.root(), parent)
+        val scope = context.attach()
+        try {
+            assertTrue(parent.spanContext.isValid)
+            assertSame(context, Context.current())
+            val child = tracer.startSpan("child")
+            child.end()
+            assertEquals(parent.spanContext.traceId, child.spanContext.traceId)
+            assertEquals(parent.spanContext.spanId, child.parent.spanId)
+        } finally {
+            scope.detach()
+            parent.end()
+        }
+        val error = SdkError.ApiMisuse("api", "message", SdkErrorSeverity.WARNING)
+        reportError(error)
+        assertSame(error, handler.errors.last())
+        second.shutdown()
+        assertSlotAndSinkFree()
     }
 
     @Test

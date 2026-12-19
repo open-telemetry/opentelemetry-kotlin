@@ -18,7 +18,7 @@ internal class CompatOpenTelemetryImpl(
     override val clock: Clock,
     override val propagator: TextMapPropagator,
     internal val sdkErrorHandler: SdkErrorHandler,
-    private val processWideState: CompatProcessWideState? = null,
+    private val processWideState: ProcessWideSdkRegistry.Registration? = null,
     private val timeoutMs: Long = COMPAT_DEFAULT_TIMEOUT_MS,
 ) : OpenTelemetrySdk {
 

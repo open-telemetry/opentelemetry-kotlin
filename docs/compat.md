@@ -105,17 +105,18 @@ use the Kotlin and Java Context APIs interchangeably.
 - If a `CurrentContextStorage` is already installed, e.g. by an earlier SDK or a call to
   `installContextStorage()`, the compat SDK uses it instead and reports a warning, because the
   Kotlin and Java current contexts may then not be shared.
-- `shutdown()` uninstalls the storage, but only if that SDK installed it.
+- Kotlin and compat SDKs share the storage until the last SDK shuts down. A storage installed
+  manually stays installed until you uninstall it.
 
 To convert a single context between the two APIs, see
 [Part 4 of the context guide](context.md#part-4-compat-mode).
 
 ## Error handling
 
-A compat SDK reports its errors to the `SdkErrorHandler` configured on it. The first SDK created in
-the process also receives errors reported by code that has no SDK instance, such as the `api`
-module. Those errors are buffered until an SDK starts (at most 128, keeping the earliest) and then
-replayed to its handler in order. That SDK stops receiving them on `shutdown()`.
+A compat SDK reports its own errors to the `SdkErrorHandler` configured on it. Errors from code
+without an SDK instance, such as the `api` module, go to the longest-running SDK. When it shuts
+down, the next SDK in startup order receives those errors. While no SDK is running, the first
+128 errors are buffered and replayed in order when an SDK starts.
 
 ## Log record processors
 
