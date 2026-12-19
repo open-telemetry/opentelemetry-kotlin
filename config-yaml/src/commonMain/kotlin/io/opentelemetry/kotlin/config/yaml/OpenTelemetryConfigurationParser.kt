@@ -22,8 +22,11 @@ class OpenTelemetryConfigurationParser(
     /**
      * Parses a single YAML document from [yaml] into an [OpenTelemetryConfiguration].
      */
-    fun parse(yaml: String): OpenTelemetryConfiguration =
-        Yaml.decodeFromString(OpenTelemetryConfiguration.serializer(), substituteEnvVars(yaml, getEnvVar))
+    fun parse(yaml: String): OpenTelemetryConfiguration {
+        val serializer = OpenTelemetryConfiguration.serializer()
+        val substituted = substituteEnvVars(yaml, getEnvVar)
+        return Yaml.decodeFromString(serializer, presentNullObjects(substituted, serializer.descriptor))
+    }
 
     /**
      * Reads the file at [path] from [fileSystem] and parses it as a single YAML document.
