@@ -25,6 +25,12 @@ import io.opentelemetry.kotlin.propagation.utils.parseResourceAttributes
 @OptIn(ExperimentalApi::class)
 fun Resource.toBehavior(
     sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
+): ResourceBehavior = toBehavior(sdkErrorHandler, detectorNamesOverride = null)
+
+@OptIn(ExperimentalApi::class)
+internal fun Resource.toBehavior(
+    sdkErrorHandler: SdkErrorHandler,
+    detectorNamesOverride: List<String>?,
 ): ResourceBehavior {
     // Parse attributes_list first (lower priority). Discard the whole field on parse failure.
     val listAttributes: Map<String, Any> = attributesList?.let { raw ->
@@ -49,17 +55,20 @@ fun Resource.toBehavior(
     return ResourceBehavior(
         schemaUrl = schemaUrl,
         attributes = merged,
-        detection = detectionDevelopment?.toBehavior(sdkErrorHandler),
+        detection = detectionDevelopment?.toBehavior(sdkErrorHandler, detectorNamesOverride),
     )
 }
 
 @OptIn(ExperimentalApi::class)
 private fun ExperimentalResourceDetection.toBehavior(
     sdkErrorHandler: SdkErrorHandler,
+    detectorNamesOverride: List<String>?,
 ): ResourceDetectionBehavior = ResourceDetectionBehavior(
     includedAttributes = attributes?.included,
     excludedAttributes = attributes?.excluded,
-    detectorNames = detectors?.mapNotNull { it.toDetectorName(sdkErrorHandler) } ?: emptyList(),
+    detectorNames = detectorNamesOverride
+        ?: detectors?.mapNotNull { it.toDetectorName(sdkErrorHandler) }
+        ?: emptyList(),
 )
 
 private fun ExperimentalResourceDetector.toDetectorName(
@@ -211,7 +220,7 @@ private fun SdkErrorHandler.reportAttributeEntryError(message: String) {
     )
 }
 
-private fun SdkErrorHandler.reportDetectionError(message: String) {
+internal fun SdkErrorHandler.reportDetectionError(message: String) {
     runCatching {
         onError(
             SdkError.ApiMisuse(
