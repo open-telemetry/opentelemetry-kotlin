@@ -247,6 +247,20 @@ The OTLP exporter's settings are:
   Defaults to `EXPLICIT_BUCKET_HISTOGRAM`, or
   `OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION` if set.
 
+`maxConcurrentRequests` limits each exporter separately. Transport limits may reduce the number
+of requests that actually reach the collector:
+
+- JVM and Android: SDK-owned OkHttp engines, including those created by `configureTls`, rely on
+  exporter worker limits rather than an additional shared dispatcher limit. Supplied clients and
+  engines retain their own limits.
+- Apple: Darwin uses URLSession's default of six HTTP/1.1 connections per host per session.
+  HTTP/2 and later multiplex requests and ignore this connection limit; the system may also
+  impose a lower limit. See [Apple's documentation](https://developer.apple.com/documentation/foundation/urlsessionconfiguration/httpmaximumconnectionsperhost).
+- JS: Ktor delegates to Fetch, so network concurrency depends on the browser or Node.js runtime;
+  there is no portable numeric limit controlled by the exporter.
+- Linux: CIO defaults to 100 connections per route and 1,000 overall in Ktor 3.2.3. These are
+  shared connection limits, separate from each exporter's worker count.
+
 The batch processor's settings are:
 
 | Parameter            | Meaning                                                                      | Default                       |

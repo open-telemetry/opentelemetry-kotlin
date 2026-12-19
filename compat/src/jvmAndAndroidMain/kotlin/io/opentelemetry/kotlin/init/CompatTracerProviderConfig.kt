@@ -140,14 +140,15 @@ internal class CompatTracerProviderConfig(
         }
     }
 
-    private val newSamplerDsl: SamplerConfigDsl = CompatSamplerConfig()
+    private var shutdownTimeoutMs: Long = COMPAT_DEFAULT_TIMEOUT_MS
+    private val newSamplerDsl: SamplerConfigDsl = CompatSamplerConfig(sdkErrorHandler) { shutdownTimeoutMs }
 
     private val defaultSampler: Sampler = newSamplerDsl.parentBased(root = newSamplerDsl.alwaysOn())
 
-    private fun setSampler(sampler: Sampler) {
+    private fun setSampler(sampler: Sampler, timeoutMs: Long) {
         val otelJavaSampler = when (sampler) {
             is SamplerAdapter -> sampler.impl
-            else -> OtelJavaSamplerAdapter(sampler)
+            else -> OtelJavaSamplerAdapter(sampler, sdkErrorHandler) { timeoutMs }
         }
         builder.setSampler(otelJavaSampler)
     }
@@ -196,8 +197,9 @@ internal class CompatTracerProviderConfig(
             val attrs = attrsFromMap(merged.attributes)
             builder.setResource(OtelJavaResource.create(attrs, merged.schemaUrl))
         }
+        shutdownTimeoutMs = timeoutMs
         builder.setClock(clock.toOtelJavaClock())
-        sampler?.let(::setSampler)
+        sampler?.let { setSampler(it, timeoutMs) }
         exportAction?.let { action ->
             sdkErrorHandler.guardOrDefault(null, EXPORT_FAILED) { ExportConfigDslImpl(clock, sdkErrorHandler).action() }
         }?.let { processor ->

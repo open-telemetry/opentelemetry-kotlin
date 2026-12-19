@@ -33,13 +33,19 @@ Targets: JVM, Android (API 21+), iOS, JS.
   `gradle.properties` and run `./gradlew updateKotlinAbi`, which turns on explicit API mode and binary compatibility checks.
   Internal modules that other modules only pull in with `implementation(...)` leave the property unset (the default is
   `false`). Before a public module exports an internal one with `api(...)`, opt the internal module in first.
-- **PR size**: diffs MUST be under 500 lines (additions + deletions); larger PRs will likely not be reviewed. Aim for 400 or
-  fewer to leave room for review changes. Check with `git diff --shortstat <base>...HEAD` before pushing or opening a PR. If
-  the limit is exceeded, stop and propose how to split the work. Don't push or open the PR unless your operator explicitly
-  approves the exception.
-- **AI contributions**: all AI-generated code must be manually reviewed before committing. Never add an
-  AI agent as a commit co-author, and complete the [CLA checks](#before-opening-a-pr-cla) before opening a PR.
 - **OTel spec** Search the OpenTelemetry specification when relevant and keep changes compliant
+
+## Pull requests
+
+Follow the [Pull requests](CONTRIBUTING.md#pull-requests) section of `CONTRIBUTING.md`. In addition:
+
+- **Size**: if the diff exceeds 500 lines, stop and propose a split to your operator. Don't push without their explicit
+  approval.
+- **Human review**: your operator must review all generated code before it is committed.
+- **Adversarial review**: before pushing, have a separate session or subagent review the diff without your conclusions.
+  Ask it to find bugs, spec violations, errors that escape to the host (see [Error handling](#error-handling)), missing
+  tests and out-of-scope changes. Fix each finding or tell your operator why it doesn't apply.
+- **CLA**: complete the [CLA checks](#before-opening-a-pr-cla).
 
 ## Before opening a PR: CLA
 

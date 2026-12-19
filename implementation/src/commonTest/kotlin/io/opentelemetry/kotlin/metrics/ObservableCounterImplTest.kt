@@ -3,6 +3,7 @@ package io.opentelemetry.kotlin.metrics
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.behavior.AttributeLimitsBehavior
+import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.init.config.MetricsConfig
 import io.opentelemetry.kotlin.resource.ResourceImpl
@@ -74,6 +75,52 @@ internal class ObservableCounterImplTest {
     }
 
     @Test
+    fun recursiveCollectionLeavesTheOuterMeasurementActive() {
+        val errors = FakeSdkErrorHandler()
+        val registry = CallbackRegistry(errors)
+        val counter = ObservableDoubleCounterImpl("requests", null, null, registry)
+        val outer = DoubleWriter()
+        val nested = DoubleWriter()
+        var calls = 0
+        counter.registerCallback { measurement ->
+            calls++
+            if (calls == 1) {
+                registry.collect(mapOf(counter to nested), 200L)
+                registry.collect(mapOf(counter to nested), 300L)
+            }
+            measurement.record(1.5)
+        }
+
+        registry.collect(mapOf(counter to outer), 100L)
+
+        kotlin.test.assertEquals(1, calls)
+        kotlin.test.assertEquals(listOf(1.5 to 100L), outer.records)
+        kotlin.test.assertTrue(nested.records.isEmpty())
+        kotlin.test.assertEquals(1, errors.apiMisuses.size)
+    }
+
+    @Test
+    fun failedCallbackClearsMeasurementAndAllowsNextCollection() {
+        val errors = FakeSdkErrorHandler()
+        val registry = CallbackRegistry(errors)
+        val counter = ObservableDoubleCounterImpl("requests", null, null, registry)
+        val first = DoubleWriter()
+        val second = DoubleWriter()
+        val failure = IllegalStateException("callback failed")
+        val registration = counter.registerCallback { throw failure }
+
+        registry.collect(mapOf(counter to first), 100L)
+        counter.measurement.record(2.5)
+        registration.close()
+        counter.registerCallback { it.record(3.5) }
+        registry.collect(mapOf(counter to second), 200L)
+
+        kotlin.test.assertSame(failure, errors.userCodeErrors.single().cause)
+        kotlin.test.assertTrue(first.records.isEmpty())
+        kotlin.test.assertEquals(listOf(3.5 to 200L), second.records)
+    }
+
+    @Test
     fun callbacksAreScopedToCollectingReader() {
         var readerACallbackRuns = 0
         var readerBCallbackRuns = 0
@@ -94,19 +141,12 @@ internal class ObservableCounterImplTest {
             }),
         )
 
-        val recordedA = mutableListOf<Double>()
-        val writerA = object : ObservableStorageWriter {
-            override fun recordLong(value: Long, attributes: AttributesModel, timestampEpochNanos: Long) = Unit
-            override fun recordDouble(value: Double, attributes: AttributesModel, timestampEpochNanos: Long) {
-                recordedA.add(value)
-            }
-        }
-
+        val writerA = DoubleWriter()
         meter.callbackRegistry.collect(mapOf(counterA to writerA), timestampEpochNanos = 999L)
 
         kotlin.test.assertEquals(1, readerACallbackRuns)
         kotlin.test.assertEquals(0, readerBCallbackRuns)
-        kotlin.test.assertEquals(listOf(1.5), recordedA)
+        kotlin.test.assertEquals(listOf(1.5 to 999L), writerA.records)
     }
 
     @Test
@@ -186,5 +226,15 @@ internal class ObservableCounterImplTest {
         kotlin.test.assertEquals(1, doubleRuns)
         kotlin.test.assertEquals(listOf(-5L), recordedLongs)
         kotlin.test.assertEquals(listOf(-2.5), recordedDoubles)
+    }
+
+    private class DoubleWriter : ObservableStorageWriter {
+        val records = mutableListOf<Pair<Double, Long>>()
+
+        override fun recordLong(value: Long, attributes: AttributesModel, timestampEpochNanos: Long) = Unit
+
+        override fun recordDouble(value: Double, attributes: AttributesModel, timestampEpochNanos: Long) {
+            records.add(value to timestampEpochNanos)
+        }
     }
 }
