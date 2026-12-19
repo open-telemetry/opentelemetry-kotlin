@@ -193,8 +193,10 @@ skips them. Each reader gets its own collection callback. Use a separate reader 
 for each provider. The provider forwards `forceFlush()` and `shutdown()` to each reader
 that accepted registration.
 
-Metric collection is still under development. The callback currently returns an
-empty list, so registering a reader alone does not export measurements.
+Each reader collects its own streams across all meters. Its aggregation temporality
+determines whether a stream reports changes since the previous collection or values
+from a fixed start time. Instrument recording is still under development, so the
+callback returns an empty list until instruments have storage attached.
 
 ### OTLP and batching
 

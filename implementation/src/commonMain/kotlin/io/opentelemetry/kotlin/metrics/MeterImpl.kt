@@ -6,14 +6,24 @@ import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.reportError
+import io.opentelemetry.kotlin.metrics.data.AggregationTemporality
 import io.opentelemetry.kotlin.resource.Resource
 
 internal class MeterImpl(
     val instrumentationScopeInfo: InstrumentationScopeInfo,
     val resource: Resource,
     private val sdkErrorHandler: SdkErrorHandler,
+    private val pipelines: List<MetricReaderPipeline>,
     internal val callbackRegistry: CallbackRegistry = CallbackRegistry(sdkErrorHandler),
 ) : Meter {
+    /** Bind one resolved stream to independent storage for each registered reader. */
+    internal fun registerStorages(
+        descriptor: MetricDescriptor,
+        create: (temporality: AggregationTemporality, startEpochNanos: Long) -> MetricStorage,
+    ): List<MetricStorage> = pipelines.mapNotNull {
+        it.getOrCreateStorage(instrumentationScopeInfo, descriptor, create)
+    }
+
     override fun createLongGauge(
         name: String,
         unit: String?,
