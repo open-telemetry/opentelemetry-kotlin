@@ -20,7 +20,7 @@ fun PushMetricExporter.toBehavior(
     otlpFileDevelopment?.let { sdkErrorHandler.reportUnsupported(EXPORTER_SECTION, "otlp_file/development") }
     return PushMetricExporterBehavior(
         console = console?.let { ConsoleExporterBehavior() },
-        http = otlpHttp?.toBehavior(),
+        http = otlpHttp?.toBehavior(sdkErrorHandler),
     )
 }
 

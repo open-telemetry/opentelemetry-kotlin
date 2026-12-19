@@ -4,6 +4,7 @@ import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.behavior.metrics.OtlpHttpMetricExporterBehavior
 import io.opentelemetry.kotlin.config.schema.model.NameStringValuePair
 import io.opentelemetry.kotlin.config.schema.model.OtlpHttpMetricExporter
+import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -28,14 +29,31 @@ internal class OtlpHttpMetricExporterMapperTest {
     }
 
     @Test
-    fun headersHaveHigherPriorityThanHeadersList() {
+    fun headersOverrideHeadersListKeepCommasAndSkipEntriesWithoutAValue() {
         val exporter = OtlpHttpMetricExporter(
-            headersList = "key=value2",
-            headers = listOf(NameStringValuePair("key", "value")),
+            headersList = "key=fromList,other=fromList",
+            headers = listOf(
+                NameStringValuePair("key", null),
+                NameStringValuePair("other", "fromHeaders"),
+                NameStringValuePair("accept", "a,b"),
+            ),
         )
         assertEquals(
-            OtlpHttpMetricExporterBehavior(headers = mapOf("key" to "value")),
+            OtlpHttpMetricExporterBehavior(headers = mapOf("key" to "fromList", "other" to "fromHeaders", "accept" to "a,b")),
             exporter.toBehavior(),
+        )
+    }
+
+    @Test
+    fun leavesANegativeTimeoutUnsetWithAWarning() {
+        val handler = FakeSdkErrorHandler()
+        assertEquals(
+            OtlpHttpMetricExporterBehavior(),
+            OtlpHttpMetricExporter(timeout = -1).toBehavior(handler),
+        )
+        assertEquals(
+            "meter_provider.readers.periodic.exporter.otlp_http.timeout",
+            handler.apiMisuses.single().api,
         )
     }
 }
