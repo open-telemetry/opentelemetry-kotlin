@@ -1,5 +1,7 @@
 package io.opentelemetry.kotlin.metrics
 
+import io.opentelemetry.kotlin.Clock
+import io.opentelemetry.kotlin.ClockImpl
 import io.opentelemetry.kotlin.NoopOpenTelemetry
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.behavior.AttributeLimitsBehavior
@@ -16,19 +18,19 @@ import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.TelemetryCloseable
 import io.opentelemetry.kotlin.export.batchExportOperationConcurrent
 import io.opentelemetry.kotlin.init.config.MetricsConfig
-import io.opentelemetry.kotlin.metrics.data.MetricData
-import io.opentelemetry.kotlin.metrics.export.MetricCollectionRegistration
-import io.opentelemetry.kotlin.metrics.export.MetricReader
 import io.opentelemetry.kotlin.provider.ApiProviderImpl
 
 internal class MeterProviderImpl(
     metricsConfig: MetricsConfig,
     private val attributeLimits: AttributeLimitsBehavior,
+    clock: Clock = ClockImpl(),
 ) : MeterProvider, TelemetryCloseable {
 
     private val sdkErrorHandler = metricsConfig.sdkErrorHandler
     private val shutdownState: MutableShutdownState = MutableShutdownState()
-    internal val registeredReaders = metricsConfig.readers.filter(::registerReader)
+    private val pipelines = metricsConfig.readers.mapNotNull { reader ->
+        MetricReaderPipeline(reader, metricsConfig.resource, clock, sdkErrorHandler).takeIf(::registerReader)
+    }
     private val noopMeter = NoopOpenTelemetry.meterProvider.getMeter("")
 
     private val apiProvider by lazy {
@@ -37,13 +39,14 @@ internal class MeterProviderImpl(
                 instrumentationScopeInfo = key,
                 resource = metricsConfig.resource,
                 sdkErrorHandler = sdkErrorHandler,
+                pipelines = pipelines,
             )
         }
     }
 
-    private fun registerReader(reader: MetricReader): Boolean =
+    private fun registerReader(pipeline: MetricReaderPipeline): Boolean =
         sdkErrorHandler.guardOrDefault(false, "MetricReader.register failed") {
-            val accepted = reader.register(ReaderRegistration())
+            val accepted = pipeline.reader.register(pipeline)
             if (!accepted) {
                 sdkErrorHandler.reportError(
                     SdkError.ApiMisuse(
@@ -55,11 +58,6 @@ internal class MeterProviderImpl(
             }
             accepted
         }
-
-    private class ReaderRegistration : MetricCollectionRegistration {
-        // Each registration will collect from its own storage once instruments record measurements.
-        override suspend fun collectAllMetrics(): List<MetricData> = emptyList()
-    }
 
     override fun getMeter(
         name: String,
@@ -91,13 +89,18 @@ internal class MeterProviderImpl(
 
     override suspend fun forceFlush(): OperationResultCode =
         sdkErrorHandler.sdkGuardOrDefaultSuspend(OperationResultCode.Failure, "MeterProvider.forceFlush failed") {
-            batchExportOperationConcurrent(registeredReaders, sdkErrorHandler, FORCE_FLUSH_TIMEOUT_MS, MetricReader::forceFlush)
+            batchExportOperationConcurrent(pipelines, sdkErrorHandler, FORCE_FLUSH_TIMEOUT_MS) { it.reader.forceFlush() }
         }
 
     override suspend fun shutdown(): OperationResultCode =
         sdkErrorHandler.sdkGuardOrDefaultSuspend(OperationResultCode.Failure, "MeterProvider.shutdown failed") {
             shutdownState.shutdown(SHUTDOWN_TIMEOUT_MS) {
-                batchExportOperationConcurrent(registeredReaders, sdkErrorHandler, SHUTDOWN_TIMEOUT_MS, MetricReader::shutdown)
+                try {
+                    batchExportOperationConcurrent(pipelines, sdkErrorHandler, SHUTDOWN_TIMEOUT_MS, MetricReaderPipeline::shutdown)
+                } finally {
+                    // Cancellation can prevent a reader's shutdown coroutine from starting.
+                    pipelines.forEach { it.close() }
+                }
             }
         }
 }

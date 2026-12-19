@@ -43,7 +43,6 @@ public fun createOpenTelemetry(
             cfg.config()
         }
     }
-    val clock = cfg.clock
     val resourceFactory = ResourceFactoryImpl(cfg.sdkErrorHandler)
     val behaviorReader = defaultBehaviorReader(
         sdkErrorHandler = cfg.sdkErrorHandler,
@@ -87,7 +86,8 @@ public fun createOpenTelemetry(
         ),
         meterProvider = MeterProviderImpl(
             metricsConfig = metricsConfig,
-            attributeLimits = behavior.attributeLimits ?: AttributeLimitsBehavior()
+            attributeLimits = behavior.attributeLimits ?: AttributeLimitsBehavior(),
+            clock = cfg.clock,
         ),
         configProvider = ConfigProviderImpl { behaviorReader.readInstrumentation(configFilePath) },
         clock = cfg.clock,
