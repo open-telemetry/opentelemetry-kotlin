@@ -399,7 +399,12 @@ public final class io/opentelemetry/kotlin/metrics/export/MetricExporter$Default
 public abstract interface class io/opentelemetry/kotlin/metrics/export/MetricReader : io/opentelemetry/kotlin/export/TelemetryCloseable {
 	public abstract fun aggregationTemporality (Lio/opentelemetry/kotlin/metrics/instrument/InstrumentKind;)Lio/opentelemetry/kotlin/metrics/data/AggregationTemporality;
 	public abstract fun defaultAggregation (Lio/opentelemetry/kotlin/metrics/instrument/InstrumentKind;)Lio/opentelemetry/kotlin/metrics/export/DefaultAggregation;
+	public abstract fun defaultCardinalityLimit (Lio/opentelemetry/kotlin/metrics/instrument/InstrumentKind;)I
 	public abstract fun register (Lio/opentelemetry/kotlin/metrics/export/MetricCollectionRegistration;)Z
+}
+
+public final class io/opentelemetry/kotlin/metrics/export/MetricReader$DefaultImpls {
+	public static fun defaultCardinalityLimit (Lio/opentelemetry/kotlin/metrics/export/MetricReader;Lio/opentelemetry/kotlin/metrics/instrument/InstrumentKind;)I
 }
 
 public final class io/opentelemetry/kotlin/metrics/instrument/InstrumentKind : java/lang/Enum {
