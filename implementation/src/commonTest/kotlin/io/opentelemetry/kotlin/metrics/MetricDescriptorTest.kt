@@ -1,5 +1,9 @@
 package io.opentelemetry.kotlin.metrics
 
+import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.metrics.export.FakeMetricReader
+import io.opentelemetry.kotlin.metrics.export.MetricReader
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentDescriptor
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentValueType
@@ -7,6 +11,8 @@ import io.opentelemetry.kotlin.metrics.view.InstrumentSelector
 import io.opentelemetry.kotlin.metrics.view.View
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 internal class MetricDescriptorTest {
 
@@ -72,6 +78,103 @@ internal class MetricDescriptorTest {
 
             assertEquals(MetricStorage.DEFAULT_MAX_CARDINALITY, descriptor.cardinalityLimit)
         }
+    }
+
+    @Test
+    fun `descriptor gives a valid view limit precedence over the reader default`() {
+        val descriptor = MetricDescriptor.create(
+            instrument,
+            view(cardinalityLimit = 10),
+            reader = reader { 123 },
+        )
+        assertEquals(10, descriptor.cardinalityLimit)
+    }
+
+    @Test
+    fun `descriptor uses the reader default when the view omits a valid limit`() {
+        listOf(null, 0, -1).forEach { limit ->
+            val descriptor = MetricDescriptor.create(
+                instrument,
+                view(cardinalityLimit = limit),
+                reader = reader { 123 },
+            )
+            assertEquals(123, descriptor.cardinalityLimit)
+        }
+    }
+
+    @Test
+    fun `descriptor without a view uses the reader default then the SDK default`() {
+        val descriptor = MetricDescriptor.create(instrument, null, reader = reader { 123 })
+        assertEquals(123, descriptor.cardinalityLimit)
+        assertEquals(2_000, MetricDescriptor.create(instrument, null).cardinalityLimit)
+    }
+
+    @Test
+    fun `reader defaults to 2000 for every instrument kind`() {
+        val reader = FakeMetricReader()
+        val errors = FakeSdkErrorHandler()
+        InstrumentKind.entries.forEach { kind ->
+            assertEquals(2_000, reader.defaultCardinalityLimit(kind))
+            val descriptor = MetricDescriptor.create(instrument(kind), null, reader = reader, sdkErrorHandler = errors)
+            assertEquals(2_000, descriptor.cardinalityLimit)
+        }
+        assertTrue(errors.errors.isEmpty())
+    }
+
+    @Test
+    fun `reader limit is selected by instrument kind`() {
+        val reader = reader { kind -> 100 + kind.ordinal }
+        val errors = FakeSdkErrorHandler()
+        InstrumentKind.entries.forEach { kind ->
+            val descriptor = MetricDescriptor.create(instrument(kind), null, reader = reader, sdkErrorHandler = errors)
+            assertEquals(100 + kind.ordinal, descriptor.cardinalityLimit)
+        }
+        assertTrue(errors.errors.isEmpty())
+    }
+
+    @Test
+    fun `non-positive reader limits are reported and fall back to 2000`() {
+        listOf(0, -1, Int.MIN_VALUE).forEach { limit ->
+            val errors = FakeSdkErrorHandler()
+            val descriptor = MetricDescriptor.create(instrument, view(), reader = reader { limit }, sdkErrorHandler = errors)
+            assertEquals(2_000, descriptor.cardinalityLimit)
+            assertEquals("MetricReader.defaultCardinalityLimit", errors.apiMisuses.single().api)
+            assertEquals(SdkErrorSeverity.WARNING, errors.apiMisuses.single().severity)
+        }
+    }
+
+    @Test
+    fun `throwing reader limit is reported and falls back to 2000`() {
+        val failure = IllegalStateException("reader failed")
+        val errors = FakeSdkErrorHandler()
+        val descriptor = MetricDescriptor.create(instrument, null, reader = reader { throw failure }, sdkErrorHandler = errors)
+        assertEquals(2_000, descriptor.cardinalityLimit)
+        assertSame(failure, errors.userCodeErrors.single().cause)
+    }
+
+    @Test
+    fun `valid view limit bypasses the reader callback`() {
+        val errors = FakeSdkErrorHandler()
+        val descriptor = MetricDescriptor.create(
+            instrument,
+            view(cardinalityLimit = 10),
+            reader = reader { error("Reader must not be called") },
+            sdkErrorHandler = errors,
+        )
+        assertEquals(10, descriptor.cardinalityLimit)
+        assertTrue(errors.errors.isEmpty())
+    }
+
+    private fun instrument(kind: InstrumentKind): InstrumentDescriptor = InstrumentDescriptor(
+        instrument.name,
+        instrument.unit,
+        instrument.description,
+        kind,
+        instrument.valueType,
+    )
+
+    private fun reader(limit: (InstrumentKind) -> Int): MetricReader = object : MetricReader by FakeMetricReader() {
+        override fun defaultCardinalityLimit(instrumentKind: InstrumentKind): Int = limit(instrumentKind)
     }
 
     private fun view(

@@ -28,4 +28,11 @@ public interface MetricReader : TelemetryCloseable {
 
     /** Returns the aggregation to use for [instrumentKind] unless a view overrides it. */
     public fun defaultAggregation(instrumentKind: InstrumentKind): DefaultAggregation
+
+    /**
+     * Returns the cardinality limit for [instrumentKind] unless a View overrides it.
+     * Defaults to 2000. Non-positive values or exceptions are reported by the SDK and
+     * fall back to 2000.
+     */
+    public fun defaultCardinalityLimit(instrumentKind: InstrumentKind): Int = 2_000
 }

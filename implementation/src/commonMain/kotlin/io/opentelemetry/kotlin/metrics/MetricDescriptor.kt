@@ -1,5 +1,10 @@
 package io.opentelemetry.kotlin.metrics
 
+import io.opentelemetry.kotlin.config.validateOrUseDefault
+import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.guardOrDefault
+import io.opentelemetry.kotlin.metrics.export.MetricReader
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentDescriptor
 import io.opentelemetry.kotlin.metrics.view.AttributesProcessor
 import io.opentelemetry.kotlin.metrics.view.View
@@ -57,21 +62,43 @@ internal class MetricDescriptor private constructor(
         /**
          * Creates the descriptor of the stream that [view] produces for [sourceInstrument]. A `null`
          * [view] represents the default stream of an instrument that matched no View. The optional
-         * parameters override the View's settings, for example with MetricReader defaults.
+         * [reader] supplies the default cardinality limit when the View omits a valid limit.
          */
         fun create(
             sourceInstrument: InstrumentDescriptor,
             view: View?,
             attributesProcessor: AttributesProcessor? = view?.attributesProcessor,
-            cardinalityLimit: Int? = view?.cardinalityLimit,
+            reader: MetricReader? = null,
+            sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
         ): MetricDescriptor = MetricDescriptor(
             name = view?.name ?: sourceInstrument.name,
             description = view?.description ?: sourceInstrument.description,
             sourceInstrument = sourceInstrument,
             view = view,
             attributesProcessor = attributesProcessor ?: AttributesProcessor.Noop,
-            cardinalityLimit = cardinalityLimit?.takeIf { it > 0 }
-                ?: MetricStorage.DEFAULT_MAX_CARDINALITY,
+            cardinalityLimit = view?.cardinalityLimit?.takeIf { it > 0 }
+                ?: resolveReaderCardinalityLimit(sourceInstrument, reader, sdkErrorHandler),
         )
+
+        private fun resolveReaderCardinalityLimit(
+            instrument: InstrumentDescriptor,
+            reader: MetricReader?,
+            sdkErrorHandler: SdkErrorHandler,
+        ): Int {
+            val default = MetricStorage.DEFAULT_MAX_CARDINALITY
+            if (reader == null) {
+                return default
+            }
+            val limit = sdkErrorHandler.guardOrDefault(default, "MetricReader.defaultCardinalityLimit failed") {
+                reader.defaultCardinalityLimit(instrument.kind)
+            }
+            return validateOrUseDefault(
+                sdkErrorHandler = sdkErrorHandler,
+                api = "MetricReader.defaultCardinalityLimit",
+                configParameterName = "cardinalityLimit",
+                value = limit,
+                default = default,
+            ) { it > 0 }
+        }
     }
 }
