@@ -12,6 +12,7 @@ kotlin {
             dependencies {
                 api(project(":behavior"))
                 implementation(project(":api-ext"))
+                implementation(project(":sdk-common"))
                 api(project(":sdk-api"))
             }
         }
