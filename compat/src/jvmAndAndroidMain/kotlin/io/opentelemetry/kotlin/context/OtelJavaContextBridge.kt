@@ -14,10 +14,8 @@ import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.tracing.Span
-import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.ext.asOtelJavaSpan
-import io.opentelemetry.kotlin.tracing.model.OtelJavaSpanAdapter
-import io.opentelemetry.kotlin.tracing.toOtelKotlinSpanContext
+import io.opentelemetry.kotlin.tracing.ext.toOtelKotlinSpan
 
 /**
  * Converts Kotlin [Context]s to and from opentelemetry-java contexts, so the two APIs can share
@@ -133,7 +131,7 @@ internal object OtelJavaContextBridge {
         var context = mirror.kotlin
         val javaSpan = java[otelJavaSpanContextKey]
         if (javaSpan !== mirror.javaSpan) {
-            context = Span.storeInContext(context, javaSpan.toKotlinSpan())
+            context = Span.storeInContext(context, javaSpan.toOtelKotlinSpan())
         }
         val javaBaggage = java[otelJavaBaggageContextKey]
         if (javaBaggage !== mirror.javaBaggage) {
@@ -166,12 +164,6 @@ internal object OtelJavaContextBridge {
     private fun Baggage.toJavaBaggageOrNull(): OtelJavaBaggage? = when {
         asMap().isEmpty() -> null
         else -> toOtelJavaBaggage()
-    }
-
-    private fun OtelJavaSpan?.toKotlinSpan(): Span = when (this) {
-        is OtelJavaSpanAdapter -> span
-        null -> Span.nonRecording(SpanContext.invalid)
-        else -> Span.nonRecording(spanContext.toOtelKotlinSpanContext())
     }
 
     private fun report(e: Throwable, message: String) {
