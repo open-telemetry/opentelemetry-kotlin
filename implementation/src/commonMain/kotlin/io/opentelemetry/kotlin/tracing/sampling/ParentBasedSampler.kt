@@ -8,11 +8,11 @@ import io.opentelemetry.kotlin.tracing.SpanKind
 import io.opentelemetry.kotlin.tracing.model.SpanLink
 
 internal class ParentBasedSampler(
-    private val root: Sampler,
-    private val remoteParentSampled: Sampler,
-    private val remoteParentNotSampled: Sampler,
-    private val localParentSampled: Sampler,
-    private val localParentNotSampled: Sampler,
+    internal val root: Sampler,
+    internal val remoteParentSampled: Sampler,
+    internal val remoteParentNotSampled: Sampler,
+    internal val localParentSampled: Sampler,
+    internal val localParentNotSampled: Sampler,
 ) : Sampler {
 
     override val description: String

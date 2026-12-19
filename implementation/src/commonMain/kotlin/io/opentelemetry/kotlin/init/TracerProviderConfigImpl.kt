@@ -25,6 +25,7 @@ import io.opentelemetry.kotlin.tracing.export.compositeSpanProcessor
 import io.opentelemetry.kotlin.tracing.export.simpleSpanProcessor
 import io.opentelemetry.kotlin.tracing.export.stdoutSpanExporter
 import io.opentelemetry.kotlin.tracing.sampling.Sampler
+import io.opentelemetry.kotlin.tracing.sampling.mapToBehavior
 import io.opentelemetry.kotlin.tracing.sampling.toSampler
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -105,7 +106,12 @@ internal class TracerProviderConfigImpl(
 
     fun toBehavior(): TracerProviderBehavior =
         TracerProviderBehavior(
-            spanLimits = spanLimits.toBehavior()
+            spanLimits = spanLimits.toBehavior(),
+            sampler = samplerAction?.let { action ->
+                SamplerConfigImpl(sdkErrorHandler).action().let { sampler ->
+                    SamplerConfigImpl(sdkErrorHandler).mapToBehavior(sampler)
+                }
+            },
         )
 
     private fun processorFromBehavior(behavior: SpanProcessorBehavior?): SpanProcessor? {
