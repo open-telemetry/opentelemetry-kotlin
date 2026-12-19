@@ -67,27 +67,46 @@ internal class ModelLockTest {
     }
 
     @Test
-    fun eventAndLinkDropsAllowReadsBeforeAndAfterBuilding() {
+    fun eventDropsAllowReadsBeforeAndAfterBuilding() {
         for (fillDuringBuild in listOf(false, true)) {
             val span = createSpan()
             read = { span.events }
             workerResult = null
+            var added: Result<Unit>? = null
             if (!fillDuringBuild) {
                 span.addEvent("first")
             }
-            span.addEvent("second") { fromOtherThread { span.addEvent("first") } }
-            assertNotNull(workerResult).getOrThrow()
-            assertEquals(1, span.droppedEventsCount)
-
-            val other = createSpan()
-            read = { other.links }
-            workerResult = null
-            if (!fillDuringBuild) {
-                other.addLink(FakeSpanContext.VALID)
+            span.addEvent("second") {
+                added = fromOtherThread { span.addEvent("first") }
             }
-            other.addLink(FakeSpanContext.VALID) { fromOtherThread { other.addLink(FakeSpanContext.VALID) } }
+            assertEquals(fillDuringBuild, added != null)
+            added?.getOrThrow()
             assertNotNull(workerResult).getOrThrow()
-            assertEquals(1, other.droppedLinksCount)
+            assertEquals("first", span.events.single().name)
+            assertEquals(1, span.droppedEventsCount)
+        }
+    }
+
+    @Test
+    fun linkDropsAllowReadsBeforeAndAfterBuilding() {
+        for (fillDuringBuild in listOf(false, true)) {
+            val span = createSpan()
+            read = { span.links }
+            workerResult = null
+            var added: Result<Unit>? = null
+            fun addFirstLink() = span.addLink(FakeSpanContext.VALID) { setStringAttribute("id", "first") }
+
+            if (!fillDuringBuild) {
+                addFirstLink()
+            }
+            span.addLink(FakeSpanContext.VALID) {
+                added = fromOtherThread(::addFirstLink)
+            }
+            assertEquals(fillDuringBuild, added != null)
+            added?.getOrThrow()
+            assertNotNull(workerResult).getOrThrow()
+            assertEquals("first", span.links.single().attributes["id"])
+            assertEquals(1, span.droppedLinksCount)
         }
     }
 
