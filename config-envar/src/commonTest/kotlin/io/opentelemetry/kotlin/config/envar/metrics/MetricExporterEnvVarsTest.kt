@@ -106,6 +106,71 @@ internal class MetricExporterEnvVarsTest {
         }
     }
 
+    @Test
+    fun listOfPushExportersCreatesOneReaderPerExporterInOrder() {
+        val env = mapOf(METRICS_EXPORTER to " OTLP , console ", MAX_BATCH_SIZE to "100")
+
+        val readers = assertNotNull(toBehavior(env))
+
+        assertEquals(2, readers.size)
+        val (otlp, console) = readers.map { assertNotNull(it.periodic) }
+        assertEquals(OtlpHttpMetricExporterBehavior(), otlp.exporter?.http)
+        assertNotNull(console.exporter?.console)
+        assertEquals(listOf(100, 100), listOf(otlp.maxExportBatchSize, console.maxExportBatchSize))
+    }
+
+    @Test
+    fun listCanMixPushAndPullExporters() {
+        val env = mapOf(METRICS_EXPORTER to "prometheus,console")
+
+        val readers = assertNotNull(toBehavior(env))
+
+        assertEquals(2, readers.size)
+        assertEquals(PrometheusMetricExporterBehavior(), readers[0].pull?.exporter?.prometheus)
+        assertNotNull(readers[1].periodic?.exporter?.console)
+    }
+
+    @Test
+    fun unknownNamesInListAreReportedOnceAndSkipped() {
+        val warnings = mutableListOf<EnvVarReadWarning>()
+        val env = mapOf(METRICS_EXPORTER to "console,unknown,other")
+
+        val readers = assertNotNull(toBehavior(env, warnings))
+
+        assertNotNull(readers.single().periodic?.exporter?.console)
+        assertEquals(
+            listOf(EnvVarReadWarning(METRICS_EXPORTER, "Unknown values 'unknown', 'other'; ignoring")),
+            warnings,
+        )
+    }
+
+    @Test
+    fun duplicateNamesCreateASingleReader() {
+        val env = mapOf(METRICS_EXPORTER to "console,CONSOLE")
+
+        val readers = assertNotNull(toBehavior(env))
+
+        assertNotNull(readers.single().periodic?.exporter?.console)
+    }
+
+    @Test
+    fun noneIsIgnoredWhenListedWithImplementedExporters() {
+        val env = mapOf(METRICS_EXPORTER to "none,console")
+
+        val readers = assertNotNull(toBehavior(env))
+
+        assertNotNull(readers.single().periodic?.exporter?.console)
+    }
+
+    @Test
+    fun noneWithOnlyNonImplementedExportersDisablesExporters() {
+        val env = mapOf(METRICS_EXPORTER to "none,logging", MAX_BATCH_SIZE to "10")
+
+        val readers = toBehavior(env)
+
+        assertEquals(emptyList(), readers)
+    }
+
     private fun toBehavior(env: Map<String, String?>, warnings: MutableList<EnvVarReadWarning> = mutableListOf()) =
         MetricExporterEnvVars(reportingEnvVarReader(env::get, warnings::add)).toBehavior()
 }
