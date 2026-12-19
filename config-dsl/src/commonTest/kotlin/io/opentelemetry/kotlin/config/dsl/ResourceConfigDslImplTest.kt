@@ -79,6 +79,45 @@ internal class ResourceConfigDslImplTest {
     }
 
     @Test
+    fun cyclicAnyValueIsCutOffAndOtherSettingsAreKept() {
+        val list = mutableListOf<AnyValue>()
+        val cyclic = AnyValue.ListValue(list)
+        list += cyclic
+
+        val dsl = ResourceConfigDslImpl().apply {
+            serviceName = "checkout"
+            resource(schemaUrl = "https://example.com/schema") {
+                setAnyValueAttribute("cyclic", cyclic)
+                setStringAttribute("kept", "value")
+            }
+        }
+
+        val behavior = dsl.toBehavior()
+        assertEquals(AnyValue.ListValue(listOf(AnyValue.NullValue)), behavior.attributes?.get("cyclic"))
+        assertEquals("value", behavior.attributes?.get("kept"))
+        assertEquals("checkout", behavior.serviceName)
+        assertEquals("https://example.com/schema", behavior.schemaUrl)
+    }
+
+    @Test
+    fun deepAnyValueIsCutOff() {
+        var value: AnyValue = AnyValue.StringValue("leaf")
+        repeat(100) { value = AnyValue.ListValue(listOf(value)) }
+
+        val dsl = ResourceConfigDslImpl()
+        dsl.resource { setAnyValueAttribute("deep", value) }
+
+        var observed = dsl.toBehavior().attributes?.get("deep")
+        var depth = 0
+        while (observed is AnyValue.ListValue) {
+            observed = observed.value.single()
+            depth++
+        }
+        assertEquals(16, depth)
+        assertEquals(AnyValue.NullValue, observed)
+    }
+
+    @Test
     fun serviceNameTakesPrecedenceOverAttribute() {
         val dsl = ResourceConfigDslImpl().apply {
             resource(mapOf("service.name" to "from-attributes"))
