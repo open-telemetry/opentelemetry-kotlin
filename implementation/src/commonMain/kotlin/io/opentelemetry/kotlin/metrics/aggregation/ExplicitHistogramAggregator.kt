@@ -5,11 +5,12 @@ import io.opentelemetry.kotlin.metrics.data.HistogramPointImpl
 import io.opentelemetry.kotlin.metrics.data.PointData
 
 internal class ExplicitHistogramAggregator(
-    private val boundaries: List<Double>,
+    boundaries: List<Double>,
     private val recordMinMax: Boolean,
     private val recordSum: Boolean,
 ) : Aggregator {
-    private val counts: LongArray = LongArray(boundaries.size + 1)
+    private val boundaries: List<Double> = boundaries.toList()
+    private val counts: LongArray = LongArray(this.boundaries.size + 1)
     private var count: Long = 0
     private var sum: Double = 0.0
     private var min: Double = Double.POSITIVE_INFINITY
