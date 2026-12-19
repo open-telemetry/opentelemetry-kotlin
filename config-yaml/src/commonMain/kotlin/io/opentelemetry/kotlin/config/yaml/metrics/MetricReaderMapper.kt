@@ -17,7 +17,8 @@ import io.opentelemetry.kotlin.error.SdkErrorSeverity
 /**
  * Maps `meter_provider.readers` onto reader behaviors. A reader must be either `periodic` or `pull`: an entry
  * with both is dropped and reported to [sdkErrorHandler], and an entry with neither is skipped. `pull` readers
- * cannot be built from a config file yet, so they are dropped and reported.
+ * cannot be built from a config file yet, so they are dropped and reported. A periodic reader without a valid
+ * `interval` gets the schema default of 60000 ms.
  */
 @OptIn(ExperimentalApi::class)
 fun List<MetricReader>.toBehavior(
@@ -40,7 +41,8 @@ fun List<MetricReader>.toBehavior(
 private fun PeriodicMetricReader.toBehavior(sdkErrorHandler: SdkErrorHandler): PeriodicMetricReaderBehavior =
     with(sdkErrorHandler) {
         PeriodicMetricReaderBehavior(
-            interval = nonNegativeOrWarn("$PERIODIC_KEY.interval", interval),
+            // The schema sets 60000 when interval is omitted or null. Compat would otherwise use its own default.
+            interval = nonNegativeOrWarn("$PERIODIC_KEY.interval", interval) ?: DEFAULT_INTERVAL_MS,
             timeout = nonNegativeOrWarn("$PERIODIC_KEY.timeout", timeout),
             maxExportBatchSize = positiveIntOrWarn(
                 "$PERIODIC_KEY.max_export_batch_size/development",
@@ -64,5 +66,6 @@ private fun SdkErrorHandler.reportBothReaderTypes() {
     )
 }
 
+private const val DEFAULT_INTERVAL_MS = 60_000L
 private const val READERS_KEY = "meter_provider.readers"
 private const val PERIODIC_KEY = "$READERS_KEY.periodic"

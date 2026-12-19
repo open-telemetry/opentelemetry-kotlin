@@ -343,19 +343,21 @@ internal class OpenTelemetryConfigurationMapperTest {
                     interval: 10000
                     exporter:
                       console: {}
+                - periodic:
+                    interval: null
+                    exporter:
+                      console: {}
         """.trimIndent()
 
         val behavior = OpenTelemetryConfigurationParser().parse(yaml).toBehavior(handler)
 
+        val consoleExporter = PushMetricExporterBehavior(console = ConsoleExporterBehavior())
         assertEquals(
             MeterProviderBehavior(
                 readers = listOf(
-                    MetricReaderBehavior(
-                        periodic = PeriodicMetricReaderBehavior(
-                            interval = 10_000,
-                            exporter = PushMetricExporterBehavior(console = ConsoleExporterBehavior()),
-                        ),
-                    ),
+                    MetricReaderBehavior(PeriodicMetricReaderBehavior(interval = 10_000, exporter = consoleExporter)),
+                    // An explicit null interval gets the schema default.
+                    MetricReaderBehavior(PeriodicMetricReaderBehavior(interval = 60_000, exporter = consoleExporter)),
                 ),
                 exemplarFilter = ExemplarFilter.TRACE_BASED,
             ),

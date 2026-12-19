@@ -32,19 +32,8 @@ internal class MetricReaderMapperTest {
                 ),
             ),
         )
-        assertEquals(
-            listOf(
-                MetricReaderBehavior(
-                    periodic = PeriodicMetricReaderBehavior(
-                        interval = 5_000,
-                        timeout = 1_000,
-                        maxExportBatchSize = 512,
-                        exporter = consoleBehavior,
-                    ),
-                ),
-            ),
-            readers.toBehavior(handler),
-        )
+        val expected = PeriodicMetricReaderBehavior(5_000, 1_000, 512, consoleBehavior)
+        assertEquals(listOf(MetricReaderBehavior(periodic = expected)), readers.toBehavior(handler))
         assertTrue(handler.errors.isEmpty())
     }
 
@@ -85,7 +74,10 @@ internal class MetricReaderMapperTest {
             ),
         ).toBehavior(handler)
 
-        assertEquals(PeriodicMetricReaderBehavior(exporter = consoleBehavior), behavior.single().periodic)
+        assertEquals(
+            PeriodicMetricReaderBehavior(interval = 60_000, exporter = consoleBehavior),
+            behavior.single().periodic,
+        )
         assertEquals(
             listOf(
                 "meter_provider.readers.periodic.interval",
@@ -98,4 +90,10 @@ internal class MetricReaderMapperTest {
 
     private val consoleExporter = PushMetricExporter(console = ConsoleMetricExporter())
     private val consoleBehavior = PushMetricExporterBehavior(console = ConsoleExporterBehavior())
+
+    @Test
+    fun usesTheSchemaDefaultIntervalWhenItIsOmitted() {
+        val behavior = listOf(MetricReader(periodic = PeriodicMetricReader(exporter = consoleExporter))).toBehavior()
+        assertEquals(60_000, behavior.single().periodic?.interval)
+    }
 }

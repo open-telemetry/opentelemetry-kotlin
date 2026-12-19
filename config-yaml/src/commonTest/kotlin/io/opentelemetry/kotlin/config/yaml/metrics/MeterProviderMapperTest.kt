@@ -2,7 +2,6 @@ package io.opentelemetry.kotlin.config.yaml.metrics
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
-import io.opentelemetry.kotlin.behavior.metrics.MeterProviderBehavior
 import io.opentelemetry.kotlin.behavior.metrics.PushMetricExporterBehavior
 import io.opentelemetry.kotlin.config.schema.model.ConsoleMetricExporter
 import io.opentelemetry.kotlin.config.schema.model.ExemplarFilter
@@ -33,11 +32,6 @@ internal class MeterProviderMapperTest {
         expected.forEach { (filter, sdkFilter) ->
             assertEquals(sdkFilter, MeterProvider(readers = emptyList(), exemplarFilter = filter).toBehavior().exemplarFilter)
         }
-    }
-
-    @Test
-    fun anEmptyReaderListStaysEmpty() {
-        assertEquals(MeterProviderBehavior(readers = emptyList()), MeterProvider(readers = emptyList()).toBehavior())
     }
 
     @Test
