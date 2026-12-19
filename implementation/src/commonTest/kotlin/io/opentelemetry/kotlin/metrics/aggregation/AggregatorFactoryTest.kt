@@ -9,6 +9,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 internal class AggregatorFactoryTest {
 
@@ -64,6 +65,36 @@ internal class AggregatorFactoryTest {
 
         assertEquals(-1, point.scale)
         assertEquals(4.0, point.sum)
+    }
+
+    @Test
+    fun `forwards exponential histogram max size`() {
+        val aggregation = Aggregation.Base2ExponentialBucketHistogram(
+            maxSize = 2,
+            maxScale = 0,
+        )
+        val aggregator = aggregation.newAggregator(InstrumentValueType.DOUBLE, recordSum = true)
+
+        listOf(1.0, 2.0, 4.0, 8.0).forEach(aggregator::recordDouble)
+        val point = aggregator.collectPoint() as ExponentialHistogramPoint
+
+        assertTrue(point.scale < 0)
+        assertTrue(point.positiveBuckets.bucketCounts.size <= 2)
+        assertEquals(4, point.positiveBuckets.bucketCounts.sum())
+    }
+
+    @Test
+    fun `disables exponential histogram statistics`() {
+        val aggregation = Aggregation.Base2ExponentialBucketHistogram(recordMinMax = false)
+        val aggregator = aggregation.newAggregator(InstrumentValueType.DOUBLE, recordSum = false)
+
+        aggregator.recordDouble(3.0)
+        val point = aggregator.collectPoint() as ExponentialHistogramPoint
+
+        assertEquals(1, point.count)
+        assertNull(point.sum)
+        assertNull(point.min)
+        assertNull(point.max)
     }
 
     private fun Aggregator.collectPoint(): PointData? =

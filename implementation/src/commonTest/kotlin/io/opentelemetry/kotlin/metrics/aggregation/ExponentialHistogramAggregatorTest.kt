@@ -96,6 +96,30 @@ internal class ExponentialHistogramAggregatorTest {
     }
 
     @Test
+    fun `downscales with mixed signs and exact buckets`() {
+        val aggregator = exponentialAggregator(maxSize = 2, maxScale = 0)
+
+        // Populate negatives first, then let a positive trigger downscaling to scale -1.
+        listOf(-1.0, -2.0, 1.0, 4.0).forEach(aggregator::recordDouble)
+        var point = aggregator.collectPoint() as ExponentialHistogramPoint
+        assertEquals(-1, point.scale)
+
+        // Record another positive, then let a negative recorded after downscaling trigger scale -2.
+        listOf(2.0, -8.0).forEach(aggregator::recordDouble)
+        point = aggregator.collectPoint() as ExponentialHistogramPoint
+
+        assertEquals(-2, point.scale)
+        assertEquals(6, point.count)
+        assertEquals(-4.0, point.sum)
+        assertEquals(-8.0, point.min)
+        assertEquals(4.0, point.max)
+        assertEquals(-1, point.positiveBuckets.offset)
+        assertEquals(listOf(1L, 2L), point.positiveBuckets.bucketCounts)
+        assertEquals(-1, point.negativeBuckets.offset)
+        assertEquals(listOf(1L, 2L), point.negativeBuckets.bucketCounts)
+    }
+
+    @Test
     fun `respects max size across finite extremes`() {
         val aggregator = exponentialAggregator(maxSize = 2)
 
