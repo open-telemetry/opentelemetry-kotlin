@@ -512,7 +512,7 @@ log_level: info
 resource:
   attributes:
     - name: service.name
-      value: ${SERVICE_NAME:-checkout-service}
+      value: "${SERVICE_NAME:-checkout-service}"
   attributes_list: "service.namespace=shop,service.version=2.4.1"
 attribute_limits:
   attribute_count_limit: 64
@@ -535,6 +535,10 @@ logger_provider:
         exporter:
           console: {}
 ```
+
+Quote `${SERVICE_NAME}` to keep the service name a string even when its value looks like a number
+or a boolean. Values such as `Shop: EU` and `a #1` stay intact even without quotes. An environment
+variable cannot add keys or nested entries to the file.
 
 The SDK supports the following part of the format so far:
 
