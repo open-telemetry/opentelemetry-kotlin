@@ -39,7 +39,7 @@ internal class TracerProviderConfigImpl(
     // Building earlier calls' processors would leave them without a shutdown.
     private var exportAction: (ExportConfigDsl.() -> SpanProcessor)? = null
     private var samplerAction: (SamplerConfigDsl.() -> Sampler)? = null
-    private var samplerBehavior : SamplerBehavior? = null
+    private var samplerBehavior: SamplerBehavior? = null
     private val defaultTracerConfig = TracerConfigImpl(true)
     private var tracerConfigurator: TracerConfigurator = TracerConfigurator {
         defaultTracerConfig
@@ -80,7 +80,8 @@ internal class TracerProviderConfigImpl(
         val samplerConfig = SamplerConfigImpl(sdkErrorHandler)
         sdkErrorHandler.guardOrDefault(null, "Failed to capture sampler behavior") {
             samplerConfig.action().let {
-                sampler -> samplerBehavior = samplerConfig.mapToBehavior(sampler, sdkErrorHandler)
+                    sampler ->
+                samplerBehavior = samplerConfig.mapToBehavior(sampler, sdkErrorHandler)
             }
         }
         val samplerFactory = {
