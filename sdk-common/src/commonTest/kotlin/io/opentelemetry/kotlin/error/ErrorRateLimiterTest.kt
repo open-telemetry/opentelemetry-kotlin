@@ -16,34 +16,20 @@ internal class ErrorRateLimiterTest {
     fun `first call succeeds and repeated calls within interval are suppressed`() {
         val timeSource = TestTimeSource()
         val limiter = ErrorRateLimiter(minInterval = TEST_INTERVAL, timeSource = timeSource)
-
         assertTrue(limiter.tryAcquire())
-        repeat(REPEAT_COUNT) {
-            assertFalse(limiter.tryAcquire())
-        }
-
+        repeat(REPEAT_COUNT) { assertFalse(limiter.tryAcquire()) }
         timeSource += TEST_INTERVAL - 1.seconds
         assertFalse(limiter.tryAcquire())
-
         timeSource += 1.seconds
         assertTrue(limiter.tryAcquire())
         assertFalse(limiter.tryAcquire())
     }
 
     @Test
-    fun `zero interval allows every call`() {
+    fun `zero interval allows every call and negative interval is rejected`() {
         val limiter = ErrorRateLimiter(minInterval = Duration.ZERO, timeSource = TestTimeSource())
-
-        repeat(3) {
-            assertTrue(limiter.tryAcquire())
-        }
-    }
-
-    @Test
-    fun `negative interval is rejected`() {
-        assertFailsWith<IllegalArgumentException> {
-            ErrorRateLimiter(minInterval = (-1).seconds)
-        }
+        repeat(REPEAT_COUNT) { assertTrue(limiter.tryAcquire()) }
+        assertFailsWith<IllegalArgumentException> { ErrorRateLimiter(minInterval = (-1).seconds) }
     }
 
     @Test
@@ -53,15 +39,11 @@ internal class ErrorRateLimiterTest {
         val errors = mutableListOf<SdkError>()
         val handler = SdkErrorHandler { errors += it }
         val details = "op failed"
-
-        repeat(REPEAT_COUNT) {
-            handler.reportUserCodeError(IllegalStateException("boom-$it"), details, limiter)
-        }
+        repeat(REPEAT_COUNT) { handler.reportUserCodeError(IllegalStateException("boom-$it"), details, limiter) }
         assertEquals(1, errors.size)
         val first = errors.single() as SdkError.UserCodeError
         assertEquals(details, first.message)
         assertEquals("boom-0", first.cause.message)
-
         timeSource += TEST_INTERVAL
         handler.reportUserCodeError(IllegalStateException("boom-after"), details, limiter)
         assertEquals(2, errors.size)
