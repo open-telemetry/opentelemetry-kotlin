@@ -87,15 +87,11 @@ internal class TraceStateExtTest {
             override fun put(key: String, value: String): TraceState = this
             override fun remove(key: String): TraceState = this
         }
-
-        repeat(5) {
-            assertTrue(throwingState.toOtelJavaTraceState(limiter).isEmpty)
-        }
+        repeat(5) { assertTrue(throwingState.toOtelJavaTraceState(limiter).isEmpty) }
         assertEquals(1, handler.userCodeErrors.size)
         val error = handler.userCodeErrors.single()
         assertTrue(error.message.contains("TraceState.toOtelJavaTraceState"))
         assertSame(cause, error.cause)
-
         timeSource += interval
         assertTrue(throwingState.toOtelJavaTraceState(limiter).isEmpty)
         assertEquals(2, handler.userCodeErrors.size)

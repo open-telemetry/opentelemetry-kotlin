@@ -251,19 +251,12 @@ class LogRecordProtobufConversionTest {
         val interval = 1.minutes
         val limiter = ErrorRateLimiter(minInterval = interval, timeSource = timeSource)
         val cause = IllegalStateException("broken body")
-        val hostile = object {
-            override fun toString(): String = throw cause
-        }
-        val record = FakeLogRecordData(body = hostile)
-
-        repeat(5) {
-            assertNull(record.toProtobuf(limiter).body)
-        }
+        val record = FakeLogRecordData(body = object { override fun toString(): String = throw cause })
+        repeat(5) { assertNull(record.toProtobuf(limiter).body) }
         assertEquals(1, handler.userCodeErrors.size)
         val error = handler.userCodeErrors.single()
         assertTrue(error.message.contains("LogRecordData.toProtoBody"))
         assertSame(cause, error.cause)
-
         timeSource += interval
         assertNull(record.toProtobuf(limiter).body)
         assertEquals(2, handler.userCodeErrors.size)

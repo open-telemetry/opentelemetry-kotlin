@@ -170,19 +170,12 @@ internal class LogRecordDataExtTest {
         val interval = 1.minutes
         val limiter = ErrorRateLimiter(minInterval = interval, timeSource = timeSource)
         val cause = IllegalStateException("broken compat body")
-        val hostile = object {
-            override fun toString(): String = throw cause
-        }
-        val record = FakeLogRecordData(body = hostile)
-
-        repeat(5) {
-            assertNull(record.toOtelJavaLogRecordData(limiter).bodyValue)
-        }
+        val record = FakeLogRecordData(body = object { override fun toString(): String = throw cause })
+        repeat(5) { assertNull(record.toOtelJavaLogRecordData(limiter).bodyValue) }
         assertEquals(1, handler.userCodeErrors.size)
         val error = handler.userCodeErrors.single()
         assertTrue(error.message.contains("LogRecordData.toOtelJavaBodyValue"))
         assertSame(cause, error.cause)
-
         timeSource += interval
         assertNull(record.toOtelJavaLogRecordData(limiter).bodyValue)
         assertEquals(2, handler.userCodeErrors.size)

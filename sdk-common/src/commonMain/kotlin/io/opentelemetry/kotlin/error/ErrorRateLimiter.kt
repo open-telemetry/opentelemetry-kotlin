@@ -8,7 +8,7 @@ import kotlin.time.TimeSource
 
 /**
  * Limits how often a repeating error on a hot path is reported, allowing at most one report per
- * [minInterval]. Thread-safe across concurrent callers.
+ * [minInterval]. Thread-safe; [timeSource] is for test clocks ([TimeSource.Monotonic] in prod).
  */
 public class ErrorRateLimiter(
     private val minInterval: Duration = DEFAULT_INTERVAL,

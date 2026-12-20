@@ -423,26 +423,33 @@ class CommonProtobufConversionTest {
         check(setProcessSdkErrorHandler(handler))
         val timeSource = TestTimeSource()
         val interval = 1.minutes
+        val attempts = 5
+        val operation = "TraceState.toW3CString"
         val limiter = ErrorRateLimiter(minInterval = interval, timeSource = timeSource)
         val cause = IllegalStateException("broken tracestate")
-        val throwingState = object : TraceState {
-            override fun get(key: String): String? = null
-            override fun asMap(): Map<String, String> = throw cause
-            override fun put(key: String, value: String): TraceState = this
-            override fun remove(key: String): TraceState = this
-        }
-
-        repeat(5) {
-            assertEquals("", throwingState.toW3CString(limiter))
-        }
+        val throwingState = traceStateOf { throw cause }
+        repeat(attempts) { assertEquals("", throwingState.toW3CString(limiter)) }
         assertEquals(1, handler.userCodeErrors.size)
-        val error = handler.userCodeErrors.single()
-        assertTrue(error.message.contains("TraceState.toW3CString"))
-        assertSame(cause, error.cause)
+        assertTrue(handler.userCodeErrors[0].message.contains(operation))
+        assertSame(cause, handler.userCodeErrors[0].cause)
 
+        val encodeCause = IllegalStateException("broken tracestate map")
+        val hostileMap = object : AbstractMap<String, String>() {
+            override val entries: Set<Map.Entry<String, String>> get() = throw encodeCause
+        }
+        val encodingFailureState = traceStateOf { hostileMap }
         timeSource += interval
-        assertEquals("", throwingState.toW3CString(limiter))
+        repeat(attempts) { assertEquals("", encodingFailureState.toW3CString(limiter)) }
         assertEquals(2, handler.userCodeErrors.size)
+        assertTrue(handler.userCodeErrors[1].message.contains(operation))
+        assertSame(encodeCause, handler.userCodeErrors[1].cause)
+    }
+
+    private fun traceStateOf(entries: () -> Map<String, String>): TraceState = object : TraceState {
+        override fun get(key: String): String? = null
+        override fun asMap(): Map<String, String> = entries()
+        override fun put(key: String, value: String): TraceState = this
+        override fun remove(key: String): TraceState = this
     }
 
     private fun deserializedResource(): Resource {

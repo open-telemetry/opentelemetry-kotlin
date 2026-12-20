@@ -188,10 +188,9 @@ public fun SdkErrorHandler.reportUserCodeError(
     details: String,
     limiter: ErrorRateLimiter,
 ) {
+    exc.unwrapUserCode().restoreInterruptIfNeeded()
     if (limiter.tryAcquire()) {
         reportUserCodeError(exc, details)
-    } else {
-        exc.unwrapUserCode().restoreInterruptIfNeeded()
     }
 }
 
