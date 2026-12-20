@@ -104,15 +104,19 @@ internal class TracerProviderConfigImpl(
         samplerAction = { toSampler(behavior) }
     }
 
-    fun toBehavior(): TracerProviderBehavior =
-        TracerProviderBehavior(
-            spanLimits = spanLimits.toBehavior(),
-            sampler = samplerAction?.let { action ->
+    fun toBehavior(): TracerProviderBehavior {
+        val samplerBehavior = sdkErrorHandler.guardOrDefault(null, "Failed to capture sampler behavior") {
+            samplerAction?.let { action ->
                 SamplerConfigImpl(sdkErrorHandler).action().let { sampler ->
                     SamplerConfigImpl(sdkErrorHandler).mapToBehavior(sampler)
                 }
-            },
+            }
+        }
+        return TracerProviderBehavior(
+            spanLimits = spanLimits.toBehavior(),
+            sampler = samplerBehavior,
         )
+    }
 
     private fun processorFromBehavior(behavior: SpanProcessorBehavior?): SpanProcessor? {
         behavior ?: return null

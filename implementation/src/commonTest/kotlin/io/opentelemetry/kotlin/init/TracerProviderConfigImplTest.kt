@@ -79,6 +79,18 @@ internal class TracerProviderConfigImplTest {
     }
 
     @Test
+    fun testInvalidSamplerMapsToDefaultSamplerBehavior() {
+        val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).apply {
+            sampler {
+                probability(-1.0)
+            }
+        }
+        assertNull(
+            cfg.toBehavior().sampler
+        )
+    }
+
+    @Test
     fun testDefaultSamplerParentBased() {
         val cfg = TracerProviderConfigImpl(clock, NoopSdkErrorHandler).generateTracingConfig(base)
         val sampler = assertIs<ParentBasedSampler>(cfg.samplerFactory())
