@@ -62,6 +62,7 @@ internal class TracerProviderConfigImplTest {
                 attributeCountPerLinkLimit = 6
             }
         }
+        cfg.generateTracingConfig(base)
         assertEquals(
             TracerProviderBehavior(
                 sampler = SamplerBehavior.AlwaysOn,
