@@ -1,5 +1,6 @@
 import com.codingfeline.buildkonfig.compiler.FieldSpec
 import de.undercouch.gradle.tasks.download.Download
+import io.opentelemetry.kotlin.semconv.CheckSemconvAnnotationsTask
 
 plugins {
     kotlin("multiplatform")
@@ -101,4 +102,16 @@ val refreshSemanticConventions = tasks.register<Copy>("refreshSemanticConvention
         path = pathParts.subList(1, pathParts.size).joinToString("/")
     })
     into(layout.buildDirectory.dir("semantic-conventions-${semanticConventionsVersion}/"))
+}
+
+val checkSemconvAnnotations = tasks.register<CheckSemconvAnnotationsTask>("checkSemconvAnnotations") {
+    description = "Fails if the generated enum values and event properties don't carry the stability annotations the model requires."
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    dependsOn(refreshSemanticConventions)
+    modelDirectory.set(layout.buildDirectory.dir("semantic-conventions-${semanticConventionsVersion}/model"))
+    generatedSources.from(fileTree("src/commonMain/kotlin/io/opentelemetry/kotlin/semconv"))
+}
+
+tasks.named("check") {
+    dependsOn(checkSemconvAnnotations)
 }

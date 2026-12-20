@@ -39,6 +39,7 @@ composeMaterial3 = "1.9.0"
 androidxActivityCompose = "1.13.0"
 kotest = "6.2.7"
 kotlinpoet = "2.4.0"
+snakeyaml = "2.7"
 yamlkt = "0.13.0"
 
 [libraries]
@@ -98,6 +99,7 @@ compose-material3 = { module = "org.jetbrains.compose.material3:material3", vers
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeMultiplatform" }
 kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest" }
 kotlinpoet = { module = "com.squareup:kotlinpoet", version.ref = "kotlinpoet" }
+snakeyaml = { module = "org.yaml:snakeyaml", version.ref = "snakeyaml" }
 
 [plugins]
 android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
