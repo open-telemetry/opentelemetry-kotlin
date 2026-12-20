@@ -5,6 +5,7 @@ import io.opentelemetry.kotlin.attributes.AttributeContainer
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.createCompatOpenTelemetry
 import io.opentelemetry.kotlin.error.SdkError
+import io.opentelemetry.kotlin.error.setProcessSdkErrorHandler
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.framework.SdkTracker
 import io.opentelemetry.kotlin.tracing.SpanKind
@@ -21,16 +22,29 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 
 @OptIn(ExperimentalApi::class)
 internal class CompatSamplerShutdownTest {
 
     private val sdks = SdkTracker()
 
+    @BeforeTest
+    fun setUp() {
+        setProcessSdkErrorHandler(null)
+    }
+
     @AfterTest
-    fun tearDown() = sdks.shutdownAll()
+    fun tearDown() {
+        try {
+            sdks.shutdownAll()
+        } finally {
+            setProcessSdkErrorHandler(null)
+        }
+    }
 
     @Test
     fun `shutting down compat SDK shuts down configured Kotlin sampler`() = runBlocking {
@@ -82,7 +96,7 @@ internal class CompatSamplerShutdownTest {
 
     @Test
     fun `hanging sampler shutdown times out and reports error to SdkErrorHandler`() = runBlocking {
-        val errors = mutableListOf<SdkError>()
+        val errors = CopyOnWriteArrayList<SdkError>()
         val errorReported = CompletableDeferred<Unit>()
         val hangingSampler = object : Sampler {
             override fun shouldSample(
@@ -121,12 +135,12 @@ internal class CompatSamplerShutdownTest {
         val result = sdk.shutdown()
         withTimeout(5000) { errorReported.await() }
         assertTrue(result is OperationResultCode.Failure)
-        assertEquals(1, errors.size)
+        assertSamplerShutdownTimedOut(errors)
     }
 
     @Test
     fun `non-cancellable hanging sampler shutdown times out without hanging`() = runBlocking {
-        val errors = mutableListOf<SdkError>()
+        val errors = CopyOnWriteArrayList<SdkError>()
         val errorReported = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         val nonCancellableSampler = object : Sampler {
@@ -166,16 +180,20 @@ internal class CompatSamplerShutdownTest {
             }
         }.also(sdks::track)
 
-        val result = sdk.shutdown()
-        withTimeout(5000) { errorReported.await() }
-        release.complete(Unit)
+        val result = try {
+            sdk.shutdown().also {
+                withTimeout(5000) { errorReported.await() }
+            }
+        } finally {
+            release.complete(Unit)
+        }
         assertTrue(result is OperationResultCode.Failure)
-        assertEquals(1, errors.size)
+        assertSamplerShutdownTimedOut(errors)
     }
 
     @Test
     fun `throwing sampler shutdown reports error and still shuts down healthy delegates`() = runBlocking {
-        val errors = mutableListOf<SdkError>()
+        val errors = CopyOnWriteArrayList<SdkError>()
         val healthy = FakeSampler()
         val throwingSampler = object : Sampler {
             override fun shouldSample(
@@ -215,7 +233,7 @@ internal class CompatSamplerShutdownTest {
         val result = sdk.shutdown()
         assertEquals(OperationResultCode.Failure, result)
         assertEquals(1, healthy.shutdownCount)
-        assertEquals(1, errors.size)
+        assertSamplerShutdownError(errors) { it == "boom" }
     }
 
     @Test
@@ -319,4 +337,24 @@ internal class CompatSamplerShutdownTest {
             assertEquals(OperationResultCode.Success, sdk.shutdown())
             assertEquals(1, shared.shutdownCount)
         }
+
+    private fun assertSamplerShutdownTimedOut(errors: List<SdkError>) {
+        assertSamplerShutdownError(errors) { it?.contains("timed out") == true }
+    }
+
+    private fun assertSamplerShutdownError(
+        errors: List<SdkError>,
+        causeCheck: (String?) -> Boolean,
+    ) {
+        val snapshot = errors.toList()
+        assertEquals(snapshot.toString(), 1, snapshot.size)
+        val error = snapshot.single() as? SdkError.UserCodeError
+            ?: throw AssertionError("Expected UserCodeError, got ${snapshot.single()}")
+        assertEquals(SAMPLER_SHUTDOWN_OPERATION, error.message)
+        assertTrue("Unexpected cause for $error", causeCheck(error.cause.message))
+    }
+
+    private companion object {
+        const val SAMPLER_SHUTDOWN_OPERATION = "Sampler.shutdown"
+    }
 }
