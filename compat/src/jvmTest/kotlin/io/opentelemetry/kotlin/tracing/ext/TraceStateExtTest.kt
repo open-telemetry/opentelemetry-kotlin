@@ -2,14 +2,33 @@ package io.opentelemetry.kotlin.tracing.ext
 
 import io.opentelemetry.kotlin.aliases.OtelJavaTraceState
 import io.opentelemetry.kotlin.aliases.OtelJavaTraceStateBuilder
+import io.opentelemetry.kotlin.error.ErrorRateLimiter
+import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
+import io.opentelemetry.kotlin.error.setProcessSdkErrorHandler
 import io.opentelemetry.kotlin.tracing.FakeTraceState
 import io.opentelemetry.kotlin.tracing.SpanContext
+import io.opentelemetry.kotlin.tracing.TraceState
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import java.util.function.BiConsumer
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TestTimeSource
 
 internal class TraceStateExtTest {
+
+    @Before
+    fun setUp() {
+        setProcessSdkErrorHandler(null)
+    }
+
+    @After
+    fun tearDown() {
+        setProcessSdkErrorHandler(null)
+    }
 
     @Test
     fun toOtelJavaTraceState() {
@@ -52,6 +71,34 @@ internal class TraceStateExtTest {
             .put("tenant@system", "other")
         val observed = kotlinState.toOtelJavaTraceState().toOtelKotlinTraceState()
         assertEquals(kotlinState.asMap().toList(), observed.asMap().toList())
+    }
+
+    @Test
+    fun `throwing trace state falls back to empty and reports rate-limited errors`() {
+        val handler = FakeSdkErrorHandler()
+        check(setProcessSdkErrorHandler(handler))
+        val timeSource = TestTimeSource()
+        val interval = 1.minutes
+        val limiter = ErrorRateLimiter(minInterval = interval, timeSource = timeSource)
+        val cause = IllegalStateException("broken compat tracestate")
+        val throwingState = object : TraceState {
+            override fun get(key: String): String? = null
+            override fun asMap(): Map<String, String> = throw cause
+            override fun put(key: String, value: String): TraceState = this
+            override fun remove(key: String): TraceState = this
+        }
+
+        repeat(5) {
+            assertTrue(throwingState.toOtelJavaTraceState(limiter).isEmpty)
+        }
+        assertEquals(1, handler.userCodeErrors.size)
+        val error = handler.userCodeErrors.single()
+        assertTrue(error.message.contains("TraceState.toOtelJavaTraceState"))
+        assertSame(cause, error.cause)
+
+        timeSource += interval
+        assertTrue(throwingState.toOtelJavaTraceState(limiter).isEmpty)
+        assertEquals(2, handler.userCodeErrors.size)
     }
 
     private class MapTraceState(private val entries: Map<String, String>) : OtelJavaTraceState {

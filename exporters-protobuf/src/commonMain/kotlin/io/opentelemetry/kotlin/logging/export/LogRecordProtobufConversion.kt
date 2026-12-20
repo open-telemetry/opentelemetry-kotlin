@@ -2,6 +2,9 @@ package io.opentelemetry.kotlin.logging.export
 
 import io.opentelemetry.kotlin.InstrumentationScopeInfo
 import io.opentelemetry.kotlin.attributes.AnyValue as KotlinAnyValue
+import io.opentelemetry.kotlin.error.ErrorRateLimiter
+import io.opentelemetry.kotlin.error.ProcessSdkErrorHandler
+import io.opentelemetry.kotlin.error.reportUserCodeError
 import io.opentelemetry.kotlin.export.conversion.createKeyValues
 import io.opentelemetry.kotlin.export.conversion.deserializedSpanContext
 import io.opentelemetry.kotlin.export.conversion.toAttributeMap
@@ -44,7 +47,9 @@ import io.opentelemetry.kotlin.proto.logs.v1.SeverityNumber.SEVERITY_NUMBER_WARN
 import io.opentelemetry.kotlin.proto.logs.v1.SeverityNumber.SEVERITY_NUMBER_WARN4
 
 
-internal fun LogRecordData.toProtobuf(): LogRecord = LogRecord(
+internal fun LogRecordData.toProtobuf(
+    errorRateLimiter: ErrorRateLimiter = protoBodyConversionLimiter,
+): LogRecord = LogRecord(
     trace_id = spanContext.traceIdBytes.toIdByteString(),
     span_id = spanContext.spanIdBytes.toIdByteString(),
     flags = spanContext.traceFlags.toFlagsInt(),
@@ -52,7 +57,7 @@ internal fun LogRecordData.toProtobuf(): LogRecord = LogRecord(
     observed_time_unix_nano = observedTimestamp ?: 0L,
     severity_number = severityNumber?.convertSeverityNumber() ?: SEVERITY_NUMBER_UNSPECIFIED,
     severity_text = severityText ?: "",
-    body = body.toProtoBody(),
+    body = body.toProtoBody(errorRateLimiter),
     attributes = attributes.createKeyValues(),
     event_name = eventName ?: "",
     dropped_attributes_count = droppedAttributesCount,
@@ -79,7 +84,9 @@ internal fun LogRecord.toLogRecordData(
     droppedAttributesCount = dropped_attributes_count
 )
 
-private fun Any?.toProtoBody(): AnyValue? = try {
+private fun Any?.toProtoBody(
+    errorRateLimiter: ErrorRateLimiter,
+): AnyValue? = try {
     when (val body = normalizeLogBody(this)) {
         null -> null
         is KotlinAnyValue -> body.toProtoAnyValue()
@@ -89,7 +96,8 @@ private fun Any?.toProtoBody(): AnyValue? = try {
         is Double -> AnyValue(double_value = body)
         else -> AnyValue(string_value = body.toString())
     }
-} catch (ignored: Throwable) {
+} catch (exc: Throwable) {
+    ProcessSdkErrorHandler.reportUserCodeError(exc, LOG_BODY_CONVERSION_ERROR, errorRateLimiter)
     null
 }
 
@@ -177,3 +185,6 @@ private class DeserializedLogRecordData(
     override val instrumentationScopeInfo: InstrumentationScopeInfo,
     override val droppedAttributesCount: Int
 ) : LogRecordData
+
+private const val LOG_BODY_CONVERSION_ERROR = "LogRecordData.toProtoBody failed"
+private val protoBodyConversionLimiter = ErrorRateLimiter()

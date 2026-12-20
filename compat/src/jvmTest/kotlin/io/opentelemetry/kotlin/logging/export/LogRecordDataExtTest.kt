@@ -4,20 +4,38 @@ import io.opentelemetry.kotlin.aliases.OtelJavaSdkLoggerProvider
 import io.opentelemetry.kotlin.aliases.OtelJavaSeverity
 import io.opentelemetry.kotlin.aliases.OtelJavaValueType
 import io.opentelemetry.kotlin.attributes.AnyValue
+import io.opentelemetry.kotlin.error.ErrorRateLimiter
+import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
+import io.opentelemetry.kotlin.error.setProcessSdkErrorHandler
 import io.opentelemetry.kotlin.fakes.otel.java.FakeOtelJavaLogRecordData
 import io.opentelemetry.kotlin.fakes.otel.java.FakeOtelJavaLogRecordProcessor
 import io.opentelemetry.kotlin.logging.LoggerProviderAdapter
 import io.opentelemetry.kotlin.logging.OtelJavaLogRecordDataImpl
 import io.opentelemetry.kotlin.logging.data.FakeLogRecordData
 import io.opentelemetry.kotlin.logging.data.LogRecordDataAdapter
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TestTimeSource
 
 internal class LogRecordDataExtTest {
+
+    @Before
+    fun setUp() {
+        setProcessSdkErrorHandler(null)
+    }
+
+    @After
+    fun tearDown() {
+        setProcessSdkErrorHandler(null)
+    }
 
     @Test
     fun testLogRecordDefaultConversions() {
@@ -142,5 +160,31 @@ internal class LogRecordDataExtTest {
         assertFalse(observed is OtelJavaLogRecordDataImpl)
         assertEquals(impl.toLogRecordData().timestampEpochNanos, observed.timestampEpochNanos)
         assertEquals("log", observed.bodyValue?.asString())
+    }
+
+    @Test
+    fun testThrowingBodyReportsErrorAndRateLimits() {
+        val handler = FakeSdkErrorHandler()
+        check(setProcessSdkErrorHandler(handler))
+        val timeSource = TestTimeSource()
+        val interval = 1.minutes
+        val limiter = ErrorRateLimiter(minInterval = interval, timeSource = timeSource)
+        val cause = IllegalStateException("broken compat body")
+        val hostile = object {
+            override fun toString(): String = throw cause
+        }
+        val record = FakeLogRecordData(body = hostile)
+
+        repeat(5) {
+            assertNull(record.toOtelJavaLogRecordData(limiter).bodyValue)
+        }
+        assertEquals(1, handler.userCodeErrors.size)
+        val error = handler.userCodeErrors.single()
+        assertTrue(error.message.contains("LogRecordData.toOtelJavaBodyValue"))
+        assertSame(cause, error.cause)
+
+        timeSource += interval
+        assertNull(record.toOtelJavaLogRecordData(limiter).bodyValue)
+        assertEquals(2, handler.userCodeErrors.size)
     }
 }
