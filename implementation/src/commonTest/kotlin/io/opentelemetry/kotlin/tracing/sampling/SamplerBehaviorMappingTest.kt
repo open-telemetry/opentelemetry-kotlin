@@ -157,13 +157,19 @@ internal class SamplerBehaviorMappingTest {
     /** Maps AlwaysOnSampler to [SamplerBehavior.AlwaysOn]. */
     @Test
     fun alwaysOnSamplerMapsToAlwaysOnBehavior() {
-        assertEquals(SamplerBehavior.AlwaysOn, samplerDsl.mapToBehavior(AlwaysOnSampler))
+        assertEquals(
+            SamplerBehavior.AlwaysOn,
+            samplerDsl.mapToBehavior(AlwaysOnSampler, NoopSdkErrorHandler)
+        )
     }
 
     /** Maps AlwaysOffSampler to [SamplerBehavior.AlwaysOff]. */
     @Test
     fun alwaysOffSamplerMapsToAlwaysOffBehavior() {
-        assertEquals(SamplerBehavior.AlwaysOff, samplerDsl.mapToBehavior(AlwaysOffSampler))
+        assertEquals(
+            SamplerBehavior.AlwaysOff,
+            samplerDsl.mapToBehavior(AlwaysOffSampler, NoopSdkErrorHandler)
+        )
     }
 
     /** Maps a sampler that keeps every span at ratio 1.0 to a [SamplerBehavior.Probability] . */
@@ -171,7 +177,10 @@ internal class SamplerBehaviorMappingTest {
     fun probabilitySamplerMapsToProbabilityBehavior() {
         assertEquals(
             SamplerBehavior.Probability(1.0),
-            samplerDsl.mapToBehavior(ProbabilitySampler(1.0, NoopSdkErrorHandler)),
+            samplerDsl.mapToBehavior(
+                ProbabilitySampler(1.0, NoopSdkErrorHandler),
+                NoopSdkErrorHandler
+            ),
         )
     }
 
@@ -192,7 +201,8 @@ internal class SamplerBehaviorMappingTest {
                     remoteParentNotSampled = AlwaysOnSampler,
                     localParentSampled = AlwaysOffSampler,
                     localParentNotSampled = AlwaysOnSampler,
-                )
+                ),
+                NoopSdkErrorHandler
             ),
         )
     }

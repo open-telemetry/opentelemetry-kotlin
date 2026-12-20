@@ -79,7 +79,9 @@ internal class TracerProviderConfigImpl(
         val action = samplerAction ?: { parentBased(root = alwaysOn()) }
         val samplerConfig = SamplerConfigImpl(sdkErrorHandler)
         sdkErrorHandler.guardOrDefault(null, "Failed to capture sampler behavior") {
-            samplerConfig.action().let { sampler -> samplerBehavior = samplerConfig.mapToBehavior(sampler) }
+            samplerConfig.action().let {
+                sampler -> samplerBehavior = samplerConfig.mapToBehavior(sampler, sdkErrorHandler)
+            }
         }
         val samplerFactory = {
             samplerConfig.action()
