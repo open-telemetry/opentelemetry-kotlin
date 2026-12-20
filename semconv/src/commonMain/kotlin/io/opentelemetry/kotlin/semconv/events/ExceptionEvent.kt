@@ -22,6 +22,7 @@ public class ExceptionEvent(
     /**
     * Indicates that the exception is escaping the scope of the span.
     */
+    @Deprecated("It's no longer recommended to record exceptions that are handled and do not escape the scope of a span.")
     public val exceptionEscaped: Boolean? = null,
     /**
     * The exception message.
@@ -50,6 +51,7 @@ public class ExceptionEvent(
 ) : OpenTelemetryEvent {
 
     @OptIn(ExperimentalApi::class)
+    @Suppress("DEPRECATION")
     override fun emit(
         logger: Logger,
         timestamp: Long,

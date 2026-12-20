@@ -1,4 +1,6 @@
 {%- set my_class_name = ctx.name | pascal_case ~ "Event" -%}
+{#- The class annotations already cover properties that are deprecated or not stable, so only the properties of a stable class need their own. -#}
+{%- set class_annotated = ctx.stability != "stable" or ctx is deprecated -%}
 
 package io.opentelemetry.kotlin.semconv.events
 
@@ -24,11 +26,21 @@ public class {{ my_class_name }}(
   {%- for attribute in ctx.attributes | rejectattr("name", "in", ctx.excluded_attributes) %}
     {%- set required = attribute.requirement_level == "required" %}
     {{ [attribute.brief, concat_if("\n\nNotes:\n\n", attribute.note)] | comment | indent(4) }}
+    {%- if not class_annotated %}
+    {%- if attribute is deprecated %}
+    @Deprecated("{{ attribute.deprecated.note | replace('\n', ' ') | trim  }}")
+    {%- elif attribute.stability != "stable" %}
+    @IncubatingApi
+    {%- endif %}
+    {%- endif %}
     public val {{ attribute.name | camel_case }}: {% if attribute.type == "any" %}AnyValue{% else %}{{ attribute.type | instantiated_type | map_text("kotlin_event_type") }}{% endif %}{{ '?' if not required else '' }}{{ ' = null' if not required else '' }},
   {%- endfor %}
 ) : OpenTelemetryEvent {
 
     @OptIn(ExperimentalApi::class)
+    {%- if not class_annotated %}
+    @Suppress("DEPRECATION")
+    {%- endif %}
     override fun emit(
         logger: Logger,
         timestamp: Long,

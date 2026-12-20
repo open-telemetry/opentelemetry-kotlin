@@ -506,16 +506,19 @@ public object NetworkAttributes {
         /**
         * ICMP (IANA protocol 1)
         */
+        @IncubatingApi
         ICMP("icmp"),
 
         /**
         * IGMP (IANA protocol 2)
         */
+        @IncubatingApi
         IGMP("igmp"),
 
         /**
         * IPv4 encapsulation / IP-in-IP (IANA protocol 4).
         */
+        @IncubatingApi
         IPV4("ipv4"),
 
         /**
@@ -531,56 +534,67 @@ public object NetworkAttributes {
         /**
         * DCCP (IANA protocol 33)
         */
+        @IncubatingApi
         DCCP("dccp"),
 
         /**
         * IPv6 encapsulation (IANA protocol 41).
         */
+        @IncubatingApi
         IPV6("ipv6"),
 
         /**
         * GRE (IANA protocol 47)
         */
+        @IncubatingApi
         GRE("gre"),
 
         /**
         * IPsec ESP (IANA protocol 50)
         */
+        @IncubatingApi
         ESP("esp"),
 
         /**
         * IPsec AH (IANA protocol 51)
         */
+        @IncubatingApi
         AH("ah"),
 
         /**
         * ICMPv6 (IANA protocol 58, keyword IPv6-ICMP)
         */
+        @IncubatingApi
         IPV6_ICMP("ipv6-icmp"),
 
         /**
         * EIGRP (IANA protocol 88)
         */
+        @IncubatingApi
         EIGRP("eigrp"),
 
         /**
         * OSPF (IANA protocol 89, keyword OSPFIGP)
         */
+        @IncubatingApi
         OSPFIGP("ospfigp"),
 
         /**
         * PIM (IANA protocol 103)
         */
+        @IncubatingApi
         PIM("pim"),
 
         /**
         * VRRP (IANA protocol 112)
         */
+        @IncubatingApi
         VRRP("vrrp"),
 
         /**
         * SCTP (IANA protocol 132)
         */
+        @IncubatingApi
         SCTP("sctp"),
 
         /**
@@ -612,16 +626,19 @@ public object NetworkAttributes {
         /**
         * Address Resolution Protocol (ARP). EtherType 0x0806.
         */
+        @IncubatingApi
         ARP("arp"),
 
         /**
         * Transparent Ethernet Bridging. EtherType 0x6558.
         */
+        @IncubatingApi
         ETHERNET("ethernet"),
 
         /**
         * IEEE 802.1Q Customer VLAN Tag (C-Tag). EtherType 0x8100.
         */
+        @IncubatingApi
         VLAN("vlan"),
 
         /**
@@ -632,36 +649,43 @@ public object NetworkAttributes {
         /**
         * IEEE 802.1ad / 802.1Q Service VLAN Tag (S-Tag). EtherType 0x88A8.
         */
+        @IncubatingApi
         QINQ("qinq"),
 
         /**
         * IEEE 802.1AE MACsec. EtherType 0x88E5.
         */
+        @IncubatingApi
         MACSEC("macsec"),
 
         /**
         * Provider Backbone Bridging instance tag. EtherType 0x88E7.
         */
+        @IncubatingApi
         PBB("pbb"),
 
         /**
         * Multiple VLAN Registration Protocol (MVRP). EtherType 0x88F5.
         */
+        @IncubatingApi
         MVRP("mvrp"),
 
         /**
         * Fibre Channel over Ethernet (FCoE). EtherType 0x8906.
         */
+        @IncubatingApi
         FCOE("fcoe"),
 
         /**
         * RDMA over Converged Ethernet (RoCE). EtherType 0x8915.
         */
+        @IncubatingApi
         ROCE("roce"),
 
         /**
         * Loopback. EtherType 0x9000.
         */
+        @IncubatingApi
         LOOPBACK("loopback"),
     }
 }
