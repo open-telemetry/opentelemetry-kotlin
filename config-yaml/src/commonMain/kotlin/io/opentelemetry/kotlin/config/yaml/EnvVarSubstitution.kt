@@ -15,14 +15,24 @@ import net.mamoe.yamlkt.YamlNull
  */
 private val ESCAPE_OR_REFERENCE = Regex("""\$\$|\$\{((?:[^}\n$]|\$(?!\$))+)\}""")
 
-/** A marked match as YAML decodes it: its index and the decoded content between the braces. */
-private val MARKER = Regex("\uE000(\\d+)\uE001([^\uE002]*)\uE002")
+// yamlkt does not expose the scalar style. Only single quotes decode a doubled apostrophe,
+// and only double quotes decode a backslash escape. Keep the probe inside the marker.
+private const val QUOTE_PROBE = "''\\t"
+private const val SINGLE_QUOTED = "'\\t"
+private const val DOUBLE_QUOTED = "''\t"
+
+// Match the whole terminator: a default may itself decode to a private-use character.
+private val PROBES = listOf(QUOTE_PROBE, SINGLE_QUOTED, DOUBLE_QUOTED).joinToString("|") { Regex.escape(it) }
+private val MARKER = Regex("\uE000(\\d+)\uE001([\\s\\S]*?)\uE002($PROBES)\uE003")
 private const val HIDDEN = 0xF000
 private const val ASCII = 128
 private val WHITESPACE = Regex("""\s+""")
 private val NULL_VALUES = setOf("", "~", "null", "NULL")
 private val quotedYaml = Yaml { stringSerialization = YamlBuilder.StringSerialization.DOUBLE_QUOTATION }
 private val ENV_SUBSTITUTION = Regex("""(?:env:)?([a-zA-Z_][a-zA-Z0-9_]*)(?::-([\s\S]*))?""")
+
+private fun mark(index: Int, reference: String = ""): String =
+    "\uE000$index\uE001${reference.hidePunctuation()}\uE002$QUOTE_PROBE\uE003"
 
 /**
  * Substitutes environment variable references in the scalar values of [yaml], so that node types
@@ -43,7 +53,7 @@ internal fun substituteEnvVars(yaml: String, getEnvVar: (String) -> String?): St
     val marked = ESCAPE_OR_REFERENCE.replace(yaml) { match ->
         val index = matches.size
         matches.add(match)
-        "\uE000$index\uE001${match.groupValues[1].hidePunctuation()}\uE002"
+        mark(index, match.groupValues[1])
     }
     if (matches.isEmpty()) {
         return yaml
@@ -56,6 +66,7 @@ internal fun substituteEnvVars(yaml: String, getEnvVar: (String) -> String?): St
         if (markers.isEmpty()) {
             return@forEachValue
         }
+        val style = markers.first().groupValues[3]
         val raw = markers.map { marker ->
             val index = marker.groupValues[1].toInt()
             val match = matches[index]
@@ -68,16 +79,22 @@ internal fun substituteEnvVars(yaml: String, getEnvVar: (String) -> String?): St
             }
             // the platform lookup is hostile, so a failure reads as unset
             val value = runCatching { getEnvVar(envVar.groupValues[1]) }.getOrNull().orEmpty()
-            values[index] = value.ifEmpty { envVar.groupValues[2] }
-            // Keep the default's original escapes if it will be decoded in place.
-            val text = value.ifEmpty { match.groupValues[1].substringAfter(":-", "") }
+            val resolved = value.ifEmpty { envVar.groupValues[2] }
+            values[index] = resolved
             val rawText = when {
-                text.isBlank() && marker.value == scalar -> "null"
-                else -> text
+                style == DOUBLE_QUOTED -> resolved.escapedValue()
+                style == SINGLE_QUOTED && resolved.isEmpty() -> ""
+                style == SINGLE_QUOTED -> mark(index)
+                resolved.isBlank() && marker.value == scalar -> "null"
+                else -> value.ifEmpty { match.groupValues[1].substringAfter(":-", "") }
             }
             Replacement(match.range, rawText)
         }
-        val replacement = yaml.inlineScalar(scalar, matches, scalar.resolve(values))
+        val replacement = when (style) {
+            QUOTE_PROBE -> yaml.plainScalar(scalar, matches, scalar.resolve(values))
+            SINGLE_QUOTED -> yaml.singleQuotedScalar(raw, scalar, values)
+            else -> null
+        }
         if (replacement != null) {
             replacements.add(replacement)
         } else {
@@ -96,29 +113,51 @@ private data class Replacement(val range: IntRange, val text: String)
 private fun String.resolve(values: Map<Int, String>): String =
     replace(MARKER) { values.getValue(it.groupValues[1].toInt()) }
 
-// A decoded prefix can be shorter than the source, e.g. a doubled single quote or a backslash
-// escape. Anchor each spelling at its first reference and require a complete inline scalar.
-private fun String.inlineScalar(scalar: String, matches: List<MatchResult>, resolved: String): Replacement? {
-    fun rangeOf(template: String): IntRange? {
-        val first = MARKER.find(template) ?: return null
-        val start = matches[first.groupValues[1].toInt()].range.first - first.range.first
-        val source = template.replace(MARKER) { matches[it.groupValues[1].toInt()].value }
-        if (start < 0 || '\n' in source || !startsWith(source, start)) {
-            return null
-        }
-        val end = start + source.length
-        if (!isScalarStart(start) || (end < length && this[end] !in " \t\r\n,]}#")) {
-            return null
-        }
-        return start until end
-    }
+// A literal space after a folded line break would be consumed as indentation.
+private fun String.escapedValue(): String =
+    doubleQuoted().removeSurrounding("\"").replace(" ", "\\u0020")
 
-    val plain = rangeOf(scalar)
-    if (plain != null) {
-        return Replacement(plain, resolved.asPlainScalar())
+// Single quotes cannot escape whitespace. Resolve after folding, then encode the whole scalar.
+private fun String.singleQuotedScalar(raw: List<Replacement>, scalar: String, values: Map<Int, String>): Replacement {
+    val start = singleQuote(raw.first().range.first - 1, -1)
+    val end = singleQuote(raw.last().range.last + 1, 1)
+    // An empty reference can turn its line into a blank line. Let yamlkt fold the original
+    // source again with only those references removed and the other values still marked.
+    val folded = if (raw.any { it.text.isEmpty() }) {
+        Yaml.decodeFromString(String.serializer(), replace(raw, start, end + 1))
+    } else {
+        scalar
     }
-    val quoted = rangeOf(scalar.doubleQuoted()) ?: rangeOf("'${scalar.replace("'", "''")}'") ?: return null
-    return Replacement(quoted, resolved.doubleQuoted())
+    return Replacement(start..end, folded.resolve(values).doubleQuoted())
+}
+
+// Walk outwards from a reference inside a single-quoted scalar, skipping doubled apostrophes.
+private fun String.singleQuote(from: Int, step: Int): Int {
+    var i = from
+    while (i in indices) {
+        if (this[i] == '\'') {
+            if (getOrNull(i + step) != '\'') {
+                return i
+            }
+            i += step
+        }
+        i += step
+    }
+    throw IllegalArgumentException("Missing single quote around environment variable reference")
+}
+
+private fun String.plainScalar(scalar: String, matches: List<MatchResult>, resolved: String): Replacement? {
+    val first = MARKER.find(scalar) ?: return null
+    val start = matches[first.groupValues[1].toInt()].range.first - first.range.first
+    val source = scalar.replace(MARKER) { matches[it.groupValues[1].toInt()].value }
+    if (start < 0 || '\n' in source || !startsWith(source, start)) {
+        return null
+    }
+    val end = start + source.length
+    if (!isScalarStart(start) || (end < length && this[end] !in " \t\r\n,]}#")) {
+        return null
+    }
+    return Replacement(start until end, resolved.asPlainScalar())
 }
 
 private fun String.isScalarStart(start: Int): Boolean {
@@ -144,14 +183,14 @@ private fun String.asPlainScalar(): String = when {
     else -> doubleQuoted()
 }
 
-private fun String.replace(replacements: List<Replacement>): String =
+private fun String.replace(replacements: List<Replacement>, start: Int = 0, endExclusive: Int = length): String =
     buildString {
-        var end = 0
+        var end = start
         replacements.forEach { (range, text) ->
             append(this@replace, end, range.first).append(text)
             end = range.last + 1
         }
-        append(this@replace, end, this@replace.length)
+        append(this@replace, end, endExclusive)
     }
 
 // yamlkt cannot read punctuation such as `:` or `{` in a plain scalar, so it is moved out of ASCII.

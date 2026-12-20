@@ -171,6 +171,60 @@ internal class EnvVarSubstitutionTest {
     }
 
     @Test
+    fun preservesQuotedValueNextToUnicodeEscapes() {
+        val parser = YamlConfigParser { "\"shop\"" }
+        assertEquals(mapOf("key" to "a\"shop\""), parser.parse("key: \"\\u0061\${VAR}\""))
+        assertEquals(mapOf("key" to "\"shop\"a"), parser.parse("key: \"\${VAR}\\u0061\""))
+    }
+
+    @Test
+    fun foldsDoubleQuotedSourceLinesWithoutFoldingTheValue() {
+        val parser = YamlConfigParser { "\"shop\"" }
+        assertEquals(mapOf("key" to "a \"shop\""), parser.parse("key: \"a\n  \${VAR}\""))
+        assertEquals(mapOf("key" to "\"shop\" b"), parser.parse("key: \"\${VAR}\n  b\""))
+    }
+
+    @Test
+    fun preservesApostrophesAndNewlinesInMultilineSingleQuotes() {
+        val parser = YamlConfigParser { "O'Reilly\nnew: true" }
+        val yaml = "key: 'it''s\n  \${VAR}'\nkeep: 1"
+        assertEquals(mapOf("key" to "it's O'Reilly\nnew: true", "keep" to 1), parser.parse(yaml))
+    }
+
+    @Test
+    fun keepsLeadingSpacesAfterQuotedLineBreaks() {
+        val parser = YamlConfigParser { "  x" }
+        val expected = mapOf("key" to "a   x")
+        assertEquals(expected, parser.parse("key: \"a\n  \${VAR}\""))
+        assertEquals(expected, parser.parse("key: 'a\n  \${VAR}'"))
+        assertEquals(mapOf("key" to "a  x"), parser.parse("key: \"a\\\n  \${VAR}\""))
+    }
+
+    @Test
+    fun keepsWhitespaceOnlyValuesBetweenFoldedLines() {
+        val parser = YamlConfigParser { "  " }
+        val expected = mapOf("key" to "a    b")
+        assertEquals(expected, parser.parse("key: \"a\n  \${VAR}\n  b\""))
+        assertEquals(expected, parser.parse("key: 'a\n  \${VAR}\n  b'"))
+    }
+
+    @Test
+    fun foldsEmptyReferencesBeforeInsertingSingleQuotedValues() {
+        val values = listOf("ok value", "  z", "x  ", "O'Reilly\nkey: true", "\${OTHER}")
+        values.forEach { value ->
+            val parser = YamlConfigParser(mapOf("VAR" to value)::get)
+            assertEquals(mapOf("key" to "a\n$value"), parser.parse("key: 'a\n  \${NONE}\n  \${VAR}'"))
+            assertEquals(mapOf("key" to "$value\nz"), parser.parse("key: '\${VAR}\n  \${NONE}\n  z'"))
+        }
+    }
+
+    @Test
+    fun preservesPrivateUseCharactersInQuotedDefaults() {
+        assertEquals(mapOf("key" to "\uE002"), parser.parse("key: \"\${VAR:-\\uE002}\""))
+        assertEquals(mapOf("key" to "x\uE002y"), parser.parse("key: \"x\${VAR:-\\uE002}y\""))
+    }
+
+    @Test
     fun keepsScalarBoundaries() {
         val value = "a #1"
         val parser = YamlConfigParser { value }
