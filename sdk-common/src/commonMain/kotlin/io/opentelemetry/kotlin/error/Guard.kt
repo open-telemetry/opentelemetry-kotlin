@@ -8,6 +8,12 @@ import kotlin.coroutines.cancellation.CancellationException
 private const val DEFAULT_DETAILS = "Operation failed"
 
 /**
+ * An [SdkErrorHandler] that forwards to the process-wide default handler installed via
+ * [setProcessSdkErrorHandler].
+ */
+public val ProcessSdkErrorHandler: SdkErrorHandler = SdkErrorHandler { reportError(it) }
+
+/**
  * Runs [action], which may be user-supplied code.
  *
  * If [action] completes normally nothing happens. If it throws, the failure is reported to this
@@ -170,6 +176,21 @@ public fun SdkErrorHandler.reportUserCodeError(exc: Throwable, details: String, 
         reportUserCodeError(exc, details)
     } else {
         exc.unwrapUserCode().restoreInterruptIfNeeded()
+    }
+}
+
+/**
+ * Reports [exc] like [reportUserCodeError], rate-limited by [limiter]. A thread interrupt carried
+ * by [exc] is restored on every call, including those that are suppressed.
+ */
+public fun SdkErrorHandler.reportUserCodeError(
+    exc: Throwable,
+    details: String,
+    limiter: ErrorRateLimiter,
+) {
+    exc.unwrapUserCode().restoreInterruptIfNeeded()
+    if (limiter.tryAcquire()) {
+        reportUserCodeError(exc, details)
     }
 }
 

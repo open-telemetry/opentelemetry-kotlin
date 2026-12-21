@@ -1,19 +1,37 @@
 package io.opentelemetry.kotlin.logging.export
 
 import io.opentelemetry.kotlin.attributes.AnyValue
+import io.opentelemetry.kotlin.error.ErrorRateLimiter
+import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
+import io.opentelemetry.kotlin.error.setProcessSdkErrorHandler
 import io.opentelemetry.kotlin.export.assertAttributesMatch
 import io.opentelemetry.kotlin.factory.toHexString
 import io.opentelemetry.kotlin.logging.data.FakeLogRecordData
 import io.opentelemetry.kotlin.tracing.FakeSpanContext
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TestTimeSource
 
 class LogRecordProtobufConversionTest {
+
+    @BeforeTest
+    fun setUp() {
+        setProcessSdkErrorHandler(null)
+    }
+
+    @AfterTest
+    fun tearDown() {
+        setProcessSdkErrorHandler(null)
+    }
 
     @Test
     fun testEmptyConversion() {
@@ -223,5 +241,24 @@ class LogRecordProtobufConversionTest {
         assertEquals(2, records.size)
         assertNull(records[0].body)
         assertEquals("ok", records[1].body?.string_value)
+    }
+
+    @Test
+    fun testThrowingBodyReportsErrorAndRateLimits() {
+        val handler = FakeSdkErrorHandler()
+        check(setProcessSdkErrorHandler(handler))
+        val timeSource = TestTimeSource()
+        val interval = 1.minutes
+        val limiter = ErrorRateLimiter(minInterval = interval, timeSource = timeSource)
+        val cause = IllegalStateException("broken body")
+        val record = FakeLogRecordData(body = object { override fun toString(): String = throw cause })
+        repeat(5) { assertNull(record.toProtobuf(limiter).body) }
+        assertEquals(1, handler.userCodeErrors.size)
+        val error = handler.userCodeErrors.single()
+        assertTrue(error.message.contains("LogRecordData.toProtoBody"))
+        assertSame(cause, error.cause)
+        timeSource += interval
+        assertNull(record.toProtobuf(limiter).body)
+        assertEquals(2, handler.userCodeErrors.size)
     }
 }

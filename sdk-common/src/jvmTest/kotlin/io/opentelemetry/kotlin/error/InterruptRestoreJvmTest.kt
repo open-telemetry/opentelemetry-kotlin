@@ -5,6 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.TestTimeSource
 
 internal class InterruptRestoreJvmTest {
     @Test
@@ -63,6 +64,28 @@ internal class InterruptRestoreJvmTest {
             assertTrue(Thread.interrupted())
 
             handler.reportUserCodeError(UserCodeException(InterruptedException("wrapped")), "test", once)
+            assertTrue(Thread.interrupted())
+
+            assertEquals(1, seen.filterIsInstance<SdkError.UserCodeError>().size)
+        } finally {
+            Thread.interrupted()
+        }
+    }
+
+    @Test
+    fun testRateLimitedReportRestoresInterruptOnEveryCall() {
+        val seen = mutableListOf<SdkError>()
+        val handler = SdkErrorHandler { seen += it }
+        val limiter = ErrorRateLimiter(timeSource = TestTimeSource())
+        try {
+            Thread.interrupted()
+            handler.reportUserCodeError(InterruptedException("first"), "test", limiter)
+            assertTrue(Thread.interrupted())
+
+            handler.reportUserCodeError(InterruptedException("suppressed"), "test", limiter)
+            assertTrue(Thread.interrupted())
+
+            handler.reportUserCodeError(UserCodeException(InterruptedException("wrapped")), "test", limiter)
             assertTrue(Thread.interrupted())
 
             assertEquals(1, seen.filterIsInstance<SdkError.UserCodeError>().size)

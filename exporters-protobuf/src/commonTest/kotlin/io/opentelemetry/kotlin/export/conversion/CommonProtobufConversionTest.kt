@@ -1,20 +1,37 @@
 package io.opentelemetry.kotlin.export.conversion
 
 import io.opentelemetry.kotlin.FakeInstrumentationScopeInfo
+import io.opentelemetry.kotlin.error.ErrorRateLimiter
+import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
+import io.opentelemetry.kotlin.error.setProcessSdkErrorHandler
 import io.opentelemetry.kotlin.factory.hexToByteArray
 import io.opentelemetry.kotlin.resource.FakeResource
 import io.opentelemetry.kotlin.resource.Resource
 import io.opentelemetry.kotlin.tracing.FakeTraceFlags
 import io.opentelemetry.kotlin.tracing.TraceState
 import io.opentelemetry.kotlin.proto.common.v1.InstrumentationScope
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TestTimeSource
 
 class CommonProtobufConversionTest {
+
+    @BeforeTest
+    fun setUp() {
+        setProcessSdkErrorHandler(null)
+    }
+
+    @AfterTest
+    fun tearDown() {
+        setProcessSdkErrorHandler(null)
+    }
 
     @Test
     fun testEmptyInstrumentationScopeConversion() {
@@ -398,6 +415,41 @@ class CommonProtobufConversionTest {
         val w3cString = context.traceState.toW3CString()
         assertTrue(w3cString.contains("foo=bar"))
         assertTrue(w3cString.contains("baz=qux"))
+    }
+
+    @Test
+    fun testThrowingTraceStateReportsErrorAndRateLimits() {
+        val handler = FakeSdkErrorHandler()
+        check(setProcessSdkErrorHandler(handler))
+        val timeSource = TestTimeSource()
+        val interval = 1.minutes
+        val attempts = 5
+        val operation = "TraceState.toW3CString"
+        val limiter = ErrorRateLimiter(minInterval = interval, timeSource = timeSource)
+        val cause = IllegalStateException("broken tracestate")
+        val throwingState = traceStateOf { throw cause }
+        repeat(attempts) { assertEquals("", throwingState.toW3CString(limiter)) }
+        assertEquals(1, handler.userCodeErrors.size)
+        assertTrue(handler.userCodeErrors[0].message.contains(operation))
+        assertSame(cause, handler.userCodeErrors[0].cause)
+
+        val encodeCause = IllegalStateException("broken tracestate map")
+        val hostileMap = object : AbstractMap<String, String>() {
+            override val entries: Set<Map.Entry<String, String>> get() = throw encodeCause
+        }
+        val encodingFailureState = traceStateOf { hostileMap }
+        timeSource += interval
+        repeat(attempts) { assertEquals("", encodingFailureState.toW3CString(limiter)) }
+        assertEquals(2, handler.userCodeErrors.size)
+        assertTrue(handler.userCodeErrors[1].message.contains(operation))
+        assertSame(encodeCause, handler.userCodeErrors[1].cause)
+    }
+
+    private fun traceStateOf(entries: () -> Map<String, String>): TraceState = object : TraceState {
+        override fun get(key: String): String? = null
+        override fun asMap(): Map<String, String> = entries()
+        override fun put(key: String, value: String): TraceState = this
+        override fun remove(key: String): TraceState = this
     }
 
     private fun deserializedResource(): Resource {

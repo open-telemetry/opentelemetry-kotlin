@@ -1,6 +1,9 @@
 package io.opentelemetry.kotlin.export.conversion
 
 import io.opentelemetry.kotlin.InstrumentationScopeInfo
+import io.opentelemetry.kotlin.error.ErrorRateLimiter
+import io.opentelemetry.kotlin.error.ProcessSdkErrorHandler
+import io.opentelemetry.kotlin.error.reportUserCodeError
 import io.opentelemetry.kotlin.propagation.utils.isAllZeroBytes
 import io.opentelemetry.kotlin.propagation.utils.W3CTraceStateCodec
 import io.opentelemetry.kotlin.propagation.utils.W3CTraceStateValidator
@@ -50,13 +53,14 @@ internal fun io.opentelemetry.kotlin.proto.resource.v1.Resource.toResource(
 
 internal fun TraceFlags.toFlagsInt(): Int = hex.toInt(16)
 
-internal fun TraceState.toW3CString(): String = W3CTraceStateCodec.encode(
-    try {
-        asMap()
-    } catch (exc: Throwable) {
-        emptyMap()
-    }
-)
+internal fun TraceState.toW3CString(
+    errorRateLimiter: ErrorRateLimiter = traceStateConversionLimiter,
+): String = try {
+    W3CTraceStateCodec.encode(asMap())
+} catch (exc: Throwable) {
+    ProcessSdkErrorHandler.reportUserCodeError(exc, TRACE_STATE_CONVERSION_ERROR, errorRateLimiter)
+    ""
+}
 
 private class DeserializedInstrumentationScopeInfo(
     override val name: String,
@@ -114,3 +118,5 @@ internal fun deserializedSpanContext(
 
 private const val SAMPLED_FLAG = 0x01
 private const val RANDOM_FLAG = 0x02
+private const val TRACE_STATE_CONVERSION_ERROR = "TraceState.toW3CString failed"
+private val traceStateConversionLimiter = ErrorRateLimiter()
