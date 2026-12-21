@@ -43,13 +43,12 @@ import kotlinx.coroutines.delay
 @Composable
 fun SpanScreen(
     otel: OpenTelemetry,
-    activeSpan: Span? = null,
-    onActiveSpanChanged: (Span?) -> Unit = {},
+    activeSpan: Pair<Span, Scope?>? = null,
+    onActiveSpanChanged: (Pair<Span, Scope?>?) -> Unit = {},
 ) {
     var formState by remember { mutableStateOf(SpanFormState()) }
     var kindExpanded by remember { mutableStateOf(false) }
     var showSuccessFeedback by remember { mutableStateOf(false) }
-    var activeScope by remember { mutableStateOf<Scope?>(null) }
     val spanKinds = SpanKind.entries.map { it.name }
 
     LaunchedEffect(showSuccessFeedback) {
@@ -138,17 +137,13 @@ fun SpanScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Button(onClick = {
-                    val (span, scope) = startSpan(otel, formState)
-                    span.end()
-                    scope?.detach()
+                    endSpan(startSpan(otel, formState))
                     showSuccessFeedback = true
                 }) {
                     Text("Create & End Span")
                 }
                 OutlinedButton(onClick = {
-                    val (span, scope) = startSpan(otel, formState)
-                    activeScope = scope
-                    onActiveSpanChanged(span)
+                    onActiveSpanChanged(startSpan(otel, formState))
                 }) {
                     Text("Create Span (keep open)")
                 }
@@ -159,10 +154,8 @@ fun SpanScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Button(onClick = {
-                    activeSpan.end()
-                    activeScope?.detach()
+                    endSpan(activeSpan)
                     onActiveSpanChanged(null)
-                    activeScope = null
                     formState = SpanFormState()
                     showSuccessFeedback = true
                 }) {
@@ -237,6 +230,12 @@ private fun startSpan(otel: OpenTelemetry, form: SpanFormState): Pair<Span, Scop
     }
 
     return Pair(span, scope)
+}
+
+private fun endSpan(activeSpan: Pair<Span, Scope?>) {
+    val (span, scope) = activeSpan
+    scope?.detach()
+    span.end()
 }
 
 private fun parseSpanKind(value: String): SpanKind = SpanKind.valueOf(value)
