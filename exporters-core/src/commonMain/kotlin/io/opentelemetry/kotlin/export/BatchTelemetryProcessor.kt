@@ -1,5 +1,8 @@
 package io.opentelemetry.kotlin.export
 
+import io.opentelemetry.kotlin.error.SdkError
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.error.sdkGuardOrDefaultSuspend
 import io.opentelemetry.kotlin.ioDispatcher
 import kotlinx.coroutines.CompletableDeferred
@@ -14,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeout
 import kotlin.time.Duration
+import kotlin.time.TimeSource
 
 /**
  * Batches telemetry into a bounded queue (dropping when full) that a single worker coroutine drains,
@@ -22,6 +26,7 @@ import kotlin.time.Duration
 internal class BatchTelemetryProcessor<T>(
     private val config: BatchTelemetryConfig,
     dispatcher: CoroutineDispatcher = ioDispatcher,
+    timeSource: TimeSource = TimeSource.Monotonic,
     private val flushAction: suspend () -> OperationResultCode = { OperationResultCode.Success },
     private val exportAction: suspend (telemetry: List<T>) -> OperationResultCode,
 ) : TelemetryCloseable {
@@ -32,13 +37,18 @@ internal class BatchTelemetryProcessor<T>(
             SupervisorJob() + dispatcher + telemetryExceptionHandler("Batch processor", config.sdkErrorHandler)
         )
 
+    private val dropReporter = DroppedTelemetryReporter(config.sdkErrorHandler, timeSource)
     private val queue = Channel<T>(capacity = config.maxQueueSize)
     private val flushRequests = Channel<CompletableDeferred<OperationResultCode>>(Channel.UNLIMITED)
     private val worker = scope.launch { runWorker() }
 
     fun processTelemetry(telemetry: T) {
         shutdownState.execute {
-            queue.trySend(telemetry)
+            val result = queue.trySend(telemetry)
+            // a closed queue means the processor is shutting down, not that it is full
+            if (result.isFailure && !result.isClosed) {
+                dropReporter.onDropped()
+            }
         }
     }
 
@@ -65,6 +75,7 @@ internal class BatchTelemetryProcessor<T>(
                 guardUserCode("Exporter forceFlush failed", config.forceFlushTimeout, flushAction)
             } finally {
                 scope.cancel()
+                dropReporter.reportNow()
             }
         }
 
@@ -187,19 +198,48 @@ internal class BatchTelemetryProcessor<T>(
         }
     }
 
-    private suspend fun exportBatch(batch: List<T>): OperationResultCode =
-        guardUserCode("Batch export failed", config.exportTimeout) { exportAction(batch) }
+    /**
+     * Exports [batch] and reports once if it isn't exported. An exception is reported by the guard, so only
+     * a returned failure or a timeout is reported here.
+     */
+    private suspend fun exportBatch(batch: List<T>): OperationResultCode {
+        dropReporter.reportIfDue()
+        return config.sdkErrorHandler.guardExporterCode("Export of a batch of ${batch.size} item(s) failed") {
+            val result = runExporterCode(config.exportTimeout) { exportAction(batch) }
+            if (result != OperationResultCode.Success) {
+                reportExportFailure(result, batch.size)
+            }
+            result
+        }
+    }
+
+    private fun reportExportFailure(result: OperationResultCode, batchSize: Int) {
+        val reason = when (result) {
+            OperationResultCode.Timeout -> "timed out"
+            else -> "failed"
+        }
+        config.sdkErrorHandler.reportError(
+            SdkError.ApiMisuse(
+                api = "Batch processor",
+                message = "Export of a batch of $batchSize item(s) $reason",
+                severity = SdkErrorSeverity.WARNING,
+            )
+        )
+    }
 
     private suspend fun guardUserCode(
         details: String,
         timeout: Duration,
         action: suspend () -> OperationResultCode,
-    ): OperationResultCode = config.sdkErrorHandler.guardExporterCode(details) {
-        try {
-            withTimeout(timeout) { action() }
-        } catch (e: TimeoutCancellationException) {
-            OperationResultCode.Timeout
-        }
+    ): OperationResultCode = config.sdkErrorHandler.guardExporterCode(details) { runExporterCode(timeout, action) }
+
+    private suspend fun runExporterCode(
+        timeout: Duration,
+        action: suspend () -> OperationResultCode,
+    ): OperationResultCode = try {
+        withTimeout(timeout) { action() }
+    } catch (e: TimeoutCancellationException) {
+        OperationResultCode.Timeout
     }
 }
 
