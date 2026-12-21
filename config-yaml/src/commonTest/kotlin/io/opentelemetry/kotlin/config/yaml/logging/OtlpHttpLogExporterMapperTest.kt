@@ -52,4 +52,32 @@ internal class OtlpHttpLogExporterMapperTest {
             exporter.toBehavior(),
         )
     }
+
+    @Test
+    fun structuredHeadersKeepTheirValuesAndSkipEntriesWithoutAValue() {
+        val exporter = OtlpHttpExporter(
+            headersList = "api-key=fromList",
+            headers = listOf(
+                NameStringValuePair("api-key", null),
+                NameStringValuePair("accept", "a,b"),
+                NameStringValuePair("x-pct", "100%25"),
+            ),
+        )
+        assertEquals(
+            OtlpHttpLogsExporterBehavior(headers = mapOf("api-key" to "fromList", "accept" to "a,b", "x-pct" to "100%25")),
+            exporter.toBehavior(),
+        )
+    }
+
+    @Test
+    fun onlyNullHeadersGiveNoHeadersAndAnEmptyValueStillOverrides() {
+        assertEquals(
+            OtlpHttpLogsExporterBehavior(),
+            OtlpHttpExporter(headers = listOf(NameStringValuePair("k", null))).toBehavior(),
+        )
+        assertEquals(
+            OtlpHttpLogsExporterBehavior(headers = mapOf("k" to "")),
+            OtlpHttpExporter(headersList = "k=v", headers = listOf(NameStringValuePair("k", ""))).toBehavior(),
+        )
+    }
 }

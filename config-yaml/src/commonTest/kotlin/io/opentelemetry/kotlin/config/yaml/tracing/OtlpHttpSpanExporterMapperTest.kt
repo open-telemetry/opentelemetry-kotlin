@@ -52,4 +52,32 @@ internal class OtlpHttpSpanExporterMapperTest {
             exporter.toBehavior(),
         )
     }
+
+    @Test
+    fun structuredHeadersKeepTheirValuesAndSkipEntriesWithoutAValue() {
+        val exporter = OtlpHttpExporter(
+            headersList = "api-key=fromList",
+            headers = listOf(
+                NameStringValuePair("api-key", null),
+                NameStringValuePair("accept", "a,b"),
+                NameStringValuePair("x-pct", "100%25"),
+            ),
+        )
+        assertEquals(
+            OtlpHttpSpanExporterBehavior(headers = mapOf("api-key" to "fromList", "accept" to "a,b", "x-pct" to "100%25")),
+            exporter.toBehavior(),
+        )
+    }
+
+    @Test
+    fun onlyNullHeadersGiveNoHeadersAndAnEmptyValueStillOverrides() {
+        assertEquals(
+            OtlpHttpSpanExporterBehavior(),
+            OtlpHttpExporter(headers = listOf(NameStringValuePair("k", null))).toBehavior(),
+        )
+        assertEquals(
+            OtlpHttpSpanExporterBehavior(headers = mapOf("k" to "")),
+            OtlpHttpExporter(headersList = "k=v", headers = listOf(NameStringValuePair("k", ""))).toBehavior(),
+        )
+    }
 }
