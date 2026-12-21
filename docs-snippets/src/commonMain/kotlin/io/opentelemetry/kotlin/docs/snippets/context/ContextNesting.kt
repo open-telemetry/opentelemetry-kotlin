@@ -8,15 +8,21 @@ import io.opentelemetry.kotlin.tracing.Tracer
 // region context-nesting
 fun nesting(tracer: Tracer) {
     val parent = tracer.startSpan("parent")
-    Span.storeInContext(Context.current(), parent).runWithContext {
-        // startSpan() reads Context.current(), so "child" is a child of "parent".
-        val child = tracer.startSpan("child")
-        Span.storeInContext(Context.current(), child).runWithContext {
-            tracer.startSpan("grandchild").end() // a child of "child"
+    try {
+        Span.storeInContext(Context.current(), parent).runWithContext {
+            // startSpan() reads Context.current(), so "child" is a child of "parent".
+            val child = tracer.startSpan("child")
+            try {
+                Span.storeInContext(Context.current(), child).runWithContext {
+                    tracer.startSpan("grandchild").end() // a child of "child"
+                }
+            } finally {
+                child.end()
+            }
+            // "parent" is the current span again here.
         }
-        child.end()
-        // "parent" is the current span again here.
+    } finally {
+        parent.end()
     }
-    parent.end()
 }
 // end-region

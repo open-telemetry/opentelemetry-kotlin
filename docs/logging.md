@@ -71,7 +71,8 @@ fun logPayment(logger: Logger, cartId: String, items: Long) {
 
 Use a key from the [semantic conventions](https://opentelemetry.io/docs/specs/semconv/) where one
 fits, so backends know what the attribute means. The `semconv` module
-(`io.opentelemetry.kotlin:semconv`) has constants for every key. Most are marked `@IncubatingApi`
+(`io.opentelemetry.kotlin:semconv`) has constants for the keys, but doesn't include those in the
+`dotnet`, `aspnetcore` and `signalr` namespaces. Most are marked `@IncubatingApi`
 because they can change between semantic convention versions, so opt in with
 `@OptIn(IncubatingApi::class)`. Where no key fits, namespace your own, like `cart.id` above.
 
@@ -140,9 +141,9 @@ A log has two timestamps, both in nanoseconds since the Unix epoch:
 - `timestamp` is when the event happened.
 - `observedTimestamp` is when the SDK saw the log.
 
-Both properties default to the current time if not explicitly set. You should generally only set
-these properties when the log describes something that happened earlier, e.g. when you forward
-lines from a log file:
+`observedTimestamp` defaults to the current time. `timestamp` stays unset unless you give it. You
+should generally only set these properties when the log describes something that happened earlier,
+e.g. when you forward lines from a log file:
 
 ```kotlin logging-timestamp
 // Forwards a line read from a log file, which records when it was originally written.
@@ -166,17 +167,19 @@ fun checkout(otel: OpenTelemetry) {
     val tracer = otel.tracerProvider.getTracer("com.example.checkout")
     val logger = otel.loggerProvider.getLogger("com.example.checkout")
     val span = tracer.startSpan("checkout")
-    val ctx = Span.storeInContext(Context.current(), span)
+    try {
+        val ctx = Span.storeInContext(Context.current(), span)
 
-    // Logs emitted while the span is current get its trace and span IDs.
-    ctx.runWithContext {
-        logger.emit(body = "Payment accepted", severityNumber = SeverityNumber.INFO)
+        // Logs emitted while the span is current get its trace and span IDs.
+        ctx.runWithContext {
+            logger.emit(body = "Payment accepted", severityNumber = SeverityNumber.INFO)
+        }
+
+        // Or pass the context explicitly, e.g. from a callback that runs on another thread.
+        logger.emit(body = "Receipt sent", severityNumber = SeverityNumber.INFO, context = ctx)
+    } finally {
+        span.end()
     }
-
-    // Or pass the context explicitly, e.g. from a callback that runs on another thread.
-    logger.emit(body = "Receipt sent", severityNumber = SeverityNumber.INFO, context = ctx)
-
-    span.end()
 }
 ```
 

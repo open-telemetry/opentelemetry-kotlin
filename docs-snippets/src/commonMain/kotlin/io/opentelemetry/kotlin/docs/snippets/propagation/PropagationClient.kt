@@ -12,14 +12,17 @@ fun sendRequest(otel: OpenTelemetry, request: OutgoingRequest) {
 
     // 1. Start a CLIENT span for the outgoing call.
     val span = tracer.startSpan("GET", spanKind = SpanKind.CLIENT)
-    val ctx = Span.storeInContext(Context.current(), span)
+    try {
+        val ctx = Span.storeInContext(Context.current(), span)
 
-    ctx.runWithContext {
-        // 2. Inject the context that holds the CLIENT span, so the server becomes its child.
-        otel.propagator.inject(ctx, request, outgoingRequestSetter)
+        ctx.runWithContext {
+            // 2. Inject the context that holds the CLIENT span, so the server becomes its child.
+            otel.propagator.inject(ctx, request, outgoingRequestSetter)
 
-        // 3. Send the request with your HTTP client.
+            // 3. Send the request with your HTTP client.
+        }
+    } finally {
+        span.end()
     }
-    span.end()
 }
 // end-region

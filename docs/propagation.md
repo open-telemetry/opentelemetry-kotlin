@@ -80,26 +80,28 @@ fun firstRoundTrip(otel: OpenTelemetry) {
     val span = otel.tracerProvider.getTracer("example")
         .startSpan("call-backend", spanKind = SpanKind.CLIENT)
 
-    // Sender: write the context into a carrier. Here the carrier is a map of headers.
-    val headers = mutableMapOf<String, String>()
-    otel.propagator.inject(
-        context = Span.storeInContext(Context.current(), span),
-        carrier = headers,
-        setter = TextMapSetter.forStringMap,
-    )
-    println(headers) // {traceparent=00-<trace-id>-<span-id>-03}
+    try {
+        // Sender: write the context into a carrier. Here the carrier is a map of headers.
+        val headers = mutableMapOf<String, String>()
+        otel.propagator.inject(
+            context = Span.storeInContext(Context.current(), span),
+            carrier = headers,
+            setter = TextMapSetter.forStringMap,
+        )
+        println(headers) // {traceparent=00-<trace-id>-<span-id>-03}
 
-    // Receiver: read the context back out of the carrier.
-    val received = otel.propagator.extract(
-        context = Context.root(),
-        carrier = headers,
-        getter = TextMapGetter.forStringMap,
-    )
-    val remoteParent = SpanContext.fromContext(received)
-    println(remoteParent.traceId == span.spanContext.traceId) // true
-    println(remoteParent.isRemote) // true
-
-    span.end()
+        // Receiver: read the context back out of the carrier.
+        val received = otel.propagator.extract(
+            context = Context.root(),
+            carrier = headers,
+            getter = TextMapGetter.forStringMap,
+        )
+        val remoteParent = SpanContext.fromContext(received)
+        println(remoteParent.traceId == span.spanContext.traceId) // true
+        println(remoteParent.isRemote) // true
+    } finally {
+        span.end()
+    }
 }
 ```
 
@@ -249,15 +251,18 @@ fun sendRequest(otel: OpenTelemetry, request: OutgoingRequest) {
 
     // 1. Start a CLIENT span for the outgoing call.
     val span = tracer.startSpan("GET", spanKind = SpanKind.CLIENT)
-    val ctx = Span.storeInContext(Context.current(), span)
+    try {
+        val ctx = Span.storeInContext(Context.current(), span)
 
-    ctx.runWithContext {
-        // 2. Inject the context that holds the CLIENT span, so the server becomes its child.
-        otel.propagator.inject(ctx, request, outgoingRequestSetter)
+        ctx.runWithContext {
+            // 2. Inject the context that holds the CLIENT span, so the server becomes its child.
+            otel.propagator.inject(ctx, request, outgoingRequestSetter)
 
-        // 3. Send the request with your HTTP client.
+            // 3. Send the request with your HTTP client.
+        }
+    } finally {
+        span.end()
     }
-    span.end()
 }
 ```
 
@@ -280,12 +285,15 @@ fun handleRequest(otel: OpenTelemetry, request: IncomingRequest) {
     val span =
         tracer.startSpan("GET /orders", parentContext = remoteCtx, spanKind = SpanKind.SERVER)
 
-    // 3. Make the span, plus any baggage the caller sent, current while handling the request.
-    Span.storeInContext(remoteCtx, span).runWithContext {
-        val tier = Baggage.current().getValue("user.tier")
-        println("handling request for a $tier user")
+    try {
+        // 3. Make the span, plus any baggage the caller sent, current while handling the request.
+        Span.storeInContext(remoteCtx, span).runWithContext {
+            val tier = Baggage.current().getValue("user.tier")
+            println("handling request for a $tier user")
+        }
+    } finally {
+        span.end()
     }
-    span.end()
 }
 ```
 
