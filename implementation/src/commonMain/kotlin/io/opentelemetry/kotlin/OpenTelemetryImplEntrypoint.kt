@@ -6,13 +6,10 @@ import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
 import io.opentelemetry.kotlin.behavior.toMinimumSdkErrorSeverity
 import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
 import io.opentelemetry.kotlin.config.ConfigProviderImpl
-import io.opentelemetry.kotlin.context.CurrentContextStorage
-import io.opentelemetry.kotlin.context.installContextStorage
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.guard
-import io.opentelemetry.kotlin.error.setProcessSdkErrorHandler
 import io.opentelemetry.kotlin.factory.ResourceFactoryImpl
 import io.opentelemetry.kotlin.init.OpenTelemetryConfigDsl
 import io.opentelemetry.kotlin.init.OpenTelemetryConfigImpl
@@ -68,9 +65,6 @@ public fun createOpenTelemetry(
     val loggingConfig = configFactory.generateLoggingConfig()
     val metricsConfig = configFactory.generateMetricsConfig()
 
-    // Claim process-wide state last, so that a failure earlier in init doesn't leave it claimed.
-    val installedStorage = installContextStorage(cfg)
-    val ownsErrorSink = setProcessSdkErrorHandler(cfg.sdkErrorHandler)
     return OpenTelemetryImpl(
         tracerProvider = TracerProviderImpl(
             clock = cfg.clock,
@@ -92,28 +86,20 @@ public fun createOpenTelemetry(
         configProvider = ConfigProviderImpl { behaviorReader.readInstrumentation(configFilePath) },
         clock = cfg.clock,
         propagator = propagator,
-        installedStorage = installedStorage,
-        ownsErrorSink = ownsErrorSink,
+        processWideState = registerProcessWideState(cfg),
         timeoutMs = cfg.shutdownTimeoutMs,
         sdkErrorHandler = cfg.sdkErrorHandler,
     )
 }
 
-/**
- * Installs the configured storage (or the single-slot default) as the process-wide storage.
- * If another storage is already installed it is used instead, and a warning is reported only if
- * a storage was explicitly configured.
- */
-private fun installContextStorage(cfg: OpenTelemetryConfigImpl): CurrentContextStorage? {
+private fun registerProcessWideState(cfg: OpenTelemetryConfigImpl): ProcessWideSdkRegistry.Registration {
     val contextConfig = cfg.contextConfig
     val storage = contextConfig.generateStorage(cfg.sdkErrorHandler)
-    if (installContextStorage(storage)) {
-        return storage
-    }
-    if (contextConfig.explicitlyConfigured) {
+    val registration = ProcessWideSdkRegistry.register(storage, cfg.sdkErrorHandler)
+    if (registration.installedStorage == null && contextConfig.explicitlyConfigured) {
         cfg.sdkErrorHandler.reportStorageAlreadyInstalled()
     }
-    return null
+    return registration
 }
 
 private fun SdkErrorHandler.reportStorageAlreadyInstalled() {

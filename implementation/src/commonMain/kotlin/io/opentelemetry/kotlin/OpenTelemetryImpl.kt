@@ -3,10 +3,8 @@ package io.opentelemetry.kotlin
 import io.opentelemetry.kotlin.config.ConfigProvider
 import io.opentelemetry.kotlin.context.ContextStorageOwner
 import io.opentelemetry.kotlin.context.CurrentContextStorage
-import io.opentelemetry.kotlin.context.uninstallContextStorage
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorHandler
-import io.opentelemetry.kotlin.error.setProcessSdkErrorHandler
 import io.opentelemetry.kotlin.export.MutableShutdownState
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.TelemetryCloseable
@@ -23,11 +21,12 @@ internal class OpenTelemetryImpl(
     override val configProvider: ConfigProvider,
     override val clock: Clock,
     override val propagator: TextMapPropagator,
-    override val installedStorage: CurrentContextStorage? = null,
-    private val ownsErrorSink: Boolean = false,
+    private val processWideState: ProcessWideSdkRegistry.Registration? = null,
     private val timeoutMs: Long = 3000,
     override val sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
 ) : OpenTelemetrySdk, ContextStorageOwner {
+
+    override val installedStorage: CurrentContextStorage? = processWideState?.installedStorage
 
     private val shutdownState: MutableShutdownState = MutableShutdownState()
 
@@ -45,14 +44,7 @@ internal class OpenTelemetryImpl(
             try {
                 batchExportOperationConcurrent(closeables, sdkErrorHandler, timeoutMs, TelemetryCloseable::shutdown)
             } finally {
-                releaseProcessWideState()
+                processWideState?.release()
             }
         }
-
-    private fun releaseProcessWideState() {
-        installedStorage?.let(::uninstallContextStorage)
-        if (ownsErrorSink) {
-            setProcessSdkErrorHandler(null)
-        }
-    }
 }
