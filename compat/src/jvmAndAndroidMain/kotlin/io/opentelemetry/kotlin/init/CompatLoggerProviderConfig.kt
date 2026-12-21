@@ -4,7 +4,10 @@ import io.opentelemetry.exporter.logging.SystemOutLogRecordExporter
 import io.opentelemetry.kotlin.COMPAT_DEFAULT_TIMEOUT_MS
 import io.opentelemetry.kotlin.Clock
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.aliases.OtelJavaContext
+import io.opentelemetry.kotlin.aliases.OtelJavaLogRecordProcessor
 import io.opentelemetry.kotlin.aliases.OtelJavaLoggerConfig
+import io.opentelemetry.kotlin.aliases.OtelJavaReadWriteLogRecord
 import io.opentelemetry.kotlin.aliases.OtelJavaResource
 import io.opentelemetry.kotlin.aliases.OtelJavaScopeConfigurator
 import io.opentelemetry.kotlin.aliases.OtelJavaSdkLoggerProvider
@@ -161,6 +164,20 @@ internal class CompatLoggerProviderConfig(
         }?.let { processor ->
             builder.addLogRecordProcessor(OtelJavaLogRecordProcessorAdapter(processor, sdkErrorHandler, timeoutMs))
         }
+        builder.addLogRecordProcessor(object : OtelJavaLogRecordProcessor by OtelJavaLogRecordProcessor.composite() {
+            override fun onEmit(context: OtelJavaContext, logRecord: OtelJavaReadWriteLogRecord) {
+                val data = logRecord.toLogRecordData()
+                if (data.totalAttributeCount > data.attributes.size()) {
+                    sdkErrorHandler.reportError(
+                        SdkError.ApiMisuse(
+                            api = "Logger.emit",
+                            message = "Attribute dropped because a log record limit was reached.",
+                            severity = SdkErrorSeverity.WARNING,
+                        )
+                    )
+                }
+            }
+        })
         return LoggerProviderAdapter(builder.build(), sdkErrorHandler, timeoutMs)
     }
 

@@ -5,11 +5,13 @@ import io.opentelemetry.kotlin.COMPAT_DEFAULT_TIMEOUT_MS
 import io.opentelemetry.kotlin.Clock
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.aliases.OtelJavaIdGenerator
+import io.opentelemetry.kotlin.aliases.OtelJavaReadableSpan
 import io.opentelemetry.kotlin.aliases.OtelJavaResource
 import io.opentelemetry.kotlin.aliases.OtelJavaScopeConfigurator
 import io.opentelemetry.kotlin.aliases.OtelJavaSdkTracerProvider
 import io.opentelemetry.kotlin.aliases.OtelJavaSdkTracerProviderBuilder
 import io.opentelemetry.kotlin.aliases.OtelJavaSdkTracerProviderUtil
+import io.opentelemetry.kotlin.aliases.OtelJavaSpanProcessor
 import io.opentelemetry.kotlin.aliases.OtelJavaTracerConfig
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.attributes.CompatAttributesModel
@@ -205,6 +207,27 @@ internal class CompatTracerProviderConfig(
         }?.let { processor ->
             builder.addSpanProcessor(OtelJavaSpanProcessorAdapter(processor, sdkErrorHandler, timeoutMs))
         }
+        builder.addSpanProcessor(object : OtelJavaSpanProcessor by OtelJavaSpanProcessor.composite() {
+            override fun isEndRequired(): Boolean = true
+
+            override fun onEnd(span: OtelJavaReadableSpan) {
+                val data = span.toSpanData()
+                val droppedSpanData = data.totalAttributeCount > data.attributes.size() ||
+                    data.totalRecordedEvents > data.events.size ||
+                    data.totalRecordedLinks > data.links.size
+                val droppedNestedAttributes = data.events.any { it.totalAttributeCount > it.attributes.size() } ||
+                    data.links.any { it.totalAttributeCount > it.attributes.size() }
+                if (droppedSpanData || droppedNestedAttributes) {
+                    sdkErrorHandler.reportError(
+                        SdkError.ApiMisuse(
+                            api = "Span.end",
+                            message = "Span attributes, events or links dropped because a limit was reached.",
+                            severity = SdkErrorSeverity.WARNING,
+                        )
+                    )
+                }
+            }
+        })
         return TracerProviderAdapter(builder.build(), sdkErrorHandler, timeoutMs)
     }
 
