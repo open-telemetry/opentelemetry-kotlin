@@ -1,9 +1,11 @@
 package io.opentelemetry.kotlin.init
 
+import io.opentelemetry.kotlin.NoopOpenTelemetry
 import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.metrics.MeterConfig
 import io.opentelemetry.kotlin.metrics.export.FakeMetricReader
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -15,6 +17,20 @@ import kotlin.test.assertSame
 internal class CompatMeterProviderConfigTest {
 
     private val clock = FakeClock()
+
+    @Test
+    fun `disabled scopes receive the no-op meter`() {
+        val provider = CompatMeterProviderConfig(clock, NoopSdkErrorHandler).apply {
+            meterConfigurator { scope ->
+                object : MeterConfig {
+                    override val enabled = scope.name != "disabled"
+                }
+            }
+        }.build(clock)
+        val noop = NoopOpenTelemetry.meterProvider.getMeter("")
+        assertSame(noop, provider.getMeter("disabled"))
+        assertNotEquals(noop, provider.getMeter("enabled"))
+    }
 
     @Test
     fun `Kotlin metric reader is ignored with a warning`() {

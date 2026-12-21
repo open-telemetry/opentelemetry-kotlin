@@ -20,6 +20,7 @@ import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.export.BatchTelemetryDefaults
 import io.opentelemetry.kotlin.metrics.ExemplarFilter
+import io.opentelemetry.kotlin.metrics.MeterConfigurator
 import io.opentelemetry.kotlin.metrics.MeterProvider
 import io.opentelemetry.kotlin.metrics.MeterProviderAdapter
 import io.opentelemetry.kotlin.metrics.export.MetricExporter
@@ -67,6 +68,12 @@ internal class CompatMeterProviderConfig(
         if (configuredExemplarFilter == null) {
             configuredExemplarFilter = behavior
         }
+    }
+
+    private var meterConfigurator: MeterConfigurator? = null
+
+    override fun meterConfigurator(configurator: MeterConfigurator) {
+        meterConfigurator = configurator
     }
 
     override fun metricReader(action: ExportConfigDsl.() -> MetricReader) {
@@ -178,6 +185,6 @@ internal class CompatMeterProviderConfig(
         }
         builder.setClock(clock.toOtelJavaClock())
         builder.setExemplarFilter(exemplarFilter.toOtelJavaExemplarFilter())
-        return MeterProviderAdapter(builder.build(), sdkErrorHandler, timeoutMs)
+        return MeterProviderAdapter(builder.build(), sdkErrorHandler, timeoutMs, meterConfigurator)
     }
 }

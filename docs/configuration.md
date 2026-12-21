@@ -184,6 +184,14 @@ These functions are available inside `export { }`:
 You can also implement `SpanProcessor`, `SpanExporter`, `LogRecordProcessor` or
 `LogRecordExporter` yourself and return your own implementation from `export { }`.
 
+### Turning meters off
+
+Use `meterConfigurator` inside `meterProvider` to select a `MeterConfig` for each
+instrumentation scope. Return a configuration with `enabled` set to `false` for a
+noisy library. That scope gets a no-op meter whose instruments report
+`enabled() == false`. Meters are enabled by default. If the configurator throws,
+the SDK reports the error and keeps the meter enabled.
+
 ### Metric readers
 
 Add one `metricReader { }` block per reader inside `meterProvider { }`. Each block returns

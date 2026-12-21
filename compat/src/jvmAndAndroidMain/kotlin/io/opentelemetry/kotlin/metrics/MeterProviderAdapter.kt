@@ -10,6 +10,7 @@ import io.opentelemetry.kotlin.aliases.OtelJavaSdkMeterProvider
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.awaitOperationResultCode
 import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.error.guardOrDefaultSuspend
 import io.opentelemetry.kotlin.error.sdkGuardOrDefault
 import io.opentelemetry.kotlin.error.userCode
@@ -25,9 +26,10 @@ internal class MeterProviderAdapter(
     internal val impl: OtelJavaMeterProvider,
     private val sdkErrorHandler: SdkErrorHandler,
     private val timeoutMs: Long = COMPAT_DEFAULT_TIMEOUT_MS,
+    private val meterConfigurator: MeterConfigurator? = null,
 ) : MeterProvider, TelemetryCloseable {
 
-    private val map = ConcurrentHashMap<InstrumentationScopeInfo, MeterAdapter>()
+    private val map = ConcurrentHashMap<InstrumentationScopeInfo, Meter>()
     private val noopMeter = NoopOpenTelemetry.meterProvider.getMeter("")
     private val shutdownState = MutableShutdownState()
 
@@ -40,6 +42,10 @@ internal class MeterProviderAdapter(
         shutdownState.ifActiveOrElse(noopMeter) {
             val key = userCode { scopeCacheKey(name, version, schemaUrl, attributes) }
             map.getOrPut(key) {
+                val enabled = sdkErrorHandler.guardOrDefault(true, "Failed to compute meter config, using default") {
+                    meterConfigurator?.meterConfig(key)?.enabled ?: true
+                }
+                if (!enabled) return@getOrPut noopMeter
                 val builder = impl.meterBuilder(name)
                 schemaUrl?.let(builder::setSchemaUrl)
                 version?.let(builder::setInstrumentationVersion)

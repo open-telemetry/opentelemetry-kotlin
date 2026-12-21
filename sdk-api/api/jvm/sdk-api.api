@@ -116,6 +116,7 @@ public abstract interface class io/opentelemetry/kotlin/init/LoggerProviderConfi
 
 public abstract interface class io/opentelemetry/kotlin/init/MeterProviderConfigDsl : io/opentelemetry/kotlin/init/ResourceConfigDsl {
 	public abstract fun getExemplarFilter ()Lio/opentelemetry/kotlin/metrics/ExemplarFilter;
+	public abstract fun meterConfigurator (Lio/opentelemetry/kotlin/metrics/MeterConfigurator;)V
 	public abstract fun metricReader (Lkotlin/jvm/functions/Function1;)V
 	public abstract fun setExemplarFilter (Lio/opentelemetry/kotlin/metrics/ExemplarFilter;)V
 }
@@ -259,6 +260,14 @@ public final class io/opentelemetry/kotlin/metrics/ExemplarFilter : java/lang/En
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lio/opentelemetry/kotlin/metrics/ExemplarFilter;
 	public static fun values ()[Lio/opentelemetry/kotlin/metrics/ExemplarFilter;
+}
+
+public abstract interface class io/opentelemetry/kotlin/metrics/MeterConfig {
+	public abstract fun getEnabled ()Z
+}
+
+public abstract interface class io/opentelemetry/kotlin/metrics/MeterConfigurator {
+	public abstract fun meterConfig (Lio/opentelemetry/kotlin/InstrumentationScopeInfo;)Lio/opentelemetry/kotlin/metrics/MeterConfig;
 }
 
 public final class io/opentelemetry/kotlin/metrics/data/AggregationTemporality : java/lang/Enum {
