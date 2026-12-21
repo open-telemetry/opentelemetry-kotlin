@@ -13,25 +13,27 @@ fun firstRoundTrip(otel: OpenTelemetry) {
     val span = otel.tracerProvider.getTracer("example")
         .startSpan("call-backend", spanKind = SpanKind.CLIENT)
 
-    // Sender: write the context into a carrier. Here the carrier is a map of headers.
-    val headers = mutableMapOf<String, String>()
-    otel.propagator.inject(
-        context = Span.storeInContext(Context.current(), span),
-        carrier = headers,
-        setter = TextMapSetter.forStringMap,
-    )
-    println(headers) // {traceparent=00-<trace-id>-<span-id>-03}
+    try {
+        // Sender: write the context into a carrier. Here the carrier is a map of headers.
+        val headers = mutableMapOf<String, String>()
+        otel.propagator.inject(
+            context = Span.storeInContext(Context.current(), span),
+            carrier = headers,
+            setter = TextMapSetter.forStringMap,
+        )
+        println(headers) // {traceparent=00-<trace-id>-<span-id>-03}
 
-    // Receiver: read the context back out of the carrier.
-    val received = otel.propagator.extract(
-        context = Context.root(),
-        carrier = headers,
-        getter = TextMapGetter.forStringMap,
-    )
-    val remoteParent = SpanContext.fromContext(received)
-    println(remoteParent.traceId == span.spanContext.traceId) // true
-    println(remoteParent.isRemote) // true
-
-    span.end()
+        // Receiver: read the context back out of the carrier.
+        val received = otel.propagator.extract(
+            context = Context.root(),
+            carrier = headers,
+            getter = TextMapGetter.forStringMap,
+        )
+        val remoteParent = SpanContext.fromContext(received)
+        println(remoteParent.traceId == span.spanContext.traceId) // true
+        println(remoteParent.isRemote) // true
+    } finally {
+        span.end()
+    }
 }
 // end-region

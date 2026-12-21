@@ -74,7 +74,7 @@ such as negative limits are ignored, and default values are used instead.
 If you don't configure anything, the SDK:
 
 - Doesn't export anything. You need to add a processor with `export { }`.
-- Samples every span whose parent is sampled.
+- Samples every root span, and every span whose parent is sampled.
 - Uses a noop propagator. See the
   [propagation guide](propagation.md#the-default-is-noop) for further details.
 - Stores the current context in a single slot shared by every thread. See the
@@ -224,7 +224,10 @@ fun initWithTunedExport(fetchToken: suspend () -> String): OpenTelemetrySdk = cr
 The OTLP exporter's settings are:
 
 - `endpoint`: the collector's base URL. The exporter appends `/v1/traces`, `/v1/logs`, or
-  `/v1/metrics`. Defaults to `http://localhost:4318`.
+  `/v1/metrics`. If you don't set it, the exporter uses
+  `OTEL_EXPORTER_OTLP_{TRACES,LOGS,METRICS}_ENDPOINT` (the full URL, with nothing appended), then
+  `OTEL_EXPORTER_OTLP_ENDPOINT` (a base URL), and otherwise defaults to `http://localhost:4318`.
+  Android, Apple platforms and browsers don't read environment variables.
 - `headers`: a `suspend` function that returns headers for each export request. Because it's
   called for every request, it's a good place to refresh an authentication token.
 - `timeoutMs`: how long a request can take. Defaults to 10 seconds (0 means no limit).

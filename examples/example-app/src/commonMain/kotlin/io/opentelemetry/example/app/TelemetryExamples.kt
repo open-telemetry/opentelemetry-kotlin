@@ -13,6 +13,7 @@ import io.opentelemetry.kotlin.semconv.ErrorAttributes
 import io.opentelemetry.kotlin.semconv.ExceptionAttributes
 import io.opentelemetry.kotlin.semconv.HttpAttributes
 import io.opentelemetry.kotlin.semconv.IncubatingApi
+import io.opentelemetry.kotlin.semconv.ServerAttributes
 import io.opentelemetry.kotlin.semconv.UrlAttributes
 import io.opentelemetry.kotlin.semconv.UserAttributes
 import io.opentelemetry.kotlin.tracing.Span
@@ -85,7 +86,8 @@ private fun demonstrateComplexSpan(tracer: Tracer) {
             action = {
                 setStringAttribute(HttpAttributes.HTTP_REQUEST_METHOD, "GET")
                 setStringAttribute(UrlAttributes.URL_FULL, "https://api.example.com/users/123")
-                setLongAttribute("net.peer.port", 443L)
+                setStringAttribute(ServerAttributes.SERVER_ADDRESS, "api.example.com")
+                setLongAttribute(ServerAttributes.SERVER_PORT, 443L)
             })
 
     // Add an event to mark when the request started
@@ -93,7 +95,6 @@ private fun demonstrateComplexSpan(tracer: Tracer) {
 
     // Add more attributes during span lifetime
     span.setLongAttribute(HttpAttributes.HTTP_RESPONSE_STATUS_CODE, 200L)
-    span.setDoubleAttribute("http.request.duration_ms", 42.5)
 
     // Add an event with attributes
     span.addEvent(name = "response-received") {

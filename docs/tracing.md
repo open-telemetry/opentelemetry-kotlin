@@ -82,7 +82,8 @@ when the span starts.
 
 Use a key from the [semantic conventions](https://opentelemetry.io/docs/specs/semconv/) where one
 fits, so backends know what the attribute means. The `semconv` module
-(`io.opentelemetry.kotlin:semconv`) has constants for every key. Most are marked `@IncubatingApi`
+(`io.opentelemetry.kotlin:semconv`) has constants for the keys, but doesn't include those in the
+`dotnet`, `aspnetcore` and `signalr` namespaces. Most are marked `@IncubatingApi`
 because they can change between semantic convention versions, so opt in with
 `@OptIn(IncubatingApi::class)`. Where no key fits, namespace your own, like `cart.id` above.
 
@@ -151,17 +152,19 @@ the new span starts a new trace:
 ```kotlin tracing-nesting
 fun placeOrder(tracer: Tracer) {
     val order = tracer.startSpan("place-order")
-    val ctx = Span.storeInContext(Context.current(), order)
+    try {
+        val ctx = Span.storeInContext(Context.current(), order)
 
-    // Spans started while "place-order" is in the current context are its children.
-    ctx.runWithContext {
-        tracer.startSpan("reserve-stock").end()
+        // Spans started while "place-order" is in the current context are its children.
+        ctx.runWithContext {
+            tracer.startSpan("reserve-stock").end()
+        }
+
+        // Or pass the parent explicitly, e.g. from a callback that runs on another thread.
+        tracer.startSpan("send-receipt", parentContext = ctx).end()
+    } finally {
+        order.end()
     }
-
-    // Or pass the parent explicitly, e.g. from a callback that runs on another thread.
-    tracer.startSpan("send-receipt", parentContext = ctx).end()
-
-    order.end()
 }
 ```
 
@@ -245,11 +248,14 @@ returns false from `isRecording()`. This can be checked to skip expensive work:
 ```kotlin tracing-recording
 fun syncCart(tracer: Tracer, cart: List<String>) {
     val span = tracer.startSpan("sync-cart")
-    // Skip building an expensive attribute if the span was sampled out.
-    if (span.isRecording()) {
-        span.setStringAttribute("cart.skus", cart.joinToString())
+    try {
+        // Skip building an expensive attribute if the span was sampled out.
+        if (span.isRecording()) {
+            span.setStringAttribute("cart.skus", cart.joinToString())
+        }
+    } finally {
+        span.end()
     }
-    span.end()
 }
 ```
 
