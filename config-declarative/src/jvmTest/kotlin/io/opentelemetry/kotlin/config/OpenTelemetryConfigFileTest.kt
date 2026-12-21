@@ -6,6 +6,7 @@ import io.opentelemetry.kotlin.framework.SdkTracker
 import io.opentelemetry.kotlin.init.OpenTelemetryConfigDsl
 import io.opentelemetry.kotlin.init.TracerProviderConfigDsl
 import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
+import io.opentelemetry.kotlin.resource.FakeResourceDetector
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -152,6 +153,74 @@ internal class OpenTelemetryConfigFileTest {
     @Test
     fun `the dsl sampler takes precedence over the config file`() {
         assertTrue(isRecording { sampler { alwaysOn() } })
+    }
+
+    @Test
+    fun `config file selects device and custom resource detectors`() {
+        val deviceDetector = FakeResourceDetector(
+            name = "device",
+            attributes = mapOf("device.id" to "pixel-9"),
+        )
+        val customDetector = FakeResourceDetector(
+            name = "custom",
+            attributes = mapOf("custom.attr" to "custom-value"),
+        )
+        val hostDetector = FakeResourceDetector(
+            name = "host",
+            attributes = mapOf("host.name" to "ignored"),
+        )
+        val spans = FakeSpanProcessor()
+        val handler = FakeSdkErrorHandler()
+        val yaml = """
+            file_format: "1.0"
+            resource:
+              detection/development:
+                detectors:
+                  - device: {}
+                  - custom: {}
+        """.trimIndent()
+
+        val sdk = create {
+            errorHandler(handler)
+            configFile(yamlConfigReader(), writeConfigFile(yaml))
+            resourceDetection {
+                detector(deviceDetector)
+                detector(customDetector)
+                detector(hostDetector)
+            }
+            tracerProvider { export { spans } }
+        }
+        sdk.tracerProvider.getTracer("test").startSpan("span").end()
+
+        assertEquals(1, deviceDetector.detectCount)
+        assertEquals(1, customDetector.detectCount)
+        assertEquals(0, hostDetector.detectCount)
+        val attrs = spans.endCalls.single().resource.attributes
+        assertEquals("pixel-9", attrs["device.id"])
+        assertEquals("custom-value", attrs["custom.attr"])
+        assertFalse(attrs.containsKey("host.name"))
+        assertTrue(handler.errors.isEmpty())
+    }
+
+    @Test
+    fun `config file warns with detector name when detector is not registered`() {
+        val handler = FakeSdkErrorHandler()
+        val yaml = """
+            file_format: "1.0"
+            resource:
+              detection/development:
+                detectors:
+                  - missing_detector: {}
+        """.trimIndent()
+
+        create {
+            errorHandler(handler)
+            configFile(yamlConfigReader(), writeConfigFile(yaml))
+        }
+
+        val warning = handler.apiMisuses.single()
+        assertEquals("resource.detection/development.detectors", warning.api)
+        assertTrue(warning.message.contains("missing_detector"))
     }
 
     private fun isRecording(tracing: TracerProviderConfigDsl.() -> Unit = {}): Boolean {
