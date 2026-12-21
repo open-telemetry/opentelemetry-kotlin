@@ -6,6 +6,7 @@ import io.opentelemetry.kotlin.behavior.OpenTelemetryBehavior
 import io.opentelemetry.kotlin.behavior.ResourceBehavior
 import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
+import io.opentelemetry.kotlin.error.setProcessSdkErrorHandler
 import io.opentelemetry.kotlin.resource.FakeResourceDetector
 import io.opentelemetry.kotlin.resource.SDK_DEFAULT_SERVICE_NAME
 import io.opentelemetry.kotlin.resource.SDK_MODE
@@ -13,6 +14,8 @@ import io.opentelemetry.kotlin.resource.SdkMode
 import io.opentelemetry.kotlin.semconv.SemconvBuildKonfig
 import io.opentelemetry.kotlin.semconv.ServiceAttributes
 import io.opentelemetry.kotlin.semconv.TelemetryAttributes
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
 
@@ -20,6 +23,16 @@ internal class CompatResourceDetectionConfigTest {
 
     private val clock = FakeClock()
     private val testKey = "test.key"
+
+    @Before
+    fun setUp() {
+        setProcessSdkErrorHandler(null)
+    }
+
+    @After
+    fun tearDown() {
+        setProcessSdkErrorHandler(null)
+    }
 
     @Test
     fun `sdk defaults are present without any configuration`() {
