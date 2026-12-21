@@ -6,6 +6,7 @@ import io.opentelemetry.kotlin.behavior.SeverityLevel
 import io.opentelemetry.kotlin.config.schema.model.OpenTelemetryConfiguration
 import io.opentelemetry.kotlin.config.schema.model.SeverityNumber
 import io.opentelemetry.kotlin.config.yaml.logging.toBehavior
+import io.opentelemetry.kotlin.config.yaml.metrics.toBehavior
 import io.opentelemetry.kotlin.config.yaml.tracing.toBehavior
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkError
@@ -30,6 +31,7 @@ fun OpenTelemetryConfiguration.toBehavior(
     propagator = propagator?.toBehavior(sdkErrorHandler),
     loggerProvider = loggerProvider?.toBehavior(sdkErrorHandler),
     tracerProvider = tracerProvider?.toBehavior(sdkErrorHandler),
+    meterProvider = meterProvider?.toBehavior(sdkErrorHandler),
 ).also { behavior ->
     OpenTelemetryBehavior.newerFileFormatWarning(behavior.fileFormat)?.let { message ->
         sdkErrorHandler.onError(

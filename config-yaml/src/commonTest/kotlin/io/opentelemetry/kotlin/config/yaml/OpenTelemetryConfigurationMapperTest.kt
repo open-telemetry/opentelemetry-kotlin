@@ -12,6 +12,10 @@ import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
 import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
+import io.opentelemetry.kotlin.behavior.metrics.MeterProviderBehavior
+import io.opentelemetry.kotlin.behavior.metrics.MetricReaderBehavior
+import io.opentelemetry.kotlin.behavior.metrics.PeriodicMetricReaderBehavior
+import io.opentelemetry.kotlin.behavior.metrics.PushMetricExporterBehavior
 import io.opentelemetry.kotlin.behavior.toSeverityLevel
 import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
@@ -45,6 +49,7 @@ import io.opentelemetry.kotlin.config.schema.model.TracerProvider
 import io.opentelemetry.kotlin.config.yaml.tracing.toBehavior
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.framework.loadTestFixture
+import io.opentelemetry.kotlin.metrics.ExemplarFilter
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -324,6 +329,41 @@ internal class OpenTelemetryConfigurationMapperTest {
             handler.apiMisuses.map { it.api }.sorted(),
         )
         assertEquals(handler.apiMisuses.size, handler.errors.size)
+    }
+
+    @Test
+    fun mapsMeterProviderFromAConfigFile() {
+        val handler = FakeSdkErrorHandler()
+        val yaml = """
+            file_format: "1.0"
+            meter_provider:
+              exemplar_filter: trace_based
+              readers:
+                - periodic:
+                    interval: 10000
+                    exporter:
+                      console: {}
+                - periodic:
+                    interval: null
+                    exporter:
+                      console: {}
+        """.trimIndent()
+
+        val behavior = OpenTelemetryConfigurationParser().parse(yaml).toBehavior(handler)
+
+        val consoleExporter = PushMetricExporterBehavior(console = ConsoleExporterBehavior())
+        assertEquals(
+            MeterProviderBehavior(
+                readers = listOf(
+                    MetricReaderBehavior(PeriodicMetricReaderBehavior(interval = 10_000, exporter = consoleExporter)),
+                    // An explicit null interval gets the schema default.
+                    MetricReaderBehavior(PeriodicMetricReaderBehavior(interval = 60_000, exporter = consoleExporter)),
+                ),
+                exemplarFilter = ExemplarFilter.TRACE_BASED,
+            ),
+            behavior.meterProvider,
+        )
+        assertTrue(handler.errors.isEmpty())
     }
 
     private companion object {
