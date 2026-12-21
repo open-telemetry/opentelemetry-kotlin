@@ -20,7 +20,10 @@ class FakeSpanData(
     override val resource: Resource = FakeResource(),
     override val instrumentationScopeInfo: InstrumentationScopeInfo = FakeInstrumentationScopeInfo(),
     override val attributes: Map<String, Any> = mapOf("key" to "value"),
+    @Deprecated("Span events are deprecated. Use log records with an event name instead.")
+    @Suppress("DEPRECATION")
     override val events: List<SpanEventData> = listOf(FakeSpanEventData()),
+    @Deprecated("Span events are deprecated. Use log records with an event name instead.")
     override val droppedEventsCount: Int = 0,
     override val links: List<SpanLinkData> = listOf(FakeSpanLinkData()),
     override val droppedLinksCount: Int = 0,

@@ -28,7 +28,12 @@ internal class SpanDataAdapter(
     override val startTimestamp: Long = impl.startEpochNanos
     override val endTimestamp: Long? = impl.endEpochNanos.takeIf { impl.hasEnded() }
     override val attributes: Map<String, Any> = impl.attributes.convertToMap()
+
+    @Deprecated("Span events are deprecated. Use log records with an event name instead.")
+    @Suppress("DEPRECATION")
     override val events: List<SpanEventData> = impl.events.map { SpanEventDataAdapter(it) }
+
+    @Deprecated("Span events are deprecated. Use log records with an event name instead.")
     override val droppedEventsCount: Int = droppedCount(impl.totalRecordedEvents, impl.events.size)
     override val links: List<SpanLinkData> = impl.links.map { SpanLinkDataAdapter(it) }
     override val droppedLinksCount: Int = droppedCount(impl.totalRecordedLinks, impl.links.size)

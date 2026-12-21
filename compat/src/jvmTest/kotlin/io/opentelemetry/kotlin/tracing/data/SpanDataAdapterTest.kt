@@ -15,6 +15,7 @@ internal class SpanDataAdapterTest {
     private val attrs = OtelJavaAttributes.of(OtelJavaAttributeKey.stringKey("key"), "value")
 
     @Test
+    @Suppress("DEPRECATION")
     fun testDroppedAttributesCount() {
         val adapter = SpanDataAdapter(
             FakeOtelJavaSpanData(
@@ -29,6 +30,7 @@ internal class SpanDataAdapterTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun testDroppedAttributesCountNeverNegative() {
         val adapter = SpanDataAdapter(
             FakeOtelJavaSpanData(

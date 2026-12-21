@@ -1,3 +1,4 @@
+@file:Suppress("DEPRECATION")
 
 package io.opentelemetry.kotlin.tracing
 
@@ -21,7 +22,9 @@ class SpanDataImpl(
     override val startTimestamp: Long,
     override val endTimestamp: Long?,
     override val attributes: Map<String, Any>,
+    @Deprecated("Span events are deprecated. Use log records with an event name instead.")
     override val events: List<SpanEventData>,
+    @Deprecated("Span events are deprecated. Use log records with an event name instead.")
     override val droppedEventsCount: Int,
     override val links: List<SpanLinkData>,
     override val droppedLinksCount: Int,

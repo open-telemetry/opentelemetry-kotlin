@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package io.opentelemetry.kotlin.tracing
 
 import io.opentelemetry.kotlin.attributes.AttributesMutator
@@ -62,6 +64,7 @@ class FakeSpan private constructor(
         links.add(FakeSpanLinkData(spanContext, attrs))
     }
 
+    @Deprecated("Use Logger.emit with an eventName instead.")
     override fun addEvent(
         name: String,
         timestamp: Long,

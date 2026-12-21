@@ -31,6 +31,7 @@ public fun Span.wrapOperation(action: () -> StatusData) {
         setStatus(action())
     } catch (exc: Throwable) {
         val safeAttributes = safeExceptionAttributes(exc)
+        @Suppress("DEPRECATION")
         addEvent("exception") {
             safeAttributes.stacktrace?.let { setStringAttribute("exception.stacktrace", it) }
             safeAttributes.message?.let { setStringAttribute("exception.message", it) }

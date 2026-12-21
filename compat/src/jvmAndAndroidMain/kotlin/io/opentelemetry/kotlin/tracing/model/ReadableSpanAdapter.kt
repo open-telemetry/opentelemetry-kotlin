@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package io.opentelemetry.kotlin.tracing.model
 
 import io.opentelemetry.kotlin.InstrumentationScopeInfo
@@ -41,8 +43,12 @@ internal class ReadableSpanAdapter(
         get() = impl.toSpanData().let { data -> data.endEpochNanos.takeIf { data.hasEnded() } }
     override val attributes: Map<String, Any>
         get() = impl.attributes.convertToMap()
+
+    @Deprecated("Span events are deprecated. Use log records with an event name instead.")
     override val events: List<SpanEventData>
         get() = impl.toSpanData().events.map(::SpanEventDataAdapter)
+
+    @Deprecated("Span events are deprecated. Use log records with an event name instead.")
     override val droppedEventsCount: Int
         get() = impl.toSpanData().let { droppedCount(it.totalRecordedEvents, it.events.size) }
     override val links: List<SpanLinkData>

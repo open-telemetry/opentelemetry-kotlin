@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package io.opentelemetry.kotlin.tracing
 
 import io.opentelemetry.kotlin.tracing.data.SpanEventData

@@ -32,6 +32,7 @@ internal class LimitDropReportingTest {
     private val errorHandler = FakeSdkErrorHandler()
 
     @Test
+    @Suppress("DEPRECATION")
     fun testNoReportWithinLimits() {
         val span = createSpan()
         span.setStringAttribute("a", "1")
@@ -45,6 +46,7 @@ internal class LimitDropReportingTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun testEachSpanDropKindIsReported() {
         val cases = listOf<Pair<String, SpanModel.() -> Unit>>(
             "Span.setAttribute" to {
@@ -83,6 +85,7 @@ internal class LimitDropReportingTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun testReportedAtMostOncePerSpan() {
         val span = createSpan()
         repeat(3) { span.setStringAttribute("key$it", "value") }
@@ -112,6 +115,7 @@ internal class LimitDropReportingTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun testCreationTimeDropSuppressesLaterReports() {
         val span = createSpan(initialDroppedAttributesCount = 1)
         span.addEvent("e1")

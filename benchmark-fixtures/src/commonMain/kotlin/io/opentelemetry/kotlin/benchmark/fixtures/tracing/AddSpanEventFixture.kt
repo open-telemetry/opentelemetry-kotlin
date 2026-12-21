@@ -11,6 +11,7 @@ class AddSpanEventFixture(
     private val span = tracer.startSpan("new_span")
 
     override fun execute() {
+        @Suppress("DEPRECATION")
         span.addEvent("my_event") {
             setStringAttribute("key", "value")
         }

@@ -97,6 +97,7 @@ internal class SpanDataTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun testToSpanDataCopiesEventAndLinkAttributeValues() {
         val eventList = mutableListOf(true)
         val linkBytes = byteArrayOf(1)
@@ -115,6 +116,7 @@ internal class SpanDataTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun testToSpanDataEventsAndLinksAreNotMutators() {
         val span = tracer.startSpan("test").apply {
             addEvent("event") { setStringAttribute("k", "v") }
@@ -126,6 +128,7 @@ internal class SpanDataTest {
         assertFalse(data.links.single() is AttributesMutator)
     }
 
+    @Suppress("DEPRECATION")
     private fun simulateSpan(): ReadableSpan {
         return tracer.startSpan(
             name = "test",
@@ -144,6 +147,7 @@ internal class SpanDataTest {
         }.toReadableSpan()
     }
 
+    @Suppress("DEPRECATION")
     private fun assertSpanData(
         span: ReadableSpan,
         data: SpanData

@@ -1,10 +1,10 @@
 package io.opentelemetry.kotlin.docs.snippets.tracing
 
-import io.opentelemetry.kotlin.tracing.Span
+import io.opentelemetry.kotlin.logging.Logger
 
 // region tracing-events
-fun onPaymentStep(span: Span, step: String) {
-    span.addEvent("payment.step") {
+fun onPaymentStep(logger: Logger, step: String) {
+    logger.emit(eventName = "payment.step") {
         setStringAttribute("payment.step.name", step)
     }
 }

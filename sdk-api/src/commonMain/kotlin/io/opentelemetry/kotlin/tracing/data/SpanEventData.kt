@@ -8,6 +8,7 @@ import io.opentelemetry.kotlin.attributes.AttributeContainer
  * A read-only representation of a span event
  */
 @ExperimentalApi
+@Deprecated("Span events are deprecated. Use log records with an event name instead.")
 public interface SpanEventData : AttributeContainer {
 
     /**

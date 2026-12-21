@@ -49,6 +49,7 @@ internal class SpanEventBridgeLogRecordProcessor : LogRecordProcessor {
             return
         }
         val attributes = log.attributes
+        @Suppress("DEPRECATION")
         span.addEvent(eventName, log.timestamp ?: log.observedTimestamp ?: 0) {
             setAttributes(attributes)
         }

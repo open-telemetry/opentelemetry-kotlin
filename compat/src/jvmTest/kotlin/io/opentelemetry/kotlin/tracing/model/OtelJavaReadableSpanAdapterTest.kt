@@ -55,6 +55,7 @@ internal class OtelJavaReadableSpanAdapterTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun testToSpanData() {
         val data = FakeSpanData()
         val javaData = OtelJavaReadableSpanAdapter(FakeReadableSpan(data)).toSpanData()

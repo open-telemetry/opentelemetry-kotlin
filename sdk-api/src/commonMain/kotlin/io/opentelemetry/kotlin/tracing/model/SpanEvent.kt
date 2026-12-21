@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package io.opentelemetry.kotlin.tracing.model
 
 import io.opentelemetry.kotlin.ExperimentalApi
@@ -12,4 +14,5 @@ import io.opentelemetry.kotlin.tracing.data.SpanEventData
  */
 @ExperimentalApi
 @ThreadSafe
+@Deprecated("Span events are deprecated. Use log records with an event name instead.")
 public interface SpanEvent : SpanEventData, AttributesMutator

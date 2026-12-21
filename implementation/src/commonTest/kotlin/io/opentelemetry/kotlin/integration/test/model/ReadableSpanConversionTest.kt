@@ -89,6 +89,7 @@ internal class ReadableSpanConversionTest {
         assertEquals(original.attributes, observed.attributes)
     }
 
+    @Suppress("DEPRECATION")
     private fun assertEvents(
         original: FakeReadWriteSpan,
         observed: SerializableSpanData

@@ -84,6 +84,7 @@ internal class TracerExportTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun testSpanEventExport() = runTest {
         harness.tracer.startSpan("test", null, SpanKind.INTERNAL, 0).apply {
             addEvent("my_event", 500) {
@@ -94,6 +95,7 @@ internal class TracerExportTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun testSpanEventAfterCreationExport() = runTest {
         harness.tracer.startSpan("test").apply {
             addEvent("my_event", 500) {
@@ -172,6 +174,7 @@ internal class TracerExportTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun testSpanLimitExport() = runTest {
         harness.tracer.startSpan("test", null, SpanKind.INTERNAL, 0) {
             repeat(spanAttributeLimit + 1) {

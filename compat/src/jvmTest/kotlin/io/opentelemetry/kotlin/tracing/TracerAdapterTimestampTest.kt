@@ -79,6 +79,7 @@ internal class TracerAdapterTimestampTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun `invalid event timestamp is timed by the sdk clock`() {
         val span = tracer.startSpan("span")
         sdkClock.advance(200)
@@ -90,6 +91,7 @@ internal class TracerAdapterTimestampTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun `event without explicit timestamp is timed by the sdk clock`() {
         val span = tracer.startSpan("span")
         sdkClock.advance(200)
@@ -132,6 +134,7 @@ internal class TracerAdapterTimestampTest {
 
     @OptIn(ExperimentalApi::class)
     @Test
+    @Suppress("DEPRECATION")
     fun `event on child span is timed by the parent's anchored clock`() {
         val clock = SteppingClock(start = 1_000_000)
         val spans = mutableListOf<OtelJavaSpanData>()

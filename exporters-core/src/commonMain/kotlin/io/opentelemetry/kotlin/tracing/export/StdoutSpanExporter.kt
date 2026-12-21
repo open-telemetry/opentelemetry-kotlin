@@ -97,6 +97,7 @@ internal class StdoutSpanExporter(
             }
         }
 
+        @Suppress("DEPRECATION")
         if (span.events.isNotEmpty()) {
             appendLine("  Events:")
             span.events.forEach { event ->

@@ -33,6 +33,7 @@ internal class OtelJavaSpanProcessorAdapterTest {
     fun tearDown() = harness.shutdown()
 
     @Test
+    @Suppress("DEPRECATION")
     fun `span propagated correctly`() {
         with(harness) {
             val fakeTime = 5_000_000L

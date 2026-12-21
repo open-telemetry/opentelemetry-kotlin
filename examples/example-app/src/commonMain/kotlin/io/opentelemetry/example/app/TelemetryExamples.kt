@@ -89,6 +89,7 @@ private fun demonstrateComplexSpan(tracer: Tracer) {
             })
 
     // Add an event to mark when the request started
+    @Suppress("DEPRECATION")
     span.addEvent("request-started")
 
     // Add more attributes during span lifetime
@@ -96,6 +97,7 @@ private fun demonstrateComplexSpan(tracer: Tracer) {
     span.setDoubleAttribute("http.request.duration_ms", 42.5)
 
     // Add an event with attributes
+    @Suppress("DEPRECATION")
     span.addEvent(name = "response-received") {
         setBooleanAttribute("success", true)
         setLongAttribute("bytes_received", 1234L)

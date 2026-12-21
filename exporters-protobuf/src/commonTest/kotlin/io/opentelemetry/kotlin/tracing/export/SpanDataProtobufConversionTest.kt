@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package io.opentelemetry.kotlin.tracing.export
 
 import io.opentelemetry.kotlin.FakeInstrumentationScopeInfo

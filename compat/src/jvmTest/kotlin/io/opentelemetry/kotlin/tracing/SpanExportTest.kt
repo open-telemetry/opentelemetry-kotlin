@@ -92,6 +92,7 @@ internal class SpanExportTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun `test span events export`() = runTest {
         val spanName = "span_events"
         val span = harness.tracer.startSpan(spanName).apply {
@@ -274,6 +275,7 @@ internal class SpanExportTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun `test multiple operations`() = runTest {
         // create multiple spans, with multiple links and events
         val linkedSpan1 = harness.tracer.startSpan("linked_span_1")
@@ -454,6 +456,7 @@ internal class SpanExportTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun `test complex attribute values export`() = runTest {
         val list = AnyValue.ListValue(listOf(AnyValue.LongValue(1), AnyValue.StringValue("a")))
         val map = AnyValue.MapValue(mapOf("k" to AnyValue.BoolValue(true)))
@@ -480,6 +483,7 @@ internal class SpanExportTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun `test span limit export`() = runTest {
         harness.config.spanLimits = {
             attributeCountLimit = 1
@@ -651,6 +655,7 @@ internal class SpanExportTest {
      */
     private class CustomSpanProcessor(private val link: () -> SpanContext?) : SpanProcessor {
 
+        @Suppress("DEPRECATION")
         override fun onStart(
             span: ReadWriteSpan,
             parentContext: Context

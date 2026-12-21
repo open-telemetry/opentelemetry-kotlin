@@ -16,6 +16,7 @@ import kotlin.test.assertTrue
 internal class SpanUserLambdaLockTest {
 
     @Test
+    @Suppress("DEPRECATION")
     fun eventAttributesLambdaDoesNotBlockOtherThreads() {
         val processor = FakeSpanProcessor()
         val span = tracer(processor).startSpan("test")

@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package io.opentelemetry.kotlin.tracing.export
 
 import io.opentelemetry.kotlin.InstrumentationScopeInfo
@@ -169,7 +171,9 @@ private class DeserializedSpanData(
     override val resource: Resource,
     override val instrumentationScopeInfo: InstrumentationScopeInfo,
     override val attributes: Map<String, Any>,
+    @Deprecated("Span events are deprecated. Use log records with an event name instead.")
     override val events: List<SpanEventData>,
+    @Deprecated("Span events are deprecated. Use log records with an event name instead.")
     override val droppedEventsCount: Int,
     override val links: List<SpanLinkData>,
     override val droppedLinksCount: Int,

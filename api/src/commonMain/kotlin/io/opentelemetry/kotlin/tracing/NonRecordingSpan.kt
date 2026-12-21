@@ -38,6 +38,7 @@ internal class NonRecordingSpan(
     ) {
     }
 
+    @Deprecated("Use Logger.emit with an eventName instead.")
     override fun addEvent(
         name: String,
         timestamp: Long,

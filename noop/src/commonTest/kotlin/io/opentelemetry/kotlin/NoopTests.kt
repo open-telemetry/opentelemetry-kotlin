@@ -492,6 +492,7 @@ internal class NoopTests {
             carrier[key]?.let { listOf(it) } ?: emptyList()
     }
 
+    @Suppress("DEPRECATION")
     private fun verifySpanOperationsAreNoop(span: NoopSpan) {
         // Test primitive attributes
         span.setStringAttribute("key", "value")

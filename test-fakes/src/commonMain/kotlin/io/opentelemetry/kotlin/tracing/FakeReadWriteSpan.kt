@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package io.opentelemetry.kotlin.tracing
 
 import io.opentelemetry.kotlin.FakeInstrumentationScopeInfo
@@ -18,7 +20,9 @@ class FakeReadWriteSpan private constructor(
     override val spanContext: SpanContext,
     override val spanKind: SpanKind,
     override val startTimestamp: Long,
+    @Deprecated("Span events are deprecated. Use log records with an event name instead.")
     override val events: List<SpanEventData>,
+    @Deprecated("Span events are deprecated. Use log records with an event name instead.")
     override val droppedEventsCount: Int,
     override val links: List<SpanLinkData>,
     override val droppedLinksCount: Int,
@@ -100,6 +104,7 @@ class FakeReadWriteSpan private constructor(
         throw UnsupportedOperationException()
     }
 
+    @Deprecated("Use Logger.emit with an eventName instead.")
     override fun addEvent(
         name: String,
         timestamp: Long,

@@ -63,6 +63,7 @@ internal class ReadWriteSpanAdapter(
         impl.addLink(spanContext.toOtelJavaSpanContext(), compatOtelJavaAttributes(attributes))
     }
 
+    @Deprecated("Use Logger.emit with an eventName instead.")
     override fun addEvent(
         name: String,
         timestamp: Long,
