@@ -11,7 +11,10 @@ import io.opentelemetry.kotlin.attributes.OtelJavaAttributesMutator
 import io.opentelemetry.kotlin.attributes.attributeSink
 import io.opentelemetry.kotlin.attributes.compatOtelJavaAttributes
 import io.opentelemetry.kotlin.attributes.convertToMap
+import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.error.sdkGuard
 import io.opentelemetry.kotlin.error.sdkGuardOrDefault
 import io.opentelemetry.kotlin.tracing.Span
@@ -23,6 +26,24 @@ import io.opentelemetry.kotlin.tracing.ext.toOtelJavaStatusData
 import io.opentelemetry.kotlin.tracing.toOtelJavaSpanContext
 import io.opentelemetry.kotlin.tracing.toOtelKotlinSpanContext
 import java.util.concurrent.TimeUnit
+
+/**
+ * Reports a blank span name as API misuse, matching the `implementation` module.
+ * Returns true when [name] is blank and the caller should not use it.
+ */
+internal fun SdkErrorHandler.reportBlankSpanName(name: String, api: String): Boolean {
+    if (name.isNotBlank()) {
+        return false
+    }
+    reportError(
+        SdkError.ApiMisuse(
+            api = api,
+            message = "Span name must be non-empty",
+            severity = SdkErrorSeverity.WARNING,
+        )
+    )
+    return true
+}
 
 internal class SpanAdapter(
     val impl: OtelJavaSpan,
@@ -43,6 +64,9 @@ internal class SpanAdapter(
         }
 
     override fun setName(name: String) {
+        if (sdkErrorHandler.reportBlankSpanName(name, "Span.setName")) {
+            return
+        }
         sdkErrorHandler.sdkGuard("Span.setName failed") {
             impl.updateName(name)
         }
