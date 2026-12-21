@@ -1,6 +1,6 @@
 [versions]
 agp = "9.5.3"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 android-minSdk = "21"
 android-compileSdk = "37"
 android-minCompileSdk = "34"
