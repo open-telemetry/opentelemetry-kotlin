@@ -7,6 +7,7 @@ import io.opentelemetry.kotlin.ReentrantReadWriteLock
 import io.opentelemetry.kotlin.ReportOnce
 import io.opentelemetry.kotlin.ThreadLocal
 import io.opentelemetry.kotlin.attributes.AnyValue
+import io.opentelemetry.kotlin.attributes.AttributeValue
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.attributes.LazyAttributesHolder
@@ -196,18 +197,16 @@ internal class SpanModel(
                 }
             }
 
-            val toExport = lock.write {
+            lock.write {
                 state = State.ENDED
-                // take a snapshot so that processors retain plain data rather than this
-                // model, releasing its properties once the span
-                // has ended. Only built if a processor needs it.
-                processor?.takeIf { userCode { it.isEndRequired() } }?.let { endProcessor ->
-                    endProcessor to toSpanData()
-                }
             }
 
-            if (toExport != null) {
-                val (endProcessor, snapshot) = toExport
+            val endProcessor = processor ?: return
+            val endRequired = sdkErrorHandler.guardOrDefault(true, "SpanProcessor.isEndRequired failed") {
+                endProcessor.isEndRequired()
+            }
+            if (endRequired) {
+                val snapshot = toSpanData()
                 sdkErrorHandler.guard {
                     endProcessor.onEnd(snapshot)
                 }
@@ -258,11 +257,7 @@ internal class SpanModel(
         attributes: (AttributesMutator.() -> Unit)?
     ) {
         sdkErrorHandler.sdkGuard("Span.addLink failed") {
-            val hasCapacity = reserve(
-                hasCapacity = { linksList.size < spanLimitConfig.linkCountLimit },
-                onDropped = ::dropLink
-            )
-            if (!hasCapacity) {
+            if (!tryAddLink()) {
                 return
             }
             // avoid running user code under the lock
@@ -270,13 +265,7 @@ internal class SpanModel(
             if (hasDroppedAttributes(link)) {
                 reportLimitDrop("Span.addLink", "Link attribute")
             }
-            mutate("Span.addLink failed") {
-                if (linksList.size < spanLimitConfig.linkCountLimit) {
-                    linksList.add(link)
-                } else {
-                    dropLink()
-                }
-            }
+            tryAddLink(link)
         }
     }
 
@@ -286,11 +275,7 @@ internal class SpanModel(
         attributes: (AttributesMutator.() -> Unit)?
     ) {
         sdkErrorHandler.sdkGuard("Span.addEvent failed") {
-            val hasCapacity = reserve(
-                hasCapacity = { eventsList.size < spanLimitConfig.eventCountLimit },
-                onDropped = ::dropEvent
-            )
-            if (!hasCapacity) {
+            if (!tryAddEvent()) {
                 return
             }
             // avoid running user code under the lock
@@ -310,24 +295,8 @@ internal class SpanModel(
             if (hasDroppedAttributes(event)) {
                 reportLimitDrop("Span.addEvent", "Event attribute")
             }
-            mutate("Span.addEvent failed") {
-                if (eventsList.size < spanLimitConfig.eventCountLimit) {
-                    eventsList.add(event)
-                } else {
-                    dropEvent()
-                }
-            }
+            tryAddEvent(event)
         }
-    }
-
-    private fun dropLink() {
-        droppedLinksCountImpl++
-        reportLimitDrop("Span.addLink", "Link")
-    }
-
-    private fun dropEvent() {
-        droppedEventsCountImpl++
-        reportLimitDrop("Span.addEvent", "Event")
     }
 
     private fun reportLimitDrop(api: String, dropped: String) {
@@ -337,21 +306,37 @@ internal class SpanModel(
     private fun hasDroppedAttributes(item: Any): Boolean =
         item is LazyAttributesHolder && item.droppedAttributesCount > 0
 
-    private inline fun reserve(hasCapacity: () -> Boolean, onDropped: () -> Unit): Boolean =
+    // Check capacity before building the link, then check again when adding it.
+    private fun tryAddLink(link: SpanLinkData? = null): Boolean {
         lock.write {
-            when {
-                !canMutateInternal() -> {
-                    false
-                }
-                hasCapacity() -> {
-                    true
-                }
-                else -> {
-                    onDropped()
-                    false
-                }
+            if (!canMutateInternal()) {
+                return false
             }
+            if (linksList.size < spanLimitConfig.linkCountLimit) {
+                link?.let { linksList.add(it) }
+                return true
+            }
+            droppedLinksCountImpl++
         }
+        reportLimitDrop("Span.addLink", "Link")
+        return false
+    }
+
+    // Check capacity before building the event, then check again when adding it.
+    private fun tryAddEvent(event: SpanEventData? = null): Boolean {
+        lock.write {
+            if (!canMutateInternal()) {
+                return false
+            }
+            if (eventsList.size < spanLimitConfig.eventCountLimit) {
+                event?.let { eventsList.add(it) }
+                return true
+            }
+            droppedEventsCountImpl++
+        }
+        reportLimitDrop("Span.addEvent", "Event")
+        return false
+    }
 
     /**
      * Takes the snapshot under a single read lock so that the returned [ReadableSpan] is internally
@@ -392,7 +377,6 @@ internal class SpanModel(
             attributeLimit = spanLimitConfig.attributeCountLimit,
             attributeValueLengthLimit = spanLimitConfig.attributeValueLengthLimit,
             attrs = mutableMapOf(),
-            onDropped = { reportLimitDrop("Span.setAttribute", "Attribute") },
         )
     }
 
@@ -406,26 +390,46 @@ internal class SpanModel(
             attrs.droppedAttributesCount + initialDroppedAttributesCount
         }
 
+    private inline fun mutateAttribute(details: String, action: () -> Unit) {
+        var dropped = false
+        mutate(details) {
+            val before = attrs.droppedAttributesCount
+            action()
+            dropped = attrs.droppedAttributesCount != before
+        }
+        if (dropped) {
+            reportLimitDrop("Span.setAttribute", "Attribute")
+        }
+    }
+
+    private inline fun setCopiedAttribute(key: String, details: String, copy: (Int) -> AttributeValue) {
+        var lengthLimit: Int? = null
+        mutateAttribute(details) { lengthLimit = attrs.lengthLimitForCopyOrDrop(key) }
+        val limit = lengthLimit ?: return
+        val copied = sdkErrorHandler.guardOrDefault(null, details) { copy(limit) } ?: return
+        mutateAttribute(details) { attrs.set(key, copied) }
+    }
+
     override fun setBooleanAttribute(key: String, value: Boolean) {
-        mutate("Span.setBooleanAttribute failed") {
+        mutateAttribute("Span.setBooleanAttribute failed") {
             attrs.setBooleanAttribute(key, value)
         }
     }
 
     override fun setStringAttribute(key: String, value: String) {
-        mutate("Span.setStringAttribute failed") {
+        mutateAttribute("Span.setStringAttribute failed") {
             attrs.setStringAttribute(key, value)
         }
     }
 
     override fun setLongAttribute(key: String, value: Long) {
-        mutate("Span.setLongAttribute failed") {
+        mutateAttribute("Span.setLongAttribute failed") {
             attrs.setLongAttribute(key, value)
         }
     }
 
     override fun setDoubleAttribute(key: String, value: Double) {
-        mutate("Span.setDoubleAttribute failed") {
+        mutateAttribute("Span.setDoubleAttribute failed") {
             attrs.setDoubleAttribute(key, value)
         }
     }
@@ -434,8 +438,8 @@ internal class SpanModel(
         key: String,
         value: List<Boolean>
     ) {
-        mutate("Span.setBooleanListAttribute failed") {
-            userCode { attrs.setBooleanListAttribute(key, value) }
+        setCopiedAttribute(key, "Span.setBooleanListAttribute failed") {
+            AttributeValue.BoolList(value)
         }
     }
 
@@ -443,8 +447,8 @@ internal class SpanModel(
         key: String,
         value: List<String>
     ) {
-        mutate("Span.setStringListAttribute failed") {
-            userCode { attrs.setStringListAttribute(key, value) }
+        setCopiedAttribute(key, "Span.setStringListAttribute failed") {
+            AttributeValue.StrList(value, it)
         }
     }
 
@@ -452,8 +456,8 @@ internal class SpanModel(
         key: String,
         value: List<Long>
     ) {
-        mutate("Span.setLongListAttribute failed") {
-            userCode { attrs.setLongListAttribute(key, value) }
+        setCopiedAttribute(key, "Span.setLongListAttribute failed") {
+            AttributeValue.LongList(value)
         }
     }
 
@@ -461,20 +465,20 @@ internal class SpanModel(
         key: String,
         value: List<Double>
     ) {
-        mutate("Span.setDoubleListAttribute failed") {
-            userCode { attrs.setDoubleListAttribute(key, value) }
+        setCopiedAttribute(key, "Span.setDoubleListAttribute failed") {
+            AttributeValue.DoubleList(value)
         }
     }
 
     override fun setByteArrayAttribute(key: String, value: ByteArray) {
-        mutate("Span.setByteArrayAttribute failed") {
+        mutateAttribute("Span.setByteArrayAttribute failed") {
             attrs.setByteArrayAttribute(key, value)
         }
     }
 
     override fun setAnyValueAttribute(key: String, value: AnyValue) {
-        mutate("Span.setAnyValueAttribute failed") {
-            userCode { attrs.setAnyValueAttribute(key, value) }
+        setCopiedAttribute(key, "Span.setAnyValueAttribute failed") {
+            AttributeValue.Value(value, it)
         }
     }
 }

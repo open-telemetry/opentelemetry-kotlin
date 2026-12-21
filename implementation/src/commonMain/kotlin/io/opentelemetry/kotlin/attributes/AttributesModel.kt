@@ -6,7 +6,6 @@ internal class AttributesModel(
     attributeLimit: Int = DEFAULT_ATTRIBUTE_LIMIT,
     attributeValueLengthLimit: Int = DEFAULT_ATTRIBUTE_VALUE_LENGTH_LIMIT,
     private val attrs: MutableMap<String, AttributeValue> = mutableMapOf(),
-    private val onDropped: (() -> Unit)? = null,
 ) : AttributesMutator, TypedAttributeContainer {
 
     private val attributeLimit: Int = limitOrUnset(attributeLimit) ?: DEFAULT_ATTRIBUTE_LIMIT
@@ -73,22 +72,32 @@ internal class AttributesModel(
             else -> attrs.mapValues { it.value.toAny() }
         }
 
-    /**
-     * Stores the result of [value] only if [key] passes the attribute preconditions, keeping the
-     * drop check and the write coupled so an attribute can never be counted as dropped without
-     * also being skipped. [value] is only evaluated when the write happens, so dropped values are
-     * never copied.
-     */
+    fun set(key: String, value: AttributeValue) {
+        set(key) { value }
+    }
+
     private inline fun set(key: String, value: () -> AttributeValue) {
+        if (canSetOrDrop(key)) {
+            attrs[key] = value()
+        }
+    }
+
+    // A null result skips the copy and write. Otherwise set() rechecks capacity after the copy.
+    fun lengthLimitForCopyOrDrop(key: String): Int? = if (canSetOrDrop(key)) {
+        lengthLimit
+    } else {
+        null
+    }
+
+    private fun canSetOrDrop(key: String): Boolean {
         if (key.isEmpty()) {
-            return
+            return false
         }
         if (!attrs.contains(key) && attrs.size >= attributeLimit) {
             droppedAttributesCountImpl++
-            onDropped?.invoke()
-            return
+            return false
         }
-        attrs[key] = value()
+        return true
     }
 
     override fun equals(other: Any?): Boolean {
