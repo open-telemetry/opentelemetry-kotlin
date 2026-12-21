@@ -3,6 +3,7 @@ package io.opentelemetry.kotlin.framework.serialization.conversion
 import io.opentelemetry.kotlin.framework.serialization.SerializableSpanData
 import io.opentelemetry.kotlin.tracing.data.SpanData
 
+@Suppress("DEPRECATION")
 fun SpanData.toSerializable() =
     SerializableSpanData(
         name = name,

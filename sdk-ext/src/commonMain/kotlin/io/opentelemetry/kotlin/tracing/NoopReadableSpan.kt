@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package io.opentelemetry.kotlin.tracing
 
 import io.opentelemetry.kotlin.ExperimentalApi
@@ -20,7 +22,11 @@ internal object NoopReadableSpan : ReadableSpan {
     override val spanType: String? = null
     override val startTimestamp: Long = 0
     override val endTimestamp: Long? = null
+
+    @Deprecated("Span events are deprecated. Use log records with an event name instead.")
     override val events: List<SpanEventData> = emptyList()
+
+    @Deprecated("Span events are deprecated. Use log records with an event name instead.")
     override val droppedEventsCount: Int = 0
     override val links: List<SpanLinkData> = emptyList()
     override val droppedLinksCount: Int = 0

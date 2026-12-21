@@ -27,6 +27,7 @@ class ComplexSpanCreationFixture(
             }
         }
         repeat(100) { k ->
+            @Suppress("DEPRECATION")
             span.addEvent("my_event_$k") {
                 setBooleanAttribute("event", true)
             }

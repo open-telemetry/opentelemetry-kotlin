@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package io.opentelemetry.kotlin.integration.test.model
 
 import io.opentelemetry.kotlin.InstrumentationScopeInfo

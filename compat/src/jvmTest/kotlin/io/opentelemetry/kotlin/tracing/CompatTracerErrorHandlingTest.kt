@@ -98,6 +98,7 @@ internal class CompatTracerErrorHandlingTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun `throwing event and link attribute lambdas do not escape`() {
         val tracer = createOtel(FakeSpanProcessor()).tracerProvider.getTracer("test")
         val span = tracer.startSpan("span")
@@ -112,6 +113,7 @@ internal class CompatTracerErrorHandlingTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun `throwing event and link attribute lambdas in onStart do not abort the processor`() {
         val processor = FakeSpanProcessor(
             startAction = { span, _ ->

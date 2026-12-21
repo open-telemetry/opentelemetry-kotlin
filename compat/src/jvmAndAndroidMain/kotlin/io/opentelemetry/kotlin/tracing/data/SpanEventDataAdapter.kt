@@ -4,6 +4,7 @@ import io.opentelemetry.kotlin.aliases.OtelJavaEventData
 import io.opentelemetry.kotlin.attributes.convertToMap
 import io.opentelemetry.kotlin.droppedCount
 
+@Suppress("DEPRECATION")
 internal class SpanEventDataAdapter(
     impl: OtelJavaEventData,
 ) : SpanEventData {

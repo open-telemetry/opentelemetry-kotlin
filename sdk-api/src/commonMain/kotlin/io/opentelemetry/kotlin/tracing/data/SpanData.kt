@@ -62,6 +62,8 @@ public interface SpanData : AttributeContainer {
      * A list of events associated with the span.
      */
     @ThreadSafe
+    @Deprecated("Span events are deprecated. Use log records with an event name instead.")
+    @Suppress("DEPRECATION")
     public val events: List<SpanEventData>
 
     /**
@@ -69,6 +71,7 @@ public interface SpanData : AttributeContainer {
      * total number of events recorded can be derived as `events.size + droppedEventsCount`.
      */
     @ThreadSafe
+    @Deprecated("Span events are deprecated. Use log records with an event name instead.")
     public val droppedEventsCount: Int
 
     /**

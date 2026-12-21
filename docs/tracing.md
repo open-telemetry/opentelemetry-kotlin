@@ -88,18 +88,21 @@ because they can change between semantic convention versions, so opt in with
 
 ### Events
 
-An event marks something that happened at a point in time during a span. It has a name, a
-timestamp and optional attributes:
+`Span.addEvent()` is deprecated. To record an [event](logging.md#events) during a span, call
+`Logger.emit()` with an `eventName` while the span is current. The event is exported as a log
+record with the span's trace and span IDs.
 
 ```kotlin tracing-events
-fun onPaymentStep(span: Span, step: String) {
-    span.addEvent("payment.step") {
+fun onPaymentStep(logger: Logger, step: String) {
+    logger.emit(eventName = "payment.step") {
         setStringAttribute("payment.step.name", step)
     }
 }
 ```
 
-If the event is meaningful on its own consider emitting a log instead.
+The SDK still records and exports existing span events. The `SpanEvent` and `SpanEventData`
+types and the `SpanData.events` and `SpanData.droppedEventsCount` properties are also deprecated.
+To process events emitted through `Logger.emit()`, use a log record processor or log exporter.
 
 ### Status
 

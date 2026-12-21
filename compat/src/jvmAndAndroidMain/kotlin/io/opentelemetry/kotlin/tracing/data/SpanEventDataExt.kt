@@ -9,6 +9,8 @@ import io.opentelemetry.kotlin.attributes.attrsFromMap
  * attribute count includes [SpanEventData.droppedAttributesCount].
  */
 @ExperimentalApi
+@Deprecated("Span events are deprecated. Use log records with an event name instead.")
+@Suppress("DEPRECATION")
 public fun SpanEventData.toOtelJavaEventData(): OtelJavaEventData = OtelJavaEventData.create(
     timestamp,
     name,

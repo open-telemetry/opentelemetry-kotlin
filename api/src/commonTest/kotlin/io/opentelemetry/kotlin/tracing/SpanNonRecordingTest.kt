@@ -38,6 +38,7 @@ internal class SpanNonRecordingTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun testMutatorsAreNoops() {
         val span = Span.nonRecording(spanContext)
         span.setName("name")

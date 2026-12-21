@@ -73,6 +73,7 @@ internal class ReadableSpanAdapterTest {
         assertEquals(expected.instrumentationScopeInfo, instrumentationScopeInfo.toOtelJavaInstrumentationScopeInfo())
     }
 
+    @Suppress("DEPRECATION")
     private fun ReadableSpanAdapter.assertMutableProperties(expected: OtelJavaSpanData) {
         assertEquals(expected.name, name)
         assertEquals(expected.status, status.toOtelJavaStatusData())

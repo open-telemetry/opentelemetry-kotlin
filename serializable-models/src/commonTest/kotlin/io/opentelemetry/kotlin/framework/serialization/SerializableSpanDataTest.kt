@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package io.opentelemetry.kotlin.framework.serialization
 
 import io.opentelemetry.kotlin.framework.serialization.conversion.toSerializable

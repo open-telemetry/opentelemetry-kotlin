@@ -253,6 +253,7 @@ internal class TracerSamplerTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun testSamplerWritesToLinkWithoutAttributesHonourLinkLimits() {
         // distinct limits so that applying the wrong one is caught
         val cfg = SpanLimitConfig(

@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package io.opentelemetry.kotlin.tracing.model
 
 import io.opentelemetry.kotlin.Clock
@@ -229,11 +231,13 @@ internal class SpanModel(
 
     private var droppedEventsCountImpl = 0
 
+    @Deprecated("Span events are deprecated. Use log records with an event name instead.")
     override val events: List<SpanEventData>
         get() = lock.read {
             eventsList.toList()
         }
 
+    @Deprecated("Span events are deprecated. Use log records with an event name instead.")
     override val droppedEventsCount: Int
         get() = lock.read {
             droppedEventsCountImpl
@@ -280,6 +284,7 @@ internal class SpanModel(
         }
     }
 
+    @Deprecated("Use Logger.emit with an eventName instead.")
     override fun addEvent(
         name: String,
         timestamp: Long,

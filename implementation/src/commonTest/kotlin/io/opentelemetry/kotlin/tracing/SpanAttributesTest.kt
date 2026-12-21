@@ -191,6 +191,7 @@ internal class SpanAttributesTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun testEventStringAttrTruncated() {
         val tracer = tracerWithValueLengthLimit(3)
         val span = tracer.startSpan("test")

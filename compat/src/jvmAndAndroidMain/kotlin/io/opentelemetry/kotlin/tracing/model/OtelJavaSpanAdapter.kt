@@ -28,6 +28,7 @@ internal class OtelJavaSpanAdapter(
     }
 
     override fun addEvent(name: String, attributes: OtelJavaAttributes): OtelJavaSpan {
+        @Suppress("DEPRECATION")
         span.addEvent(name) {
             setOtelJavaAttributes(attributes)
         }
@@ -41,6 +42,7 @@ internal class OtelJavaSpanAdapter(
         unit: TimeUnit
     ): OtelJavaSpan {
         val time = unit.toNanos(timestamp)
+        @Suppress("DEPRECATION")
         span.addEvent(name, time) {
             setOtelJavaAttributes(attributes)
         }
@@ -66,6 +68,7 @@ internal class OtelJavaSpanAdapter(
         exception: Throwable,
         additionalAttributes: OtelJavaAttributes
     ): OtelJavaSpan {
+        @Suppress("DEPRECATION")
         span.addEvent("exception") {
             setExceptionAttributes(exception)
             setOtelJavaAttributes(additionalAttributes)

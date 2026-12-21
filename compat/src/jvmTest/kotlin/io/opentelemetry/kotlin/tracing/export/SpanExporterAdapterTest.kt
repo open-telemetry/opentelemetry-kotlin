@@ -42,6 +42,7 @@ internal class SpanExporterAdapterTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun `test export`() = runTest {
         val original = FakeSpanData()
         assertEquals(OperationResultCode.Success, wrapper.export(listOf(original)))

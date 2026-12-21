@@ -32,6 +32,7 @@ internal class SpanProcessNaughtyOnEndTest {
     fun tearDown() = harness.shutdown()
 
     @Test
+    @Suppress("DEPRECATION")
     fun testSpanProcessorOnEndOverrideIgnored() = runTest {
         harness.config.spanProcessors.add(NaughtySpanProcessor())
         harness.tracer.startSpan("span") {
@@ -63,6 +64,7 @@ internal class SpanProcessNaughtyOnEndTest {
             ref.handleSpan()
         }
 
+        @Suppress("DEPRECATION")
         private fun ReadWriteSpan.handleSpan() {
             // assert properties can be read
             assertEquals("span", name)

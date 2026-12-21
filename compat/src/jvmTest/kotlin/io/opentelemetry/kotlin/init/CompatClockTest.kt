@@ -61,6 +61,7 @@ internal class CompatClockTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun `custom clock times spans`() {
         val clock = FakeClock(time = 100)
         val span = startSpan(clock)
@@ -74,6 +75,7 @@ internal class CompatClockTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun `throwing custom clock falls back to the default clock and reports`() {
         val handler = FakeSdkErrorHandler()
         val sdk = createCompatOpenTelemetry {

@@ -155,6 +155,7 @@ internal class OtelJavaSpanProcessorOnKotlinSdkTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun testJavaExporterReceivesSpansFromKotlinProcessor() = runTest {
         val exporter = RecordingOtelJavaSpanExporter()
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))

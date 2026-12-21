@@ -30,6 +30,7 @@ internal class SpanMutatorErrorHandlingTest {
         attributeCountPerLinkLimit = 100,
     )
 
+    @Suppress("DEPRECATION")
     private val hostileCases = listOf(
         Case("string list attribute") { setStringListAttribute("key", HostileList()) },
         Case("any value attribute") {
@@ -54,6 +55,7 @@ internal class SpanMutatorErrorHandlingTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun testHostileEventAttributesKeepPartialEvent() {
         val errorHandler = FakeSdkErrorHandler()
         val span = createSpan(errorHandler = errorHandler)

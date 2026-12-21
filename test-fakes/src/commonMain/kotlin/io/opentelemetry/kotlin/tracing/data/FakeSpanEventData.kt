@@ -1,4 +1,6 @@
 package io.opentelemetry.kotlin.tracing.data
+
+@Suppress("DEPRECATION")
 class FakeSpanEventData(
     override val name: String = "event",
     override val timestamp: Long = 1000,

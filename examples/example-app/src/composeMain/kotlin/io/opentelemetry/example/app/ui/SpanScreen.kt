@@ -207,6 +207,7 @@ private fun startSpan(otel: OpenTelemetry, form: SpanFormState): Pair<Span, Scop
     form.events.forEach { event ->
         if (event.name.isNotBlank()) {
             // timestamp = 0 lets the SDK stamp the event with the current time.
+            @Suppress("DEPRECATION")
             span.addEvent(name = event.name, timestamp = event.timestamp.toLongOrNull() ?: 0) {
                 event.attributes.forEach { attr ->
                     if (attr.key.isNotBlank()) {

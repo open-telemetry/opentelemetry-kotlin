@@ -53,6 +53,7 @@ internal class SpanProcessOnStartOverrideTest {
             span.handleSpan()
         }
 
+        @Suppress("DEPRECATION")
         private fun ReadWriteSpan.handleSpan() {
             // assert properties can be read
             assertEquals("span", name)
