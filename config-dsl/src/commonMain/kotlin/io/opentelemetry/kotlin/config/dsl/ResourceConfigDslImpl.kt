@@ -4,6 +4,7 @@ import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.attributes.AnyValue
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.attributes.setAttributes
+import io.opentelemetry.kotlin.attributes.transform
 import io.opentelemetry.kotlin.behavior.BehaviorSupplier
 import io.opentelemetry.kotlin.behavior.ResourceBehavior
 import io.opentelemetry.kotlin.init.ResourceConfigDsl
@@ -49,18 +50,7 @@ private class ResourceAttributesMutator : AttributesMutator {
     override fun setLongListAttribute(key: String, value: List<Long>) = set(key, value.toList())
     override fun setDoubleListAttribute(key: String, value: List<Double>) = set(key, value.toList())
     override fun setByteArrayAttribute(key: String, value: ByteArray) = set(key, value.copyOf())
-    override fun setAnyValueAttribute(key: String, value: AnyValue) = set(key, value.copyValue())
-
-    private fun AnyValue.copyValue(): AnyValue = when (this) {
-        AnyValue.NullValue -> this
-        is AnyValue.StringValue -> AnyValue.StringValue(value)
-        is AnyValue.BoolValue -> AnyValue.BoolValue(value)
-        is AnyValue.LongValue -> AnyValue.LongValue(value)
-        is AnyValue.DoubleValue -> AnyValue.DoubleValue(value)
-        is AnyValue.BytesValue -> AnyValue.BytesValue(value.copyOf())
-        is AnyValue.ListValue -> AnyValue.ListValue(value.map { it.copyValue() })
-        is AnyValue.MapValue -> AnyValue.MapValue(value.mapValues { it.value.copyValue() })
-    }
+    override fun setAnyValueAttribute(key: String, value: AnyValue) = set(key, value.transform())
 
     private fun set(key: String, value: Any) {
         if (key.isNotEmpty()) {
