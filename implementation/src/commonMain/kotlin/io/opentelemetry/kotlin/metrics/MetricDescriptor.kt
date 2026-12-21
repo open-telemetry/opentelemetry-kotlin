@@ -32,7 +32,7 @@ internal class MetricDescriptor private constructor(
         this === other ||
             other is MetricDescriptor &&
             name.equals(other.name, ignoreCase = true) &&
-            description == other.description &&
+            description.orEmpty() == other.description.orEmpty() &&
             sourceInstrument == other.sourceInstrument &&
             view?.aggregation == other.view?.aggregation &&
             attributesProcessor == other.attributesProcessor &&
@@ -41,7 +41,7 @@ internal class MetricDescriptor private constructor(
     /** Uses case-insensitive version of [name]. */
     override fun hashCode(): Int {
         var result = name.lowercase().hashCode()
-        result = 31 * result + description.hashCode()
+        result = 31 * result + description.orEmpty().hashCode()
         result = 31 * result + sourceInstrument.hashCode()
         result = 31 * result + view?.aggregation.hashCode()
         result = 31 * result + attributesProcessor.hashCode()
