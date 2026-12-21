@@ -119,10 +119,26 @@ internal class OpenTelemetryConfigurationParserTest {
 
     @Test
     fun envVarCannotInjectStructure() {
-        val envVars = mapOf("LEVEL" to "info\ndisabled: true")
-        val parser = OpenTelemetryConfigurationParser(envVars::get)
+        val serviceName = "Shop: EU #1\ndisabled: true"
+        val yaml = """
+            $MINIMAL_DOCUMENT
+            resource:
+              attributes:
+                - name: service.name
+                  value: ${'$'}{SERVICE_NAME}
+        """.trimIndent()
 
-        assertFailsWith<IllegalArgumentException> {
+        val config = OpenTelemetryConfigurationParser { serviceName }.parse(yaml)
+
+        assertEquals(serviceName, config.resource?.attributes?.single()?.value)
+        assertNull(config.disabled)
+    }
+
+    @Test
+    fun substitutedLogLevelMustBeValid() {
+        val parser = OpenTelemetryConfigurationParser { "info\ndisabled: true" }
+
+        assertFailsWith<SerializationException> {
             parser.parse("$MINIMAL_DOCUMENT\nlog_level: ${'$'}{LEVEL}")
         }
     }
