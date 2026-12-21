@@ -938,131 +938,157 @@ public object DbAttributes {
         /**
         * Some other SQL database. Fallback only.
         */
+        @IncubatingApi
         OTHER_SQL("other_sql"),
 
         /**
         * [Adabas (Adaptable Database System)](https://documentation.softwareag.com/?pf=adabas)
         */
+        @IncubatingApi
         SOFTWAREAG_ADABAS("softwareag.adabas"),
 
         /**
         * [Actian Ingres](https://www.actian.com/databases/ingres/)
         */
+        @IncubatingApi
         ACTIAN_INGRES("actian.ingres"),
 
         /**
         * [Amazon DynamoDB](https://aws.amazon.com/pm/dynamodb/)
         */
+        @IncubatingApi
         AWS_DYNAMODB("aws.dynamodb"),
 
         /**
         * [Amazon Redshift](https://aws.amazon.com/redshift/)
         */
+        @IncubatingApi
         AWS_REDSHIFT("aws.redshift"),
 
         /**
         * [Azure Cosmos DB](https://learn.microsoft.com/azure/cosmos-db)
         */
+        @IncubatingApi
         AZURE_COSMOSDB("azure.cosmosdb"),
 
         /**
         * [InterSystems Caché](https://www.intersystems.com/products/cache/)
         */
+        @IncubatingApi
         INTERSYSTEMS_CACHE("intersystems.cache"),
 
         /**
         * [Apache Cassandra](https://cassandra.apache.org/)
         */
+        @IncubatingApi
         CASSANDRA("cassandra"),
 
         /**
         * [ClickHouse](https://clickhouse.com/)
         */
+        @IncubatingApi
         CLICKHOUSE("clickhouse"),
 
         /**
         * [CockroachDB](https://www.cockroachlabs.com/)
         */
+        @IncubatingApi
         COCKROACHDB("cockroachdb"),
 
         /**
         * [Couchbase](https://www.couchbase.com/)
         */
+        @IncubatingApi
         COUCHBASE("couchbase"),
 
         /**
         * [Apache CouchDB](https://couchdb.apache.org/)
         */
+        @IncubatingApi
         COUCHDB("couchdb"),
 
         /**
         * [Apache Derby](https://db.apache.org/derby/)
         */
+        @IncubatingApi
         DERBY("derby"),
 
         /**
         * [Elasticsearch](https://www.elastic.co/elasticsearch)
         */
+        @IncubatingApi
         ELASTICSEARCH("elasticsearch"),
 
         /**
         * [Firebird](https://www.firebirdsql.org/)
         */
+        @IncubatingApi
         FIREBIRDSQL("firebirdsql"),
 
         /**
         * [Google Cloud Spanner](https://cloud.google.com/spanner)
         */
+        @IncubatingApi
         GCP_SPANNER("gcp.spanner"),
 
         /**
         * [Apache Geode](https://geode.apache.org/)
         */
+        @IncubatingApi
         GEODE("geode"),
 
         /**
         * [H2 Database](https://h2database.com/)
         */
+        @IncubatingApi
         H2DATABASE("h2database"),
 
         /**
         * [Apache HBase](https://hbase.apache.org/)
         */
+        @IncubatingApi
         HBASE("hbase"),
 
         /**
         * [Apache Hive](https://hive.apache.org/)
         */
+        @IncubatingApi
         HIVE("hive"),
 
         /**
         * [HyperSQL Database](https://hsqldb.org/)
         */
+        @IncubatingApi
         HSQLDB("hsqldb"),
 
         /**
         * [IBM Db2](https://www.ibm.com/products/db2)
         */
+        @IncubatingApi
         IBM_DB2("ibm.db2"),
 
         /**
         * [IBM Informix](https://www.ibm.com/products/informix)
         */
+        @IncubatingApi
         IBM_INFORMIX("ibm.informix"),
 
         /**
         * [IBM Netezza](https://www.ibm.com/products/netezza)
         */
+        @IncubatingApi
         IBM_NETEZZA("ibm.netezza"),
 
         /**
         * [InfluxDB](https://www.influxdata.com/)
         */
+        @IncubatingApi
         INFLUXDB("influxdb"),
 
         /**
         * [Instant](https://www.instantdb.com/)
         */
+        @IncubatingApi
         INSTANTDB("instantdb"),
 
         /**
@@ -1073,11 +1099,13 @@ public object DbAttributes {
         /**
         * [Memcached](https://memcached.org/)
         */
+        @IncubatingApi
         MEMCACHED("memcached"),
 
         /**
         * [MongoDB](https://www.mongodb.com/)
         */
+        @IncubatingApi
         MONGODB("mongodb"),
 
         /**
@@ -1093,16 +1121,19 @@ public object DbAttributes {
         /**
         * [Neo4j](https://neo4j.com/)
         */
+        @IncubatingApi
         NEO4J("neo4j"),
 
         /**
         * [OpenSearch](https://opensearch.org/)
         */
+        @IncubatingApi
         OPENSEARCH("opensearch"),
 
         /**
         * [Oracle Database](https://www.oracle.com/database/)
         */
+        @IncubatingApi
         ORACLE_DB("oracle.db"),
 
         /**
@@ -1113,31 +1144,37 @@ public object DbAttributes {
         /**
         * [Redis](https://redis.io/)
         */
+        @IncubatingApi
         REDIS("redis"),
 
         /**
         * [SAP HANA](https://www.sap.com/products/technology-platform/hana/what-is-sap-hana.html)
         */
+        @IncubatingApi
         SAP_HANA("sap.hana"),
 
         /**
         * [SAP MaxDB](https://maxdb.sap.com/)
         */
+        @IncubatingApi
         SAP_MAXDB("sap.maxdb"),
 
         /**
         * [SQLite](https://www.sqlite.org/)
         */
+        @IncubatingApi
         SQLITE("sqlite"),
 
         /**
         * [Teradata](https://www.teradata.com/)
         */
+        @IncubatingApi
         TERADATA("teradata"),
 
         /**
         * [Trino](https://trino.io/)
         */
+        @IncubatingApi
         TRINO("trino"),
     }
 }
