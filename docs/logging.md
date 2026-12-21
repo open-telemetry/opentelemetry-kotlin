@@ -116,6 +116,19 @@ fun chargeCard(logger: Logger, charge: () -> Unit) {
 }
 ```
 
+`exception.stacktrace` uses the JVM's format on every platform: a `Type: message` line, one
+`\tat <frame>` line per stack frame, then any `Suppressed:` and `Caused by:` exceptions. Output is
+limited to 200 frames, 3 causes and 3 suppressed exceptions. What a frame looks like depends on the
+platform:
+
+| Platform | Frame source | Example frame |
+|---|---|---|
+| JVM and Android | `Throwable.stackTrace` | `com.example.Payments.charge(Payments.kt:12)` |
+| Apple and Linux | Kotlin/Native `getStackTrace()` | `1   app.kexe   0x0000000100003f2c   kfun:com.example#charge(){} + 92 (/src/Payments.kt:12:9)` |
+| JS | the error's `stack` property | `charge (payments.js:120:15)` |
+
+On Apple and Linux, file and line details are only present if the binary has debug information.
+
 ### Events
 
 An event is a log record with an `eventName`. The name identifies the type of event on the backend

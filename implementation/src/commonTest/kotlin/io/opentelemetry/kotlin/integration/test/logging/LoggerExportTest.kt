@@ -14,6 +14,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 internal class LoggerExportTest {
 
@@ -102,13 +103,18 @@ internal class LoggerExportTest {
 
     @Test
     fun testLogWithExceptionExported() = runTest {
-        val exception = RuntimeException("test error")
+        val exception = try {
+            error("test error")
+        } catch (e: IllegalStateException) {
+            e
+        }
         harness.logger.emit("test", exception = exception)
         harness.assertLogRecords(expectedCount = 1) { logs ->
             val attrs = logs.single().attributes
             val stacktrace = assertIs<String>(attrs[ExceptionAttributes.EXCEPTION_STACKTRACE])
-            assertContains(stacktrace, "RuntimeException")
+            assertContains(stacktrace, "IllegalStateException")
             assertContains(stacktrace, "test error")
+            assertTrue(stacktrace.lines().any { it.startsWith("\tat ") }, "expected stack frames: $stacktrace")
             assertEquals("test error", attrs[ExceptionAttributes.EXCEPTION_MESSAGE])
             assertNotNull(attrs[ExceptionAttributes.EXCEPTION_TYPE])
         }
