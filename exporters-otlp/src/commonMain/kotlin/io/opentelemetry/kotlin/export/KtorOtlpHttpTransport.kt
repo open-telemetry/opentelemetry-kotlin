@@ -3,7 +3,7 @@ package io.opentelemetry.kotlin.export
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.compression.compress
 import io.ktor.client.request.header
-import io.ktor.client.request.post
+import io.ktor.client.request.preparePost
 import io.ktor.client.request.setBody
 import io.ktor.client.request.url
 import io.ktor.client.statement.HttpResponse
@@ -15,6 +15,7 @@ import io.ktor.http.encodedPath
 import io.ktor.http.fromHttpToGmtDate
 import io.ktor.util.AttributeKey
 import io.ktor.utils.io.readRemaining
+import kotlinx.coroutines.cancel
 import kotlinx.io.readByteArray
 
 /**
@@ -38,7 +39,7 @@ internal class KtorOtlpHttpTransport private constructor(
     ) : this(httpClient, null, compression)
 
     override suspend fun send(request: OtlpHttpRequest): OtlpHttpResponse {
-        val response = httpClient.post {
+        return httpClient.preparePost {
             url(request.url)
             // Some engines send an empty path as-is, which is not a valid request target.
             if (url.encodedPath.isEmpty()) {
@@ -51,8 +52,9 @@ internal class KtorOtlpHttpTransport private constructor(
             contentType(ContentType.parse(request.contentType))
             request.headers.forEach { (name, value) -> header(name, value) }
             setBody(request.body)
+        }.execute { response ->
+            response.toOtlpHttpResponse()
         }
-        return response.toOtlpHttpResponse()
     }
 
     override fun release() {
@@ -72,6 +74,11 @@ internal class KtorOtlpHttpTransport private constructor(
     private suspend fun HttpResponse.readBoundedBody(): ByteArray =
         bodyAsChannel().readRemaining(MAX_RESPONSE_BODY_BYTES + 1).use { packet ->
             packet.readByteArray()
+        }.also { body ->
+            if (body.size > MAX_RESPONSE_BODY_BYTES) {
+                // Stop the response producer and gzip decoder together.
+                cancel("OTLP response body exceeded $MAX_RESPONSE_BODY_BYTES bytes")
+            }
         }
 
     /**
