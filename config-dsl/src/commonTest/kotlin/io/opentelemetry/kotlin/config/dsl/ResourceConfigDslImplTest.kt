@@ -4,6 +4,7 @@ import io.opentelemetry.kotlin.attributes.AnyValue
 import io.opentelemetry.kotlin.behavior.ResourceBehavior
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 
 internal class ResourceConfigDslImplTest {
 
@@ -76,6 +77,57 @@ internal class ResourceConfigDslImplTest {
             ),
             dsl.toBehavior().attributes?.get("any"),
         )
+    }
+
+    @Test
+    fun cyclicListIsTruncatedAndConfigurationContinues() {
+        val items = mutableListOf<AnyValue>()
+        val cyclic = AnyValue.ListValue(items)
+        items.add(cyclic)
+
+        val dsl = ResourceConfigDslImpl().apply {
+            resource {
+                setAnyValueAttribute("cyclic", cyclic)
+                setStringAttribute("service.namespace", "shop")
+            }
+            serviceName = "checkout"
+        }
+
+        val behavior = dsl.toBehavior()
+        assertEquals(AnyValue.ListValue(listOf(AnyValue.NullValue)), behavior.attributes?.get("cyclic"))
+        assertEquals("shop", behavior.attributes?.get("service.namespace"))
+        assertEquals("checkout", behavior.serviceName)
+    }
+
+    @Test
+    fun indirectCyclePreservesSiblingValues() {
+        val entries = mutableMapOf<String, AnyValue>()
+        val cyclic = AnyValue.MapValue(entries)
+        val sibling = AnyValue.LongValue(42)
+        entries["items"] = AnyValue.ListValue(listOf(cyclic, sibling))
+
+        val dsl = ResourceConfigDslImpl()
+        dsl.resource(mapOf("any" to cyclic))
+
+        assertEquals(
+            AnyValue.MapValue(mapOf("items" to AnyValue.ListValue(listOf(AnyValue.NullValue, sibling)))),
+            dsl.toBehavior().attributes?.get("any"),
+        )
+    }
+
+    @Test
+    fun deeplyNestedListsAreTruncated() {
+        var value: AnyValue = AnyValue.StringValue("leaf")
+        repeat(100) { value = AnyValue.ListValue(listOf(value)) }
+
+        val dsl = ResourceConfigDslImpl()
+        dsl.resource { setAnyValueAttribute("deep", value) }
+
+        var result = assertIs<AnyValue.ListValue>(dsl.toBehavior().attributes?.get("deep")).value.single()
+        while (result is AnyValue.ListValue) {
+            result = result.value.single()
+        }
+        assertEquals(AnyValue.NullValue, result)
     }
 
     @Test
