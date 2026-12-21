@@ -88,6 +88,27 @@ internal class ResourceAdapterTest {
     }
 
     @Test
+    fun testMergeTreatsEmptySchemaUrlAsUnset() {
+        fun resource(schemaUrl: String?) = ResourceAdapter(
+            OtelJavaResource.builder().apply { schemaUrl?.let(::setSchemaUrl) }.build()
+        )
+        val base = "https://base.com"
+        val other = "https://other.com"
+
+        // an empty URL on the updating resource keeps the existing URL
+        assertEquals(base, resource(base).merge(resource("")).schemaUrl)
+        // an empty URL on the existing resource adopts the updating URL
+        assertEquals(other, resource("").merge(resource(other)).schemaUrl)
+        // null and empty mixed with null behave the same way
+        assertEquals(base, resource(base).merge(resource(null)).schemaUrl)
+        assertEquals(other, resource(null).merge(resource(other)).schemaUrl)
+        assertNull(resource(null).merge(resource("")).schemaUrl)
+        assertTrue(resource("").merge(resource("")).schemaUrl.isNullOrEmpty())
+        assertTrue(resource("").merge(resource(null)).schemaUrl.isNullOrEmpty())
+        assertEquals(emptyList<SdkError>(), errors)
+    }
+
+    @Test
     fun testAsNewResource() {
         val impl = OtelJavaResource.builder()
             .put("str", "hello")

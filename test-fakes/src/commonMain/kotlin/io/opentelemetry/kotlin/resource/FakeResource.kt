@@ -11,6 +11,6 @@ class FakeResource(
 
     override fun merge(other: Resource): Resource = FakeResource(
         attributes = attributes + other.attributes,
-        schemaUrl = other.schemaUrl ?: schemaUrl
+        schemaUrl = other.schemaUrl?.takeIf { it.isNotEmpty() } ?: schemaUrl
     )
 }
