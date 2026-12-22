@@ -4,6 +4,9 @@ import io.opentelemetry.kotlin.behavior.OpenTelemetryBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
+import io.opentelemetry.kotlin.error.SdkError
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.factory.IdGenerator
 import io.opentelemetry.kotlin.factory.IdGeneratorImpl
 import io.opentelemetry.kotlin.factory.ResourceFactory
@@ -38,6 +41,8 @@ internal class SdkConfigFactory(
 
     private val exemplarFilter = behavior.meterProvider?.exemplarFilter
 
+    private val hasResolvedMetricReaders = !behavior.meterProvider?.readers.isNullOrEmpty()
+
     private val baseResource = resourceFactory.sdkDefaultResource(SdkMode.REGULAR)
         .merge(
             cfg.resourceDetectionConfig.detectors.detectResource(
@@ -58,6 +63,24 @@ internal class SdkConfigFactory(
     fun generateLoggingConfig(): LoggingConfig =
         cfg.loggingConfig.generateLoggingConfig(baseResource, logProcessors)
 
-    fun generateMetricsConfig(): MetricsConfig =
-        cfg.metricsConfig.generateMetricsConfig(baseResource, exemplarFilter)
+    fun generateMetricsConfig(): MetricsConfig {
+        if (hasResolvedMetricReaders) {
+            reportUnsupportedMetricReaders()
+        }
+        return cfg.metricsConfig.generateMetricsConfig(baseResource, exemplarFilter)
+    }
+
+    // The SDK has no periodic or pull reader yet, so readers from environment variables or a config file
+    // can't be built. Report them rather than dropping them without a message.
+    private fun reportUnsupportedMetricReaders() {
+        cfg.sdkErrorHandler.reportError(
+            SdkError.ApiMisuse(
+                api = "MetricReader",
+                message = "The Kotlin SDK can't build metric readers from OTEL_METRICS_EXPORTER, the " +
+                    "OTEL_METRIC_EXPORT_* variables or a config file yet, so they are ignored. " +
+                    "Register a reader with meterProvider { metricReader { ... } } instead.",
+                severity = SdkErrorSeverity.WARNING,
+            )
+        )
+    }
 }
