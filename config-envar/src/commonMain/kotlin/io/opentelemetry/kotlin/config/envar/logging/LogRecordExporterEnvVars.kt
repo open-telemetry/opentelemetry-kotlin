@@ -30,7 +30,7 @@ class LogRecordExporterEnvVars(
             }
         } ?: LogRecordExporterBehavior()
 
-    // Known exporters that are not supported yet, such as `none` or `logging`, are left unset.
+    // `none` leaves exporter behavior unset without a warning.
     private fun fromExporters(exporters: Set<Exporter>) = LogRecordExporterBehavior(
         console = ConsoleExporterBehavior().takeIf { Exporter.CONSOLE in exporters },
         http = OtlpHttpLogRecordExporterEnvVars(reader).takeIf { Exporter.OTLP in exporters }?.toBehavior(),

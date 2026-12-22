@@ -14,21 +14,35 @@ import kotlin.test.assertNull
 
 internal class MetricExporterEnvVarsTest {
     @Test
-    fun onlyUnknownExporterWarnsWhenNoExporterCanBeSelected() {
+    fun unknownOrUnsupportedExportersWarnWhenNoExporterCanBeSelected() {
         listOf(null, "", " ", Exporter.LOGGING.value, "LoGgInG", Exporter.OTLP_STDOUT.value, "unknown").forEach { name ->
             val warnings = mutableListOf<EnvVarReadWarning>()
             val env = mapOf(METRICS_EXPORTER to name)
-            val expectedWarnings = if (name == "unknown") {
-                listOf(METRICS_EXPORTER)
-            } else {
-                emptyList()
+            val expectedWarnings = when (name?.lowercase()) {
+                Exporter.LOGGING.value, Exporter.OTLP_STDOUT.value, "unknown" ->
+                    listOf(EnvVarReadWarning(METRICS_EXPORTER, "Unknown value '${name.lowercase()}'; ignoring"))
+                else -> emptyList()
             }
 
             val readers = toBehavior(env, warnings)
 
             assertNull(readers)
-            assertEquals(expectedWarnings, warnings.map { it.name })
+            assertEquals(expectedWarnings, warnings)
         }
+    }
+
+    @Test
+    fun loggingInListWithConsoleWarnsAndKeepsConsoleExporter() {
+        val warnings = mutableListOf<EnvVarReadWarning>()
+        val env = mapOf(METRICS_EXPORTER to "logging,console")
+
+        val readers = assertNotNull(toBehavior(env, warnings))
+
+        assertNotNull(readers.single().periodic?.exporter?.console)
+        assertEquals(
+            listOf(EnvVarReadWarning(METRICS_EXPORTER, "Unknown value 'logging'; ignoring")),
+            warnings,
+        )
     }
 
     @Test

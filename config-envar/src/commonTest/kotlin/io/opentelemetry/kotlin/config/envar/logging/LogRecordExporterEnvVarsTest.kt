@@ -81,10 +81,43 @@ internal class LogRecordExporterEnvVarsTest {
     }
 
     @Test
-    fun `should not warn on known non-implemented exporters`() {
-        val configs = mapOf(LogRecordExporterEnvVars.LOGS_EXPORTER to Exporter.LOGGING.value)
+    fun `should warn on unsupported exporters`() {
+        listOf(Exporter.LOGGING, Exporter.OTLP_STDOUT).forEach { exporter ->
+            val configs = mapOf(LogRecordExporterEnvVars.LOGS_EXPORTER to exporter.value)
+            val warnings = mutableListOf<EnvVarReadWarning>()
+
+            val behavior = LogRecordExporterEnvVars(reportingEnvVarReader(configs::get, warnings::add)).toBehavior()
+
+            assertEquals(LogRecordExporterBehavior(), behavior)
+            assertEquals(
+                listOf(EnvVarReadWarning(LogRecordExporterEnvVars.LOGS_EXPORTER, "Unknown value '${exporter.value}'; ignoring")),
+                warnings,
+            )
+        }
+    }
+
+    @Test
+    fun `should keep console exporter and warn on logging in a list`() {
+        val configs = mapOf(LogRecordExporterEnvVars.LOGS_EXPORTER to "logging,console")
         val warnings = mutableListOf<EnvVarReadWarning>()
-        LogRecordExporterEnvVars(reportingEnvVarReader(configs::get, warnings::add)).toBehavior()
+
+        val behavior = LogRecordExporterEnvVars(reportingEnvVarReader(configs::get, warnings::add)).toBehavior()
+
+        assertEquals(LogRecordExporterBehavior(console = ConsoleExporterBehavior()), behavior)
+        assertEquals(
+            listOf(EnvVarReadWarning(LogRecordExporterEnvVars.LOGS_EXPORTER, "Unknown value 'logging'; ignoring")),
+            warnings,
+        )
+    }
+
+    @Test
+    fun `should not warn on none exporter`() {
+        val configs = mapOf(LogRecordExporterEnvVars.LOGS_EXPORTER to Exporter.NONE.value)
+        val warnings = mutableListOf<EnvVarReadWarning>()
+        assertEquals(
+            LogRecordExporterBehavior(),
+            LogRecordExporterEnvVars(reportingEnvVarReader(configs::get, warnings::add)).toBehavior(),
+        )
         assertEquals(emptyList(), warnings)
     }
 
