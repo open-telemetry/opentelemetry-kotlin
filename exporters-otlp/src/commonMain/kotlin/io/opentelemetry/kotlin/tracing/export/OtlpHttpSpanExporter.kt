@@ -1,6 +1,7 @@
 package io.opentelemetry.kotlin.tracing.export
 
 import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.export.EXPORT_REQUEST_TIMEOUT_MS
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.OtlpClient
 import io.opentelemetry.kotlin.export.TelemetryExporter
@@ -17,7 +18,8 @@ internal class OtlpHttpSpanExporter(
     maxAttempts: Int,
     sdkErrorHandler: SdkErrorHandler,
     coroutineContext: CoroutineContext = ioDispatcher,
-    timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic
+    timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
+    exportTimeoutMs: Long = EXPORT_REQUEST_TIMEOUT_MS,
 ) : SpanExporter {
 
     private val exporter = TelemetryExporter(
@@ -28,6 +30,7 @@ internal class OtlpHttpSpanExporter(
         coroutineContext,
         timeSource,
         workerCount = maxConcurrentRequests,
+        exportTimeoutMs = exportTimeoutMs,
     ) {
         otlpClient.exportTraces(it)
     }

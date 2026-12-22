@@ -52,5 +52,6 @@ internal fun createOtlpHttpMetricExporter(
         maxAttemptIntervalMs = EXPORT_MAX_ATTEMPT_INTERVAL_MS,
         maxAttempts = EXPORT_MAX_ATTEMPTS,
         sdkErrorHandler = sdkErrorHandler,
+        exportTimeoutMs = config.httpConfig.timeoutMs,
     )
 }

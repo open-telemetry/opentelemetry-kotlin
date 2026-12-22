@@ -27,12 +27,16 @@ import io.opentelemetry.kotlin.init.ExportConfigDsl
 import io.opentelemetry.kotlin.logging.data.FakeLogRecordData
 import io.opentelemetry.kotlin.logging.data.LogRecordData
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -109,10 +113,10 @@ internal class OtlpHttpLogRecordExporterTest {
         exporter().withShutdown { exporter ->
             mockResponseStatus = HttpStatusCode.OK
             serverDelayMs = 1000
-            val code = exporter.export(logRecords)
-            assertEquals(OperationResultCode.Success, code)
-            val shutdownCode = exporter.shutdown()
-            assertEquals(OperationResultCode.Success, shutdownCode)
+            // export() waits for delivery, so start it in the background and shut down while it's pending.
+            val export = async(start = CoroutineStart.UNDISPATCHED) { exporter.export(logRecords) }
+            assertEquals(OperationResultCode.Success, exporter.shutdown())
+            assertEquals(OperationResultCode.Success, export.await())
             requestBody.await()
             assertEquals(1, server.requestHistory.size)
         }
@@ -199,8 +203,7 @@ internal class OtlpHttpLogRecordExporterTest {
         try {
             val code = factoryExporter.export(logRecords)
             assertEquals(OperationResultCode.Success, code)
-            // export() only enqueues; shutdown() waits for the background export to finish. The DSL exporter
-            // does real IO, so shutdown must run on real time, not the test's virtual time.
+            // The DSL exporter does real IO, so shutdown must run on real time, not the test's virtual time.
             val shutdownCode = withContext(Dispatchers.Default) { factoryExporter.shutdown() }
             assertEquals(OperationResultCode.Success, shutdownCode)
             assertEquals(1, mockServer.requestHistory.size)
@@ -223,7 +226,7 @@ internal class OtlpHttpLogRecordExporterTest {
         assertFactoryConcurrency(limit = 6)
     }
 
-    private suspend fun assertFactoryConcurrency(limit: Int) {
+    private suspend fun TestScope.assertFactoryConcurrency(limit: Int) {
         val gate = CompletableDeferred<Unit>()
         val mutex = Mutex()
         var startedRequests = 0
@@ -247,8 +250,9 @@ internal class OtlpHttpLogRecordExporterTest {
         }
         try {
             val batchCount = limit + 3
-            repeat(batchCount) {
-                assertEquals(OperationResultCode.Success, factoryExporter.export(logRecords))
+            // export() waits for delivery, so start every export before opening the gate.
+            val results = List(batchCount) {
+                backgroundScope.async(Dispatchers.Default) { factoryExporter.export(logRecords) }
             }
 
             // Workers run on the real IO dispatcher, so wait on a real dispatcher for the
@@ -265,6 +269,7 @@ internal class OtlpHttpLogRecordExporterTest {
             assertNull(exceeded)
 
             gate.complete(Unit)
+            assertEquals(List(batchCount) { OperationResultCode.Success }, results.awaitAll())
             assertEquals(
                 OperationResultCode.Success,
                 withContext(Dispatchers.Default) { factoryExporter.shutdown() },

@@ -358,6 +358,7 @@ internal class OtlpServerResponseTest {
             initialDelayMs = INITIAL_DELAY_MS,
             maxAttemptIntervalMs = MAX_INTERVAL_MS,
             maxAttempts = MAX_ATTEMPTS,
+            exportTimeoutMs = 0,
             sdkErrorHandler = errorHandler,
             coroutineContext = dispatcher,
             timeSource = testScheduler.timeSource,
@@ -368,7 +369,7 @@ internal class OtlpServerResponseTest {
             }.also { responses += it }
         }
         return exporter.withShutdown {
-            assertEquals(OperationResultCode.Success, exporter.export(listOf(Unit)))
+            exportInBackground(exporter, listOf(Unit))
             // Workers remain active while idle; allow enough time for all attempts instead.
             advanceTimeBy(MAX_ATTEMPTS * (REQUEST_TIMEOUT_MS + MAX_INTERVAL_MS + RETRY_SCHEDULING_TOLERANCE_MS))
             assertEquals(server.requestCount, responses.size)
