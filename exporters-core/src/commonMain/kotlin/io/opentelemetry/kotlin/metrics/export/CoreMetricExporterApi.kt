@@ -3,8 +3,11 @@ package io.opentelemetry.kotlin.metrics.export
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.init.ExportConfigDsl
+import io.opentelemetry.kotlin.metrics.data.AggregationTemporality
+import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
 import io.opentelemetry.kotlin.platformLog
 
 /**
@@ -40,5 +43,26 @@ public fun ExportConfigDsl.compositeMetricExporter(vararg exporters: MetricExpor
  */
 @ExperimentalApi
 public fun ExportConfigDsl.stdoutMetricExporter(
+    aggregationTemporality: (InstrumentKind) -> AggregationTemporality = { AggregationTemporality.CUMULATIVE },
+    defaultAggregation: (InstrumentKind) -> DefaultAggregation = { DefaultAggregation.DEFAULT },
     logger: (String) -> Unit = ::platformLog,
-): MetricExporter = StdoutMetricExporter(sdkErrorHandler, logger)
+): MetricExporter = StdoutMetricExporter(
+    sdkErrorHandler = sdkErrorHandler,
+    logger = logger,
+    aggregationTemporality = { kind ->
+        sdkErrorHandler.guardOrDefault(
+            AggregationTemporality.CUMULATIVE,
+            "Failed to resolve aggregation temporality",
+        ) {
+            aggregationTemporality(kind)
+        }
+    },
+    defaultAggregation = { kind ->
+        sdkErrorHandler.guardOrDefault(
+            DefaultAggregation.DEFAULT,
+            "Failed to resolve default aggregation",
+        ) {
+            defaultAggregation(kind)
+        }
+    },
+)
