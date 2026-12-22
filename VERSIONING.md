@@ -41,6 +41,9 @@ These are not covered:
 - Code in a package that contains `internal`, even if it is public.
 - Modules that are not published as a public API.
 
+The same guarantees apply to the public API of the contrib modules (see
+[Contrib modules](#contrib-modules)).
+
 API changes are checked on every PR with ABI dump files (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ## Unstable code
@@ -70,6 +73,33 @@ least 3 years. This means:
 
 When a new `MAJOR` version of the SDK is released, the previous `MAJOR` version is supported for at
 least 1 year.
+
+## Contrib modules
+
+The contrib modules are the instrumentation modules published from the `instrumentation/`
+directory: `instrumentation-ktor-client` and `instrumentation-ktor-server` today, plus any module
+added there in a future release. They are released with the same version as the rest of the project.
+
+- A contrib module is updated and released in a timely fashion when a release of the API, the SDK or
+  the semantic conventions contains a change that affects it, so that users can update to the latest
+  version without being held back by the modules they depend on.
+- The public parts of a contrib module (constructors, configuration and interfaces) stay backward
+  compatible. The rules in [Stability guarantees](#stability-guarantees) apply to them.
+- When a new `MAJOR` version of a contrib module is released, the previous `MAJOR` version is
+  supported for at least one year. This means no breaking changes, and bug and security fixes are
+  backported for that period.
+- A contrib module that is available with a supported API `MAJOR` version is maintained for the
+  support period of that API version, including bug and security fixes. See
+  [Support for old major versions](#support-for-old-major-versions). Feature development on it is
+  not recommended.
+
+A contrib module may break stability when a required third party library, such as a server or a
+client SDK, breaks stability. Older versions should stay stable where that is practical, and a new,
+incompatible version of an integration is published as a separate contrib module rather than as a
+breaking change to the existing one.
+
+The telemetry a contrib module emits follows the rules in
+[Telemetry stability](#telemetry-stability).
 
 ## Platform support
 
