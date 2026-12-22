@@ -201,6 +201,7 @@ internal class BatchTelemetryProcessor<T>(
     /**
      * Exports [batch] and reports once if it isn't exported. An exception is reported by the guard, so only
      * a returned failure or a timeout is reported here.
+     * A composite exporter also reports which of its exporters threw, separately from the batch reported here.
      */
     private suspend fun exportBatch(batch: List<T>): OperationResultCode {
         dropReporter.reportIfDue()
