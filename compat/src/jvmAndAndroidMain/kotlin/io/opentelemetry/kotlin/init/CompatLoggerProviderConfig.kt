@@ -27,6 +27,7 @@ import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.error.reportError
+import io.opentelemetry.kotlin.logging.LoggerConfig
 import io.opentelemetry.kotlin.logging.LoggerConfigurator
 import io.opentelemetry.kotlin.logging.LoggerProvider
 import io.opentelemetry.kotlin.logging.LoggerProviderAdapter
@@ -125,9 +126,18 @@ internal class CompatLoggerProviderConfig(
     }
 
     private fun applyLoggerConfigurator(configurator: LoggerConfigurator) {
+        val defaultLoggerConfig = object : LoggerConfig {}
+
         val scopeConfigurator = OtelJavaScopeConfigurator<OtelJavaLoggerConfig> { javaScope ->
             val scope = javaScope.toOtelKotlinInstrumentationScopeInfo()
-            val config = configurator.loggerConfig(scope)
+
+            val config = sdkErrorHandler.guardOrDefault<LoggerConfig>(
+                defaultLoggerConfig,
+                "Failed to compute logger config, using default",
+            ) {
+                configurator.loggerConfig(scope)
+            }
+
             OtelJavaLoggerConfig.builder()
                 .setEnabled(config.enabled)
                 .setMinimumSeverity(config.minimumSeverity.toOtelJavaSeverityNumber())
@@ -136,7 +146,6 @@ internal class CompatLoggerProviderConfig(
         }
         OtelJavaSdkLoggerProviderUtil.setLoggerConfigurator(builder, scopeConfigurator)
     }
-
     fun build(
         clock: Clock,
         baseResource: Resource = ResourceAdapter(OtelJavaResource.builder().build()),

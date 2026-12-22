@@ -160,7 +160,15 @@ internal class CompatTracerProviderConfig(
     private fun applyTracerConfigurator(configurator: TracerConfigurator) {
         val scopeConfigurator = OtelJavaScopeConfigurator<OtelJavaTracerConfig> { javaScope ->
             val scope = javaScope.toOtelKotlinInstrumentationScopeInfo()
-            when (configurator.tracerConfig(scope).enabled) {
+
+            val enabled = sdkErrorHandler.guardOrDefault(
+                true,
+                "Failed to compute tracer config, using default",
+            ) {
+                configurator.tracerConfig(scope).enabled
+            }
+
+            when (enabled) {
                 true -> OtelJavaTracerConfig.enabled()
                 false -> OtelJavaTracerConfig.disabled()
             }
