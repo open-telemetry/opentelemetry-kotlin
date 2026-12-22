@@ -193,7 +193,11 @@ internal class MetricExporterEnvVarsTest {
 
             val reader = assertNotNull(toBehavior(env)?.single()?.periodic)
 
-            assertEquals(0L, if (name == EXPORT_INTERVAL) reader.interval else reader.timeout)
+            val actual = when (name) {
+                EXPORT_INTERVAL -> reader.interval
+                else -> reader.timeout
+            }
+            assertEquals(0L, actual)
             assertNull(reader.exporter)
         }
     }
