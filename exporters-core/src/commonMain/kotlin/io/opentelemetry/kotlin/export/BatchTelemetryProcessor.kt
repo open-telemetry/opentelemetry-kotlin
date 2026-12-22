@@ -75,7 +75,7 @@ internal class BatchTelemetryProcessor<T>(
                 guardUserCode("Exporter forceFlush failed", config.forceFlushTimeout, flushAction)
             } finally {
                 scope.cancel()
-                dropReporter.reportNow()
+                dropReporter.close()
             }
         }
 

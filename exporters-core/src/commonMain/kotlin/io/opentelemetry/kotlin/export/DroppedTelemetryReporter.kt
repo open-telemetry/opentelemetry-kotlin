@@ -1,5 +1,6 @@
 package io.opentelemetry.kotlin.export
 
+import io.opentelemetry.kotlin.AtomicBoolean
 import io.opentelemetry.kotlin.AtomicLong
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
@@ -20,10 +21,24 @@ internal class DroppedTelemetryReporter(
     private val start = timeSource.markNow()
     private val unreported = AtomicLong()
     private val nextReportMs = AtomicLong()
+    private val closed = AtomicBoolean(false)
 
     fun onDropped() {
         unreported.incrementAndGet()
-        reportIfDue()
+        if (closed.get()) {
+            // a producer that was still running during shutdown: nothing else will report this drop
+            reportNow()
+        } else {
+            reportIfDue()
+        }
+    }
+
+    /**
+     * Reports the remaining drops. Any drop counted after this is reported immediately.
+     */
+    fun close() {
+        closed.set(true)
+        reportNow()
     }
 
     /**
@@ -40,10 +55,7 @@ internal class DroppedTelemetryReporter(
         }
     }
 
-    /**
-     * Reports drops that haven't been reported yet, however recent the last report was.
-     */
-    fun reportNow() {
+    private fun reportNow() {
         val count = takeUnreported()
         if (count > 0) {
             sdkErrorHandler.reportError(
