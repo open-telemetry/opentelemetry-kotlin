@@ -63,7 +63,21 @@ private fun LogRecordData.toOtlpJson(): JsonObject = buildJsonObject {
     put("attributes", attributes.toOtlpJsonAttributes())
     put("droppedAttributesCount", droppedAttributesCount)
     put("flags", spanContext.traceFlags.toFlagsInt())
-    put("traceId", if (spanContext.isValid) spanContext.traceId else "")
-    put("spanId", if (spanContext.isValid) spanContext.spanId else "")
+    put(
+        "traceId",
+        if (spanContext.traceIdBytes.any { it != 0.toByte() }) {
+            spanContext.traceId
+        } else {
+            ""
+        }
+    )
+    put(
+        "spanId",
+        if (spanContext.spanIdBytes.any { it != 0.toByte() }) {
+            spanContext.spanId
+        } else {
+            ""
+        }
+    )
     put("eventName", eventName ?: "")
 }

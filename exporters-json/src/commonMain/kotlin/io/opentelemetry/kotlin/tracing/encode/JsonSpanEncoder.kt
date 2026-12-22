@@ -1,8 +1,8 @@
 package io.opentelemetry.kotlin.tracing.encode
 
-import io.opentelemetry.kotlin.encode.toFlagsInt
 import io.opentelemetry.kotlin.encode.toOtlpJson
 import io.opentelemetry.kotlin.encode.toOtlpJsonAttributes
+import io.opentelemetry.kotlin.encode.toSpanFlagsInt
 import io.opentelemetry.kotlin.encode.toW3CString
 import io.opentelemetry.kotlin.tracing.SpanKind
 import io.opentelemetry.kotlin.tracing.StatusCode
@@ -61,10 +61,18 @@ private fun SpanData.toOtlpJson(): JsonObject = buildJsonObject {
     put("traceId", spanContext.traceId)
     put("spanId", spanContext.spanId)
     put("traceState", spanContext.traceState.toW3CString())
-    put("parentSpanId", if (parent.isValid) parent.spanId else "")
-    put("flags", spanContext.traceFlags.toFlagsInt())
+    put(
+        "parentSpanId",
+        if (parent.isValid) {
+            parent.spanId
+        } else {
+            ""
+        }
+    )
+    put("flags", spanContext.toSpanFlagsInt(remoteContext = parent))
     put("name", name)
     put("kind", spanKind.toProtoNumber())
+    put("type", spanType.orEmpty())
     put("startTimeUnixNano", startTimestamp.toString())
     put("endTimeUnixNano", (endTimestamp ?: 0L).toString())
     put("attributes", attributes.toOtlpJsonAttributes())
@@ -103,6 +111,7 @@ private fun SpanLinkData.toOtlpJson(): JsonObject = buildJsonObject {
     put("traceId", spanContext.traceId)
     put("spanId", spanContext.spanId)
     put("traceState", spanContext.traceState.toW3CString())
+    put("flags", spanContext.toSpanFlagsInt(remoteContext = spanContext))
     put("attributes", attributes.toOtlpJsonAttributes())
     put("droppedAttributesCount", droppedAttributesCount)
 }
