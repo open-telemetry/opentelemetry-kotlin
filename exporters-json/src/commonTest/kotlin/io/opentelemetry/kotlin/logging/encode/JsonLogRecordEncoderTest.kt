@@ -40,7 +40,9 @@ internal class JsonLogRecordEncoderTest {
 
         val jsonLog = jsonLogs.first().jsonObject
         val protoLog = protoScopeLog.log_records.first()
+        assertEquals(true, jsonLog.getValue("timeUnixNano").jsonPrimitive.isString)
         assertEquals(protoLog.time_unix_nano.toString(), jsonLog.getValue("timeUnixNano").jsonPrimitive.content)
+        assertEquals(true, jsonLog.getValue("observedTimeUnixNano").jsonPrimitive.isString)
         assertEquals(protoLog.observed_time_unix_nano.toString(), jsonLog.getValue("observedTimeUnixNano").jsonPrimitive.content)
         assertEquals(protoLog.severity_number.value, jsonLog.getValue("severityNumber").jsonPrimitive.int)
         assertEquals(protoLog.severity_text, jsonLog.getValue("severityText").jsonPrimitive.content)

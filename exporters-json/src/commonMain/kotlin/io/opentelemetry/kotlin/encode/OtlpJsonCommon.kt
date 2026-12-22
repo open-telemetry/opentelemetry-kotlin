@@ -38,9 +38,9 @@ internal fun Map<String, Any>.toOtlpJsonAttributes(): JsonArray = buildJsonArray
 }
 
 @OptIn(ExperimentalEncodingApi::class)
-internal fun anyToOtlpJson(value: Any): JsonObject = buildJsonObject {
+internal fun anyToOtlpJson(value: Any?): JsonObject = buildJsonObject {
     when (value) {
-        is AnyValue.NullValue -> Unit
+        null, is AnyValue.NullValue -> Unit
         is AnyValue.StringValue -> put("stringValue", value.value)
         is AnyValue.BoolValue -> put("boolValue", value.value)
         is AnyValue.LongValue -> put("intValue", value.value.toString())
@@ -87,7 +87,7 @@ internal fun anyToOtlpJson(value: Any): JsonObject = buildJsonObject {
                 put(
                     "values",
                     buildJsonArray {
-                        value.filterNotNull().forEach { add(anyToOtlpJson(it)) }
+                        value.forEach { add(anyToOtlpJson(it)) }
                     }
                 )
             }
@@ -99,14 +99,12 @@ internal fun anyToOtlpJson(value: Any): JsonObject = buildJsonObject {
                     "values",
                     buildJsonArray {
                         value.forEach { (k, v) ->
-                            if (k != null && v != null) {
-                                add(
-                                    buildJsonObject {
-                                        put("key", k.toString())
-                                        put("value", anyToOtlpJson(v))
-                                    }
-                                )
-                            }
+                            add(
+                                buildJsonObject {
+                                    put("key", k?.toString() ?: "null")
+                                    put("value", anyToOtlpJson(v))
+                                }
+                            )
                         }
                     }
                 )
@@ -145,8 +143,11 @@ internal fun TraceFlags.toFlagsInt(): Int {
 
 internal fun SpanContext.toSpanFlagsInt(remoteContext: SpanContext?): Int {
     val baseFlags = traceFlags.toFlagsInt()
+    if (remoteContext?.isValid != true) {
+        return baseFlags
+    }
     val hasRemoteMask = 0x100
-    val isRemoteMask = if (remoteContext?.isRemote == true) {
+    val isRemoteMask = if (remoteContext.isRemote) {
         0x200
     } else {
         0x00
