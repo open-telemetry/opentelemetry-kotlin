@@ -265,7 +265,7 @@ The batch processor's settings are:
 
 | Parameter            | Meaning                                                                      | Default                       |
 |----------------------|------------------------------------------------------------------------------|-------------------------------|
-| `maxQueueSize`       | How many items are buffered. When the buffer is full, new items are dropped. | 2048                          |
+| `maxQueueSize`       | How many items are buffered. When the buffer is full, new items are dropped and the SDK error handler is told how many. | 2048                          |
 | `scheduleDelay`      | How long to wait between exports.                                            | 5 seconds (spans), 1 second (logs) |
 | `maxExportBatchSize` | The most items sent in one export.                                           | 512                           |
 | `exportTimeout`      | How long an export can take before it's cancelled.                           | 30 seconds                    |

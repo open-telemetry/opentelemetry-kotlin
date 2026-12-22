@@ -429,9 +429,96 @@ internal class BatchTelemetryProcessorTest {
         processor.shutdown()
     }
 
+    @Test
+    fun testFullQueueDropsAreReportedAtLimitedRate() = runTest {
+        val errorHandler = FakeSdkErrorHandler()
+        val processor = createProcessor(maxQueueSize = 10, sdkErrorHandler = errorHandler) {
+            OperationResultCode.Success
+        }
+        // the worker hasn't run yet, so only the first 10 items fit
+        repeat(10_010) { processor.processTelemetry(it) }
+        assertEquals(listOf(droppedMessage(1)), errorHandler.messages())
+
+        processor.shutdown()
+        assertEquals(listOf(droppedMessage(1), droppedMessage(9_999)), errorHandler.messages())
+    }
+
+    @Test
+    fun testLaterDropsAreReportedAfterInterval() = runTest {
+        val errorHandler = FakeSdkErrorHandler()
+        val processor = createProcessor(maxQueueSize = 10, sdkErrorHandler = errorHandler) {
+            OperationResultCode.Success
+        }
+        repeat(15) { processor.processTelemetry(it) }
+        assertEquals(listOf(droppedMessage(1)), errorHandler.messages())
+
+        // nothing else is dropped, so the next export reports the remaining 4
+        advanceTimeBy(DroppedTelemetryReporter.REPORT_INTERVAL)
+        processor.processTelemetry(0)
+        processor.forceFlush()
+        assertEquals(listOf(droppedMessage(1), droppedMessage(4)), errorHandler.messages())
+
+        processor.shutdown()
+        assertEquals(2, errorHandler.errors.size)
+    }
+
+    @Test
+    fun testNothingReportedWithoutDropsOrFailures() = runTest {
+        val errorHandler = FakeSdkErrorHandler()
+        val processor = createProcessor(maxQueueSize = 10, sdkErrorHandler = errorHandler) {
+            OperationResultCode.Success
+        }
+        repeat(10) { processor.processTelemetry(it) }
+        processor.shutdown()
+        processor.processTelemetry(11)
+        assertEquals(emptyList(), errorHandler.messages())
+    }
+
+    @Test
+    fun testExportFailureReportedOncePerBatch() = runTest {
+        val errorHandler = FakeSdkErrorHandler()
+        val processor = createProcessor(sdkErrorHandler = errorHandler) { OperationResultCode.Failure }
+        repeat(5) { processor.processTelemetry(it) }
+        processor.forceFlush()
+        assertEquals(
+            listOf("Export of a batch of 3 item(s) failed", "Export of a batch of 2 item(s) failed"),
+            errorHandler.messages(),
+        )
+        processor.shutdown()
+    }
+
+    @Test
+    fun testExportTimeoutReportedOncePerBatch() = runTest {
+        val errorHandler = FakeSdkErrorHandler()
+        val processor = createProcessor(exportTimeout = 10.milliseconds, sdkErrorHandler = errorHandler) {
+            delay(100)
+            OperationResultCode.Success
+        }
+        repeat(2) { processor.processTelemetry(it) }
+        processor.forceFlush()
+        assertEquals(listOf("Export of a batch of 2 item(s) timed out"), errorHandler.messages())
+        processor.shutdown()
+    }
+
+    @Test
+    fun testExportExceptionReportedOnce() = runTest {
+        val errorHandler = FakeSdkErrorHandler()
+        val processor = createProcessor(sdkErrorHandler = errorHandler) { error("export failed") }
+        processor.processTelemetry(1)
+        processor.forceFlush()
+        assertEquals(listOf("Export of a batch of 1 item(s) failed"), errorHandler.messages())
+        assertEquals(1, errorHandler.userCodeErrors.size)
+        processor.shutdown()
+    }
+
+    private fun droppedMessage(count: Int) = "$count item(s) dropped because the queue was full"
+
+    private fun FakeSdkErrorHandler.messages(): List<String> = errors.map { it.message }
+
     private fun TestScope.createProcessor(
         scheduleDelayMs: Long = 10_000,
         batchSize: Int = 3,
+        maxQueueSize: Int = 100,
         exportTimeout: Duration = 1000.milliseconds,
         forceFlushTimeout: Duration = 1000.milliseconds,
         sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
@@ -439,7 +526,7 @@ internal class BatchTelemetryProcessorTest {
         exportAction: suspend (List<Int>) -> OperationResultCode,
     ) = BatchTelemetryProcessor(
         config = BatchTelemetryConfig(
-            maxQueueSize = 100,
+            maxQueueSize = maxQueueSize,
             maxExportBatchSize = batchSize,
             scheduleDelay = scheduleDelayMs.milliseconds,
             exportTimeout = exportTimeout,
@@ -447,6 +534,7 @@ internal class BatchTelemetryProcessorTest {
             sdkErrorHandler = sdkErrorHandler,
         ),
         dispatcher = StandardTestDispatcher(testScheduler),
+        timeSource = testScheduler.timeSource,
         flushAction = flushAction,
         exportAction = exportAction,
     )

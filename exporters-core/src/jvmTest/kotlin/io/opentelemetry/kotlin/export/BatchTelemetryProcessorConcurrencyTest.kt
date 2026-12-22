@@ -1,6 +1,8 @@
 package io.opentelemetry.kotlin.export
 
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkError
+import io.opentelemetry.kotlin.error.SdkErrorHandler
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -49,8 +51,9 @@ internal class BatchTelemetryProcessorConcurrencyTest {
     fun testFullQueueDropsWithoutBlockingProducers() = runBlocking {
         withTimeout(timeout) {
             val exported = AtomicInteger(0)
+            val errors = ConcurrentLinkedQueue<SdkError>()
             val release = CompletableDeferred<Unit>()
-            val processor = createProcessor(maxQueueSize = 100, batchSize = 10) { batch ->
+            val processor = createProcessor(maxQueueSize = 100, batchSize = 10, errors::add) { batch ->
                 release.await()
                 exported.addAndGet(batch.size)
             }
@@ -58,6 +61,11 @@ internal class BatchTelemetryProcessorConcurrencyTest {
             release.complete(Unit)
             processor.shutdown()
             assertTrue(exported.get() <= 110)
+
+            // every item is either exported or counted in a report
+            val dropped = errors.sumOf { it.message.substringBefore(" item(s) dropped").toInt() }
+            assertEquals(producers * perProducer, exported.get() + dropped)
+            assertTrue(errors.size <= 2, "expected at most 2 reports but got ${errors.size}")
         }
     }
 
@@ -70,13 +78,18 @@ internal class BatchTelemetryProcessorConcurrencyTest {
         }
     }
 
-    private fun createProcessor(maxQueueSize: Int, batchSize: Int, onExport: suspend (List<Int>) -> Unit) =
+    private fun createProcessor(
+        maxQueueSize: Int,
+        batchSize: Int,
+        sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
+        onExport: suspend (List<Int>) -> Unit,
+    ) =
         BatchTelemetryProcessor(
             config = BatchTelemetryConfig(
                 maxQueueSize = maxQueueSize,
                 scheduleDelay = 1.milliseconds,
                 maxExportBatchSize = batchSize,
-                sdkErrorHandler = NoopSdkErrorHandler,
+                sdkErrorHandler = sdkErrorHandler,
             ),
             dispatcher = Dispatchers.Default,
         ) {
