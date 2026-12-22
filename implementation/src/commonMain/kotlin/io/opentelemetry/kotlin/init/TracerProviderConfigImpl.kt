@@ -25,6 +25,7 @@ import io.opentelemetry.kotlin.tracing.export.compositeSpanProcessor
 import io.opentelemetry.kotlin.tracing.export.simpleSpanProcessor
 import io.opentelemetry.kotlin.tracing.export.stdoutSpanExporter
 import io.opentelemetry.kotlin.tracing.sampling.Sampler
+import io.opentelemetry.kotlin.tracing.sampling.mapToBehavior
 import io.opentelemetry.kotlin.tracing.sampling.toSampler
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -38,6 +39,7 @@ internal class TracerProviderConfigImpl(
     // Building earlier calls' processors would leave them without a shutdown.
     private var exportAction: (ExportConfigDsl.() -> SpanProcessor)? = null
     private var samplerAction: (SamplerConfigDsl.() -> Sampler)? = null
+    private var samplerBehavior: SamplerBehavior? = null
     private val defaultTracerConfig = TracerConfigImpl(true)
     private var tracerConfigurator: TracerConfigurator = TracerConfigurator {
         defaultTracerConfig
@@ -75,6 +77,17 @@ internal class TracerProviderConfigImpl(
         processorBehaviors: List<SpanProcessorBehavior> = emptyList(),
     ): TracingConfig {
         val action = samplerAction ?: { parentBased(root = alwaysOn()) }
+        val samplerConfig = SamplerConfigImpl(sdkErrorHandler)
+        sdkErrorHandler.guardOrDefault(null, "Failed to capture sampler behavior") {
+            samplerConfig.action().let {
+                    sampler ->
+                samplerBehavior = samplerConfig.mapToBehavior(sampler, sdkErrorHandler)
+            }
+        }
+        val samplerFactory = {
+            samplerConfig.action()
+        }
+
         val resolvedProcessor = if (exportAction != null) {
             buildExportedProcessor()
         } else {
@@ -91,7 +104,7 @@ internal class TracerProviderConfigImpl(
             processor = resolvedProcessor,
             resource = base.merge(resourceConfig.toBehavior().toResource()),
             sdkErrorHandler = sdkErrorHandler,
-            samplerFactory = { SamplerConfigImpl(sdkErrorHandler).action() },
+            samplerFactory = samplerFactory,
             tracerConfigurator = tracerConfigurator,
         )
     }
@@ -103,10 +116,12 @@ internal class TracerProviderConfigImpl(
         samplerAction = { toSampler(behavior) }
     }
 
-    fun toBehavior(): TracerProviderBehavior =
-        TracerProviderBehavior(
-            spanLimits = spanLimits.toBehavior()
+    fun toBehavior(): TracerProviderBehavior {
+        return TracerProviderBehavior(
+            spanLimits = spanLimits.toBehavior(),
+            sampler = samplerBehavior,
         )
+    }
 
     private fun processorFromBehavior(behavior: SpanProcessorBehavior?): SpanProcessor? {
         behavior ?: return null
@@ -136,6 +151,8 @@ internal class TracerProviderConfigImpl(
     }
 
     private fun buildExportedProcessor(): SpanProcessor? = exportAction?.let { action ->
-        sdkErrorHandler.guardOrDefault(null, EXPORT_FAILED) { ExportConfigDslImpl(clock, sdkErrorHandler).action() }
+        sdkErrorHandler.guardOrDefault(null, EXPORT_FAILED) {
+            ExportConfigDslImpl(clock, sdkErrorHandler).action()
+        }
     }
 }

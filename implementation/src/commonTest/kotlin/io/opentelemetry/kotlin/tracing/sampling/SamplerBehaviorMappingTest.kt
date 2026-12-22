@@ -3,6 +3,7 @@ package io.opentelemetry.kotlin.tracing.sampling
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
 import io.opentelemetry.kotlin.context.Context
+import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.factory.hexToByteArray
 import io.opentelemetry.kotlin.init.SamplerConfigImpl
 import io.opentelemetry.kotlin.tracing.Span
@@ -150,6 +151,59 @@ internal class SamplerBehaviorMappingTest {
         assertEquals(
             Decision.RECORD_AND_SAMPLE,
             sample(sampler, contextWithParent(sampled = true, isRemote = true)).decision,
+        )
+    }
+
+    /** Maps AlwaysOnSampler to [SamplerBehavior.AlwaysOn]. */
+    @Test
+    fun alwaysOnSamplerMapsToAlwaysOnBehavior() {
+        assertEquals(
+            SamplerBehavior.AlwaysOn,
+            samplerDsl.mapToBehavior(AlwaysOnSampler, NoopSdkErrorHandler)
+        )
+    }
+
+    /** Maps AlwaysOffSampler to [SamplerBehavior.AlwaysOff]. */
+    @Test
+    fun alwaysOffSamplerMapsToAlwaysOffBehavior() {
+        assertEquals(
+            SamplerBehavior.AlwaysOff,
+            samplerDsl.mapToBehavior(AlwaysOffSampler, NoopSdkErrorHandler)
+        )
+    }
+
+    /** Maps a sampler that keeps every span at ratio 1.0 to a [SamplerBehavior.Probability] . */
+    @Test
+    fun probabilitySamplerMapsToProbabilityBehavior() {
+        assertEquals(
+            SamplerBehavior.Probability(1.0),
+            samplerDsl.mapToBehavior(
+                ProbabilitySampler(1.0, NoopSdkErrorHandler),
+                NoopSdkErrorHandler
+            ),
+        )
+    }
+
+    @Test
+    fun parentBasedSamplerMapsToParentBasedBehavior() {
+        assertEquals(
+            SamplerBehavior.ParentBased(
+                root = SamplerBehavior.AlwaysOn,
+                remoteParentSampled = SamplerBehavior.AlwaysOff,
+                remoteParentNotSampled = SamplerBehavior.AlwaysOn,
+                localParentSampled = SamplerBehavior.AlwaysOff,
+                localParentNotSampled = SamplerBehavior.AlwaysOn,
+            ),
+            samplerDsl.mapToBehavior(
+                ParentBasedSampler(
+                    root = AlwaysOnSampler,
+                    remoteParentSampled = AlwaysOffSampler,
+                    remoteParentNotSampled = AlwaysOnSampler,
+                    localParentSampled = AlwaysOffSampler,
+                    localParentNotSampled = AlwaysOnSampler,
+                ),
+                NoopSdkErrorHandler
+            ),
         )
     }
 
