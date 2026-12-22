@@ -58,4 +58,50 @@ internal class BatchSpanProcessorEnvVarsTest {
             BatchSpanProcessorEnvVars(reportingEnvVarReader({ null })).toBehavior()
         )
     }
+
+    @Test
+    fun warnsWhenExplicitBatchSizeIsCapped() {
+        for ((queue, requested, effective) in listOf(
+            Triple("100", "200", 100),
+            Triple(null, "4096", 2048),
+        )) {
+            val warnings = mutableListOf<EnvVarReadWarning>()
+            val env = mapOf(
+                "OTEL_BSP_MAX_QUEUE_SIZE" to queue,
+                "OTEL_BSP_MAX_EXPORT_BATCH_SIZE" to requested,
+            )
+            val behavior = BatchSpanProcessorEnvVars(reportingEnvVarReader(env::get, warnings::add)).toBehavior()
+
+            assertEquals(effective, behavior.maxExportBatchSize)
+            assertEquals(
+                listOf(
+                    EnvVarReadWarning(
+                        "OTEL_BSP_MAX_EXPORT_BATCH_SIZE",
+                        "Value $requested exceeds OTEL_BSP_MAX_QUEUE_SIZE ($effective); using $effective instead",
+                    ),
+                ),
+                warnings,
+            )
+        }
+    }
+
+    @Test
+    fun doesNotWarnForValidOrDefaultBatchSize() {
+        for ((queue, requested, effective) in listOf(
+            Triple("100", null, 100),
+            Triple("100", "100", 100),
+            Triple("100", "50", 50),
+            Triple(null, null, null),
+        )) {
+            val warnings = mutableListOf<EnvVarReadWarning>()
+            val env = mapOf(
+                "OTEL_BSP_MAX_QUEUE_SIZE" to queue,
+                "OTEL_BSP_MAX_EXPORT_BATCH_SIZE" to requested,
+            )
+            val behavior = BatchSpanProcessorEnvVars(reportingEnvVarReader(env::get, warnings::add)).toBehavior()
+
+            assertEquals(effective, behavior.maxExportBatchSize)
+            assertEquals(emptyList(), warnings)
+        }
+    }
 }

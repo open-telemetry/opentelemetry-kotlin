@@ -1,6 +1,7 @@
 package io.opentelemetry.kotlin.config.envar.reader
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.behavior.BatchProcessor
 import io.opentelemetry.kotlin.config.envar.reader.EnvVarReadResult.Invalid
 import io.opentelemetry.kotlin.config.envar.reader.EnvVarReadResult.Value
 
@@ -13,6 +14,16 @@ class ReportingEnvVarReader(
     private val delegate: EnvVarReader,
     private val onWarning: (EnvVarReadWarning) -> Unit,
 ) {
+
+    internal fun warnIfBatchSizeCapped(processor: BatchProcessor, batchKey: String, queueKey: String) {
+        val requested = processor.requestedQueueSize ?: return
+        val effective = processor.maxExportBatchSize ?: return
+        if (requested > effective) {
+            onWarning(
+                EnvVarReadWarning(batchKey, "Value $requested exceeds $queueKey ($effective); using $effective instead")
+            )
+        }
+    }
 
     fun readString(name: String): String? =
         delegate.readString(name)

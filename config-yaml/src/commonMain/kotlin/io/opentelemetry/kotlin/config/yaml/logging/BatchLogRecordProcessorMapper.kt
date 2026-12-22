@@ -5,6 +5,7 @@ import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.config.schema.model.BatchLogRecordProcessor
 import io.opentelemetry.kotlin.config.yaml.nonNegativeOrWarn
 import io.opentelemetry.kotlin.config.yaml.positiveIntOrWarn
+import io.opentelemetry.kotlin.config.yaml.warnIfBatchSizeCapped
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 
@@ -22,7 +23,9 @@ fun BatchLogRecordProcessor.toBehavior(
         maxQueueSize = positiveIntOrWarn("$KEY.max_queue_size", maxQueueSize),
         requestedQueueSize = positiveIntOrWarn("$KEY.max_export_batch_size", maxExportBatchSize),
         exporter = exporter.toBehavior(sdkErrorHandler),
-    )
+    ).also {
+        warnIfBatchSizeCapped(it, "$KEY.max_export_batch_size", "$KEY.max_queue_size")
+    }
 }
 
 private const val KEY = "logger_provider.processors.batch"

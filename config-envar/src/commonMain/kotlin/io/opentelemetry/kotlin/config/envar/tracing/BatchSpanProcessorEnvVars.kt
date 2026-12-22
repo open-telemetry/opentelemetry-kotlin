@@ -18,7 +18,9 @@ internal class BatchSpanProcessorEnvVars(
         maxQueueSize = reader.readNonNegativeInt(MAX_QUEUE_SIZE, acceptZero = false),
         requestedQueueSize = reader.readNonNegativeInt(MAX_EXPORT_BATCH_SIZE, acceptZero = false),
         exporter = exporter,
-    )
+    ).also {
+        reader.warnIfBatchSizeCapped(it, MAX_EXPORT_BATCH_SIZE, MAX_QUEUE_SIZE)
+    }
 
     internal companion object {
         const val SCHEDULE_DELAY = "OTEL_BSP_SCHEDULE_DELAY"
