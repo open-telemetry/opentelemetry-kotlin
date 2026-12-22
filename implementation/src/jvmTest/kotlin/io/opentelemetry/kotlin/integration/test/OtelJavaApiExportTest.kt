@@ -2,12 +2,14 @@ package io.opentelemetry.kotlin.integration.test
 
 import io.opentelemetry.kotlin.aliases.OtelJavaAttributeKey
 import io.opentelemetry.kotlin.aliases.OtelJavaAttributes
+import io.opentelemetry.kotlin.aliases.OtelJavaOpenTelemetrySdk
 import io.opentelemetry.kotlin.aliases.OtelJavaSeverity
 import io.opentelemetry.kotlin.toOtelJavaApi
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertFalse
 
 internal class OtelJavaApiExportTest {
 
@@ -24,6 +26,7 @@ internal class OtelJavaApiExportTest {
     @Test
     fun testSimpleSpanExport() = runTest {
         val javaApi = harness.kotlinApi.toOtelJavaApi()
+        assertFalse(javaApi is OtelJavaOpenTelemetrySdk)
         val tracer = javaApi.tracerProvider.get("tracer")
 
         tracer.spanBuilder("my_span")

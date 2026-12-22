@@ -2,6 +2,11 @@ package io.opentelemetry.kotlin.init
 
 import io.opentelemetry.kotlin.Clock
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.aliases.OtelJavaContextPropagators
+import io.opentelemetry.kotlin.aliases.OtelJavaOpenTelemetrySdk
+import io.opentelemetry.kotlin.aliases.OtelJavaSdkLoggerProvider
+import io.opentelemetry.kotlin.aliases.OtelJavaSdkMeterProvider
+import io.opentelemetry.kotlin.aliases.OtelJavaSdkTracerProvider
 import io.opentelemetry.kotlin.attributes.setAttributeMap
 import io.opentelemetry.kotlin.behavior.OpenTelemetryBehavior
 import io.opentelemetry.kotlin.behavior.ResourceBehavior
@@ -15,14 +20,13 @@ import io.opentelemetry.kotlin.factory.CompatIdGenerator
 import io.opentelemetry.kotlin.factory.CompatResourceFactory
 import io.opentelemetry.kotlin.factory.IdGenerator
 import io.opentelemetry.kotlin.factory.toIdGenerator
-import io.opentelemetry.kotlin.logging.LoggerProvider
-import io.opentelemetry.kotlin.metrics.MeterProvider
+import io.opentelemetry.kotlin.propagation.TextMapPropagator
+import io.opentelemetry.kotlin.propagation.toOtelJavaTextMapPropagator
 import io.opentelemetry.kotlin.resource.Resource
 import io.opentelemetry.kotlin.resource.SdkMode
 import io.opentelemetry.kotlin.resource.detectResource
 import io.opentelemetry.kotlin.resource.sdkDefaultResource
 import io.opentelemetry.kotlin.semconv.ServiceAttributes
-import io.opentelemetry.kotlin.tracing.TracerProvider
 
 /**
  * [OpenTelemetryBehavior] should be preferred to using this class. This will be removed eventually.
@@ -66,21 +70,35 @@ internal class CompatSdkConfigFactory(
         )
         .merge(behavior.resource?.toResource() ?: CompatResourceFactory.empty)
 
-    fun buildTracerProvider(): TracerProvider {
+    internal fun buildTracerProvider(): OtelJavaSdkTracerProvider {
         cfg.tracerProviderConfig.applyResolvedSampler(sampler)
         cfg.tracerProviderConfig.applyResolvedProcessors(spanProcessors)
-        return cfg.tracerProviderConfig.build(clock, idGenerator, baseResource, spanLimits, cfg.shutdownTimeoutMs)
+        return cfg.tracerProviderConfig.build(
+            clock = clock,
+            idGenerator = idGenerator,
+            baseResource = baseResource,
+            spanLimits = spanLimits,
+            timeoutMs = cfg.shutdownTimeoutMs,
+        )
     }
 
-    fun buildLoggerProvider(): LoggerProvider {
+    internal fun buildJavaSdk(propagator: TextMapPropagator): OtelJavaOpenTelemetrySdk =
+        OtelJavaOpenTelemetrySdk.builder()
+            .setTracerProvider(buildTracerProvider())
+            .setLoggerProvider(buildLoggerProvider())
+            .setMeterProvider(buildMeterProvider())
+            .setPropagators(OtelJavaContextPropagators.create(propagator.toOtelJavaTextMapPropagator()))
+            .build()
+
+    internal fun buildLoggerProvider(): OtelJavaSdkLoggerProvider {
         cfg.loggerProviderConfig.applyResolvedProcessors(logProcessors)
         return cfg.loggerProviderConfig.build(clock, baseResource, logRecordLimits, cfg.shutdownTimeoutMs)
     }
 
-    fun buildMeterProvider(): MeterProvider {
+    internal fun buildMeterProvider(): OtelJavaSdkMeterProvider {
         cfg.meterProviderConfig.applyResolvedExemplarFilter(exemplarFilter)
         cfg.meterProviderConfig.applyResolvedReaders(metricReaders)
-        return cfg.meterProviderConfig.build(clock, baseResource, cfg.shutdownTimeoutMs)
+        return cfg.meterProviderConfig.build(clock, baseResource)
     }
 }
 

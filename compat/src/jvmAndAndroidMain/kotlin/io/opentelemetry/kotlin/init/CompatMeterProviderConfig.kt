@@ -1,6 +1,5 @@
 package io.opentelemetry.kotlin.init
 
-import io.opentelemetry.kotlin.COMPAT_DEFAULT_TIMEOUT_MS
 import io.opentelemetry.kotlin.Clock
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.aliases.OtelJavaPeriodicMetricReader
@@ -20,8 +19,6 @@ import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.export.BatchTelemetryDefaults
 import io.opentelemetry.kotlin.metrics.ExemplarFilter
-import io.opentelemetry.kotlin.metrics.MeterProvider
-import io.opentelemetry.kotlin.metrics.MeterProviderAdapter
 import io.opentelemetry.kotlin.metrics.export.MetricExporter
 import io.opentelemetry.kotlin.metrics.export.MetricReader
 import io.opentelemetry.kotlin.metrics.export.OtelJavaMetricExporterAdapter
@@ -166,8 +163,7 @@ internal class CompatMeterProviderConfig(
     fun build(
         clock: Clock,
         baseResource: Resource = ResourceAdapter(OtelJavaResource.builder().build()),
-        timeoutMs: Long = COMPAT_DEFAULT_TIMEOUT_MS,
-    ): MeterProvider {
+    ): OtelJavaSdkMeterProvider {
         val resource = ResourceAdapter(
             OtelJavaResource.create(resourceAttrs.otelJavaAttributes(), resourceSchemaUrl)
         )
@@ -178,6 +174,6 @@ internal class CompatMeterProviderConfig(
         }
         builder.setClock(clock.toOtelJavaClock())
         builder.setExemplarFilter(exemplarFilter.toOtelJavaExemplarFilter())
-        return MeterProviderAdapter(builder.build(), sdkErrorHandler, timeoutMs)
+        return builder.build()
     }
 }

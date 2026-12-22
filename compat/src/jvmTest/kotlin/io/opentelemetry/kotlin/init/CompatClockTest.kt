@@ -29,7 +29,7 @@ internal class CompatClockTest {
 
     private fun startSpan(clock: Clock) = CompatTracerProviderConfig(clock, NoopSdkErrorHandler)
         .apply { export { processor } }
-        .build(clock, CompatIdGenerator(), spanLimits = SpanLimitsBehavior())
+        .build(clock, CompatIdGenerator(), spanLimits = SpanLimitsBehavior()).toKotlinProvider()
         .getTracer("test")
         .startSpan("span")
 
@@ -100,7 +100,7 @@ internal class CompatClockTest {
         val logProcessor = FakeLogRecordProcessor()
         CompatLoggerProviderConfig(clock, NoopSdkErrorHandler)
             .apply { export { logProcessor } }
-            .build(clock, logRecordLimits = LogRecordLimitsBehavior())
+            .build(clock, logRecordLimits = LogRecordLimitsBehavior()).toKotlinProvider()
             .getLogger("test")
             .emit(body = "log")
         assertEquals(100L, logProcessor.logs.single().observedTimestamp)
