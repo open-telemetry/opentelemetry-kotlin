@@ -61,12 +61,17 @@ a propagator or set `OTEL_PROPAGATORS`. See [the default is noop](docs/propagati
 ### Unset exporter env vars mean no exporter
 
 The [exporter selection](https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/#exporter-selection)
-environment variables `OTEL_TRACES_EXPORTER` and `OTEL_LOGS_EXPORTER` default to `otlp`. If they're
-unset, the SDK configures **no exporter**.
+environment variables `OTEL_TRACES_EXPORTER`, `OTEL_LOGS_EXPORTER` and `OTEL_METRICS_EXPORTER`
+default to `otlp`. If they're unset, the SDK configures **no exporter**. The `OTEL_METRIC_EXPORT_*`
+variables only tune the readers that `OTEL_METRICS_EXPORTER` selects, so on their own they export
+nothing. Compat builds a console reader for `OTEL_METRICS_EXPORTER=console` and applies these
+settings to it. The Kotlin SDK can't build readers from environment variables yet, so it reports a
+warning and ignores them.
 
 A default OTLP exporter would send telemetry to `localhost`, which is never the right destination
 on a mobile device and would waste battery and bandwidth on requests that fail. Exporting
-should be something the app opts into. Set the variable to `otlp` to get the OTLP exporter.
+should be something the app opts into. Set `OTEL_TRACES_EXPORTER` or `OTEL_LOGS_EXPORTER` to `otlp`
+to get the OTLP exporter.
 
 ### A blank span name gives a non-recording span
 

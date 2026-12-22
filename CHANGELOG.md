@@ -10,6 +10,11 @@
   `OTEL_TRACES_EXPORTER` and `OTEL_LOGS_EXPORTER`. Each known exporter gets its own reader, and
   unknown names are reported and skipped.
   ([#2002](https://github.com/open-telemetry/opentelemetry-kotlin/issues/2002))
+- `OTEL_METRIC_EXPORT_INTERVAL` and `OTEL_METRIC_EXPORT_TIMEOUT` are read for periodic metric
+  readers. The Kotlin SDK can't build readers from environment variables or a config file yet, so
+  it now reports a warning instead of ignoring them silently. Readers registered with
+  `meterProvider { metricReader { ... } }` are unaffected.
+  ([#1985](https://github.com/open-telemetry/opentelemetry-kotlin/issues/1985))
 
 ## Version 0.12.0 (2026-12-14)
 
@@ -153,8 +158,9 @@ The project now has a [versioning policy](VERSIONING.md) that explains what can 
   ([#1872](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1872))
   ([#1882](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1882))
   ([#1883](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1883))
-- The SDK reads metric exporter and reader settings from environment variables, including
-  `OTEL_METRICS_EXPORTER` and `OTEL_METRIC_EXPORT_MAX_BATCH_SIZE`.
+- Compat mode reads metric exporter and reader settings from environment variables, including
+  `OTEL_METRICS_EXPORTER` and `OTEL_METRIC_EXPORT_MAX_BATCH_SIZE`, and builds console readers from
+  them. The Kotlin SDK parses these settings but doesn't build readers from them yet.
   ([#1840](https://github.com/open-telemetry/opentelemetry-kotlin/pull/1840))
 - OTLP/HTTP exporters expose `maxConcurrentRequests` (default 5) and discard encoded
   request bodies that exceed `maxRequestBodyBytes` (default 64 MiB before compression).
