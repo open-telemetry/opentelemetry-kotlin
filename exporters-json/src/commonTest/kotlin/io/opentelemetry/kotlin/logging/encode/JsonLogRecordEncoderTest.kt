@@ -1,43 +1,51 @@
 package io.opentelemetry.kotlin.logging.encode
 
-import io.opentelemetry.kotlin.framework.serialization.SerializableLogRecordData
-import io.opentelemetry.kotlin.framework.serialization.conversion.toSerializable
 import io.opentelemetry.kotlin.logging.data.FakeLogRecordData
+import io.opentelemetry.kotlin.logging.export.toProtobufByteArray
+import io.opentelemetry.kotlin.proto.collector.logs.v1.ExportLogsServiceRequest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 internal class JsonLogRecordEncoderTest {
 
     @Test
-    fun `should successfully encode a log record data in JSON format`() {
-        // given
+    fun `should encode log records as OTLP JSON LogsData matching protobuf encoder`() {
         val encoder = JsonLogRecordEncoder()
-        val value = FakeLogRecordData()
+        val logs = listOf(FakeLogRecordData())
 
-        // when
-        val result = encoder.encode(value)
+        val json = Json.parseToJsonElement(encoder.encode(logs)).jsonObject
+        val proto = ExportLogsServiceRequest.ADAPTER.decode(logs.toProtobufByteArray())
 
-        // then
-        assertTrue {
-            result == Json.encodeToString(value.toSerializable())
-        }
-    }
+        val jsonResourceLogs = json.getValue("resourceLogs").jsonArray
+        assertEquals(proto.resource_logs.size, jsonResourceLogs.size)
 
-    @Test
-    fun `should successfully decode a log record data in JSON format`() {
-        // given
-        val encoder = JsonLogRecordEncoder()
-        val value = FakeLogRecordData()
+        val jsonResourceLog = jsonResourceLogs.first().jsonObject
+        val protoResourceLog = proto.resource_logs.first()
+        assertEquals(protoResourceLog.schema_url, jsonResourceLog.getValue("schemaUrl").jsonPrimitive.content)
 
-        // when
-        val result = encoder.encode(value)
+        val jsonScopeLogs = jsonResourceLog.getValue("scopeLogs").jsonArray
+        assertEquals(protoResourceLog.scope_logs.size, jsonScopeLogs.size)
 
-        // then
-        assertEquals(
-            expected = value.toSerializable(),
-            actual = Json.decodeFromString<SerializableLogRecordData>(result)
-        )
+        val jsonScopeLog = jsonScopeLogs.first().jsonObject
+        val protoScopeLog = protoResourceLog.scope_logs.first()
+        assertEquals(protoScopeLog.schema_url, jsonScopeLog.getValue("schemaUrl").jsonPrimitive.content)
+
+        val jsonLogs = jsonScopeLog.getValue("logRecords").jsonArray
+        assertEquals(protoScopeLog.log_records.size, jsonLogs.size)
+
+        val jsonLog = jsonLogs.first().jsonObject
+        val protoLog = protoScopeLog.log_records.first()
+        assertEquals(protoLog.time_unix_nano.toString(), jsonLog.getValue("timeUnixNano").jsonPrimitive.content)
+        assertEquals(protoLog.observed_time_unix_nano.toString(), jsonLog.getValue("observedTimeUnixNano").jsonPrimitive.content)
+        assertEquals(protoLog.severity_number.value, jsonLog.getValue("severityNumber").jsonPrimitive.int)
+        assertEquals(protoLog.severity_text, jsonLog.getValue("severityText").jsonPrimitive.content)
+        assertEquals(protoLog.dropped_attributes_count, jsonLog.getValue("droppedAttributesCount").jsonPrimitive.int)
+        assertEquals(protoLog.flags, jsonLog.getValue("flags").jsonPrimitive.int)
+        assertEquals(protoLog.event_name, jsonLog.getValue("eventName").jsonPrimitive.content)
     }
 }

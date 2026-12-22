@@ -103,7 +103,7 @@ internal class OtlpFileLogRecordExporterTest {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun testExportWritesOneLinePerLogRecordToSink() = runTest(dispatcher) {
+    fun testExportWritesLogsDataLineToSink() = runTest(dispatcher) {
         val lines = mutableListOf<String>()
         val exporter = exporter(OtlpFileExporter(sink = { lines.add(it) }))
 
@@ -111,8 +111,8 @@ internal class OtlpFileLogRecordExporterTest {
         advanceUntilIdle()
         exporter.shutdown()
 
-        assertEquals(2, lines.size)
-        assertTrue(lines.all { it.startsWith("{") && !it.contains('\n') })
+        assertEquals(1, lines.size)
+        assertTrue(lines.single().startsWith("{\"resourceLogs\":") && !lines.single().contains('\n'))
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
