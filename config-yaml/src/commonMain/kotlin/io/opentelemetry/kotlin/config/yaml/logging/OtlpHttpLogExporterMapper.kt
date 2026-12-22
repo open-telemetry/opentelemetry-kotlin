@@ -13,15 +13,13 @@ import kotlin.collections.plus
  */
 @OptIn(ExperimentalApi::class)
 fun OtlpHttpExporter.toBehavior(): OtlpHttpLogsExporterBehavior {
-    // if there are duplicate keys, the last one wins.
-    // The spec says that in the case of duplicate keys, [headers] have a higher precedence.
-    val headers = OtlpExporter.buildHeaderMap(headersList).orEmpty() +
-        OtlpExporter.buildHeaderMap(
-            headers?.joinToString(separator = ",") { pair -> "${pair.name}=${pair.value}" }
-        ).orEmpty()
+    // `headers` takes precedence over `headers_list` for the same name. Its values are used as they are, and an
+    // entry without a value is skipped, so it cannot replace a value from `headers_list`.
+    val structuredHeaders = headers.orEmpty().mapNotNull { pair -> pair.value?.let { pair.name to it } }
+    val mergedHeaders = OtlpExporter.buildHeaderMap(headersList).orEmpty() + structuredHeaders
     return OtlpHttpLogsExporterBehavior(
         endpoint = endpoint,
         timeout = timeout,
-        headers = headers.ifEmpty { null },
+        headers = mergedHeaders.ifEmpty { null },
     )
 }
