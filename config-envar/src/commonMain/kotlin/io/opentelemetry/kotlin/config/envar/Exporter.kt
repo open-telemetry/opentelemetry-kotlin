@@ -19,11 +19,13 @@ enum class Exporter(val value: String) {
     }
 }
 
+private val UNSUPPORTED_EXPORTERS = setOf(Exporter.LOGGING, Exporter.OTLP_STDOUT)
+
 /**
  * Parses the names of an exporter-selection variable such as `OTEL_TRACES_EXPORTER`, a comma-separated list
  * split by [io.opentelemetry.kotlin.config.envar.reader.ReportingEnvVarReader.readStringListAndTransform].
- * Unknown names, and any in [notForThisSignal] such as `prometheus` for traces, are dropped with a warning;
- * the variable is invalid only when no name is usable.
+ * Unknown names, unsupported exporters (`logging`, `otlp/stdout`), and any in [notForThisSignal] such as
+ * `prometheus` for traces, are dropped with a warning; the variable is invalid only when no name is usable.
  *
  * https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/#exporter-selection
  */
@@ -36,7 +38,7 @@ internal fun parseExporters(
     val exporters = mutableSetOf<Exporter>()
     val unknown = mutableListOf<String>()
     for (name in values.map(String::lowercase)) {
-        val exporter = Exporter.fromValue(name)?.takeIf { it !in notForThisSignal }
+        val exporter = Exporter.fromValue(name)?.takeIf { it !in notForThisSignal && it !in UNSUPPORTED_EXPORTERS }
         if (exporter != null) {
             exporters += exporter
         } else {

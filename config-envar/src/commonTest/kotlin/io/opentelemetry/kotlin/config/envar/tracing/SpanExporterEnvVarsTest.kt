@@ -88,10 +88,43 @@ class SpanExporterEnvVarsTest {
     }
 
     @Test
-    fun `should not warn on known non-implemented exporters`() {
-        val configs = mapOf(SpanExporterEnvVars.TRACES_EXPORTER to Exporter.OTLP.value)
+    fun `should warn on unsupported exporters`() {
+        listOf(Exporter.LOGGING, Exporter.OTLP_STDOUT).forEach { exporter ->
+            val configs = mapOf(SpanExporterEnvVars.TRACES_EXPORTER to exporter.value)
+            val warnings = mutableListOf<EnvVarReadWarning>()
+
+            val behavior = SpanExporterEnvVars(reportingEnvVarReader(configs::get, warnings::add)).toBehavior()
+
+            assertEquals(SpanExporterBehavior(), behavior)
+            assertEquals(
+                listOf(EnvVarReadWarning(SpanExporterEnvVars.TRACES_EXPORTER, "Unknown value '${exporter.value}'; ignoring")),
+                warnings,
+            )
+        }
+    }
+
+    @Test
+    fun `should keep console exporter and warn on logging in a list`() {
+        val configs = mapOf(SpanExporterEnvVars.TRACES_EXPORTER to "logging,console")
         val warnings = mutableListOf<EnvVarReadWarning>()
-        SpanExporterEnvVars(reportingEnvVarReader(configs::get, warnings::add)).toBehavior()
+
+        val behavior = SpanExporterEnvVars(reportingEnvVarReader(configs::get, warnings::add)).toBehavior()
+
+        assertEquals(SpanExporterBehavior(console = ConsoleExporterBehavior()), behavior)
+        assertEquals(
+            listOf(EnvVarReadWarning(SpanExporterEnvVars.TRACES_EXPORTER, "Unknown value 'logging'; ignoring")),
+            warnings,
+        )
+    }
+
+    @Test
+    fun `should not warn on none exporter`() {
+        val configs = mapOf(SpanExporterEnvVars.TRACES_EXPORTER to Exporter.NONE.value)
+        val warnings = mutableListOf<EnvVarReadWarning>()
+        assertEquals(
+            SpanExporterBehavior(),
+            SpanExporterEnvVars(reportingEnvVarReader(configs::get, warnings::add)).toBehavior(),
+        )
         assertEquals(emptyList(), warnings)
     }
 

@@ -37,7 +37,7 @@ internal class MetricExporterEnvVars(private val reader: ReportingEnvVarReader) 
         }
     }
 
-    // Known exporters that are not supported yet, such as `logging`, and `none` create no reader.
+    // `none` creates no reader without a warning.
     private fun toReader(exporter: Exporter, maxExportBatchSize: Int?): MetricReaderBehavior? =
         when (exporter) {
             Exporter.OTLP -> periodicReader(
