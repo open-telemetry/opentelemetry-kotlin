@@ -61,8 +61,10 @@ a propagator or set `OTEL_PROPAGATORS`. See [the default is noop](docs/propagati
 ### Unset exporter env vars mean no exporter
 
 The [exporter selection](https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/#exporter-selection)
-environment variables `OTEL_TRACES_EXPORTER` and `OTEL_LOGS_EXPORTER` default to `otlp`. If they're
-unset, the SDK configures **no exporter**.
+environment variables `OTEL_TRACES_EXPORTER`, `OTEL_LOGS_EXPORTER` and `OTEL_METRICS_EXPORTER`
+default to `otlp`. If they're unset, the SDK configures **no exporter**. For metrics, this means no
+metric reader is created from environment variables, unless one of the `OTEL_METRIC_EXPORT_*`
+variables is set.
 
 A default OTLP exporter would send telemetry to `localhost`, which is never the right destination
 on a mobile device and would waste battery and bandwidth on requests that fail. Exporting
