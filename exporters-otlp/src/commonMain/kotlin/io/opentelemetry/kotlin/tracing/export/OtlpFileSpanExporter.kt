@@ -32,7 +32,7 @@ internal class OtlpFileSpanExporter(
         coroutineContext
     ) { telemetry ->
         val encodedTelemetry = sdkErrorHandler.sdkGuardOrDefault(null, "OTLP file encoding failed") {
-            telemetry.map { encoder.encode(it) }
+            listOf(encoder.encode(telemetry))
         }
         if (encodedTelemetry == null) {
             OtlpResponse.EncodingFailed

@@ -23,6 +23,7 @@ kotlin {
             dependencies {
                 implementation(project(":test-fakes"))
                 implementation(project(":integration-test"))
+                implementation(project(":exporters-protobuf"))
                 implementation(libs.kotlin.test)
                 implementation(libs.kotlinx.coroutines.test)
             }
