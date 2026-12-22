@@ -404,6 +404,7 @@ abstract interface io.opentelemetry.kotlin.metrics.export/MetricReader : io.open
     abstract fun aggregationTemporality(io.opentelemetry.kotlin.metrics.instrument/InstrumentKind): io.opentelemetry.kotlin.metrics.data/AggregationTemporality // io.opentelemetry.kotlin.metrics.export/MetricReader.aggregationTemporality|aggregationTemporality(io.opentelemetry.kotlin.metrics.instrument.InstrumentKind){}[0]
     abstract fun defaultAggregation(io.opentelemetry.kotlin.metrics.instrument/InstrumentKind): io.opentelemetry.kotlin.metrics.export/DefaultAggregation // io.opentelemetry.kotlin.metrics.export/MetricReader.defaultAggregation|defaultAggregation(io.opentelemetry.kotlin.metrics.instrument.InstrumentKind){}[0]
     abstract fun register(io.opentelemetry.kotlin.metrics.export/MetricCollectionRegistration): kotlin/Boolean // io.opentelemetry.kotlin.metrics.export/MetricReader.register|register(io.opentelemetry.kotlin.metrics.export.MetricCollectionRegistration){}[0]
+    open fun defaultCardinalityLimit(io.opentelemetry.kotlin.metrics.instrument/InstrumentKind): kotlin/Int // io.opentelemetry.kotlin.metrics.export/MetricReader.defaultCardinalityLimit|defaultCardinalityLimit(io.opentelemetry.kotlin.metrics.instrument.InstrumentKind){}[0]
 }
 
 abstract interface io.opentelemetry.kotlin.resource/Entity { // io.opentelemetry.kotlin.resource/Entity|null[0]
