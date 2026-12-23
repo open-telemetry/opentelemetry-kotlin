@@ -1,6 +1,9 @@
+@file:UseSerializers(OtlpDoubleSerializer::class)
+
 package io.opentelemetry.kotlin.framework.serialization
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
 
 /**
  * One point of any metric shape. A long and a double value are kept apart so

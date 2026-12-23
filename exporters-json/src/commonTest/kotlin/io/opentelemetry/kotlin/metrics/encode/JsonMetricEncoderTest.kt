@@ -3,6 +3,8 @@ package io.opentelemetry.kotlin.metrics.encode
 import io.opentelemetry.kotlin.framework.serialization.SerializableMetricData
 import io.opentelemetry.kotlin.framework.serialization.conversion.toSerializable
 import io.opentelemetry.kotlin.metrics.data.ExemplarData
+import io.opentelemetry.kotlin.metrics.data.FakeDoubleGaugeData
+import io.opentelemetry.kotlin.metrics.data.FakeDoublePoint
 import io.opentelemetry.kotlin.metrics.data.FakeLongExemplarData
 import io.opentelemetry.kotlin.metrics.data.FakeLongGaugeData
 import io.opentelemetry.kotlin.metrics.data.FakeLongPoint
@@ -97,5 +99,48 @@ internal class JsonMetricEncoderTest {
 
         // then
         assertEquals(expected, result)
+    }
+
+    @Test
+    fun `should encode a non-finite double as a string`() {
+        // given
+        val cases = listOf(
+            Double.NaN to """"NaN"""",
+            Double.POSITIVE_INFINITY to """"Infinity"""",
+            Double.NEGATIVE_INFINITY to """"-Infinity"""",
+            1.5 to "1.5", // a finite double stays a JSON number
+        )
+
+        for ((value, expected) in cases) {
+            // when
+            val result = JsonMetricEncoder().encode(
+                FakeMetricData(
+                    data = FakeDoubleGaugeData(points = listOf(FakeDoublePoint(value = value)))
+                )
+            )
+
+            // then
+            assertTrue(result.contains(""""doubleValue":$expected"""), result)
+        }
+    }
+
+    @Test
+    fun `should read a non-finite double back`() {
+        // given
+        val value = FakeMetricData(
+            data = FakeDoubleGaugeData(
+                points = listOf(
+                    FakeDoublePoint(value = Double.NEGATIVE_INFINITY),
+                    FakeDoublePoint(value = 1.5),
+                )
+            )
+        )
+
+        // when
+        val encoded = Json.decodeFromString<SerializableMetricData>(JsonMetricEncoder().encode(value))
+
+        // then
+        assertEquals(Double.NEGATIVE_INFINITY, encoded.points.first().doubleValue)
+        assertEquals(1.5, encoded.points.last().doubleValue)
     }
 }
