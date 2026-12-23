@@ -10,6 +10,9 @@
   `OTEL_TRACES_EXPORTER` and `OTEL_LOGS_EXPORTER`. Each known exporter gets its own reader, and
   unknown names are reported and skipped.
   ([#2002](https://github.com/open-telemetry/opentelemetry-kotlin/issues/2002))
+- `Span.runWithSpan { }` and `Baggage.runWithBaggage { }` make a span or some baggage current for
+  the duration of a block, and restore the previous context afterwards.
+  ([#1999](https://github.com/open-telemetry/opentelemetry-kotlin/issues/1999))
 
 ## Version 0.12.0 (2026-12-14)
 
