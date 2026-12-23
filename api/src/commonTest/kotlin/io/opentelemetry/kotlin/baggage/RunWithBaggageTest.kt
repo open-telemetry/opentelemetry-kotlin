@@ -7,10 +7,13 @@ package io.opentelemetry.kotlin.baggage
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.context.Context
+import io.opentelemetry.kotlin.context.ContextKey
 import io.opentelemetry.kotlin.context.CurrentContextStorage
 import io.opentelemetry.kotlin.context.Scope
 import io.opentelemetry.kotlin.context.installContextStorage
 import io.opentelemetry.kotlin.context.uninstallContextStorage
+import io.opentelemetry.kotlin.tracing.Span
+import io.opentelemetry.kotlin.tracing.SpanContext
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -61,6 +64,28 @@ internal class RunWithBaggageTest {
         assertEquals("done", result)
         assertEquals("gold", baggage.getValue("user.tier"))
         assertSame(Baggage.empty, Baggage.current())
+    }
+
+    @Test
+    fun testRunWithBaggageKeepsExistingContextValues() {
+        install()
+
+        val key = ContextKey.create<String>("key")
+        val span = Span.nonRecording(
+            SpanContext.create("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331")
+        )
+        val scope = Span.storeInContext(Context.root().set(key, "value"), span).attach()
+        try {
+            baggage.runWithBaggage {
+                assertEquals("value", Context.current().get(key))
+                assertSame(span, Span.current())
+                assertSame(baggage, Baggage.current())
+            }
+            assertEquals("value", Context.current().get(key))
+            assertSame(span, Span.current())
+        } finally {
+            scope.detach()
+        }
     }
 
     @Test

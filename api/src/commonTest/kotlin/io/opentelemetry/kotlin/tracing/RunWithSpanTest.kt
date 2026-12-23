@@ -92,6 +92,26 @@ internal class RunWithSpanTest {
     }
 
     @Test
+    fun testRunWithSpanRestoresOuterSpanWhenInnerBlockThrows() {
+        install()
+
+        val innerSpan = Span.nonRecording(
+            SpanContext.create("0af7651916cd43dd8448eb211c80319c", "00f067aa0ba902b7")
+        )
+        span.runWithSpan {
+            assertSame(span, Span.current())
+            assertFailsWith<IllegalStateException> {
+                innerSpan.runWithSpan {
+                    assertSame(innerSpan, Span.current())
+                    error("boom")
+                }
+            }
+            assertSame(span, Span.current())
+        }
+        assertSame(Context.root(), Context.current())
+    }
+
+    @Test
     fun testRunWithSpanWithoutStorageStillRunsBlock() {
         var ran = false
 
