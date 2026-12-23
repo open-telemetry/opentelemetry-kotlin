@@ -138,6 +138,10 @@ public abstract interface class io/opentelemetry/kotlin/baggage/BaggageEntryMeta
 	public abstract fun getValue ()Ljava/lang/String;
 }
 
+public final class io/opentelemetry/kotlin/baggage/RunWithBaggageKt {
+	public static final fun runWithBaggage (Lio/opentelemetry/kotlin/baggage/Baggage;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
+}
+
 public abstract interface class io/opentelemetry/kotlin/config/ConfigProperties {
 	public abstract fun getBoolean (Ljava/lang/String;)Ljava/lang/Boolean;
 	public abstract fun getBooleanList (Ljava/lang/String;)Ljava/util/List;
@@ -416,6 +420,10 @@ public abstract interface class io/opentelemetry/kotlin/propagation/TextMapSette
 
 public final class io/opentelemetry/kotlin/propagation/TextMapSetter$Companion {
 	public final fun getForStringMap ()Lio/opentelemetry/kotlin/propagation/TextMapSetter;
+}
+
+public final class io/opentelemetry/kotlin/tracing/RunWithSpanKt {
+	public static final fun runWithSpan (Lio/opentelemetry/kotlin/tracing/Span;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
 }
 
 public abstract interface class io/opentelemetry/kotlin/tracing/Span : io/opentelemetry/kotlin/attributes/AttributesMutator, io/opentelemetry/kotlin/tracing/SpanEventCreator, io/opentelemetry/kotlin/tracing/SpanLinkCreator {

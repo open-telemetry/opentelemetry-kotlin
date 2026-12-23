@@ -223,6 +223,20 @@ private fun chargeCard() {
 `runWithContext` is the safest way to change the current context, and you should prefer it
 whenever the work fits inside one block.
 
+If you only need to make a span or some baggage current, `Span.runWithSpan { }` and
+`Baggage.runWithBaggage { }` do the same work for you. They store the value in
+`Context.current()` and run the block with that context, so a span started inside the block is its
+child:
+
+```kotlin
+span.runWithSpan {
+    Span.current() // span
+    tracer.startSpan("child") // a child of span
+}
+```
+
+The previous context is current again when the block returns or throws.
+
 ### Nesting
 
 Contexts can be made current inside each other. Each `runWithContext` restores the context that
