@@ -3,6 +3,7 @@ package io.opentelemetry.kotlin.metrics.encode
 import io.opentelemetry.kotlin.framework.serialization.SerializableMetricData
 import io.opentelemetry.kotlin.framework.serialization.conversion.toSerializable
 import io.opentelemetry.kotlin.metrics.data.ExemplarData
+import io.opentelemetry.kotlin.metrics.data.FakeDoubleExemplarData
 import io.opentelemetry.kotlin.metrics.data.FakeDoubleGaugeData
 import io.opentelemetry.kotlin.metrics.data.FakeDoublePoint
 import io.opentelemetry.kotlin.metrics.data.FakeLongExemplarData
@@ -15,21 +16,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 internal class JsonMetricEncoderTest {
-
-    @Test
-    fun `should successfully encode metric data in JSON format`() {
-        // given
-        val encoder = JsonMetricEncoder()
-        val value = FakeMetricData()
-
-        // when
-        val result = encoder.encode(value)
-
-        // then
-        assertTrue {
-            result == Json.encodeToString(value.toSerializable())
-        }
-    }
 
     @Test
     fun `should successfully decode metric data in JSON format`() {
@@ -65,6 +51,27 @@ internal class JsonMetricEncoderTest {
         assertEquals(42, encoded.points.single().longValue)
         assertEquals(null, encoded.points.single().doubleValue)
         assertEquals(7, encoded.points.single().exemplars.single().longValue)
+    }
+
+    @Test
+    fun `should carry a double point and a double exemplar`() {
+        // given
+        val exemplars: List<ExemplarData> = listOf(FakeDoubleExemplarData(value = 0.5))
+        val value = FakeMetricData(
+            data = FakeDoubleGaugeData(
+                points = listOf(FakeDoublePoint(value = 2.5, exemplars = exemplars))
+            )
+        )
+
+        // when
+        val encoded = Json.decodeFromString<SerializableMetricData>(JsonMetricEncoder().encode(value))
+
+        // then
+        assertEquals("DoubleGauge", encoded.type)
+        assertEquals(2.5, encoded.points.single().doubleValue)
+        assertEquals(null, encoded.points.single().longValue)
+        assertEquals(0.5, encoded.points.single().exemplars.single().doubleValue)
+        assertEquals(null, encoded.points.single().exemplars.single().longValue)
     }
 
     @Test
