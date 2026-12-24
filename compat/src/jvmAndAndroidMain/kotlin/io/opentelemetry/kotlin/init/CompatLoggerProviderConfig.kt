@@ -12,7 +12,6 @@ import io.opentelemetry.kotlin.aliases.OtelJavaSdkLoggerProviderBuilder
 import io.opentelemetry.kotlin.aliases.OtelJavaSdkLoggerProviderUtil
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.attributes.CompatAttributesModel
-import io.opentelemetry.kotlin.attributes.attrsFromMap
 import io.opentelemetry.kotlin.attributes.setAttributeMap
 import io.opentelemetry.kotlin.behavior.AttributeLimitsBehavior
 import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
@@ -36,7 +35,6 @@ import io.opentelemetry.kotlin.logging.toOtelJavaSeverityNumber
 import io.opentelemetry.kotlin.resource.Resource
 import io.opentelemetry.kotlin.resource.ResourceAdapter
 import io.opentelemetry.kotlin.scope.toOtelKotlinInstrumentationScopeInfo
-import io.opentelemetry.kotlin.semconv.ServiceAttributes
 import java.util.concurrent.TimeUnit
 import io.opentelemetry.sdk.logs.export.BatchLogRecordProcessor as OtelJavaBatchLogRecordProcessor
 import io.opentelemetry.sdk.logs.export.SimpleLogRecordProcessor as OtelJavaSimpleLogRecordProcessor
@@ -53,10 +51,6 @@ internal class CompatLoggerProviderConfig(
         private set
     private var loggerConfigurator: LoggerConfigurator? = null
     override var serviceName: String? = null
-        set(value) {
-            field = value
-            value?.let { resourceAttrs.setStringAttribute(ServiceAttributes.SERVICE_NAME, it) }
-        }
 
     private val resourceAttrs = CompatAttributesModel()
     private var resourceSchemaUrl: String? = null
@@ -147,13 +141,8 @@ internal class CompatLoggerProviderConfig(
         val otelJavaLogLimits = logRecordLimits.toOtelJavaLogLimits()
         builder.setLogLimits { otelJavaLogLimits }
         loggerConfigurator?.let(::applyLoggerConfigurator)
-        val resource = ResourceAdapter(
-            OtelJavaResource.create(resourceAttrs.otelJavaAttributes(), resourceSchemaUrl)
-        )
-        val merged = baseResource.merge(resource)
-        if (merged.attributes.isNotEmpty() || merged.schemaUrl != null) {
-            val attrs = attrsFromMap(merged.attributes)
-            builder.setResource(OtelJavaResource.create(attrs, merged.schemaUrl))
+        baseResource.buildProviderResource(resourceAttrs, resourceSchemaUrl, serviceName)?.let {
+            builder.setResource(it)
         }
         builder.setClock(clock.toOtelJavaClock())
         exportAction?.let { action ->
