@@ -30,7 +30,7 @@ internal object W3CBaggagePropagator : TextMapPropagator {
     override fun fields(): Collection<String> = FIELDS
 
     override fun <T> inject(context: Context, carrier: T, setter: TextMapSetter<T>) {
-        val entries = context.baggage.asMap()
+        val entries = Baggage.fromContext(context).asMap()
         if (entries.isEmpty()) {
             return
         }
@@ -44,7 +44,7 @@ internal object W3CBaggagePropagator : TextMapPropagator {
             return context
         }
         val baggage = decode(combined) ?: return context
-        return context.storeBaggage(baggage)
+        return Baggage.storeInContext(context, baggage)
     }
 
     private fun encode(entries: Map<String, BaggageEntry>): String? {

@@ -36,12 +36,12 @@ jobs:
             21
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       - name: Build logic tests
-        run: ./gradlew :buildSrc:test --warn
+        run: ./gradlew :build-logic:test --warn
 
       # By default Kotlin/Native compiles inside the Gradle daemon, where parallel compiles and links
       # exhaust the daemon heap. Running it in separate processes avoids GC thrashing.
@@ -78,11 +78,11 @@ jobs:
             21
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-disabled: true
 
-      # macOS runners have 3 CPUs and ~7 GB of RAM, less than the 8 GB heaps gradle.properties sets
+      # macOS runners have 3 CPUs and ~7 GB of RAM, less than the 8 GB + 4 GB heaps gradle.properties sets
       # for the Gradle and Kotlin daemons. Shrink the Gradle daemon, compile Kotlin/JVM inside it
       # rather than in a second daemon, and run Kotlin/Native in separate processes.
       - name: iOS simulator tests
@@ -113,7 +113,7 @@ jobs:
             21
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-disabled: true
 
@@ -155,7 +155,7 @@ jobs:
             21
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
@@ -193,7 +193,7 @@ jobs:
             21
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 

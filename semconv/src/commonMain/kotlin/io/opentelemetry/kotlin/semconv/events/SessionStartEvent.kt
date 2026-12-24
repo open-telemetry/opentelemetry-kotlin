@@ -20,6 +20,7 @@ import io.opentelemetry.kotlin.semconv.IncubatingApi
 * When the `session.start` event contains both `session.id` and `session.previous_id` fields, the event indicates that the previous session has ended. If the session ID in `session.previous_id` has not yet ended via explicit `session.end` event, then the consumer SHOULD treat this continuation event as semantically equivalent to `session.end(session.previous_id)` and `session.start(session.id)`.
 */
 @IncubatingApi
+@Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
 public class SessionStartEvent(
     /**
     * The ID of the new session being started.

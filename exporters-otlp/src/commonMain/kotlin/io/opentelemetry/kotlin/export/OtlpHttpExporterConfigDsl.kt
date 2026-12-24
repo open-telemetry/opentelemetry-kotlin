@@ -4,6 +4,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeoutConfig.Companion.INFINITE_TIMEOUT_MS
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.config.validateOrUseDefault
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.guard
@@ -29,6 +30,7 @@ internal class OtlpHttpClientConfig(
     val suppliedClient: HttpClient?,
     val engine: HttpClientEngine?,
     val sdkOwnedEngine: HttpClientEngine?,
+    val compression: OtlpHttpCompression = OtlpHttpCompression.GZIP,
 )
 
 internal class OtlpHttpExporterSettings(
@@ -38,6 +40,7 @@ internal class OtlpHttpExporterSettings(
 /**
  * Configures an OTLP HTTP exporter.
  */
+@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 @ConfigDsl
 public interface OtlpHttpExporterConfigDsl {
@@ -51,6 +54,9 @@ public interface OtlpHttpExporterConfigDsl {
     /**
      * Headers supplied for each export request. The provider may suspend, for example to refresh
      * an authentication token. Defaults to no additional headers.
+     *
+     * Header names are case-insensitive. A supplied header replaces the SDK's default for the same
+     * name, such as User-Agent or Content-Type.
      */
     public var headers: suspend () -> Map<String, String>
 
@@ -60,6 +66,14 @@ public interface OtlpHttpExporterConfigDsl {
      * The request timeout is ignored when [httpClient] is set.
      */
     public var timeoutMs: Long
+
+    /**
+     * Request compression. Defaults to [OtlpHttpCompression.GZIP], or the signal-specific
+     * `OTEL_EXPORTER_OTLP_*_COMPRESSION` environment variable, then `OTEL_EXPORTER_OTLP_COMPRESSION`.
+     * Explicit configuration takes precedence. Native and JS send uncompressed requests.
+     * A supplied [httpClient] must enable request compression in its `ContentEncoding` plugin.
+     */
+    public var compression: OtlpHttpCompression
 
     /**
      * Maximum encoded request body size in bytes before compression. Defaults to 64 MiB.
@@ -103,6 +117,12 @@ internal class OtlpHttpExporterConfig : OtlpHttpExporterConfigDsl {
         }
     internal var endpointConfigured: Boolean = false
     override var headers: suspend () -> Map<String, String> = { emptyMap() }
+    override var compression: OtlpHttpCompression = OtlpHttpCompression.GZIP
+        set(value) {
+            field = value
+            compressionConfigured = true
+        }
+    internal var compressionConfigured: Boolean = false
     override var timeoutMs: Long = EXPORT_REQUEST_TIMEOUT_MS
     override var maxRequestBodyBytes: Int = DEFAULT_MAX_REQUEST_BODY_BYTES
     override var maxConcurrentRequests: Int = DEFAULT_OTLP_HTTP_MAX_CONCURRENT_REQUESTS
@@ -140,7 +160,7 @@ internal fun buildOtlpHttpConfig(
     val signalEndpoint = if (config.endpointConfigured) {
         null
     } else {
-        readEndpointEnvVar(
+        readNonBlankEnvVar(
             "OTEL_EXPORTER_OTLP_${signal.name.uppercase()}_ENDPOINT",
             getEnvVar,
         )
@@ -148,7 +168,7 @@ internal fun buildOtlpHttpConfig(
     val envEndpoint = if (config.endpointConfigured || signalEndpoint != null) {
         null
     } else {
-        readEndpointEnvVar("OTEL_EXPORTER_OTLP_ENDPOINT", getEnvVar)
+        readNonBlankEnvVar("OTEL_EXPORTER_OTLP_ENDPOINT", getEnvVar)
     }
     val endpoint = validateOrUseDefault(
         sdkErrorHandler = sdkErrorHandler,
@@ -192,6 +212,7 @@ internal fun buildOtlpHttpConfig(
             suppliedClient = config.httpClient,
             engine = config.httpClientEngine,
             sdkOwnedEngine = config.sdkOwnedEngine,
+            compression = resolveCompression(config, signal, getEnvVar, sdkErrorHandler),
         ),
         exporterSettings = OtlpHttpExporterSettings(maxConcurrentRequests),
     )
@@ -209,26 +230,28 @@ internal fun createOtlpHttpClient(
     if (sdkOwnedEngine != null && (suppliedClient != null || !ownsEngine)) {
         sdkErrorHandler.sdkGuard("Failed to close unused OTLP HTTP engine") { sdkOwnedEngine.close() }
     }
-    val httpClientLease = if (suppliedClient == null) {
-        HttpClientRegistry.lease(
-            engine = engine,
-            requestTimeoutMs = if (httpConfig.timeoutMs == 0L) {
-                INFINITE_TIMEOUT_MS
-            } else {
-                httpConfig.timeoutMs
-            },
-            ownsEngine = ownsEngine,
-        )
+    val transport = if (suppliedClient != null) {
+        KtorOtlpHttpTransport(suppliedClient, httpConfig.compression)
     } else {
-        null
+        KtorOtlpHttpTransport(
+            HttpClientRegistry.lease(
+                engine = engine,
+                requestTimeoutMs = if (httpConfig.timeoutMs == 0L) {
+                    INFINITE_TIMEOUT_MS
+                } else {
+                    httpConfig.timeoutMs
+                },
+                ownsEngine = ownsEngine,
+            ),
+            httpConfig.compression,
+        )
     }
     return OtlpClient(
         baseUrl = httpConfig.baseUrl,
-        httpClient = suppliedClient ?: checkNotNull(httpClientLease).client,
+        transport = transport,
         sdkErrorHandler = sdkErrorHandler,
         signalEndpoint = httpConfig.signalEndpoint,
         headers = httpConfig.headers,
-        httpClientLease = httpClientLease,
         headersTimeoutMs = httpConfig.timeoutMs,
         maxRequestBodyBytes = httpConfig.maxRequestBodyBytes,
     )
@@ -244,8 +267,34 @@ internal fun createOtlpHttpClient(
     buildOtlpHttpConfig(sdkErrorHandler, signal, getEnvVar, block),
 )
 
-private fun readEndpointEnvVar(name: String, getEnvVar: (String) -> String?): String? = try {
+private fun readNonBlankEnvVar(name: String, getEnvVar: (String) -> String?): String? = try {
     getEnvVar(name)?.takeUnless { it.isBlank() }
 } catch (_: Throwable) {
     null
+}
+
+private fun resolveCompression(
+    config: OtlpHttpExporterConfig,
+    signal: OtlpEndpoint,
+    getEnvVar: (String) -> String?,
+    sdkErrorHandler: SdkErrorHandler,
+): OtlpHttpCompression {
+    if (config.compressionConfigured) {
+        return config.compression
+    }
+    val raw = readNonBlankEnvVar("OTEL_EXPORTER_OTLP_${signal.name.uppercase()}_COMPRESSION", getEnvVar)
+        ?: readNonBlankEnvVar("OTEL_EXPORTER_OTLP_COMPRESSION", getEnvVar)
+        ?: return config.compression
+    val value = validateOrUseDefault(
+        sdkErrorHandler = sdkErrorHandler,
+        api = "OtlpHttpExporterConfig",
+        configParameterName = "compression",
+        value = raw.trim().lowercase(),
+        default = "gzip",
+    ) { it == "gzip" || it == "none" }
+    return if (value == "none") {
+        OtlpHttpCompression.NONE
+    } else {
+        OtlpHttpCompression.GZIP
+    }
 }

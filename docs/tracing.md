@@ -133,7 +133,7 @@ fun chargeCard(tracer: Tracer, charge: () -> Unit) {
     // the span, the status is set to Error and the exception is rethrown.
     tracer.startSpan("charge-card").wrapOperation {
         charge()
-        StatusData.Ok
+        StatusData.Unset
     }
 }
 ```
@@ -151,7 +151,7 @@ the new span starts a new trace:
 ```kotlin tracing-nesting
 fun placeOrder(tracer: Tracer) {
     val order = tracer.startSpan("place-order")
-    val ctx = Context.current().storeSpan(order)
+    val ctx = Span.storeInContext(Context.current(), order)
 
     // Spans started while "place-order" is in the current context are its children.
     ctx.runWithContext {

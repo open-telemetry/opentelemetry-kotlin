@@ -33,9 +33,32 @@ Targets: JVM, Android (API 21+), iOS, JS.
   `gradle.properties` and run `./gradlew updateKotlinAbi`, which turns on explicit API mode and binary compatibility checks.
   Internal modules that other modules only pull in with `implementation(...)` leave the property unset (the default is
   `false`). Before a public module exports an internal one with `api(...)`, opt the internal module in first.
-- **PR size**: keep diffs under 500 lines.
-- **AI contributions**: all AI-generated code must be manually reviewed before committing.
 - **OTel spec** Search the OpenTelemetry specification when relevant and keep changes compliant
+
+## Pull requests
+
+Follow the [Pull requests](CONTRIBUTING.md#pull-requests) section of `CONTRIBUTING.md`. In addition:
+
+- **Size**: if the diff exceeds 500 lines, stop and propose a split to your operator. Don't push without their explicit
+  approval.
+- **Human review**: your operator must review all generated code before it is committed.
+- **Adversarial review**: before pushing, have a separate session or subagent review the diff without your conclusions.
+  Ask it to find bugs, spec violations, errors that escape to the host (see [Error handling](#error-handling)), missing
+  tests and out-of-scope changes. Fix each finding or tell your operator why it doesn't apply.
+- **CLA**: complete the [CLA checks](#before-opening-a-pr-cla).
+
+## Before opening a PR: CLA
+
+The `EasyCLA` check fails unless every commit author and co-author has signed the CLA. Before pushing or opening a PR:
+
+1. **Never add an AI agent as a commit author or co-author**, even if your tool does so by default. Check with
+   `git log <base>..HEAD --format='%h %an <%ae> %(trailers:key=Co-authored-by)'`.
+2. **Check that your operator has signed**, unless your memory already confirms it. A result from
+   `gh search prs --owner open-telemetry --author "@me" --merged --limit 1` is good evidence; otherwise ask them.
+3. **If they haven't signed, stop.** Ask them to sign [here](https://api.easycla.lfx.linuxfoundation.org/v2/repository-provider/github/sign/9522512/1130082780/3/)
+   (it returns them to PR #3, which is expected), and don't push or open a PR until they explicitly confirm. Never sign for them.
+   If the link fails, they should open one draft PR themselves and use the EasyCLA bot's link.
+4. **Save confirmed signing to memory** with their GitHub account, outside this repo. Still do step 1 for every PR.
 
 ## Error handling
 

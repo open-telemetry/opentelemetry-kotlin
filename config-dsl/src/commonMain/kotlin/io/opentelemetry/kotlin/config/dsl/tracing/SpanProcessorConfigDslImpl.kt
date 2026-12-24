@@ -10,12 +10,16 @@ import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
  * Captures the span processor configured programmatically, and maps it onto a behavior.
  */
 @OptIn(ExperimentalApi::class)
-class SpanProcessorConfigDslImpl : BehaviorSupplier<SpanProcessorBehavior> {
+class SpanProcessorConfigDslImpl : BehaviorSupplier<SpanProcessorBehavior?> {
 
     private var simple: SimpleSpanProcessorBehavior? = null
     private var batch: BatchSpanProcessorBehavior? = null
 
-    override fun toBehavior(): SpanProcessorBehavior = SpanProcessorBehavior(simple = simple, batch = batch)
+    override fun toBehavior(): SpanProcessorBehavior? = when {
+        simple != null -> simple
+        batch != null -> batch
+        else -> null
+    }
 
     fun simple(action: SimpleSpanProcessorConfigDslImpl.() -> Unit) {
         val impl = SimpleSpanProcessorConfigDslImpl()

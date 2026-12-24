@@ -1,5 +1,3 @@
-@file:OptIn(io.opentelemetry.kotlin.ExperimentalApi::class)
-
 package io.opentelemetry.kotlin.attributes
 
 import kotlin.test.Test

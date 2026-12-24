@@ -2,12 +2,15 @@ package io.opentelemetry.kotlin.init
 
 import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_LIMIT
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
+import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
-import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
+import io.opentelemetry.kotlin.behavior.logging.OtlpHttpLogsExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkError
+import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.factory.ResourceFactoryImpl
 import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
 import io.opentelemetry.kotlin.logging.export.LogRecordProcessor
@@ -41,19 +44,77 @@ internal class LoggerProviderConfigImplTest {
     }
 
     @Test
+    fun testLoggingConfigInstallMultipleProcessors() {
+        val cfg = LoggerProviderConfigImpl(clock, NoopSdkErrorHandler).generateLoggingConfig(
+            base,
+            listOf(
+                SimpleLogRecordProcessorBehavior(
+                    exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
+                ),
+                BatchLogRecordProcessorBehavior(
+                    exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
+                )
+            )
+        )
+        assertEquals("CompositeLogRecordProcessor", cfg.processor?.let { it::class.simpleName })
+    }
+
+    @Test
+    fun testLoggingConfigWithEmptyProcessorEmitsNoError() {
+        var errorCount = 0
+        class ErrorHandler : SdkErrorHandler {
+            override fun onError(error: SdkError) {
+                errorCount++
+            }
+        }
+        LoggerProviderConfigImpl(clock, ErrorHandler()).generateLoggingConfig(base)
+        assertEquals(0, errorCount)
+    }
+
+    @Test
     fun testDslExportTakesPrecedenceOverConsoleBehavior() {
         val dslProcessor = FakeLogRecordProcessor()
         val cfg = LoggerProviderConfigImpl(clock, NoopSdkErrorHandler).apply {
             export { dslProcessor }
         }.generateLoggingConfig(
             base,
-            LogRecordProcessorBehavior(
-                simple = SimpleLogRecordProcessorBehavior(
+            listOf(
+                SimpleLogRecordProcessorBehavior(
                     exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
                 )
-            ),
+            )
         )
         assertSame(dslProcessor, cfg.processor)
+    }
+
+    @Test
+    fun testNodeWithoutAConsoleExporterIsSkipped() {
+        val otlpOnly = listOf(
+            BatchLogRecordProcessorBehavior(
+                exporter = LogRecordExporterBehavior(http = OtlpHttpLogsExporterBehavior())
+            ),
+        )
+        val noProcessor = LoggerProviderConfigImpl(clock, NoopSdkErrorHandler).generateLoggingConfig(base, otlpOnly)
+        assertNull(noProcessor.processor)
+
+        val consoleOnSimple = listOf(
+            SimpleLogRecordProcessorBehavior(
+                exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
+            ),
+        ) + otlpOnly
+        val processor = LoggerProviderConfigImpl(clock, NoopSdkErrorHandler)
+            .generateLoggingConfig(base, consoleOnSimple).processor
+        assertNotNull(processor)
+    }
+
+    @Test
+    fun testDslExportWithMultipleProcessors() {
+        val dslProcessor = FakeLogRecordProcessor()
+        val cfg = LoggerProviderConfigImpl(clock, NoopSdkErrorHandler).apply {
+            export { compositeLogRecordProcessor(dslProcessor, dslProcessor) }
+        }.generateLoggingConfig(base)
+        assertNotSame(dslProcessor, cfg.processor)
+        assertEquals("CompositeLogRecordProcessor", cfg.processor?.let { it::class.simpleName })
     }
 
     @Test

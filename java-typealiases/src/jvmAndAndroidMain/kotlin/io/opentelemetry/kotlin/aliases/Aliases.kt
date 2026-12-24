@@ -88,10 +88,12 @@ import io.opentelemetry.sdk.logs.export.LogRecordExporter
 import io.opentelemetry.sdk.logs.internal.LoggerConfig
 import io.opentelemetry.sdk.logs.internal.SdkLoggerProviderUtil
 import io.opentelemetry.sdk.metrics.Aggregation
+import io.opentelemetry.sdk.metrics.ExemplarFilter
 import io.opentelemetry.sdk.metrics.InstrumentType
 import io.opentelemetry.sdk.metrics.SdkMeterProvider
 import io.opentelemetry.sdk.metrics.SdkMeterProviderBuilder
 import io.opentelemetry.sdk.metrics.data.AggregationTemporality
+import io.opentelemetry.sdk.metrics.data.DoubleExemplarData
 import io.opentelemetry.sdk.metrics.data.DoublePointData
 import io.opentelemetry.sdk.metrics.data.ExponentialHistogramBuckets
 import io.opentelemetry.sdk.metrics.data.ExponentialHistogramData
@@ -99,12 +101,14 @@ import io.opentelemetry.sdk.metrics.data.ExponentialHistogramPointData
 import io.opentelemetry.sdk.metrics.data.GaugeData
 import io.opentelemetry.sdk.metrics.data.HistogramData
 import io.opentelemetry.sdk.metrics.data.HistogramPointData
+import io.opentelemetry.sdk.metrics.data.LongExemplarData
 import io.opentelemetry.sdk.metrics.data.LongPointData
 import io.opentelemetry.sdk.metrics.data.MetricData
 import io.opentelemetry.sdk.metrics.data.MetricDataType
 import io.opentelemetry.sdk.metrics.data.SumData
 import io.opentelemetry.sdk.metrics.data.SummaryData
 import io.opentelemetry.sdk.metrics.export.MetricExporter
+import io.opentelemetry.sdk.metrics.export.PeriodicMetricReader
 import io.opentelemetry.sdk.metrics.internal.data.ImmutableMetricData
 import io.opentelemetry.sdk.resources.Resource
 import io.opentelemetry.sdk.resources.ResourceBuilder
@@ -202,6 +206,7 @@ typealias OtelJavaObservableDoubleMeasurement = ObservableDoubleMeasurement
 typealias OtelJavaSdkMeterProvider = SdkMeterProvider
 typealias OtelJavaSdkMeterProviderBuilder = SdkMeterProviderBuilder
 typealias OtelJavaAggregationTemporality = AggregationTemporality
+typealias OtelJavaDoubleExemplarData = DoubleExemplarData
 typealias OtelJavaDoublePointData = DoublePointData
 typealias OtelJavaExponentialHistogramBuckets = ExponentialHistogramBuckets
 typealias OtelJavaExponentialHistogramData = ExponentialHistogramData
@@ -210,14 +215,17 @@ typealias OtelJavaGaugeData<T> = GaugeData<T>
 typealias OtelJavaHistogramData = HistogramData
 typealias OtelJavaHistogramPointData = HistogramPointData
 typealias OtelJavaImmutableMetricData = ImmutableMetricData
+typealias OtelJavaLongExemplarData = LongExemplarData
 typealias OtelJavaLongPointData = LongPointData
 typealias OtelJavaMetricData = MetricData
 typealias OtelJavaMetricDataType = MetricDataType
 typealias OtelJavaSumData<T> = SumData<T>
 typealias OtelJavaSummaryData = SummaryData
 typealias OtelJavaMetricExporter = MetricExporter
+typealias OtelJavaPeriodicMetricReader = PeriodicMetricReader
 typealias OtelJavaInstrumentType = InstrumentType
 typealias OtelJavaAggregation = Aggregation
+typealias OtelJavaExemplarFilter = ExemplarFilter
 typealias OtelJavaSdkTracerProvider = SdkTracerProvider
 typealias OtelJavaSdkTracerProviderBuilder = SdkTracerProviderBuilder
 typealias OtelJavaSdkTracerProviderUtil = SdkTracerProviderUtil

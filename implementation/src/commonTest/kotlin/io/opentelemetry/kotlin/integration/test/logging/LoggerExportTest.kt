@@ -5,6 +5,7 @@ import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.integration.test.IntegrationTestHarness
 import io.opentelemetry.kotlin.logging.SeverityNumber
 import io.opentelemetry.kotlin.semconv.ExceptionAttributes
+import io.opentelemetry.kotlin.tracing.Span
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -75,7 +76,7 @@ internal class LoggerExportTest {
     @Test
     fun testLogWithParentSpanInContext() = runTest {
         val span = harness.tracer.startSpan("span")
-        val ctx = Context.root().storeSpan(span)
+        val ctx = Span.storeInContext(Context.root(), span)
         harness.logger.emit("test", context = ctx)
         harness.assertLogRecords(1, "log_span_context.json")
     }

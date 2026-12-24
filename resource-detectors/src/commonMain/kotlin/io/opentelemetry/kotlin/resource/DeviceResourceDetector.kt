@@ -13,6 +13,9 @@ import io.opentelemetry.kotlin.semconv.SemconvBuildKonfig
 @ExperimentalApi
 public fun ResourceDetectionConfigDsl.deviceResourceDetector(): ResourceDetector = DeviceResourceDetector
 
+// The device.* attributes are deprecated in semconv because they moved to the client-side semconv repository.
+// Their keys are unchanged, so keep emitting them.
+@Suppress("DEPRECATION")
 @OptIn(ExperimentalApi::class, IncubatingApi::class)
 internal object DeviceResourceDetector : ResourceDetector {
 

@@ -3,6 +3,7 @@ package io.opentelemetry.kotlin.config.envar.logging
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.behavior.BehaviorSupplier
 import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
+import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
 import io.opentelemetry.kotlin.config.envar.reader.ReportingEnvVarReader
 
 /**
@@ -12,14 +13,15 @@ import io.opentelemetry.kotlin.config.envar.reader.ReportingEnvVarReader
  */
 @OptIn(ExperimentalApi::class)
 internal class BatchLogRecordProcessorEnvVars(
-    private val reader: ReportingEnvVarReader
+    private val reader: ReportingEnvVarReader,
+    private val exporter: LogRecordExporterBehavior = LogRecordExporterEnvVars(reader).toBehavior(),
 ) : BehaviorSupplier<BatchLogRecordProcessorBehavior> {
     override fun toBehavior(): BatchLogRecordProcessorBehavior = BatchLogRecordProcessorBehavior(
         scheduleDelay = reader.readNonNegativeLong(SCHEDULE_DELAY),
         exportTimeout = reader.readNonNegativeLong(EXPORT_TIMEOUT),
         maxQueueSize = reader.readNonNegativeInt(MAX_QUEUE_SIZE, acceptZero = false),
         requestedQueueSize = reader.readNonNegativeInt(MAX_EXPORT_BATCH_SIZE, acceptZero = false),
-        exporter = LogRecordExporterEnvVars(reader).toBehavior(),
+        exporter = exporter,
     )
 
     internal companion object {

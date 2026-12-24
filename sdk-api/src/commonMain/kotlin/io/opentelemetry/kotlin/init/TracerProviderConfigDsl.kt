@@ -1,6 +1,7 @@
 package io.opentelemetry.kotlin.init
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.tracing.TracerConfigurator
 import io.opentelemetry.kotlin.tracing.export.SpanProcessor
 import io.opentelemetry.kotlin.tracing.sampling.Sampler
@@ -8,6 +9,7 @@ import io.opentelemetry.kotlin.tracing.sampling.Sampler
 /**
  * Defines configuration for the [io.opentelemetry.kotlin.tracing.TracerProvider].
  */
+@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 @ConfigDsl
 public interface TracerProviderConfigDsl : ResourceConfigDsl {

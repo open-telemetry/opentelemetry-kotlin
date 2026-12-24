@@ -17,7 +17,9 @@ public fun Span.addLink(span: Span, attributes: (AttributesMutator.() -> Unit)? 
 /**
  * Wraps the [action] with a span that automatically ends when the [action] completes. This
  * provides an alternative to manually ending spans. [action] must return the span
- * status - generally this will be [StatusData.Ok] unless the operation fails.
+ * status: return [StatusData.Unset] when the operation succeeds and [StatusData.Error] when it
+ * fails. Instrumentation libraries should not return [StatusData.Ok]. It is final and tells
+ * backends to ignore errors, so only application code that wants to confirm success should use it.
  *
  * If an exception is thrown it will be added to the span as an event and the status will be
  * set to [StatusData.Error] with a description of the throwable's message, if any. The span is

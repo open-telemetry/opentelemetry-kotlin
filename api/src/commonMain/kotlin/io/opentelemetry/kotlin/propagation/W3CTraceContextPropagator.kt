@@ -4,11 +4,12 @@ import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.propagation.utils.W3CTraceStateCodec
 import io.opentelemetry.kotlin.tracing.SpanContext
+import io.opentelemetry.kotlin.tracing.decodedTraceState
 
 /**
  * W3C Trace Context HTTP header propagator.
  *
- * https://www.w3.org/TR/trace-context/
+ * https://www.w3.org/TR/trace-context-2/
  */
 @OptIn(ExperimentalApi::class)
 internal object W3CTraceContextPropagator : TextMapPropagator {
@@ -20,7 +21,7 @@ internal object W3CTraceContextPropagator : TextMapPropagator {
     override fun fields(): Collection<String> = FIELDS
 
     override fun <T> inject(context: Context, carrier: T, setter: TextMapSetter<T>) {
-        val spanContext = context.span.spanContext
+        val spanContext = SpanContext.fromContext(context)
         if (!spanContext.isValid) {
             return
         }
@@ -50,14 +51,12 @@ internal object W3CTraceContextPropagator : TextMapPropagator {
             isRandom = parsed.traceFlags.isRandom
             isRemote = true
             if (rawTracestate.isNotEmpty()) {
-                traceState {
-                    W3CTraceStateCodec.decode(rawTracestate).forEach { (key, value) -> put(key, value) }
-                }
+                decodedTraceState(W3CTraceStateCodec.decode(rawTracestate))
             }
         }
         if (!spanContext.isValid) {
             return context
         }
-        return context.storeSpanContext(spanContext)
+        return SpanContext.storeInContext(context, spanContext)
     }
 }

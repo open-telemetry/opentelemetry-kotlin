@@ -3,6 +3,7 @@ package io.opentelemetry.kotlin.export.conversion
 import io.opentelemetry.kotlin.InstrumentationScopeInfo
 import io.opentelemetry.kotlin.propagation.utils.isAllZeroBytes
 import io.opentelemetry.kotlin.propagation.utils.W3CTraceStateCodec
+import io.opentelemetry.kotlin.propagation.utils.W3CTraceStateValidator
 import io.opentelemetry.kotlin.resource.MutableResource
 import io.opentelemetry.kotlin.resource.Resource
 import io.opentelemetry.kotlin.tracing.SpanContext
@@ -100,7 +101,11 @@ internal fun deserializedSpanContext(
     isRandom = (flags and RANDOM_FLAG) != 0
     this.isRemote = isRemote
     if (traceStateString.isNotEmpty()) {
-        val entries = W3CTraceStateCodec.decode(traceStateString)
+        // decoded entries are serialized data, not API misuse, so drop invalid ones here
+        // instead of letting put() report them
+        val entries = W3CTraceStateCodec.decode(traceStateString).filter { (key, value) ->
+            W3CTraceStateValidator.isValidKey(key) && W3CTraceStateValidator.isValidValue(value)
+        }
         traceState {
             entries.forEach { (key, value) -> put(key, value) }
         }

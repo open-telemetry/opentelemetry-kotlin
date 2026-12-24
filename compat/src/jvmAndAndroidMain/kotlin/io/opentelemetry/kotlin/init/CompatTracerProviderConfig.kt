@@ -15,7 +15,9 @@ import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.attributes.CompatAttributesModel
 import io.opentelemetry.kotlin.attributes.attrsFromMap
 import io.opentelemetry.kotlin.attributes.setAttributeMap
+import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
@@ -117,35 +119,36 @@ internal class CompatTracerProviderConfig(
             return
         }
         for (behavior in behaviors) {
-            val simple = behavior.simple
-            val batch = behavior.batch
-            val console = batch?.exporter?.console ?: simple?.exporter?.console
-            if (console == null) {
-                continue
-            }
             val exporter = LoggingSpanExporter.create()
-            // An explicit simple processor wins when batch settings were merged from a lower layer.
-            if (batch != null && simple == null) {
-                val batchBuilder = OtelJavaBatchSpanProcessor.builder(exporter)
-                batch.scheduleDelay?.let { batchBuilder.setScheduleDelay(it, TimeUnit.MILLISECONDS) }
-                batch.exportTimeout?.let { batchBuilder.setExporterTimeout(it, TimeUnit.MILLISECONDS) }
-                batch.maxQueueSize?.let { batchBuilder.setMaxQueueSize(it) }
-                batch.maxExportBatchSize?.let { batchBuilder.setMaxExportBatchSize(it) }
-                builder.addSpanProcessor(batchBuilder.build())
-            } else {
-                builder.addSpanProcessor(OtelJavaSimpleSpanProcessor.create(exporter))
+            when (behavior) {
+                is SimpleSpanProcessorBehavior -> {
+                    if (behavior.exporter?.console != null) {
+                        builder.addSpanProcessor(OtelJavaSimpleSpanProcessor.create(exporter))
+                    }
+                }
+                is BatchSpanProcessorBehavior -> {
+                    if (behavior.exporter?.console != null) {
+                        val batchBuilder = OtelJavaBatchSpanProcessor.builder(exporter)
+                        behavior.scheduleDelay?.let { batchBuilder.setScheduleDelay(it, TimeUnit.MILLISECONDS) }
+                        behavior.exportTimeout?.let { batchBuilder.setExporterTimeout(it, TimeUnit.MILLISECONDS) }
+                        behavior.maxQueueSize?.let { batchBuilder.setMaxQueueSize(it) }
+                        behavior.maxExportBatchSize?.let { batchBuilder.setMaxExportBatchSize(it) }
+                        builder.addSpanProcessor(batchBuilder.build())
+                    }
+                }
             }
         }
     }
 
-    private val newSamplerDsl: SamplerConfigDsl = CompatSamplerConfig()
+    private var shutdownTimeoutMs: Long = COMPAT_DEFAULT_TIMEOUT_MS
+    private val newSamplerDsl: SamplerConfigDsl = CompatSamplerConfig(sdkErrorHandler) { shutdownTimeoutMs }
 
     private val defaultSampler: Sampler = newSamplerDsl.parentBased(root = newSamplerDsl.alwaysOn())
 
-    private fun setSampler(sampler: Sampler) {
+    private fun setSampler(sampler: Sampler, timeoutMs: Long) {
         val otelJavaSampler = when (sampler) {
             is SamplerAdapter -> sampler.impl
-            else -> OtelJavaSamplerAdapter(sampler)
+            else -> OtelJavaSamplerAdapter(sampler, sdkErrorHandler) { timeoutMs }
         }
         builder.setSampler(otelJavaSampler)
     }
@@ -194,8 +197,9 @@ internal class CompatTracerProviderConfig(
             val attrs = attrsFromMap(merged.attributes)
             builder.setResource(OtelJavaResource.create(attrs, merged.schemaUrl))
         }
+        shutdownTimeoutMs = timeoutMs
         builder.setClock(clock.toOtelJavaClock())
-        sampler?.let(::setSampler)
+        sampler?.let { setSampler(it, timeoutMs) }
         exportAction?.let { action ->
             sdkErrorHandler.guardOrDefault(null, EXPORT_FAILED) { ExportConfigDslImpl(clock, sdkErrorHandler).action() }
         }?.let { processor ->

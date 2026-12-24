@@ -16,8 +16,6 @@ public fun TextMapPropagator.Companion.b3(format: B3Format = B3Format.SINGLE): T
     B3Format.MULTI -> GUARDED_B3_MULTI
 }
 
-@OptIn(ExperimentalApi::class)
 private val GUARDED_B3_SINGLE: TextMapPropagator = GuardedB3Propagator(B3Propagator.SINGLE_HEADER)
 
-@OptIn(ExperimentalApi::class)
 private val GUARDED_B3_MULTI: TextMapPropagator = GuardedB3Propagator(B3Propagator.MULTI_HEADER)

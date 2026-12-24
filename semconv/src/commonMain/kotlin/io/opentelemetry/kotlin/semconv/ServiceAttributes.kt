@@ -16,7 +16,6 @@ public object ServiceAttributes {
     *
     * Application developers are encouraged to set `service.criticality` to express the operational importance of their services. Telemetry consumers MAY use this attribute to optimize telemetry collection or improve user experience.
     */
-    @IncubatingApi
     public const val SERVICE_CRITICALITY: String = "service.criticality"
 
     /**
@@ -112,7 +111,6 @@ public object ServiceAttributes {
     /**
     * SERVICE_CRITICALITY
     */
-    @IncubatingApi
     public enum class ServiceCriticalityValues(public val value: String) {
 
         /**

@@ -146,12 +146,12 @@ internal class W3CTraceStateCodecTest {
 
     @Test
     fun testDecodeKeepsValidMembersWhenMalformedMembersPrecedeAndInterleave() {
-        // Malformed members (leading uppercase, leading underscore, multiple `@`, or a value
+        // Malformed members (leading uppercase, leading underscore, leading `@`, or a value
         // containing `=`) before and between valid ones must not consume the 32-member budget.
         // The malformed members appear both in the prefix and interleaved (`INVALID=123`).
         val expected = (1..32).associate { "k$it" to "v$it" }
         val validList = expected.map { (k, v) -> "$k=$v" }
-        val header = "BadKey=v,_bad=v,a@b@c=v,k==v," +
+        val header = "BadKey=v,_bad=v,@bad=v,k==v," +
             validList.take(10).joinToString(",") + ",INVALID=123," +
             validList.drop(10).joinToString(",")
 
@@ -167,7 +167,7 @@ internal class W3CTraceStateCodecTest {
         val malformed = listOf(
             "BadKey=" + "x".repeat(50),
             "_bad=" + "y".repeat(50),
-            "a@b@c=" + "z".repeat(50),
+            "@bad=" + "z".repeat(50),
         ).joinToString(",")
 
         // 20 valid members, ~410 chars total: under 512 alone, over 512 with the malformed prefix.

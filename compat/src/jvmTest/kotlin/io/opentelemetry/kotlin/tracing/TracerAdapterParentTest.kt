@@ -47,7 +47,7 @@ internal class TracerAdapterParentTest {
     @Test
     fun `kotlin span inherits attached kotlin span as parent`() {
         val parent = tracer.startSpan("parent")
-        val scope = Context.current().storeSpan(parent).attach()
+        val scope = Span.storeInContext(Context.current(), parent).attach()
         val child = try {
             tracer.startSpan("child")
         } finally {

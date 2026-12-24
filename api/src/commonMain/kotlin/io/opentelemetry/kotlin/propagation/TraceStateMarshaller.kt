@@ -1,17 +1,16 @@
 package io.opentelemetry.kotlin.propagation
 
-import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.propagation.utils.W3CTraceStateCodec
 import io.opentelemetry.kotlin.propagation.utils.W3CTraceStateValidator
 import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.TraceState
+import io.opentelemetry.kotlin.tracing.decodedTraceState
 
 /**
  * Implementation of a W3C `tracestate` header.
  *
  * https://www.w3.org/TR/trace-context-2/#tracestate-header
  */
-@OptIn(ExperimentalApi::class)
 internal class TraceStateMarshaller(val traceState: TraceState) {
 
     private val state by lazy {
@@ -33,9 +32,7 @@ internal class TraceStateMarshaller(val traceState: TraceState) {
             val decodedMap = W3CTraceStateCodec.decode(header)
             // preserves header order and drops invalid entries
             val traceState = SpanContext.create(ByteArray(0), ByteArray(0)) {
-                traceState {
-                    decodedMap.forEach { (key, value) -> put(key, value) }
-                }
+                decodedTraceState(decodedMap)
             }.traceState
             return TraceStateMarshaller(traceState)
         }

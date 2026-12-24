@@ -184,6 +184,18 @@ These functions are available inside `export { }`:
 You can also implement `SpanProcessor`, `SpanExporter`, `LogRecordProcessor` or
 `LogRecordExporter` yourself and return your own implementation from `export { }`.
 
+### Metric readers
+
+Add one `metricReader { }` block per reader inside `meterProvider { }`. Each block returns
+a `MetricReader` and has access to the SDK's `clock` and `sdkErrorHandler`. The Kotlin SDK
+runs the blocks once in declaration order when it builds the provider. A disabled SDK
+skips them. Each reader gets its own collection callback. Use a separate reader instance
+for each provider. The provider forwards `forceFlush()` and `shutdown()` to each reader
+that accepted registration.
+
+Metric collection is still under development. The callback currently returns an
+empty list, so registering a reader alone does not export measurements.
+
 ### OTLP and batching
 
 The OTLP exporters and batch processors have settings you can tune:
@@ -216,6 +228,11 @@ The OTLP exporter's settings are:
 - `headers`: a `suspend` function that returns headers for each export request. Because it's
   called for every request, it's a good place to refresh an authentication token.
 - `timeoutMs`: how long a request can take. Defaults to 10 seconds (0 means no limit).
+- `compression`: `OtlpHttpCompression.GZIP` (the default) or `OtlpHttpCompression.NONE`.
+  A signal-specific `OTEL_EXPORTER_OTLP_{TRACES,LOGS,METRICS}_COMPRESSION` setting takes precedence
+  over `OTEL_EXPORTER_OTLP_COMPRESSION`; both accept `gzip` or `none`. Explicit DSL configuration
+  overrides environment variables. JVM and Android support gzip; native and JS send uncompressed
+  requests. Response decompression remains controlled by the HTTP client's `ContentEncoding` plugin.
 - `maxRequestBodyBytes`: maximum encoded request body size before compression, in bytes. Defaults
   to `64 * 1024 * 1024` (64 MiB).
 - `maxConcurrentRequests`: maximum number of concurrent export requests. Defaults to 5. Must be
@@ -229,6 +246,20 @@ The OTLP exporter's settings are:
   histogram instruments (`EXPLICIT_BUCKET_HISTOGRAM` or `BASE2_EXPONENTIAL_BUCKET_HISTOGRAM`).
   Defaults to `EXPLICIT_BUCKET_HISTOGRAM`, or
   `OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION` if set.
+
+`maxConcurrentRequests` limits each exporter separately. Transport limits may reduce the number
+of requests that actually reach the collector:
+
+- JVM and Android: SDK-owned OkHttp engines, including those created by `configureTls`, rely on
+  exporter worker limits rather than an additional shared dispatcher limit. Supplied clients and
+  engines retain their own limits.
+- Apple: Darwin uses URLSession's default of six HTTP/1.1 connections per host per session.
+  HTTP/2 and later multiplex requests and ignore this connection limit; the system may also
+  impose a lower limit. See [Apple's documentation](https://developer.apple.com/documentation/foundation/urlsessionconfiguration/httpmaximumconnectionsperhost).
+- JS: Ktor delegates to Fetch, so network concurrency depends on the browser or Node.js runtime;
+  there is no portable numeric limit controlled by the exporter.
+- Linux: CIO defaults to 100 connections per route and 1,000 overall in Ktor 3.2.3. These are
+  shared connection limits, separate from each exporter's worker count.
 
 The batch processor's settings are:
 
@@ -398,7 +429,8 @@ fun initWithDiagnostics(isDebugBuild: Boolean, userOptedOut: Boolean): OpenTelem
 - `logLevel` sets the lowest severity that reaches the handler. `INFO` and below pass
   everything, `WARN` passes warnings and errors, and `ERROR` and above pass errors only.
 - `disabled(true)` makes `createOpenTelemetry` return a no-op SDK. This is useful for respecting
-  a user's choice to opt out of telemetry.
+  a user's choice to opt out of telemetry. Disabling the SDK has no effect on propagators, so
+  `propagator` still returns the configured propagator.
   No-op metric instruments are shared by instrument type and do not retain their creation metadata:
   `name` returns an empty string, while `unit` and `description` return `null`.
 
@@ -433,6 +465,7 @@ The following variables are currently supported:
 | `OTEL_ATTRIBUTE_COUNT_LIMIT`, `OTEL_ATTRIBUTE_VALUE_LENGTH_LIMIT`                          | The global attribute limits.                                                                         |
 | `OTEL_SPAN_*_LIMIT`, `OTEL_EVENT_ATTRIBUTE_COUNT_LIMIT`, `OTEL_LINK_ATTRIBUTE_COUNT_LIMIT` | The span limits.                                                                                     |
 | `OTEL_LOGRECORD_*_LIMIT`                                                                   | The log record limits.                                                                               |
+| `OTEL_PROPAGATORS`                                                                         | The propagators. `tracecontext`, `baggage` and `none` are supported.                                 |
 | `OTEL_CONFIG_FILE`                                                                         | The path of a [configuration file](#part-4-configuration-files).                                     |
 
 An invalid or unknown value is reported to the error handler as a warning and ignored.
@@ -540,6 +573,7 @@ files. The differences are:
 
 - `context { }` is ignored and reported as a warning. Configure opentelemetry-java's
   `ContextStorage` instead.
+- `metricReader { }` produces a warning and the block is never run.
 - Processors and exporters run inside opentelemetry-java, which limits what a log record
   processor can change.
 

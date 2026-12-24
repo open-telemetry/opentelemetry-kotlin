@@ -1,12 +1,12 @@
 package io.opentelemetry.kotlin.tracing
 
-import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.OpenTelemetryDsl
 
 /**
  * Configures the optional properties of a [SpanContext] created via [SpanContext.create].
  */
-@ExperimentalApi
+@SubclassOptInRequired(ImplementationRestricted::class)
 @OpenTelemetryDsl
 public interface SpanContextCreationAction {
 

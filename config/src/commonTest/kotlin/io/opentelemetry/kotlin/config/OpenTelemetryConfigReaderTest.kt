@@ -5,6 +5,7 @@ import io.opentelemetry.kotlin.behavior.BehaviorResolverImpl
 import io.opentelemetry.kotlin.behavior.OpenTelemetryBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
 import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
+import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
 import io.opentelemetry.kotlin.config.envar.reader.EnvVarReader
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
@@ -248,9 +249,10 @@ internal class OpenTelemetryConfigReaderTest {
             ),
             handler = handler,
         )
+        val processor = behavior.tracerProvider?.processors?.getOrNull(0) as BatchSpanProcessorBehavior
         assertEquals(
             mapOf("key" to "value"),
-            behavior.tracerProvider?.processors?.getOrNull(0)?.batch?.exporter?.http?.headers
+            processor.exporter?.http?.headers
         )
         assertTrue(handler.sdkCodeErrors.isEmpty())
     }

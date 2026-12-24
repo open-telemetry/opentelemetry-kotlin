@@ -62,7 +62,7 @@ internal class B3PropagatorTest {
 
         multiPropagator.fields().forEach(carrier::remove)
         multiPropagator.inject(
-            Context.root().storeSpanContext(SpanContext.create(traceId, spanId) { isSampled = true }),
+            SpanContext.storeInContext(Context.root(), SpanContext.create(traceId, spanId) { isSampled = true }),
             carrier,
             FakeTextMapSetter,
         )
@@ -128,24 +128,24 @@ internal class B3PropagatorTest {
     @Test
     fun `extract single parses sampled flag`() {
         val sampled = singlePropagator.extract(Context.root(), mapOf("b3" to "$traceId-$spanId-1"), FakeTextMapGetter)
-        assertEquals(traceId, sampled.span.spanContext.traceId)
-        assertEquals(spanId, sampled.span.spanContext.spanId)
-        assertTrue(sampled.span.spanContext.traceFlags.isSampled)
+        assertEquals(traceId, SpanContext.fromContext(sampled).traceId)
+        assertEquals(spanId, SpanContext.fromContext(sampled).spanId)
+        assertTrue(SpanContext.fromContext(sampled).traceFlags.isSampled)
 
         val unsampled = singlePropagator.extract(Context.root(), mapOf("b3" to "$traceId-$spanId-0"), FakeTextMapGetter)
-        assertFalse(unsampled.span.spanContext.traceFlags.isSampled)
+        assertFalse(SpanContext.fromContext(unsampled).traceFlags.isSampled)
     }
 
     @Test
     fun `extract single treats absent sampled part as not sampled`() {
         val ctx = singlePropagator.extract(Context.root(), mapOf("b3" to "$traceId-$spanId"), FakeTextMapGetter)
-        assertFalse(ctx.span.spanContext.traceFlags.isSampled)
+        assertFalse(SpanContext.fromContext(ctx).traceFlags.isSampled)
     }
 
     @Test
     fun `extract single sets debug context key and sampled when flag is d`() {
         val ctx = singlePropagator.extract(Context.root(), mapOf("b3" to "$traceId-$spanId-d"), FakeTextMapGetter)
-        assertTrue(ctx.span.spanContext.traceFlags.isSampled)
+        assertTrue(SpanContext.fromContext(ctx).traceFlags.isSampled)
         assertTrue(ctx.isB3Debug())
     }
 
@@ -153,7 +153,7 @@ internal class B3PropagatorTest {
     fun `extract single pads 64-bit traceId to 128-bit`() {
         val shortTraceId = "a" + "0".repeat(15)
         val ctx = singlePropagator.extract(Context.root(), mapOf("b3" to "$shortTraceId-$spanId-1"), FakeTextMapGetter)
-        assertEquals("0000000000000000$shortTraceId", ctx.span.spanContext.traceId)
+        assertEquals("0000000000000000$shortTraceId", SpanContext.fromContext(ctx).traceId)
     }
 
     @Test
@@ -183,8 +183,8 @@ internal class B3PropagatorTest {
     @Test
     fun `extract single ignores parent span id when 4 parts present`() {
         val ctx = singlePropagator.extract(Context.root(), mapOf("b3" to "$traceId-$spanId-1-$spanId"), FakeTextMapGetter)
-        assertTrue(ctx.span.spanContext.isValid)
-        assertEquals(spanId, ctx.span.spanContext.spanId)
+        assertTrue(SpanContext.fromContext(ctx).isValid)
+        assertEquals(spanId, SpanContext.fromContext(ctx).spanId)
     }
 
     @Test
@@ -206,30 +206,30 @@ internal class B3PropagatorTest {
             mapOf("X-B3-TraceId" to traceId, "X-B3-SpanId" to spanId, "X-B3-Sampled" to "1"),
             FakeTextMapGetter,
         )
-        assertEquals(traceId, sampled.span.spanContext.traceId)
-        assertEquals(spanId, sampled.span.spanContext.spanId)
-        assertTrue(sampled.span.spanContext.traceFlags.isSampled)
+        assertEquals(traceId, SpanContext.fromContext(sampled).traceId)
+        assertEquals(spanId, SpanContext.fromContext(sampled).spanId)
+        assertTrue(SpanContext.fromContext(sampled).traceFlags.isSampled)
 
         val unsampled = multiPropagator.extract(
             Context.root(),
             mapOf("X-B3-TraceId" to traceId, "X-B3-SpanId" to spanId, "X-B3-Sampled" to "0"),
             FakeTextMapGetter,
         )
-        assertFalse(unsampled.span.spanContext.traceFlags.isSampled)
+        assertFalse(SpanContext.fromContext(unsampled).traceFlags.isSampled)
     }
 
     @Test
     fun `extract multi treats absent sampled as not sampled`() {
         val carrier = mapOf("X-B3-TraceId" to traceId, "X-B3-SpanId" to spanId)
         val ctx = multiPropagator.extract(Context.root(), carrier, FakeTextMapGetter)
-        assertFalse(ctx.span.spanContext.traceFlags.isSampled)
+        assertFalse(SpanContext.fromContext(ctx).traceFlags.isSampled)
     }
 
     @Test
     fun `extract multi sets debug key and sampled when X-B3-Flags is 1`() {
         val carrier = mapOf("X-B3-TraceId" to traceId, "X-B3-SpanId" to spanId, "X-B3-Flags" to "1")
         val ctx = multiPropagator.extract(Context.root(), carrier, FakeTextMapGetter)
-        assertTrue(ctx.span.spanContext.traceFlags.isSampled)
+        assertTrue(SpanContext.fromContext(ctx).traceFlags.isSampled)
         assertTrue(ctx.isB3Debug())
     }
 
@@ -238,7 +238,7 @@ internal class B3PropagatorTest {
         val shortTraceId = "b" + "0".repeat(15)
         val carrier = mapOf("X-B3-TraceId" to shortTraceId, "X-B3-SpanId" to spanId, "X-B3-Sampled" to "1")
         val ctx = multiPropagator.extract(Context.root(), carrier, FakeTextMapGetter)
-        assertEquals("0000000000000000$shortTraceId", ctx.span.spanContext.traceId)
+        assertEquals("0000000000000000$shortTraceId", SpanContext.fromContext(ctx).traceId)
     }
 
     @Test
@@ -290,14 +290,14 @@ internal class B3PropagatorTest {
             "X-B3-Sampled" to "1",
         )
         val ctx = singlePropagator.extract(Context.root(), carrier, FakeTextMapGetter)
-        assertEquals(spanId, ctx.span.spanContext.spanId)
+        assertEquals(spanId, SpanContext.fromContext(ctx).spanId)
     }
 
     @Test
     fun `falls back to multi when single header absent`() {
         val carrier = mapOf("X-B3-TraceId" to traceId, "X-B3-SpanId" to spanId, "X-B3-Sampled" to "1")
         val ctx = singlePropagator.extract(Context.root(), carrier, FakeTextMapGetter)
-        assertEquals(spanId, ctx.span.spanContext.spanId)
+        assertEquals(spanId, SpanContext.fromContext(ctx).spanId)
     }
 
     @Test
@@ -310,25 +310,25 @@ internal class B3PropagatorTest {
             "X-B3-Sampled" to "1",
         )
         val ctx = singlePropagator.extract(Context.root(), carrier, FakeTextMapGetter)
-        assertEquals(spanId2, ctx.span.spanContext.spanId)
+        assertEquals(spanId2, SpanContext.fromContext(ctx).spanId)
     }
 
     @Test
     fun `single inject then extract round-trips sampled flag`() {
         val sampledCtx = singlePropagator.extract(Context.root(), injectSingle(sampled = true), FakeTextMapGetter)
-        assertEquals(traceId, sampledCtx.span.spanContext.traceId)
-        assertEquals(spanId, sampledCtx.span.spanContext.spanId)
-        assertTrue(sampledCtx.span.spanContext.traceFlags.isSampled)
+        assertEquals(traceId, SpanContext.fromContext(sampledCtx).traceId)
+        assertEquals(spanId, SpanContext.fromContext(sampledCtx).spanId)
+        assertTrue(SpanContext.fromContext(sampledCtx).traceFlags.isSampled)
 
         val unsampledCtx = singlePropagator.extract(Context.root(), injectSingle(sampled = false), FakeTextMapGetter)
-        assertFalse(unsampledCtx.span.spanContext.traceFlags.isSampled)
+        assertFalse(SpanContext.fromContext(unsampledCtx).traceFlags.isSampled)
     }
 
     @Test
     fun `multi inject then extract round-trips sampled span`() {
         val carrier = injectMulti(sampled = true)
         val ctx = multiPropagator.extract(Context.root(), carrier, FakeTextMapGetter)
-        val sc = ctx.span.spanContext
+        val sc = SpanContext.fromContext(ctx)
         assertEquals(traceId, sc.traceId)
         assertEquals(spanId, sc.spanId)
         assertTrue(sc.traceFlags.isSampled)
@@ -341,7 +341,7 @@ internal class B3PropagatorTest {
         singlePropagator.inject(inCtx, carrier, FakeTextMapSetter)
         val outCtx = singlePropagator.extract(Context.root(), carrier, FakeTextMapGetter)
         assertTrue(outCtx.isB3Debug())
-        assertTrue(outCtx.span.spanContext.traceFlags.isSampled)
+        assertTrue(SpanContext.fromContext(outCtx).traceFlags.isSampled)
     }
 
     @Test
@@ -351,18 +351,18 @@ internal class B3PropagatorTest {
         multiPropagator.inject(inCtx, carrier, FakeTextMapSetter)
         val outCtx = multiPropagator.extract(Context.root(), carrier, FakeTextMapGetter)
         assertTrue(outCtx.isB3Debug())
-        assertTrue(outCtx.span.spanContext.traceFlags.isSampled)
+        assertTrue(SpanContext.fromContext(outCtx).traceFlags.isSampled)
     }
 
     private fun injectSingle(sampled: Boolean): MutableMap<String, String> {
         val spanContext = SpanContext.create(traceId, spanId) { isSampled = sampled }
-        val ctx = Context.root().storeSpanContext(spanContext)
+        val ctx = SpanContext.storeInContext(Context.root(), spanContext)
         return mutableMapOf<String, String>().also { singlePropagator.inject(ctx, it, FakeTextMapSetter) }
     }
 
     private fun injectMulti(sampled: Boolean): MutableMap<String, String> {
         val spanContext = SpanContext.create(traceId, spanId) { isSampled = sampled }
-        val ctx = Context.root().storeSpanContext(spanContext)
+        val ctx = SpanContext.storeInContext(Context.root(), spanContext)
         return mutableMapOf<String, String>().also { multiPropagator.inject(ctx, it, FakeTextMapSetter) }
     }
 

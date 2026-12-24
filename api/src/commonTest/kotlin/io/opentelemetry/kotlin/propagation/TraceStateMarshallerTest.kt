@@ -1,6 +1,5 @@
 package io.opentelemetry.kotlin.propagation
 
-import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.TraceState
 import kotlin.test.Test
@@ -11,7 +10,6 @@ import kotlin.test.assertTrue
  * Asserts behaviour against the W3C `tracestate` spec:
  * https://www.w3.org/TR/trace-context-2/#tracestate-header
  */
-@OptIn(ExperimentalApi::class)
 internal class TraceStateMarshallerTest {
 
     private val emptyTraceState = SpanContext.invalid.traceState
@@ -156,9 +154,9 @@ internal class TraceStateMarshallerTest {
     }
 
     @Test
-    fun `decode skips multi-at-sign keys and keeps the rest`() {
+    fun `decode preserves multi-at-sign keys and their order`() {
         val ts = TraceStateMarshaller.decode("a@b@c=bad,foo=bar")
-        assertEquals("foo=bar", ts.encode())
+        assertEquals("a@b@c=bad,foo=bar", ts.encode())
     }
 
     @Test

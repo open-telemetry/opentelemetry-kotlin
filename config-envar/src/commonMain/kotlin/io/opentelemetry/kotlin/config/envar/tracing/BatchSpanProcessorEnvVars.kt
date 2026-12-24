@@ -3,19 +3,21 @@ package io.opentelemetry.kotlin.config.envar.tracing
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.behavior.BehaviorSupplier
 import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanExporterBehavior
 import io.opentelemetry.kotlin.config.envar.reader.ReportingEnvVarReader
 
 /** Reads the standard batch span processor environment variables. */
 @OptIn(ExperimentalApi::class)
 internal class BatchSpanProcessorEnvVars(
-    private val reader: ReportingEnvVarReader
+    private val reader: ReportingEnvVarReader,
+    private val exporter: SpanExporterBehavior = SpanExporterEnvVars(reader).toBehavior(),
 ) : BehaviorSupplier<BatchSpanProcessorBehavior> {
     override fun toBehavior(): BatchSpanProcessorBehavior = BatchSpanProcessorBehavior(
         scheduleDelay = reader.readNonNegativeLong(SCHEDULE_DELAY),
         exportTimeout = reader.readNonNegativeLong(EXPORT_TIMEOUT),
         maxQueueSize = reader.readNonNegativeInt(MAX_QUEUE_SIZE, acceptZero = false),
         requestedQueueSize = reader.readNonNegativeInt(MAX_EXPORT_BATCH_SIZE, acceptZero = false),
-        exporter = SpanExporterEnvVars(reader).toBehavior(),
+        exporter = exporter,
     )
 
     internal companion object {

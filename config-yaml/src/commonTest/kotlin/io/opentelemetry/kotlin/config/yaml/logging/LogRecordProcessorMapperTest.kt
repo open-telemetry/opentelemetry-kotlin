@@ -3,7 +3,6 @@ package io.opentelemetry.kotlin.config.yaml.logging
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
 import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
-import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.config.schema.model.BatchLogRecordProcessor
 import io.opentelemetry.kotlin.config.schema.model.ConsoleExporter
@@ -20,7 +19,7 @@ internal class LogRecordProcessorMapperTest {
 
     @Test
     fun emptyProcessorsLeaveBehaviorUnset() {
-        assertEquals(LogRecordProcessorBehavior(), emptyList<LogRecordProcessor>().toBehavior())
+        assertEquals(emptyList(), emptyList<LogRecordProcessor>().toBehavior())
     }
 
     @Test
@@ -31,11 +30,9 @@ internal class LogRecordProcessorMapperTest {
             )
         )
         assertEquals(
-            LogRecordProcessorBehavior(
-                simple = SimpleLogRecordProcessorBehavior(
-                    exporter = LogRecordExporterBehavior(
-                        console = ConsoleExporterBehavior()
-                    )
+            listOf(
+                SimpleLogRecordProcessorBehavior(
+                    exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
                 )
             ),
             processors.toBehavior(),
@@ -50,11 +47,9 @@ internal class LogRecordProcessorMapperTest {
             )
         )
         assertEquals(
-            LogRecordProcessorBehavior(
-                batch = BatchLogRecordProcessorBehavior(
-                    exporter = LogRecordExporterBehavior(
-                        console = ConsoleExporterBehavior()
-                    )
+            listOf(
+                BatchLogRecordProcessorBehavior(
+                    exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
                 )
             ),
             processors.toBehavior(),
@@ -70,11 +65,9 @@ internal class LogRecordProcessorMapperTest {
             ),
         )
         assertEquals(
-            LogRecordProcessorBehavior(
-                batch = BatchLogRecordProcessorBehavior(
-                    exporter = LogRecordExporterBehavior(
-                        console = ConsoleExporterBehavior()
-                    )
+            listOf(
+                BatchLogRecordProcessorBehavior(
+                    exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
                 )
             ),
             processors.toBehavior()
@@ -82,7 +75,7 @@ internal class LogRecordProcessorMapperTest {
     }
 
     @Test
-    fun reportsUnsupportedAndExtraProcessors() {
+    fun reportsUnsupportedProcessors() {
         val handler = FakeSdkErrorHandler()
         val first = SimpleLogRecordProcessor(exporter = LogRecordExporter(console = ConsoleExporter()))
         val processors = listOf(
@@ -95,12 +88,16 @@ internal class LogRecordProcessorMapperTest {
             ),
         )
         assertEquals(
-            LogRecordProcessorBehavior(simple = first.toBehavior()),
+            listOf(
+                first.toBehavior(),
+                BatchLogRecordProcessorBehavior(
+                    exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
+                )
+            ),
             processors.toBehavior(handler),
         )
-        assertEquals(2, handler.apiMisuses.size)
+        assertEquals(1, handler.apiMisuses.size)
         assertTrue(handler.apiMisuses.all { it.api == "logger_provider.processors" })
         assertTrue(handler.apiMisuses[0].message.startsWith("event_to_span_event_bridge/development"))
-        assertTrue(handler.apiMisuses[1].message.startsWith("More than one log record processor"))
     }
 }

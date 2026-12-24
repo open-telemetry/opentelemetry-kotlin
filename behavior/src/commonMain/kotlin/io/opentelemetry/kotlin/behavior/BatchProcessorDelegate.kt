@@ -1,11 +1,8 @@
 package io.opentelemetry.kotlin.behavior
 
-import io.opentelemetry.kotlin.ExperimentalApi
-
 private const val DEFAULT_MAX_EXPORT_BATCH_SIZE = 512
 private const val DEFAULT_MAX_QUEUE_SIZE = 2048
 
-@ExperimentalApi
 data class BatchProcessorDelegate<T : Exporter>(
     override val scheduleDelay: Long? = null,
     override val exportTimeout: Long? = null,

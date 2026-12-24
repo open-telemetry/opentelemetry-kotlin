@@ -17,6 +17,7 @@ import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.export.EXPORT_REQUEST_TIMEOUT_MS
 import io.opentelemetry.kotlin.export.HttpClientRegistry
+import io.opentelemetry.kotlin.export.KtorOtlpHttpTransport
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.OtlpClient
 import io.opentelemetry.kotlin.export.createTestHttpClient
@@ -33,13 +34,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -68,7 +74,7 @@ internal class OtlpHttpMetricExporterTest {
             response
         }
         val httpClient = createTestHttpClient(INFINITE_TIMEOUT_MS, server, dispatcher)
-        client = OtlpClient(baseUrl, httpClient = httpClient, sdkErrorHandler = NoopSdkErrorHandler)
+        client = OtlpClient(baseUrl, transport = KtorOtlpHttpTransport(httpClient), sdkErrorHandler = NoopSdkErrorHandler)
     }
 
     private fun exporter(
@@ -77,6 +83,7 @@ internal class OtlpHttpMetricExporterTest {
             OtlpDefaultHistogramAggregation.EXPLICIT_BUCKET_HISTOGRAM,
     ) = OtlpHttpMetricExporter(
         otlpClient = client,
+        maxConcurrentRequests = 5,
         temporalityPreference = temporalityPreference,
         defaultHistogramAggregation = defaultHistogramAggregation,
         initialDelayMs = 3,
@@ -336,6 +343,72 @@ internal class OtlpHttpMetricExporterTest {
             withContext(NonCancellable) {
                 withContext(Dispatchers.Default) { exporter.shutdown() }
                 HttpClientRegistry.clear()
+                mockServer.close()
+            }
+        }
+    }
+
+    @Test
+    fun testFactoryLimitsConcurrentRequestsToOne() = runTest {
+        assertFactoryConcurrency(limit = 1)
+    }
+
+    @Test
+    fun testFactoryLimitsConcurrentRequestsToSix() = runTest {
+        assertFactoryConcurrency(limit = 6)
+    }
+
+    private suspend fun assertFactoryConcurrency(limit: Int) {
+        val gate = CompletableDeferred<Unit>()
+        val mutex = Mutex()
+        var startedRequests = 0
+        val reachedLimit = CompletableDeferred<Unit>()
+        val exceededLimit = CompletableDeferred<Unit>()
+        val mockServer = MockEngine {
+            mutex.withLock {
+                startedRequests++
+                when {
+                    startedRequests == limit -> reachedLimit.complete(Unit)
+                    startedRequests > limit -> exceededLimit.complete(Unit)
+                }
+            }
+            gate.await()
+            respond(content = ByteReadChannel(""), status = HttpStatusCode.OK)
+        }
+        val factoryExporter = fakeConfig().otlpHttpMetricExporter {
+            endpoint = baseUrl
+            maxConcurrentRequests = limit
+            httpClientEngine = mockServer
+        }
+        try {
+            val batchCount = limit + 3
+            repeat(batchCount) {
+                assertEquals(OperationResultCode.Success, factoryExporter.export(metrics))
+            }
+
+            // Workers run on the real IO dispatcher, so wait on a real dispatcher for the
+            // concurrency to reach the limit.
+            withContext(Dispatchers.Default) {
+                withTimeout(5_000) { reachedLimit.await() }
+            }
+
+            val exceeded = withContext(Dispatchers.Default) {
+                withTimeoutOrNull(1_000) { exceededLimit.await() }
+            }
+            assertNull(exceeded)
+
+            gate.complete(Unit)
+            assertEquals(
+                OperationResultCode.Success,
+                withContext(Dispatchers.Default) { factoryExporter.shutdown() },
+            )
+            assertEquals(batchCount, mockServer.requestHistory.size)
+        } finally {
+            withContext(NonCancellable) {
+                // Release the gate first so a failed assertion or timeout doesn't leave the mock
+                // engine's requests stuck in gate.await() and hang shutdown().
+                gate.complete(Unit)
+                factoryExporter.shutdown()
                 mockServer.close()
             }
         }

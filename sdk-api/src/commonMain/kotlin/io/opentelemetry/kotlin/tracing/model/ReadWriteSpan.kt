@@ -9,7 +9,7 @@ import io.opentelemetry.kotlin.tracing.SpanContext
  */
 @ExperimentalApi
 public interface ReadWriteSpan : Span, ReadableSpan {
-    override var spanContext: SpanContext
+    override val spanContext: SpanContext
 
     /**
      * The [Span] that the span creation API returned (or will return) to the caller.

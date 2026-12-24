@@ -8,4 +8,6 @@ internal class OtelJavaTracerAdapter(
 ) : OtelJavaTracer {
     override fun spanBuilder(spanName: String): OtelJavaSpanBuilder =
         OtelJavaSpanBuilderAdapter(tracer, spanName)
+
+    override fun isEnabled(): Boolean = tracer.enabled()
 }
