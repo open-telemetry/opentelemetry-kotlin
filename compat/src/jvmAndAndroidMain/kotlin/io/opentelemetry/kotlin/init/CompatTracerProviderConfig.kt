@@ -13,7 +13,6 @@ import io.opentelemetry.kotlin.aliases.OtelJavaSdkTracerProviderUtil
 import io.opentelemetry.kotlin.aliases.OtelJavaTracerConfig
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.attributes.CompatAttributesModel
-import io.opentelemetry.kotlin.attributes.attrsFromMap
 import io.opentelemetry.kotlin.attributes.setAttributeMap
 import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
@@ -33,7 +32,6 @@ import io.opentelemetry.kotlin.factory.OtelJavaIdGeneratorAdapter
 import io.opentelemetry.kotlin.resource.Resource
 import io.opentelemetry.kotlin.resource.ResourceAdapter
 import io.opentelemetry.kotlin.scope.toOtelKotlinInstrumentationScopeInfo
-import io.opentelemetry.kotlin.semconv.ServiceAttributes
 import io.opentelemetry.kotlin.tracing.TracerConfigurator
 import io.opentelemetry.kotlin.tracing.TracerProvider
 import io.opentelemetry.kotlin.tracing.TracerProviderAdapter
@@ -67,10 +65,6 @@ internal class CompatTracerProviderConfig(
     private var exportAction: (ExportConfigDsl.() -> SpanProcessor)? = null
 
     override var serviceName: String? = null
-        set(value) {
-            field = value
-            value?.let { resourceAttrs.setStringAttribute(ServiceAttributes.SERVICE_NAME, it) }
-        }
 
     override fun resource(schemaUrl: String?, attributes: AttributesMutator.() -> Unit) {
         resourceSchemaUrl = schemaUrl
@@ -189,13 +183,8 @@ internal class CompatTracerProviderConfig(
         spanLimitsConfig.attributeCountPerLinkLimit = spanLimits.attributeCountPerLinkLimit
         builder.setSpanLimits(spanLimitsConfig.build())
         tracerConfigurator?.let(::applyTracerConfigurator)
-        val resource = ResourceAdapter(
-            OtelJavaResource.create(resourceAttrs.otelJavaAttributes(), resourceSchemaUrl)
-        )
-        val merged = baseResource.merge(resource)
-        if (merged.attributes.isNotEmpty() || merged.schemaUrl != null) {
-            val attrs = attrsFromMap(merged.attributes)
-            builder.setResource(OtelJavaResource.create(attrs, merged.schemaUrl))
+        baseResource.buildProviderResource(resourceAttrs, resourceSchemaUrl, serviceName)?.let {
+            builder.setResource(it)
         }
         shutdownTimeoutMs = timeoutMs
         builder.setClock(clock.toOtelJavaClock())

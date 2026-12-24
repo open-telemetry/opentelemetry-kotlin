@@ -9,7 +9,6 @@ import io.opentelemetry.kotlin.aliases.OtelJavaSdkMeterProvider
 import io.opentelemetry.kotlin.aliases.OtelJavaSdkMeterProviderBuilder
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.attributes.CompatAttributesModel
-import io.opentelemetry.kotlin.attributes.attrsFromMap
 import io.opentelemetry.kotlin.attributes.setAttributeMap
 import io.opentelemetry.kotlin.behavior.metrics.MetricReaderBehavior
 import io.opentelemetry.kotlin.config.dsl.ExportConfigDslImpl
@@ -29,7 +28,6 @@ import io.opentelemetry.kotlin.metrics.export.stdoutMetricExporter
 import io.opentelemetry.kotlin.metrics.ext.toOtelJavaExemplarFilter
 import io.opentelemetry.kotlin.resource.Resource
 import io.opentelemetry.kotlin.resource.ResourceAdapter
-import io.opentelemetry.kotlin.semconv.ServiceAttributes
 import java.util.concurrent.TimeUnit
 
 private const val DEFAULT_EXPORT_INTERVAL_MS = 60_000L
@@ -47,10 +45,6 @@ internal class CompatMeterProviderConfig(
     private val builder: OtelJavaSdkMeterProviderBuilder = OtelJavaSdkMeterProvider.builder()
 
     override var serviceName: String? = null
-        set(value) {
-            field = value
-            value?.let { resourceAttrs.setStringAttribute(ServiceAttributes.SERVICE_NAME, it) }
-        }
 
     private val resourceAttrs = CompatAttributesModel()
     private var resourceSchemaUrl: String? = null
@@ -168,13 +162,8 @@ internal class CompatMeterProviderConfig(
         baseResource: Resource = ResourceAdapter(OtelJavaResource.builder().build()),
         timeoutMs: Long = COMPAT_DEFAULT_TIMEOUT_MS,
     ): MeterProvider {
-        val resource = ResourceAdapter(
-            OtelJavaResource.create(resourceAttrs.otelJavaAttributes(), resourceSchemaUrl)
-        )
-        val merged = baseResource.merge(resource)
-        if (merged.attributes.isNotEmpty() || merged.schemaUrl != null) {
-            val attrs = attrsFromMap(merged.attributes)
-            builder.setResource(OtelJavaResource.create(attrs, merged.schemaUrl))
+        baseResource.buildProviderResource(resourceAttrs, resourceSchemaUrl, serviceName)?.let {
+            builder.setResource(it)
         }
         builder.setClock(clock.toOtelJavaClock())
         builder.setExemplarFilter(exemplarFilter.toOtelJavaExemplarFilter())
