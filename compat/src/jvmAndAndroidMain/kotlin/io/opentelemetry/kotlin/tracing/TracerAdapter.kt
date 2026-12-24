@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit
 internal class TracerAdapter(
     private val tracer: OtelJavaTracer,
     private val sdkErrorHandler: SdkErrorHandler,
+    private val isActive: () -> Boolean = { true },
 ) : Tracer {
 
     private val invalidSpan: Span by lazy {
@@ -24,7 +25,7 @@ internal class TracerAdapter(
 
     override fun enabled(): Boolean =
         sdkErrorHandler.sdkGuardOrDefault(false, "Tracer.enabled failed") {
-            tracer.isEnabled
+            isActive() && tracer.isEnabled
         }
 
     override fun startSpan(

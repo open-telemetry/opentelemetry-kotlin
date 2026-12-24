@@ -12,6 +12,7 @@ import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.guardOrDefaultSuspend
 import io.opentelemetry.kotlin.error.sdkGuardOrDefault
 import io.opentelemetry.kotlin.error.userCode
+import io.opentelemetry.kotlin.export.MutableShutdownState
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.TelemetryCloseable
 import io.opentelemetry.kotlin.scope.scopeCacheKey
@@ -26,6 +27,7 @@ internal class TracerProviderAdapter(
 
     private val map = ConcurrentHashMap<InstrumentationScopeInfo, TracerAdapter>()
     private val noopTracer = NoopOpenTelemetry.tracerProvider.getTracer("")
+    private val shutdownState = MutableShutdownState()
 
     override fun getTracer(
         name: String,
@@ -40,7 +42,7 @@ internal class TracerProviderAdapter(
             schemaUrl?.let(tracerBuilder::setSchemaUrl)
             version?.let(tracerBuilder::setInstrumentationVersion)
             val tracer = tracerBuilder.build()
-            TracerAdapter(tracer, sdkErrorHandler)
+            TracerAdapter(tracer, sdkErrorHandler) { !shutdownState.isShutdown }
         }
     }
 
@@ -54,13 +56,16 @@ internal class TracerProviderAdapter(
         else -> OperationResultCode.Failure
     }
 
-    override suspend fun shutdown(): OperationResultCode = when (tracerProvider) {
-        is OtelJavaSdkTracerProvider -> sdkErrorHandler.guardOrDefaultSuspend(
-            OperationResultCode.Failure,
-            "TracerProvider.shutdown failed",
-        ) {
-            awaitOperationResultCode(timeoutMs) { tracerProvider.shutdown() }
+    override suspend fun shutdown(): OperationResultCode {
+        shutdownState.shutdownNow()
+        return when (tracerProvider) {
+            is OtelJavaSdkTracerProvider -> sdkErrorHandler.guardOrDefaultSuspend(
+                OperationResultCode.Failure,
+                "TracerProvider.shutdown failed",
+            ) {
+                awaitOperationResultCode(timeoutMs) { tracerProvider.shutdown() }
+            }
+            else -> OperationResultCode.Failure
         }
-        else -> OperationResultCode.Failure
     }
 }
