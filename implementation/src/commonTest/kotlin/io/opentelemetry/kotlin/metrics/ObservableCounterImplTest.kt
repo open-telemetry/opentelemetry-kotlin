@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.metrics
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.attributes.AttributesModel
+import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.behavior.AttributeLimitsBehavior
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
@@ -226,6 +227,44 @@ internal class ObservableCounterImplTest {
         kotlin.test.assertEquals(1, doubleRuns)
         kotlin.test.assertEquals(listOf(-5L), recordedLongs)
         kotlin.test.assertEquals(listOf(-2.5), recordedDoubles)
+    }
+
+    @Test
+    fun measurementsKeepAttributesAboveTheDefaultLimit() {
+        val attributeCount = 200
+        val recordAttributes: AttributesMutator.() -> Unit = {
+            repeat(attributeCount) { setLongAttribute("key$it", it.toLong()) }
+        }
+        val longCounter = meter.createObservableLongCounter(
+            "attrs.long",
+            callbacks = arrayOf({ m -> m.record(1L, recordAttributes) }),
+        ) as SdkObservableInstrument
+        val doubleCounter = meter.createObservableDoubleCounter(
+            "attrs.double",
+            callbacks = arrayOf({ m -> m.record(1.0, recordAttributes) }),
+        ) as SdkObservableInstrument
+
+        val recorded = mutableListOf<AttributesModel>()
+        val writer = object : ObservableStorageWriter {
+            override fun recordLong(value: Long, attributes: AttributesModel, timestampEpochNanos: Long) {
+                recorded.add(attributes)
+            }
+
+            override fun recordDouble(value: Double, attributes: AttributesModel, timestampEpochNanos: Long) {
+                recorded.add(attributes)
+            }
+        }
+
+        meter.callbackRegistry.collect(
+            mapOf(longCounter to writer, doubleCounter to writer),
+            timestampEpochNanos = 1L,
+        )
+
+        kotlin.test.assertEquals(2, recorded.size)
+        recorded.forEach {
+            kotlin.test.assertEquals(attributeCount, it.attributes.size)
+            kotlin.test.assertEquals(0, it.droppedAttributesCount)
+        }
     }
 
     private class DoubleWriter : ObservableStorageWriter {
