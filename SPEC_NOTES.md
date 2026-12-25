@@ -113,8 +113,10 @@ the span type when a span is created. This part of the specification is still in
 opentelemetry-java has no span type, so compat mode ignores the `spanType` passed to
 `Tracer.startSpan()`.
 
-### Logger.enabled ignores eventName
+### Logger.enabled on Java-backed providers
 
 The [Logs API](https://opentelemetry.io/docs/specs/otel/logs/api/#enabled) says that `Enabled`
 should accept an event name. opentelemetry-java's `Logger.isEnabled` only takes a severity and a
-context, so compat mode doesn't pass `eventName` on to processors.
+context. Compat-created SDKs additionally consult configured Kotlin processors with the context,
+instrumentation scope, severity and event name. Providers adapted from an existing Java SDK use
+the Java enabled check only.

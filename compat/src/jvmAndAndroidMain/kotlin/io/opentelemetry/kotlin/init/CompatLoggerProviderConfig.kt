@@ -156,12 +156,13 @@ internal class CompatLoggerProviderConfig(
             builder.setResource(OtelJavaResource.create(attrs, merged.schemaUrl))
         }
         builder.setClock(clock.toOtelJavaClock())
-        exportAction?.let { action ->
+        val processor = exportAction?.let { action ->
             sdkErrorHandler.guardOrDefault(null, EXPORT_FAILED) { ExportConfigDslImpl(clock, sdkErrorHandler).action() }
-        }?.let { processor ->
+        }
+        processor?.let {
             builder.addLogRecordProcessor(OtelJavaLogRecordProcessorAdapter(processor, sdkErrorHandler, timeoutMs))
         }
-        return LoggerProviderAdapter(builder.build(), sdkErrorHandler, timeoutMs)
+        return LoggerProviderAdapter(builder.build(), sdkErrorHandler, timeoutMs, processor)
     }
 
     fun toBehavior(): LoggerProviderBehavior =

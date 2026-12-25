@@ -8,12 +8,15 @@ import io.opentelemetry.kotlin.aliases.OtelJavaLoggerProvider
 import io.opentelemetry.kotlin.aliases.OtelJavaSdkLoggerProvider
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.awaitOperationResultCode
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.error.guardOrDefaultSuspend
 import io.opentelemetry.kotlin.error.sdkGuardOrDefault
 import io.opentelemetry.kotlin.error.userCode
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.TelemetryCloseable
+import io.opentelemetry.kotlin.logging.export.LogRecordProcessor
 import io.opentelemetry.kotlin.scope.scopeCacheKey
 import java.util.concurrent.ConcurrentHashMap
 
@@ -22,6 +25,7 @@ internal class LoggerProviderAdapter(
     private val impl: OtelJavaLoggerProvider,
     private val sdkErrorHandler: SdkErrorHandler,
     private val timeoutMs: Long = COMPAT_DEFAULT_TIMEOUT_MS,
+    private val processor: LogRecordProcessor? = null,
 ) : LoggerProvider, TelemetryCloseable {
 
     private val map = ConcurrentHashMap<InstrumentationScopeInfo, LoggerAdapter>()
@@ -43,7 +47,11 @@ internal class LoggerProviderAdapter(
             if (version != null) {
                 builder.setInstrumentationVersion(version)
             }
-            LoggerAdapter(builder.build(), sdkErrorHandler)
+            LoggerAdapter(builder.build(), sdkErrorHandler) { context, severityNumber, eventName ->
+                sdkErrorHandler.guardOrDefault(true, "LogRecordProcessor.enabled failed") {
+                    processor?.enabled(context ?: Context.current(), key, severityNumber, eventName) ?: true
+                }
+            }
         }
     }
 
