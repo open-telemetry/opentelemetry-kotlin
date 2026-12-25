@@ -26,13 +26,16 @@ internal class CompatLoggerErrorHandlingTest {
     fun tearDown() = sdks.shutdownAll()
 
     @Test
-    fun `throwing attributes lambda does not escape emit`() {
+    fun `throwing attributes lambda keeps the log with the attributes set before it`() {
         val processor = FakeLogRecordProcessor()
         val logger = createLogger(processor)
-        logger.emit(body = "log") { boom() }
+        logger.emit(body = "log") {
+            setStringAttribute("before", "value")
+            boom()
+        }
 
-        assertTrue(processor.logs.isEmpty())
-        assertSingleError("Logger.emit failed")
+        assertEquals("value", processor.logs.single().attributes["before"])
+        assertSingleError("Logger.emit attributes failed")
     }
 
     @Test

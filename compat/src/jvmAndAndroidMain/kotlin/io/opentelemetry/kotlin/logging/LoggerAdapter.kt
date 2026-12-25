@@ -3,12 +3,13 @@ package io.opentelemetry.kotlin.logging
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.aliases.OtelJavaLogger
 import io.opentelemetry.kotlin.attributes.AttributesMutator
-import io.opentelemetry.kotlin.attributes.compatAttributes
+import io.opentelemetry.kotlin.attributes.CompatAttributesModel
 import io.opentelemetry.kotlin.attributes.setExceptionAttributes
 import io.opentelemetry.kotlin.attributes.toOtelJavaValue
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.toOtelJavaContext
 import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.guard
 import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.error.sdkGuard
 import io.opentelemetry.kotlin.error.sdkGuardOrDefault
@@ -98,10 +99,14 @@ internal class LoggerAdapter(
         }
 
         // Process user attributes first so they take precedence for attribute count limit
-        // and are not overwritten by exception-derived attributes.
-        val container = compatAttributes {
-            attributes?.invoke(this)
-            exception?.let { setExceptionAttributes(it) }
+        // and are not overwritten by exception-derived attributes. Each step is guarded on its
+        // own, so a throw keeps the log with the attributes set before it.
+        val container = CompatAttributesModel()
+        if (attributes != null) {
+            sdkErrorHandler.guard("Logger.emit attributes failed") { attributes(container) }
+        }
+        if (exception != null) {
+            sdkErrorHandler.guard("LogRecord.exception attributes failed") { container.setExceptionAttributes(exception) }
         }
         if (exception != null || attributes != null) {
             builder.setAllAttributes(container.otelJavaAttributes())

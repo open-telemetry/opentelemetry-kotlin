@@ -6,8 +6,8 @@ import io.opentelemetry.kotlin.aliases.OtelJavaTracer
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.toOtelJavaContext
 import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.guard
 import io.opentelemetry.kotlin.error.sdkGuardOrDefault
-import io.opentelemetry.kotlin.error.userCode
 import io.opentelemetry.kotlin.tracing.ext.toOtelJavaSpanKind
 import io.opentelemetry.kotlin.tracing.model.CompatSpanCreationState
 import io.opentelemetry.kotlin.tracing.model.SpanAdapter
@@ -60,7 +60,12 @@ internal class TracerAdapter(
             builder.setStartTimestamp(startTimestamp, TimeUnit.NANOSECONDS)
         }
 
-        val creationState = action?.let { userCode { CompatSpanCreationState().apply(it) } }
+        // Only the block is guarded, so a throw keeps the attributes and links set before it.
+        val creationState = action?.let { block ->
+            CompatSpanCreationState(sdkErrorHandler).also {
+                sdkErrorHandler.guard("SpanCreationAction failed") { block(it) }
+            }
+        }
         creationState?.applyTo(builder)
 
         return SpanAdapter(

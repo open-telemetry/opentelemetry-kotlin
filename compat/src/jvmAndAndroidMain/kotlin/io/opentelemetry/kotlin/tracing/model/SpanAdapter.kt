@@ -9,8 +9,8 @@ import io.opentelemetry.kotlin.attributes.AttributeContainer
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.attributes.OtelJavaAttributesMutator
 import io.opentelemetry.kotlin.attributes.attributeSink
-import io.opentelemetry.kotlin.attributes.compatOtelJavaAttributes
 import io.opentelemetry.kotlin.attributes.convertToMap
+import io.opentelemetry.kotlin.attributes.guardedOtelJavaAttributes
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.sdkGuard
 import io.opentelemetry.kotlin.error.sdkGuardOrDefault
@@ -78,7 +78,8 @@ internal class SpanAdapter(
         spanContext: SpanContext,
         attributes: (AttributesMutator.() -> Unit)?
     ) = sdkErrorHandler.sdkGuard("Span.addLink failed") {
-        impl.addLink(spanContext.toOtelJavaSpanContext(), compatOtelJavaAttributes(attributes))
+        val otelJavaAttributes = sdkErrorHandler.guardedOtelJavaAttributes("Span link attributes failed", attributes)
+        impl.addLink(spanContext.toOtelJavaSpanContext(), otelJavaAttributes)
     }
 
     override fun addEvent(
@@ -86,7 +87,7 @@ internal class SpanAdapter(
         timestamp: Long,
         attributes: (AttributesMutator.() -> Unit)?
     ) = sdkErrorHandler.sdkGuard("Span.addEvent failed") {
-        val otelJavaAttributes = compatOtelJavaAttributes(attributes)
+        val otelJavaAttributes = sdkErrorHandler.guardedOtelJavaAttributes("Span event attributes failed", attributes)
         // As with the span start: left unset, the SDK stamps the event with the clock it times the span by.
         if (timestamp > 0) {
             impl.addEvent(name, otelJavaAttributes, timestamp, TimeUnit.NANOSECONDS)
