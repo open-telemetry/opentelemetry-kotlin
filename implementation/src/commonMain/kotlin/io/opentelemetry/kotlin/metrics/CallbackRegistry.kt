@@ -4,6 +4,7 @@ import io.opentelemetry.kotlin.ReentrantReadWriteLock
 import io.opentelemetry.kotlin.ReportOnce
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.attributes.AttributesMutator
+import io.opentelemetry.kotlin.attributes.NO_ATTRIBUTE_LIMIT
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
@@ -146,7 +147,7 @@ internal class SdkObservableLongMeasurement : ObservableLongMeasurement {
 
     override fun record(value: Long, attributes: (AttributesMutator.() -> Unit)?) {
         val collection = activeCollection ?: return
-        val attrs = AttributesModel()
+        val attrs = AttributesModel(attributeLimit = NO_ATTRIBUTE_LIMIT)
         if (attributes != null) {
             attrs.attributes()
         }
@@ -167,7 +168,7 @@ internal class SdkObservableDoubleMeasurement : ObservableDoubleMeasurement {
 
     override fun record(value: Double, attributes: (AttributesMutator.() -> Unit)?) {
         val collection = activeCollection ?: return
-        val attrs = AttributesModel()
+        val attrs = AttributesModel(attributeLimit = NO_ATTRIBUTE_LIMIT)
         if (attributes != null) {
             attrs.attributes()
         }
