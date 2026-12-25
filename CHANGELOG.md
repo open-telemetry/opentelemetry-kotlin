@@ -10,6 +10,9 @@
   `OTEL_TRACES_EXPORTER` and `OTEL_LOGS_EXPORTER`. Each known exporter gets its own reader, and
   unknown names are reported and skipped.
   ([#2002](https://github.com/open-telemetry/opentelemetry-kotlin/issues/2002))
+- In compat, `Tracer.enabled()` returns false after the SDK is shut down, as it does in the
+  Kotlin SDK.
+  ([#1936](https://github.com/open-telemetry/opentelemetry-kotlin/issues/1936))
 
 ## Version 0.12.0 (2026-12-14)
 
