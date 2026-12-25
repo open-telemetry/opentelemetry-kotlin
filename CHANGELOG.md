@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- In compat mode, an attributes block that throws in `Logger.emit()`, `Span.addEvent()` or
+  `Span.addLink()`, or a span creation block that throws in `Tracer.startSpan()`, no longer drops
+  the item. The log, event, link or span is kept with the attributes set before the throw. The
+  failure is reported once with the same message as the `implementation` module, such as
+  `Logger.emit attributes failed` or `SpanCreationAction failed`.
+  ([#1925](https://github.com/open-telemetry/opentelemetry-kotlin/issues/1925))
 - `ReadWriteSpan.spanContext` is now read-only. Span processors can no longer replace a span's
   context or change its sampling decision. The context remains the same throughout the span's
   lifetime and after it ends. `ReadWriteLogRecord.spanContext` remains writable.

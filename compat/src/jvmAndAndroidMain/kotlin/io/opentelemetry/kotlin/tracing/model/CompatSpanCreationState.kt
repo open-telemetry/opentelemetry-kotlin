@@ -5,7 +5,8 @@ import io.opentelemetry.kotlin.aliases.OtelJavaSpanBuilder
 import io.opentelemetry.kotlin.attributes.AttributeContainer
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.attributes.CompatAttributesModel
-import io.opentelemetry.kotlin.attributes.compatAttributes
+import io.opentelemetry.kotlin.attributes.guardedCompatAttributes
+import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.SpanCreationAction
 import io.opentelemetry.kotlin.tracing.SpanLinkCompatImpl
@@ -17,6 +18,7 @@ import io.opentelemetry.kotlin.tracing.toOtelJavaSpanContext
  */
 @OptIn(ExperimentalApi::class)
 internal class CompatSpanCreationState(
+    private val sdkErrorHandler: SdkErrorHandler,
     private val attrs: CompatAttributesModel = CompatAttributesModel(),
 ) : SpanCreationAction, AttributesMutator by attrs, AttributeContainer by attrs {
 
@@ -26,7 +28,8 @@ internal class CompatSpanCreationState(
         spanContext: SpanContext,
         attributes: (AttributesMutator.() -> Unit)?
     ) {
-        linksImpl.add(SpanLinkCompatImpl(spanContext, compatAttributes(attributes)))
+        val linkAttrs = sdkErrorHandler.guardedCompatAttributes("Span link attributes failed", attributes)
+        linksImpl.add(SpanLinkCompatImpl(spanContext, linkAttrs))
     }
 
     fun applyTo(builder: OtelJavaSpanBuilder) {

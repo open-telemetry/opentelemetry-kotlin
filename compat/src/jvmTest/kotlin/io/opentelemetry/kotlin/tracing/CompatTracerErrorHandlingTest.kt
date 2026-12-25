@@ -30,43 +30,40 @@ internal class CompatTracerErrorHandlingTest {
     fun tearDown() = sdks.shutdownAll()
 
     @Test
-    fun `throwing span creation action degrades to a non-recording span`() {
+    fun `throwing span creation action still gives a recording span`() {
         val processor = FakeSpanProcessor()
         val tracer = createOtel(processor).tracerProvider.getTracer("test")
-        val span = tracer.startSpan("span") { boom() }
+        val span = tracer.startSpan("span") {
+            setStringAttribute("before", "value")
+            boom()
+        }
 
-        assertFalse(span.isRecording())
-        assertFalse(span.spanContext.isValid)
-        assertTrue(processor.startCalls.isEmpty())
-        assertSingleError("Tracer.startSpan failed")
+        assertTrue(span.isRecording())
+        assertTrue(span.spanContext.isValid)
+        assertEquals(1, processor.startCalls.size)
+        assertEquals("value", (span as AttributeContainer).attributes["before"])
+        assertSingleError("SpanCreationAction failed")
     }
 
     @Test
     fun `failed span creation preserves the parent span context`() {
-        val otel = createOtel(FakeSpanProcessor())
-        val tracer = otel.tracerProvider.getTracer("test")
-        val parent = tracer.startSpan("parent")
-        val parentCtx = Span.storeInContext(Context.root(), parent)
-        val span = tracer.startSpan("child", parentContext = parentCtx) { boom() }
+        val tracer = createHostileSamplerOtel().tracerProvider.getTracer("test")
+        val parent = SpanContext.create("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331")
+        val parentCtx = Span.storeInContext(Context.root(), Span.nonRecording(parent))
+        val span = tracer.startSpan("child", parentContext = parentCtx)
 
         assertFalse(span.isRecording())
-        assertEquals(parent.spanContext.traceId, span.spanContext.traceId)
-        assertEquals(parent.spanContext.spanId, span.spanContext.spanId)
+        assertEquals(parent.traceId, span.spanContext.traceId)
+        assertEquals(parent.spanId, span.spanContext.spanId)
         assertSingleError("Tracer.startSpan failed")
     }
 
     @Test
     fun `throwing sampler degrades to a non-recording span`() {
-        val otel = createCompatOpenTelemetry {
-            errorHandler(errorHandler)
-            tracerProvider {
-                sampler { HostileSampler() }
-                export { FakeSpanProcessor() }
-            }
-        }.also(sdks::track)
-        val span = otel.tracerProvider.getTracer("test").startSpan("span")
+        val span = createHostileSamplerOtel().tracerProvider.getTracer("test").startSpan("span")
 
         assertFalse(span.isRecording())
+        assertFalse(span.spanContext.isValid)
         assertSingleError("Tracer.startSpan failed")
     }
 
@@ -105,7 +102,7 @@ internal class CompatTracerErrorHandlingTest {
         span.addLink(span.spanContext) { boom() }
 
         assertEquals(
-            listOf("Span.addEvent failed", "Span.addLink failed"),
+            listOf("Span event attributes failed", "Span link attributes failed"),
             errorHandler.userCodeErrors.map { it.message }
         )
         assertTrue(span.isRecording())
@@ -123,11 +120,16 @@ internal class CompatTracerErrorHandlingTest {
         val span = createOtel(processor).tracerProvider.getTracer("test").startSpan("span")
 
         assertEquals(
-            listOf("Span.addEvent failed", "Span.addLink failed"),
+            listOf("Span event attributes failed", "Span link attributes failed"),
             errorHandler.userCodeErrors.map { it.message }
         )
         assertEquals(listOf("boom", "boom"), errorHandler.userCodeErrors.map { it.cause.message })
         assertEquals("value", (span as AttributeContainer).attributes["after"])
+
+        span.end()
+        val data = processor.endCalls.single().toSpanData()
+        assertEquals(listOf("event"), data.events.map { it.name })
+        assertEquals(1, data.links.size)
     }
 
     @Test
@@ -146,6 +148,15 @@ internal class CompatTracerErrorHandlingTest {
             tracerProvider {
                 // Only the last export {} call is used, so several processors go through one composite.
                 export { processors.singleOrNull() ?: compositeSpanProcessor(*processors) }
+            }
+        }.also(sdks::track)
+
+    private fun createHostileSamplerOtel(): OpenTelemetry =
+        createCompatOpenTelemetry {
+            errorHandler(errorHandler)
+            tracerProvider {
+                sampler { HostileSampler() }
+                export { FakeSpanProcessor() }
             }
         }.also(sdks::track)
 
