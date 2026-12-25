@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit
 internal class LoggerAdapter(
     private val impl: OtelJavaLogger,
     private val sdkErrorHandler: SdkErrorHandler,
+    private val processorEnabled: ((Context?, SeverityNumber?, String?) -> Boolean)? = null,
 ) : Logger {
 
     override fun enabled(
@@ -25,12 +26,12 @@ internal class LoggerAdapter(
         severityNumber: SeverityNumber?,
         eventName: String?,
     ): Boolean = sdkErrorHandler.sdkGuardOrDefault(false, "Logger.enabled failed") {
-        // eventName has no equivalent in opentelemetry-java, so it is not taken into account
         val severity = (severityNumber ?: SeverityNumber.UNKNOWN).toOtelJavaSeverityNumber()
-        when (context) {
+        val javaEnabled = when (context) {
             null -> impl.isEnabled(severity)
             else -> impl.isEnabled(severity, context.toOtelJavaContext())
         }
+        javaEnabled && (processorEnabled?.invoke(context, severityNumber, eventName) ?: true)
     }
 
     override fun emit(

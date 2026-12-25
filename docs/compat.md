@@ -132,7 +132,8 @@ drops them:
 - Instrumentation scope attributes passed to `getTracer()`, `getLogger()` and `getMeter()` aren't
   exported. They're still used to tell scopes apart.
 - The `spanType` passed to `Tracer.startSpan()` is ignored.
-- `Logger.enabled()` doesn't pass `eventName` on to processors.
+- Providers adapted from an existing Java SDK only use Java's severity and context enabled checks.
+  Compat-created SDKs also consult configured Kotlin processors, including the event name.
 
 The `implementation` module isn't affected. See the
 [spec notes](../SPEC_NOTES.md#compat-mode-limitations) for the details.
