@@ -30,10 +30,21 @@ internal class ViewConfigImpl : ViewConfigDsl {
         ),
         name = stream.name,
         description = stream.description,
-        aggregation = stream.aggregation?.let(Aggregation::Configured),
+        aggregation = stream.aggregation?.toAggregation(),
         attributesProcessor = stream.attributeKeys?.let(AttributesProcessor::AllowList),
         cardinalityLimit = stream.cardinalityLimit,
     )
+
+    companion object {
+        private fun ViewAggregation.toAggregation(): Aggregation = when (this) {
+            ViewAggregation.DEFAULT -> Aggregation.Default
+            ViewAggregation.DROP -> Aggregation.Drop
+            ViewAggregation.SUM -> Aggregation.Sum
+            ViewAggregation.LAST_VALUE -> Aggregation.LastValue
+            ViewAggregation.EXPLICIT_BUCKET_HISTOGRAM -> Aggregation.ExplicitBucketHistogram()
+            ViewAggregation.BASE2_EXPONENTIAL_BUCKET_HISTOGRAM -> Aggregation.Base2ExponentialBucketHistogram()
+        }
+    }
 
     private class Selector : InstrumentSelectorConfigDsl {
         override var kind: InstrumentKind? = null

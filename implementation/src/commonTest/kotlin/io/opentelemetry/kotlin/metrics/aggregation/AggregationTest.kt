@@ -1,5 +1,6 @@
 package io.opentelemetry.kotlin.metrics.aggregation
 
+import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -7,6 +8,20 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 internal class AggregationTest {
+
+    @Test
+    fun `aggregation compatibility depends on instrument kind`() {
+        val gauges = setOf(InstrumentKind.GAUGE, InstrumentKind.OBSERVABLE_GAUGE)
+        val histogramKinds = setOf(InstrumentKind.COUNTER, InstrumentKind.HISTOGRAM)
+        for (kind in InstrumentKind.entries) {
+            assertTrue(Aggregation.Default.isCompatibleWith(kind))
+            assertTrue(Aggregation.Drop.isCompatibleWith(kind))
+            assertEquals(kind !in gauges, Aggregation.Sum.isCompatibleWith(kind))
+            assertEquals(kind in gauges, Aggregation.LastValue.isCompatibleWith(kind))
+            assertEquals(kind in histogramKinds, Aggregation.ExplicitBucketHistogram().isCompatibleWith(kind))
+            assertEquals(kind in histogramKinds, Aggregation.Base2ExponentialBucketHistogram().isCompatibleWith(kind))
+        }
+    }
 
     @Test
     fun `drop ignores measurements and has no configuration`() {

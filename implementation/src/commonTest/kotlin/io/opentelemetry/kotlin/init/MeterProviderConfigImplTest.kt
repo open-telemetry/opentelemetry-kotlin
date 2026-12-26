@@ -177,7 +177,7 @@ internal class MeterProviderConfigImplTest {
         assertEquals("https://example.com/schema", view.selector.meterSchemaUrl)
         assertEquals("request.duration", view.name)
         assertEquals("Request duration", view.description)
-        assertEquals(Aggregation.Configured(ViewAggregation.EXPLICIT_BUCKET_HISTOGRAM), view.aggregation)
+        assertEquals(Aggregation.ExplicitBucketHistogram(), view.aggregation)
         assertEquals(AttributesProcessor.AllowList(setOf("http.route")), view.attributesProcessor)
         assertEquals(100, view.cardinalityLimit)
     }
@@ -199,7 +199,7 @@ internal class MeterProviderConfigImplTest {
         val (first, second) = views
         assertEquals("http.*", first.selector.name)
         assertEquals("server", first.selector.meterName)
-        assertEquals(Aggregation.Configured(ViewAggregation.SUM), first.aggregation)
+        assertEquals(Aggregation.Sum, first.aggregation)
         assertEquals(AttributesProcessor.AllowList(emptySet()), first.attributesProcessor)
         assertNull(second.selector.name)
         assertNull(second.selector.meterName)

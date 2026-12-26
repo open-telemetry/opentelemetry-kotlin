@@ -1,5 +1,7 @@
 package io.opentelemetry.kotlin.metrics.aggregation
 
+import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
+
 /**
  * A decomposable operation and its configuration overrides for converting measurements into
  * metric points.
@@ -11,6 +13,19 @@ package io.opentelemetry.kotlin.metrics.aggregation
  */
 internal sealed interface Aggregation {
     val name: String
+
+    fun isCompatibleWith(kind: InstrumentKind): Boolean = when (this) {
+        Default, Drop -> true
+        Sum -> kind != InstrumentKind.GAUGE && kind != InstrumentKind.OBSERVABLE_GAUGE
+        LastValue -> kind == InstrumentKind.GAUGE || kind == InstrumentKind.OBSERVABLE_GAUGE
+        is ExplicitBucketHistogram, is Base2ExponentialBucketHistogram ->
+            kind == InstrumentKind.COUNTER || kind == InstrumentKind.HISTOGRAM
+    }
+
+    /** Explicitly selects the instrument default using its kind and advice, overriding the reader's choice. */
+    data object Default : Aggregation {
+        override val name: String = "default"
+    }
 
     /**
      * Ignores every measurement for the stream.

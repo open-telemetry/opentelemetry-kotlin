@@ -7,7 +7,6 @@ import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.reportError
-import io.opentelemetry.kotlin.init.ViewAggregation
 import io.opentelemetry.kotlin.metrics.MetricDescriptor
 import io.opentelemetry.kotlin.metrics.aggregation.Aggregation
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentDescriptor
@@ -44,8 +43,7 @@ internal class ViewRegistry(
             .takeIf(List<View>::isNotEmpty)
             ?.let { views ->
                 views.mapNotNull { view ->
-                    val aggregation = view.aggregation
-                    if (aggregation is Aggregation.Configured && aggregation.strategy == ViewAggregation.DROP) {
+                    if (view.aggregation == Aggregation.Drop) {
                         null
                     } else {
                         warnIfMultipleMatches(view, instrument, scope)
@@ -57,7 +55,7 @@ internal class ViewRegistry(
 
     private fun isAggregationCompatible(instrument: InstrumentDescriptor, view: View): Boolean {
         val aggregation = view.aggregation
-        if (aggregation is Aggregation.Configured && !aggregation.isCompatibleWith(instrument.kind)) {
+        if (aggregation != null && !aggregation.isCompatibleWith(instrument.kind)) {
             sdkErrorHandler.reportError(
                 SdkError.ApiMisuse(
                     api = "MeterProviderConfigDsl.view",

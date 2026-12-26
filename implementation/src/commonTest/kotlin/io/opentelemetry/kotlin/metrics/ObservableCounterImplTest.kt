@@ -5,9 +5,11 @@ import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.behavior.AttributeLimitsBehavior
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
-import io.opentelemetry.kotlin.init.ViewAggregation
 import io.opentelemetry.kotlin.init.config.MetricsConfig
 import io.opentelemetry.kotlin.metrics.aggregation.Aggregation
+import io.opentelemetry.kotlin.metrics.instrument.InstrumentDescriptor
+import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
+import io.opentelemetry.kotlin.metrics.instrument.InstrumentValueType
 import io.opentelemetry.kotlin.metrics.view.InstrumentSelector
 import io.opentelemetry.kotlin.metrics.view.View
 import io.opentelemetry.kotlin.metrics.view.ViewRegistry
@@ -18,6 +20,14 @@ import kotlin.test.Test
 @OptIn(ExperimentalApi::class)
 internal class ObservableCounterImplTest {
 
+    private val descriptor = InstrumentDescriptor(
+        name = "requests",
+        unit = null,
+        description = null,
+        kind = InstrumentKind.OBSERVABLE_COUNTER,
+        valueType = InstrumentValueType.DOUBLE,
+    )
+    private val metricDescriptors = listOf(MetricDescriptor.create(descriptor, view = null))
     private lateinit var meter: MeterImpl
 
     @BeforeTest
@@ -77,7 +87,7 @@ internal class ObservableCounterImplTest {
     fun recursiveCollectionLeavesTheOuterMeasurementActive() {
         val errors = FakeSdkErrorHandler()
         val registry = CallbackRegistry(errors)
-        val counter = ObservableDoubleCounterImpl("requests", null, null, registry)
+        val counter = ObservableDoubleCounterImpl(descriptor, metricDescriptors, registry)
         val outer = DoubleWriter()
         val nested = DoubleWriter()
         var calls = 0
@@ -102,7 +112,7 @@ internal class ObservableCounterImplTest {
     fun failedCallbackClearsMeasurementAndAllowsNextCollection() {
         val errors = FakeSdkErrorHandler()
         val registry = CallbackRegistry(errors)
-        val counter = ObservableDoubleCounterImpl("requests", null, null, registry)
+        val counter = ObservableDoubleCounterImpl(descriptor, metricDescriptors, registry)
         val first = DoubleWriter()
         val second = DoubleWriter()
         val failure = IllegalStateException("callback failed")
@@ -150,7 +160,7 @@ internal class ObservableCounterImplTest {
 
     @Test
     fun dropOnlyViewsSuppressInitialAndLaterCallbacks() {
-        val drop = View(InstrumentSelector(), aggregation = Aggregation.Configured(ViewAggregation.DROP))
+        val drop = View(InstrumentSelector(), aggregation = Aggregation.Drop)
         val dropMeter = createMeter(listOf(drop))
         var calls = 0
         val counter = dropMeter.createObservableLongCounter("requests.total", callbacks = arrayOf({ calls++ }))

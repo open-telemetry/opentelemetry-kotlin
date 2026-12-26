@@ -4,7 +4,6 @@ import io.opentelemetry.kotlin.FakeInstrumentationScopeInfo
 import io.opentelemetry.kotlin.NoopOpenTelemetry
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
-import io.opentelemetry.kotlin.init.ViewAggregation
 import io.opentelemetry.kotlin.metrics.aggregation.Aggregation
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentDescriptor
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
@@ -103,7 +102,7 @@ internal class MeterImplTest {
 
         @Test
         fun `returns an observable counter without metric descriptors when all matching views drop`() {
-            val drop = View(InstrumentSelector(), aggregation = Aggregation.Configured(ViewAggregation.DROP))
+            val drop = View(InstrumentSelector(), aggregation = Aggregation.Drop)
 
             val actual = meter(listOf(drop)).createObservableLongCounter(NAME)
 

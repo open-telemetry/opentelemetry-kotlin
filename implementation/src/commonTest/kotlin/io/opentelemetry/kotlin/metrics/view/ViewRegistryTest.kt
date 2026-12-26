@@ -3,7 +3,6 @@ package io.opentelemetry.kotlin.metrics.view
 import io.opentelemetry.kotlin.FakeInstrumentationScopeInfo
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
-import io.opentelemetry.kotlin.init.ViewAggregation
 import io.opentelemetry.kotlin.metrics.MetricDescriptor
 import io.opentelemetry.kotlin.metrics.aggregation.Aggregation
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentDescriptor
@@ -35,8 +34,8 @@ internal class ViewRegistryTest {
     @Test
     fun `returns compatible views and warns when skipping incompatible views`() {
         val handler = FakeSdkErrorHandler()
-        val compatible = all.copy(aggregation = Aggregation.Configured(ViewAggregation.SUM))
-        val incompatible = all.copy(aggregation = Aggregation.Configured(ViewAggregation.LAST_VALUE))
+        val compatible = all.copy(aggregation = Aggregation.Sum)
+        val incompatible = all.copy(aggregation = Aggregation.LastValue)
         val registry = ViewRegistry(listOf(compatible, incompatible), handler)
 
         val views = registry.findViews(instrument, scope)
@@ -45,7 +44,7 @@ internal class ViewRegistryTest {
         val warning = handler.apiMisuses.single()
         assertEquals(SdkErrorSeverity.WARNING, warning.severity)
         assertEquals(
-            "Ignoring View with aggregation 'LAST_VALUE' because it is incompatible " +
+            "Ignoring View with aggregation 'last_value' because it is incompatible " +
                 "with instrument 'http.server.duration' of kind 'HISTOGRAM'.",
             warning.message,
         )
@@ -190,8 +189,8 @@ internal class ViewRegistryTest {
 
         @Test
         fun `drops views with aggregation strategy DROP`() {
-            val drop = all.copy(aggregation = Aggregation.Configured(ViewAggregation.DROP))
-            val sum = all.copy(aggregation = Aggregation.Configured(ViewAggregation.SUM))
+            val drop = all.copy(aggregation = Aggregation.Drop)
+            val sum = all.copy(aggregation = Aggregation.Sum)
             val registry = ViewRegistry(listOf(drop, sum))
 
             val descriptor = registry.resolveMetricDescriptors(instrument, scope).single()
@@ -240,7 +239,7 @@ internal class ViewRegistryTest {
         @Test
         fun `dropped views do not warn across meters`() {
             val handler = FakeSdkErrorHandler()
-            val drop = all.copy(name = "ignored", aggregation = Aggregation.Configured(ViewAggregation.DROP))
+            val drop = all.copy(name = "ignored", aggregation = Aggregation.Drop)
             val registry = ViewRegistry(listOf(drop), handler)
 
             registry.resolveMetricDescriptors(instrument, scope)
