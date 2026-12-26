@@ -1,7 +1,11 @@
 package io.opentelemetry.kotlin.export
 
 import okio.Buffer
+import okio.BufferedSource
+import okio.ForwardingSource
+import okio.IOException
 import okio.Path.Companion.toPath
+import okio.buffer
 import okio.fakefilesystem.FakeFileSystem
 import okio.use
 import kotlin.test.AfterTest
@@ -127,4 +131,43 @@ internal class TelemetryFileSystemImplTest {
         }
         assertEquals(newContent, observed)
     }
+
+    @Test
+    fun testFileIsNotListedUntilFullyWritten() {
+        var listedDuringWrite: List<String>? = null
+        val source = onRead { listedDuringWrite = impl.list().filter { it.endsWith(".gz") } }
+
+        assertTrue(impl.write("test.gz", source))
+
+        assertEquals(emptyList(), listedDuringWrite)
+        assertEquals(listOf("test.gz"), impl.list())
+    }
+
+    @Test
+    fun testFailedWriteLeavesNoFile() {
+        val source = onRead { throw IOException("disk full") }
+
+        assertFalse(impl.write("test.gz", source))
+
+        assertEquals(emptyList(), impl.list())
+    }
+
+    @Test
+    fun testInterruptedWritesAreRemovedOnInit() {
+        fakeFileSystem.write(directory / "SPANS_1_partial.gz.tmp") { writeUtf8("partial") }
+        fakeFileSystem.write(directory / "SPANS_2_complete.gz") { writeUtf8("complete") }
+        fakeFileSystem.write(directory / "host-app.tmp") { writeUtf8("not ours") }
+
+        TelemetryFileSystemImpl(fakeFileSystem, directory)
+
+        assertEquals(setOf("SPANS_2_complete.gz", "host-app.tmp"), impl.list().toSet())
+    }
+
+    private fun onRead(action: () -> Unit): BufferedSource =
+        object : ForwardingSource(Buffer().writeUtf8("content")) {
+            override fun read(sink: Buffer, byteCount: Long): Long {
+                action()
+                return super.read(sink, byteCount)
+            }
+        }.buffer()
 }
