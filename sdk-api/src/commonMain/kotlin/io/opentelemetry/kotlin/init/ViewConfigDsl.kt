@@ -1,6 +1,7 @@
 package io.opentelemetry.kotlin.init
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
 
 /**
@@ -9,6 +10,7 @@ import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
  *
  * https://opentelemetry.io/docs/specs/otel/metrics/sdk/#view
  */
+@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 @ConfigDsl
 public interface ViewConfigDsl {
@@ -20,6 +22,7 @@ public interface ViewConfigDsl {
 }
 
 /** All specified criteria must match. A `null` criterion imposes no restriction. */
+@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 @ConfigDsl
 public interface InstrumentSelectorConfigDsl {
@@ -43,6 +46,7 @@ public interface InstrumentSelectorConfigDsl {
 }
 
 /** Optional metric stream overrides. `null` values leave the corresponding defaults in effect. */
+@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 @ConfigDsl
 public interface ViewStreamConfigDsl {
