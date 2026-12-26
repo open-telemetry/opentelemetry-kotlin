@@ -6,8 +6,8 @@ import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_LIMIT
 import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.factory.ResourceFactoryImpl
-import io.opentelemetry.kotlin.metrics.export.FakeMetricReader
 import io.opentelemetry.kotlin.metrics.aggregation.Aggregation
+import io.opentelemetry.kotlin.metrics.export.FakeMetricReader
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentDescriptor
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentValueType

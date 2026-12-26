@@ -5,7 +5,12 @@ import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.behavior.AttributeLimitsBehavior
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
+import io.opentelemetry.kotlin.init.ViewAggregation
 import io.opentelemetry.kotlin.init.config.MetricsConfig
+import io.opentelemetry.kotlin.metrics.aggregation.Aggregation
+import io.opentelemetry.kotlin.metrics.view.InstrumentSelector
+import io.opentelemetry.kotlin.metrics.view.View
+import io.opentelemetry.kotlin.metrics.view.ViewRegistry
 import io.opentelemetry.kotlin.resource.ResourceImpl
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -17,13 +22,7 @@ internal class ObservableCounterImplTest {
 
     @BeforeTest
     fun setup() {
-        meter = MeterProviderImpl(
-            MetricsConfig(
-                resource = ResourceImpl(AttributesModel(), null),
-                sdkErrorHandler = NoopSdkErrorHandler,
-            ),
-            AttributeLimitsBehavior(),
-        ).getMeter("test") as MeterImpl
+        meter = createMeter()
     }
 
     @Test
@@ -150,6 +149,24 @@ internal class ObservableCounterImplTest {
     }
 
     @Test
+    fun dropOnlyViewsSuppressInitialAndLaterCallbacks() {
+        val drop = View(InstrumentSelector(), aggregation = Aggregation.Configured(ViewAggregation.DROP))
+        val dropMeter = createMeter(listOf(drop))
+        var calls = 0
+        val counter = dropMeter.createObservableLongCounter("requests.total", callbacks = arrayOf({ calls++ }))
+        counter.registerCallback { calls++ }
+        val instrument = counter as SdkObservableInstrument
+        val writer = object : ObservableStorageWriter {
+            override fun recordLong(value: Long, attributes: AttributesModel, timestampEpochNanos: Long) = Unit
+            override fun recordDouble(value: Double, attributes: AttributesModel, timestampEpochNanos: Long) = Unit
+        }
+
+        dropMeter.callbackRegistry.collect(mapOf(instrument to writer), timestampEpochNanos = 1L)
+
+        kotlin.test.assertEquals(0, calls)
+    }
+
+    @Test
     fun closingHandleAndInstrumentUnregistersCallbacks() {
         var runs = 0
         val counter = meter.createObservableLongUpDownCounter("queue.items")
@@ -227,6 +244,15 @@ internal class ObservableCounterImplTest {
         kotlin.test.assertEquals(listOf(-5L), recordedLongs)
         kotlin.test.assertEquals(listOf(-2.5), recordedDoubles)
     }
+
+    private fun createMeter(views: List<View> = emptyList()) = MeterProviderImpl(
+        MetricsConfig(
+            resource = ResourceImpl(AttributesModel(), null),
+            sdkErrorHandler = NoopSdkErrorHandler,
+            viewRegistry = ViewRegistry(views),
+        ),
+        AttributeLimitsBehavior(),
+    ).getMeter("test") as MeterImpl
 
     private class DoubleWriter : ObservableStorageWriter {
         val records = mutableListOf<Pair<Double, Long>>()

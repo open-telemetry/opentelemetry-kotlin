@@ -4,6 +4,8 @@ import io.opentelemetry.kotlin.FakeInstrumentationScopeInfo
 import io.opentelemetry.kotlin.NoopOpenTelemetry
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
+import io.opentelemetry.kotlin.init.ViewAggregation
+import io.opentelemetry.kotlin.metrics.aggregation.Aggregation
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentDescriptor
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentValueType
@@ -17,6 +19,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 internal class MeterImplTest {
     class CreateLongGauge {
@@ -83,6 +86,79 @@ internal class MeterImplTest {
         }
     }
 
+    class CreateObservableLongCounter {
+        @Test
+        fun `returns an observable counter with the configured instrument and metric descriptors`() {
+            val actual = meter().createObservableLongCounter(NAME, UNIT, DESCRIPTION)
+
+            assertDescriptors(actual, InstrumentKind.OBSERVABLE_COUNTER, InstrumentValueType.LONG)
+        }
+
+        @Test
+        fun `returns a noop observable counter when the instrument name is invalid`() {
+            val actual = meter().createObservableLongCounter(INVALID_NAME)
+
+            assertSame(noopMeter.createObservableLongCounter(INVALID_NAME), actual)
+        }
+
+        @Test
+        fun `returns an observable counter without metric descriptors when all matching views drop`() {
+            val drop = View(InstrumentSelector(), aggregation = Aggregation.Configured(ViewAggregation.DROP))
+
+            val actual = meter(listOf(drop)).createObservableLongCounter(NAME)
+
+            assertTrue(assertIs<SdkObservableInstrument>(actual).metricDescriptors.isEmpty())
+        }
+    }
+
+    class CreateObservableDoubleCounter {
+        @Test
+        fun `returns an observable counter with the configured instrument and metric descriptors`() {
+            val actual = meter().createObservableDoubleCounter(NAME, UNIT, DESCRIPTION)
+
+            assertDescriptors(actual, InstrumentKind.OBSERVABLE_COUNTER, InstrumentValueType.DOUBLE)
+        }
+
+        @Test
+        fun `returns a noop observable counter when the instrument name is invalid`() {
+            val actual = meter().createObservableDoubleCounter(INVALID_NAME)
+
+            assertSame(noopMeter.createObservableDoubleCounter(INVALID_NAME), actual)
+        }
+    }
+
+    class CreateObservableLongUpDownCounter {
+        @Test
+        fun `returns an observable counter with the configured instrument and metric descriptors`() {
+            val actual = meter().createObservableLongUpDownCounter(NAME, UNIT, DESCRIPTION)
+
+            assertDescriptors(actual, InstrumentKind.OBSERVABLE_UP_DOWN_COUNTER, InstrumentValueType.LONG)
+        }
+
+        @Test
+        fun `returns a noop observable counter when the instrument name is invalid`() {
+            val actual = meter().createObservableLongUpDownCounter(INVALID_NAME)
+
+            assertSame(noopMeter.createObservableLongUpDownCounter(INVALID_NAME), actual)
+        }
+    }
+
+    class CreateObservableDoubleUpDownCounter {
+        @Test
+        fun `returns an observable counter with the configured instrument and metric descriptors`() {
+            val actual = meter().createObservableDoubleUpDownCounter(NAME, UNIT, DESCRIPTION)
+
+            assertDescriptors(actual, InstrumentKind.OBSERVABLE_UP_DOWN_COUNTER, InstrumentValueType.DOUBLE)
+        }
+
+        @Test
+        fun `returns a noop observable counter when the instrument name is invalid`() {
+            val actual = meter().createObservableDoubleUpDownCounter(INVALID_NAME)
+
+            assertSame(noopMeter.createObservableDoubleUpDownCounter(INVALID_NAME), actual)
+        }
+    }
+
     private companion object {
         const val DESCRIPTION = "Queue size"
         const val INVALID_NAME = "1.invalid"
@@ -96,11 +172,11 @@ internal class MeterImplTest {
         val noopMeter = NoopOpenTelemetry.meterProvider.getMeter("")
         val renamed = View(InstrumentSelector(name = NAME), name = "queue.depth")
 
-        fun meter() = MeterImpl(
+        fun meter(views: List<View> = listOf(renamed, byQueue)) = MeterImpl(
             instrumentationScopeInfo = FakeInstrumentationScopeInfo(name = "worker"),
             resource = ResourceImpl(AttributesModel(), null),
             sdkErrorHandler = NoopSdkErrorHandler,
-            viewRegistry = ViewRegistry(listOf(renamed, byQueue)),
+            viewRegistry = ViewRegistry(views),
         )
 
         fun assertDescriptors(actual: Instrument, expectedKind: InstrumentKind, expectedValueType: InstrumentValueType) {

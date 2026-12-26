@@ -358,8 +358,9 @@ matches.
 Only set a stream name when selecting a single instrument.
 The SDK warns once if a named View matches multiple instruments, unless it uses `ViewAggregation.DROP`.
 
-The Kotlin SDK resolves Views when it creates synchronous instruments. Metric collection and export
-are still in development. Compat mode warns and ignores each Kotlin View.
+The Kotlin SDK resolves Views when it creates synchronous instruments, observable counters and
+observable up-down counters. Metric collection and export are still in development.
+Compat mode warns and ignores each Kotlin View.
 
 ### Limits
 
