@@ -24,6 +24,7 @@ internal class PersistingSpanExporter(
 
     override suspend fun forceFlush(): OperationResultCode = Success
 
+    // the processor shuts down the delegate once persisted telemetry has been exported
     override suspend fun shutdown(): OperationResultCode =
-        shutdownState.shutdown(action = exporter::shutdown)
+        shutdownState.shutdown { Success }
 }
