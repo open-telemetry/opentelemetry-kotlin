@@ -31,7 +31,7 @@ internal class ViewConfigImpl : ViewConfigDsl {
         name = stream.name,
         description = stream.description,
         aggregation = stream.aggregation?.toAggregation(),
-        attributesProcessor = stream.attributeKeys?.let(AttributesProcessor::AllowList),
+        attributesProcessor = stream.attributeKeys?.toSet()?.let(AttributesProcessor::AllowList),
         cardinalityLimit = stream.cardinalityLimit,
     )
 
