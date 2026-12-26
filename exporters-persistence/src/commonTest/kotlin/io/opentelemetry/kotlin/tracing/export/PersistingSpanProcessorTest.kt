@@ -14,8 +14,13 @@ import io.opentelemetry.kotlin.export.OperationResultCode.Timeout
 import io.opentelemetry.kotlin.init.ExportConfigDsl
 import io.opentelemetry.kotlin.tracing.FakeReadWriteSpan
 import io.opentelemetry.kotlin.tracing.FakeSpanContext
+import io.opentelemetry.kotlin.tracing.data.SpanData
 import io.opentelemetry.kotlin.tracing.model.ReadWriteSpan
 import io.opentelemetry.kotlin.tracing.model.ReadableSpan
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -23,10 +28,6 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class PersistingSpanProcessorTest {
@@ -577,6 +578,48 @@ internal class PersistingSpanProcessorTest {
         assertEquals(1, processor.endCalls.size)
     }
 
+    @Test
+    fun testShutdownExportsPendingSpansBeforeExporterShutdown() = runTest {
+        val fileSystem = FakeTelemetryFileSystem()
+        val exporter = ShutdownAwareSpanExporter()
+        val processor = createProcessor(
+            fileSystem = fileSystem,
+            exporters = listOf(exporter),
+            processors = listOf(FakeSpanProcessor()),
+        )
+
+        processor.onEnd(FakeReadWriteSpan(name = "span"))
+        assertEquals(Success, processor.shutdown())
+
+        assertEquals(1, exporter.exported)
+        assertEquals(1, exporter.shutdownCalls)
+        assertTrue(fileSystem.list().isEmpty())
+    }
+
+    @Test
+    fun testShutdownReportsExporterShutdownFailure() = runTest {
+        val processor = createProcessor(
+            exporters = listOf(FakeSpanExporter(shutdownReturnValue = { Failure })),
+            processors = listOf(FakeSpanProcessor()),
+        )
+
+        assertEquals(Failure, processor.shutdown())
+    }
+
+    @Test
+    fun testExporterIsShutDownWhenFinalExportHangs() = runTest {
+        val exporter = ShutdownAwareSpanExporter(exportDelayMs = 60_000)
+        val processor = createProcessor(
+            exporters = listOf(exporter),
+            processors = listOf(FakeSpanProcessor()),
+        )
+
+        processor.onEnd(FakeReadWriteSpan(name = "span"))
+        processor.shutdown()
+
+        assertEquals(1, exporter.shutdownCalls)
+    }
+
     private fun TestScope.createProcessor(
         fileSystem: FakeTelemetryFileSystem = FakeTelemetryFileSystem(),
         processors: List<SpanProcessor> = emptyList(),
@@ -604,6 +647,29 @@ internal class PersistingSpanProcessorTest {
             scheduleDelayMs = scheduleDelayMs,
             dispatcher = dispatcher,
         )
+    }
+
+    private class ShutdownAwareSpanExporter(
+        private val exportDelayMs: Long = 0,
+    ) : SpanExporter {
+        var exported = 0
+        var shutdownCalls = 0
+
+        override suspend fun export(telemetry: List<SpanData>): OperationResultCode {
+            if (shutdownCalls > 0) {
+                return Failure
+            }
+            delay(exportDelayMs)
+            exported += telemetry.size
+            return Success
+        }
+
+        override suspend fun forceFlush(): OperationResultCode = Success
+
+        override suspend fun shutdown(): OperationResultCode {
+            shutdownCalls++
+            return Success
+        }
     }
 
     private class FakeExportConfig(

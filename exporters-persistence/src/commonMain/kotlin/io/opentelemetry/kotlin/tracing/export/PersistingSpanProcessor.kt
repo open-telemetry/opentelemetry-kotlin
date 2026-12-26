@@ -131,9 +131,15 @@ internal class PersistingSpanProcessor(
         shutdownState.shutdown {
             flushScope.cancel()
             val result = telemetryCloseable.shutdown()
-            flushPersisted()
-            exporter.shutdown()
-            result
+            // leave time to shut down the exporter if the final export hangs
+            runWithTimeout(FINAL_FLUSH_TIMEOUT_MS) {
+                flushPersisted()
+                Success
+            }
+            val exporterResult = sdkErrorHandler.guardOrDefaultSuspend(Failure, "Exporter shutdown failed") {
+                exporter.shutdown()
+            }
+            if (result == Success) exporterResult else result
         }
 
     private suspend fun flushPersisted() {
@@ -157,5 +163,9 @@ internal class PersistingSpanProcessor(
                 }
             }
         }
+    }
+
+    private companion object {
+        const val FINAL_FLUSH_TIMEOUT_MS: Long = MutableShutdownState.DEFAULT_TIMEOUT_MS / 2
     }
 }
