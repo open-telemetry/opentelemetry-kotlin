@@ -18,11 +18,6 @@ import io.opentelemetry.kotlin.logging.data.LogRecordData
 import io.opentelemetry.kotlin.logging.model.FakeReadWriteLogRecord
 import io.opentelemetry.kotlin.logging.model.ReadWriteLogRecord
 import io.opentelemetry.kotlin.tracing.FakeSpanContext
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -31,6 +26,11 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class PersistingLogRecordProcessorTest {
@@ -655,6 +655,52 @@ internal class PersistingLogRecordProcessorTest {
         assertEquals(1, exporter.shutdownCalls)
     }
 
+    @Test
+    fun testShutdownKeepsTelemetryThatIsNotDelivered() = runTest {
+        val fileSystem = FakeTelemetryFileSystem()
+        val exporter = ShutdownAwareLogRecordExporter(flushResult = Failure)
+        val processor = createProcessor(
+            fileSystem = fileSystem,
+            exporters = listOf(exporter),
+            processors = listOf(FakeLogRecordProcessor()),
+        )
+
+        processor.onEmit(FakeReadWriteLogRecord(), FakeContext())
+        processor.shutdown()
+
+        assertEquals(1, fileSystem.list().size)
+    }
+
+    @Test
+    fun testShutdownStopsExportingAfterTimeout() = runTest {
+        val exporter = ShutdownAwareLogRecordExporter(exportDelayMs = 60_000)
+        val processor = createProcessor(
+            exporters = listOf(exporter),
+            maxExportBatchSize = 1,
+            processors = listOf(FakeLogRecordProcessor()),
+        )
+
+        repeat(3) { processor.onEmit(FakeReadWriteLogRecord(), FakeContext()) }
+        assertEquals(Timeout, processor.shutdown())
+
+        assertEquals(1, exporter.exportCalls)
+        assertEquals(1, exporter.shutdownCalls)
+    }
+
+    @Test
+    fun testExporterIsShutDownWhenProcessorShutdownIsSlow() = runTest {
+        val exporter = ShutdownAwareLogRecordExporter(exportDelayMs = 60_000)
+        val processor = createProcessor(
+            exporters = listOf(exporter),
+            processors = listOf(DelayingLogRecordProcessor(shutdownDelayMs = 4_500)),
+        )
+
+        processor.onEmit(FakeReadWriteLogRecord(), FakeContext())
+        processor.shutdown()
+
+        assertEquals(1, exporter.shutdownCalls)
+    }
+
     private fun TestScope.createProcessor(
         fileSystem: FakeTelemetryFileSystem = FakeTelemetryFileSystem(),
         processors: List<LogRecordProcessor> = emptyList(),
@@ -686,22 +732,26 @@ internal class PersistingLogRecordProcessorTest {
 
     private class ShutdownAwareLogRecordExporter(
         private val exportDelayMs: Long = 0,
+        private val flushResult: OperationResultCode = Success,
     ) : LogRecordExporter {
         var exported = 0
+        var exportCalls = 0
         var shutdownCalls = 0
 
         override suspend fun export(telemetry: List<LogRecordData>): OperationResultCode {
             if (shutdownCalls > 0) {
                 return Failure
             }
+            exportCalls++
             delay(exportDelayMs)
             exported += telemetry.size
             return Success
         }
 
-        override suspend fun forceFlush(): OperationResultCode = Success
+        override suspend fun forceFlush(): OperationResultCode = flushResult
 
         override suspend fun shutdown(): OperationResultCode {
+            delay(10)
             shutdownCalls++
             return Success
         }

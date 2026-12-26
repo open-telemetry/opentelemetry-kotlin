@@ -25,7 +25,9 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -130,11 +132,11 @@ internal class PersistingSpanProcessor(
     override suspend fun shutdown(): OperationResultCode =
         shutdownState.shutdown {
             flushScope.cancel()
-            val result = telemetryCloseable.shutdown()
-            // leave time to shut down the exporter if the final export hangs
-            runWithTimeout(FINAL_FLUSH_TIMEOUT_MS) {
-                flushPersisted()
-                Success
+            // draining and the final export share a deadline, leaving time to shut down the exporter
+            val result = runWithTimeout(FINAL_EXPORT_TIMEOUT_MS) {
+                val drainResult = telemetryCloseable.shutdown()
+                flushPersisted(confirmDelivery = true)
+                drainResult
             }
             val exporterResult = sdkErrorHandler.guardOrDefaultSuspend(Failure, "Exporter shutdown failed") {
                 exporter.shutdown()
@@ -142,9 +144,15 @@ internal class PersistingSpanProcessor(
             if (result == Success) exporterResult else result
         }
 
-    private suspend fun flushPersisted() {
+    /**
+     * Exports persisted telemetry. [confirmDelivery] flushes the exporter before deleting a record,
+     * for exporters that return success once telemetry is only queued in memory.
+     */
+    private suspend fun flushPersisted(confirmDelivery: Boolean = false) {
         flushMutex.withLock {
             repository.listAll().forEach { record ->
+                // an inner timeout can swallow the cancellation of the shutdown deadline
+                currentCoroutineContext().ensureActive()
                 val telemetry = repository.read(record)
 
                 // delete bad data
@@ -156,7 +164,10 @@ internal class PersistingSpanProcessor(
                     Failure,
                     "Persisted export failed",
                 ) {
-                    runWithTimeout(exportTimeoutMs) { exporter.export(telemetry) }
+                    runWithTimeout(exportTimeoutMs) {
+                        val exportResult = exporter.export(telemetry)
+                        if (confirmDelivery && exportResult == Success) exporter.forceFlush() else exportResult
+                    }
                 }
                 if (result == Success) {
                     repository.delete(record)
@@ -166,6 +177,6 @@ internal class PersistingSpanProcessor(
     }
 
     private companion object {
-        const val FINAL_FLUSH_TIMEOUT_MS: Long = MutableShutdownState.DEFAULT_TIMEOUT_MS / 2
+        const val FINAL_EXPORT_TIMEOUT_MS: Long = MutableShutdownState.DEFAULT_TIMEOUT_MS - 1000
     }
 }
