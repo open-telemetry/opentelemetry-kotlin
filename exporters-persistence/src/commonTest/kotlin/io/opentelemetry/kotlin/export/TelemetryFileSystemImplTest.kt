@@ -1,9 +1,5 @@
 package io.opentelemetry.kotlin.export
 
-import okio.Buffer
-import okio.Path.Companion.toPath
-import okio.fakefilesystem.FakeFileSystem
-import okio.use
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -11,6 +7,14 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import okio.Buffer
+import okio.BufferedSource
+import okio.ForwardingSource
+import okio.IOException
+import okio.Path.Companion.toPath
+import okio.buffer
+import okio.fakefilesystem.FakeFileSystem
+import okio.use
 
 internal class TelemetryFileSystemImplTest {
 
@@ -127,4 +131,42 @@ internal class TelemetryFileSystemImplTest {
         }
         assertEquals(newContent, observed)
     }
+
+    @Test
+    fun testFileIsNotListedUntilFullyWritten() {
+        var listedDuringWrite: List<String>? = null
+        val source = onRead { listedDuringWrite = impl.list().filter { it.endsWith(".gz") } }
+
+        assertTrue(impl.write("test.gz", source))
+
+        assertEquals(emptyList(), listedDuringWrite)
+        assertEquals(listOf("test.gz"), impl.list())
+    }
+
+    @Test
+    fun testFailedWriteLeavesNoFile() {
+        val source = onRead { throw IOException("disk full") }
+
+        assertFalse(impl.write("test.gz", source))
+
+        assertEquals(emptyList(), impl.list())
+    }
+
+    @Test
+    fun testInterruptedWritesAreRemovedOnInit() {
+        fakeFileSystem.write(directory / "partial.gz.tmp") { writeUtf8("partial") }
+        fakeFileSystem.write(directory / "complete.gz") { writeUtf8("complete") }
+
+        TelemetryFileSystemImpl(fakeFileSystem, directory)
+
+        assertEquals(listOf("complete.gz"), impl.list())
+    }
+
+    private fun onRead(action: () -> Unit): BufferedSource =
+        object : ForwardingSource(Buffer().writeUtf8("content")) {
+            override fun read(sink: Buffer, byteCount: Long): Long {
+                action()
+                return super.read(sink, byteCount)
+            }
+        }.buffer()
 }

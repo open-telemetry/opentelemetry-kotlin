@@ -14,16 +14,21 @@ internal class TelemetryFileSystemImpl(
 
     init {
         fileSystem.createDirectories(directory)
+        deleteInterruptedWrites()
     }
 
     override fun write(filename: String, source: BufferedSource): Boolean {
-        val path = directory / filename
+        // write under a temporary name so that a partial file is never read as telemetry
+        val tmpName = filename + TMP_SUFFIX
+        val tmpPath = directory / tmpName
         return try {
-            fileSystem.write(path) {
+            fileSystem.write(tmpPath) {
                 writeAll(gzipCompress(source))
             }
+            fileSystem.atomicMove(tmpPath, directory / filename)
             true
         } catch (e: Exception) {
+            delete(tmpName)
             false
         }
     }
@@ -63,6 +68,10 @@ internal class TelemetryFileSystemImpl(
         }
     }
 
+    private fun deleteInterruptedWrites() {
+        list().filter { it.endsWith(TMP_SUFFIX) }.forEach(::delete)
+    }
+
     private fun isGzipped(source: BufferedSource): Boolean {
         return source.request(2) &&
             source.buffer[0] == GZIP_MAGIC_1 &&
@@ -70,6 +79,7 @@ internal class TelemetryFileSystemImpl(
     }
 
     private companion object {
+        const val TMP_SUFFIX = ".tmp"
         const val GZIP_MAGIC_1: Byte = 0x1f
         const val GZIP_MAGIC_2: Byte = 0x8b.toByte()
     }
