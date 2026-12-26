@@ -13,6 +13,7 @@ start with [Getting started](getting-started.md).
     - [Processors and exporters](#processors-and-exporters)
     - [OTLP and batching](#otlp-and-batching)
     - [Sampling](#sampling)
+    - [Metric views](#metric-views)
     - [Limits](#limits)
     - [Turning tracers and loggers off](#turning-tracers-and-loggers-off)
     - [Error handling and disabling the SDK](#error-handling-and-disabling-the-sdk)
@@ -324,6 +325,42 @@ fun initWithRuleBasedSampler(): OpenTelemetrySdk = createOpenTelemetry {
 
 `composableRuleBased` checks its rules in order and uses the first one that matches. A span that
 matches no rule isn't sampled, so finish with a rule that matches everything.
+
+### Metric views
+
+Use the experimental `view` DSL on `meterProvider` to select instruments and configure their metric
+streams. This example selects the `http.active_requests` up-down counter from the `checkout` meter.
+It renames the stream, keeps only the `http.route` attribute and uses sum aggregation.
+
+```kotlin configuration-metric-views
+fun initWithMetricViews(): OpenTelemetrySdk = createOpenTelemetry {
+    meterProvider {
+        view {
+            selector {
+                meterName = "checkout"
+                name = "http.active_requests"
+                kind = InstrumentKind.UP_DOWN_COUNTER
+            }
+            stream {
+                name = "checkout.active_requests"
+                attributeKeys = setOf("http.route")
+                aggregation = ViewAggregation.SUM
+            }
+        }
+    }
+}
+```
+
+All selector criteria must match. Each matching View is applied independently. The SDK warns and
+skips Views with incompatible aggregations. The default stream applies only if no compatible View
+matches.
+
+Only set a stream name when selecting a single instrument.
+The SDK warns once if a named View matches multiple instruments, unless it uses `ViewAggregation.DROP`.
+
+The Kotlin SDK resolves Views when it creates synchronous instruments, observable counters and
+observable up-down counters. Metric collection and export are still in development.
+Compat mode warns and ignores each Kotlin View.
 
 ### Limits
 

@@ -108,6 +108,32 @@ internal class CreateOpenTelemetryErrorHandlerTest {
     }
 
     @Test
+    fun `handler receives a single warning when a named view matches instruments across meters`() {
+        val handler = FakeSdkErrorHandler()
+        val api = createOpenTelemetry {
+            errorHandler(handler)
+            meterProvider {
+                view {
+                    selector { name = "http.active_requests" }
+                    stream { name = "active_requests" }
+                }
+            }
+        }.also(sdks::track)
+
+        api.meterProvider.getMeter("client").createLongUpDownCounter("http.active_requests")
+        assertFalse(handler.hasErrors())
+        api.meterProvider.getMeter("server").createObservableLongUpDownCounter("http.active_requests")
+        assertEquals(1, handler.apiMisuses.size)
+        api.meterProvider.getMeter("worker").createObservableLongUpDownCounter("http.active_requests")
+        assertEquals(1, handler.apiMisuses.size)
+
+        val warning = handler.apiMisuses.single()
+        assertEquals(SdkErrorSeverity.WARNING, warning.severity)
+        assertEquals("MeterProviderConfigDsl.view", warning.api)
+        assertTrue(warning.message.contains("matches multiple instruments"))
+    }
+
+    @Test
     fun `throwing config lambda does not escape and keeps the config applied before it threw`() {
         val handler = FakeSdkErrorHandler()
         val processor = FakeSpanProcessor()

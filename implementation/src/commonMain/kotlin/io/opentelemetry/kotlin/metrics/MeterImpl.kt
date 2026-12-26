@@ -6,6 +6,10 @@ import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.reportError
+import io.opentelemetry.kotlin.metrics.instrument.InstrumentDescriptor
+import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
+import io.opentelemetry.kotlin.metrics.instrument.InstrumentValueType
+import io.opentelemetry.kotlin.metrics.view.ViewRegistry
 import io.opentelemetry.kotlin.resource.Resource
 
 internal class MeterImpl(
@@ -13,18 +17,23 @@ internal class MeterImpl(
     val resource: Resource,
     private val sdkErrorHandler: SdkErrorHandler,
     internal val callbackRegistry: CallbackRegistry = CallbackRegistry(sdkErrorHandler),
+    private val viewRegistry: ViewRegistry,
 ) : Meter {
     override fun createLongGauge(
         name: String,
         unit: String?,
         description: String?,
     ): LongGauge {
-        val noopMeter = obtainNoopMeterIfInvalid(name) ?: return LongGaugeImpl(
+        obtainNoopMeterIfInvalid(name)?.let { return it.createLongGauge(name, unit, description) }
+        val descriptor = InstrumentDescriptor(
             name,
             unit,
             description,
+            InstrumentKind.GAUGE,
+            InstrumentValueType.LONG,
         )
-        return noopMeter.createLongGauge(name, unit, description)
+        val metricDescriptors = viewRegistry.resolveMetricDescriptors(descriptor, instrumentationScopeInfo)
+        return LongGaugeImpl(descriptor, metricDescriptors)
     }
 
     override fun createDoubleGauge(
@@ -32,12 +41,16 @@ internal class MeterImpl(
         unit: String?,
         description: String?,
     ): DoubleGauge {
-        val noopMeter = obtainNoopMeterIfInvalid(name) ?: return DoubleGaugeImpl(
+        obtainNoopMeterIfInvalid(name)?.let { return it.createDoubleGauge(name, unit, description) }
+        val descriptor = InstrumentDescriptor(
             name,
             unit,
             description,
+            InstrumentKind.GAUGE,
+            InstrumentValueType.DOUBLE,
         )
-        return noopMeter.createDoubleGauge(name, unit, description)
+        val metricDescriptors = viewRegistry.resolveMetricDescriptors(descriptor, instrumentationScopeInfo)
+        return DoubleGaugeImpl(descriptor, metricDescriptors)
     }
 
     override fun createDoubleUpDownCounter(
@@ -45,12 +58,16 @@ internal class MeterImpl(
         unit: String?,
         description: String?,
     ): DoubleUpDownCounter {
-        val noopMeter = obtainNoopMeterIfInvalid(name) ?: return DoubleUpDownCounterImpl(
+        obtainNoopMeterIfInvalid(name)?.let { return it.createDoubleUpDownCounter(name, unit, description) }
+        val descriptor = InstrumentDescriptor(
             name,
             unit,
             description,
+            InstrumentKind.UP_DOWN_COUNTER,
+            InstrumentValueType.DOUBLE,
         )
-        return noopMeter.createDoubleUpDownCounter(name, unit, description)
+        val metricDescriptors = viewRegistry.resolveMetricDescriptors(descriptor, instrumentationScopeInfo)
+        return DoubleUpDownCounterImpl(descriptor, metricDescriptors)
     }
 
     override fun createLongUpDownCounter(
@@ -58,12 +75,16 @@ internal class MeterImpl(
         unit: String?,
         description: String?,
     ): LongUpDownCounter {
-        val noopMeter = obtainNoopMeterIfInvalid(name) ?: return LongUpDownCounterImpl(
+        obtainNoopMeterIfInvalid(name)?.let { return it.createLongUpDownCounter(name, unit, description) }
+        val descriptor = InstrumentDescriptor(
             name,
             unit,
             description,
+            InstrumentKind.UP_DOWN_COUNTER,
+            InstrumentValueType.LONG,
         )
-        return noopMeter.createLongUpDownCounter(name, unit, description)
+        val metricDescriptors = viewRegistry.resolveMetricDescriptors(descriptor, instrumentationScopeInfo)
+        return LongUpDownCounterImpl(descriptor, metricDescriptors)
     }
 
     override fun createObservableDoubleCounter(
@@ -76,7 +97,15 @@ internal class MeterImpl(
         if (noopMeter != null) {
             return noopMeter.createObservableDoubleCounter(name, unit, description, *callbacks)
         }
-        val instrument = ObservableDoubleCounterImpl(name, unit, description, callbackRegistry)
+        val descriptor = InstrumentDescriptor(
+            name,
+            unit,
+            description,
+            InstrumentKind.OBSERVABLE_COUNTER,
+            InstrumentValueType.DOUBLE,
+        )
+        val metricDescriptors = viewRegistry.resolveMetricDescriptors(descriptor, instrumentationScopeInfo)
+        val instrument = ObservableDoubleCounterImpl(descriptor, metricDescriptors, callbackRegistry)
         for (callback in callbacks) {
             instrument.registerCallback(callback)
         }
@@ -93,7 +122,15 @@ internal class MeterImpl(
         if (noopMeter != null) {
             return noopMeter.createObservableLongCounter(name, unit, description, *callbacks)
         }
-        val instrument = ObservableLongCounterImpl(name, unit, description, callbackRegistry)
+        val descriptor = InstrumentDescriptor(
+            name,
+            unit,
+            description,
+            InstrumentKind.OBSERVABLE_COUNTER,
+            InstrumentValueType.LONG,
+        )
+        val metricDescriptors = viewRegistry.resolveMetricDescriptors(descriptor, instrumentationScopeInfo)
+        val instrument = ObservableLongCounterImpl(descriptor, metricDescriptors, callbackRegistry)
         for (callback in callbacks) {
             instrument.registerCallback(callback)
         }
@@ -110,7 +147,15 @@ internal class MeterImpl(
         if (noopMeter != null) {
             return noopMeter.createObservableLongUpDownCounter(name, unit, description, *callbacks)
         }
-        val instrument = ObservableLongUpDownCounterImpl(name, unit, description, callbackRegistry)
+        val descriptor = InstrumentDescriptor(
+            name,
+            unit,
+            description,
+            InstrumentKind.OBSERVABLE_UP_DOWN_COUNTER,
+            InstrumentValueType.LONG,
+        )
+        val metricDescriptors = viewRegistry.resolveMetricDescriptors(descriptor, instrumentationScopeInfo)
+        val instrument = ObservableLongUpDownCounterImpl(descriptor, metricDescriptors, callbackRegistry)
         for (callback in callbacks) {
             instrument.registerCallback(callback)
         }
@@ -127,7 +172,15 @@ internal class MeterImpl(
         if (noopMeter != null) {
             return noopMeter.createObservableDoubleUpDownCounter(name, unit, description, *callbacks)
         }
-        val instrument = ObservableDoubleUpDownCounterImpl(name, unit, description, callbackRegistry)
+        val descriptor = InstrumentDescriptor(
+            name,
+            unit,
+            description,
+            InstrumentKind.OBSERVABLE_UP_DOWN_COUNTER,
+            InstrumentValueType.DOUBLE,
+        )
+        val metricDescriptors = viewRegistry.resolveMetricDescriptors(descriptor, instrumentationScopeInfo)
+        val instrument = ObservableDoubleUpDownCounterImpl(descriptor, metricDescriptors, callbackRegistry)
         for (callback in callbacks) {
             instrument.registerCallback(callback)
         }
