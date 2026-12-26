@@ -1,12 +1,5 @@
 package io.opentelemetry.kotlin.export
 
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import okio.Buffer
 import okio.BufferedSource
 import okio.ForwardingSource
@@ -15,6 +8,13 @@ import okio.Path.Companion.toPath
 import okio.buffer
 import okio.fakefilesystem.FakeFileSystem
 import okio.use
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 internal class TelemetryFileSystemImplTest {
 
@@ -154,12 +154,13 @@ internal class TelemetryFileSystemImplTest {
 
     @Test
     fun testInterruptedWritesAreRemovedOnInit() {
-        fakeFileSystem.write(directory / "partial.gz.tmp") { writeUtf8("partial") }
-        fakeFileSystem.write(directory / "complete.gz") { writeUtf8("complete") }
+        fakeFileSystem.write(directory / "SPANS_1_partial.gz.tmp") { writeUtf8("partial") }
+        fakeFileSystem.write(directory / "SPANS_2_complete.gz") { writeUtf8("complete") }
+        fakeFileSystem.write(directory / "host-app.tmp") { writeUtf8("not ours") }
 
         TelemetryFileSystemImpl(fakeFileSystem, directory)
 
-        assertEquals(listOf("complete.gz"), impl.list())
+        assertEquals(setOf("SPANS_2_complete.gz", "host-app.tmp"), impl.list().toSet())
     }
 
     private fun onRead(action: () -> Unit): BufferedSource =

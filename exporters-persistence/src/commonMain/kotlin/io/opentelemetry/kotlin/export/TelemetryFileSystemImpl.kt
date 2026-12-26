@@ -69,7 +69,11 @@ internal class TelemetryFileSystemImpl(
     }
 
     private fun deleteInterruptedWrites() {
-        list().filter { it.endsWith(TMP_SUFFIX) }.forEach(::delete)
+        // the directory is supplied by the host app, so only delete files that we named
+        list()
+            .filter { it.endsWith(TMP_SUFFIX) }
+            .filter { PersistedTelemetryRecord.fromFilename(it.removeSuffix(TMP_SUFFIX)) != null }
+            .forEach(::delete)
     }
 
     private fun isGzipped(source: BufferedSource): Boolean {
