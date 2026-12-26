@@ -654,8 +654,10 @@ internal class PersistingSpanProcessorTest {
 
     @Test
     fun testExporterIsShutDownWhenProcessorShutdownIsSlow() = runTest {
+        val fileSystem = FakeTelemetryFileSystem()
         val exporter = ShutdownAwareSpanExporter(exportDelayMs = 60_000)
         val processor = createProcessor(
+            fileSystem = fileSystem,
             exporters = listOf(exporter),
             processors = listOf(DelayingSpanProcessor(shutdownDelayMs = 4_500)),
         )
@@ -664,6 +666,7 @@ internal class PersistingSpanProcessorTest {
         processor.shutdown()
 
         assertEquals(1, exporter.shutdownCalls)
+        assertEquals(1, fileSystem.list().size)
     }
 
     private fun TestScope.createProcessor(

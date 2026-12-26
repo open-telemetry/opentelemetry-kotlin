@@ -5,6 +5,7 @@ import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.guard
 import io.opentelemetry.kotlin.error.guardOrDefaultSuspend
+import io.opentelemetry.kotlin.export.CompositeTelemetryCloseable
 import io.opentelemetry.kotlin.export.MutableShutdownState
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.OperationResultCode.Failure
@@ -83,7 +84,10 @@ internal class PersistingLogRecordProcessor(
     )
 
     private val composite = dsl.compositeLogRecordProcessor(processor, batchingProcessor)
-    private val telemetryCloseable: TelemetryCloseable = TimeoutTelemetryCloseable(composite)
+    // close the batching processor first, so queued telemetry reaches disk even if [processor] is slow
+    private val telemetryCloseable: TelemetryCloseable = TimeoutTelemetryCloseable(
+        CompositeTelemetryCloseable(listOf(batchingProcessor, processor), sdkErrorHandler)
+    )
 
     private val flushMutex = Mutex()
     private val flushScope = CoroutineScope(
