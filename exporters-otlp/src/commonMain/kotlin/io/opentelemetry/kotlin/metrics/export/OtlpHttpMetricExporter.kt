@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.metrics.export
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.OtlpClient
 import io.opentelemetry.kotlin.export.TelemetryExporter
@@ -18,10 +19,11 @@ internal class OtlpHttpMetricExporter(
     maxConcurrentRequests: Int,
     private val temporalityPreference: OtlpMetricTemporalityPreference,
     private val defaultHistogramAggregation: OtlpDefaultHistogramAggregation,
+    private val defaultAggregationOverride: ((InstrumentKind) -> DefaultAggregation)?,
     initialDelayMs: Long,
     maxAttemptIntervalMs: Long,
     maxAttempts: Int,
-    sdkErrorHandler: SdkErrorHandler,
+    private val sdkErrorHandler: SdkErrorHandler,
     coroutineContext: CoroutineContext = ioDispatcher,
     timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
 ) : MetricExporter {
@@ -52,8 +54,16 @@ internal class OtlpHttpMetricExporter(
     override fun aggregationTemporality(instrumentKind: InstrumentKind): AggregationTemporality =
         temporalityPreference.aggregationTemporality(instrumentKind)
 
-    override fun defaultAggregation(instrumentKind: InstrumentKind): DefaultAggregation =
-        when (instrumentKind) {
+    override fun defaultAggregation(instrumentKind: InstrumentKind): DefaultAggregation {
+        defaultAggregationOverride?.let { override ->
+            return sdkErrorHandler.guardOrDefault(
+                DefaultAggregation.DEFAULT,
+                "Failed to resolve default aggregation",
+            ) {
+                override(instrumentKind)
+            }
+        }
+        return when (instrumentKind) {
             InstrumentKind.HISTOGRAM -> when (defaultHistogramAggregation) {
                 OtlpDefaultHistogramAggregation.EXPLICIT_BUCKET_HISTOGRAM ->
                     DefaultAggregation.EXPLICIT_BUCKET_HISTOGRAM
@@ -68,4 +78,5 @@ internal class OtlpHttpMetricExporter(
             InstrumentKind.OBSERVABLE_GAUGE,
             -> DefaultAggregation.DEFAULT
         }
+    }
 }

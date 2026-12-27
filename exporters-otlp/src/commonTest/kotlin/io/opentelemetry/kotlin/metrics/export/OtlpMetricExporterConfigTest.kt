@@ -27,6 +27,7 @@ internal class OtlpMetricExporterConfigTest {
             OtlpDefaultHistogramAggregation.EXPLICIT_BUCKET_HISTOGRAM,
             resolved.defaultHistogramAggregation,
         )
+        assertEquals(null, resolved.defaultAggregation)
         assertTrue(errorHandler.errors.isEmpty())
     }
 
@@ -150,6 +151,36 @@ internal class OtlpMetricExporterConfigTest {
             defaultHistogramAggregation = OtlpDefaultHistogramAggregation.EXPLICIT_BUCKET_HISTOGRAM
         }
         assertEquals(OtlpMetricTemporalityPreference.LOW_MEMORY, resolved.temporalityPreference)
+        assertEquals(
+            OtlpDefaultHistogramAggregation.EXPLICIT_BUCKET_HISTOGRAM,
+            resolved.defaultHistogramAggregation,
+        )
+        assertTrue(errorHandler.errors.isEmpty())
+    }
+
+    @Test
+    fun testDefaultAggregationDslOverridesHistogramSettingAndEnv() {
+        val errorHandler = FakeSdkErrorHandler()
+        val resolved = resolveOtlpMetricConfig(
+            sdkErrorHandler = errorHandler,
+            baseConfig = OtlpHttpExporterConfig(),
+            getEnvVar = { name ->
+                when (name) {
+                    OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION ->
+                        "base2_exponential_bucket_histogram"
+                    else -> null
+                }
+            },
+        ) {
+            defaultAggregation = { kind ->
+                if (kind == InstrumentKind.COUNTER) DefaultAggregation.DROP else DefaultAggregation.DEFAULT
+            }
+            defaultHistogramAggregation = OtlpDefaultHistogramAggregation.EXPLICIT_BUCKET_HISTOGRAM
+        }
+        val override = resolved.defaultAggregation
+        assertTrue(override != null)
+        assertEquals(DefaultAggregation.DROP, override(InstrumentKind.COUNTER))
+        assertEquals(DefaultAggregation.DEFAULT, override(InstrumentKind.HISTOGRAM))
         assertEquals(
             OtlpDefaultHistogramAggregation.EXPLICIT_BUCKET_HISTOGRAM,
             resolved.defaultHistogramAggregation,

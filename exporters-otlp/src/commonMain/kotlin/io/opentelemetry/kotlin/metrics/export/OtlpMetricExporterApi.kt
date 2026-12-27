@@ -48,6 +48,7 @@ internal fun createOtlpHttpMetricExporter(
         maxConcurrentRequests = config.exporterSettings.maxConcurrentRequests,
         temporalityPreference = metricConfig.temporalityPreference,
         defaultHistogramAggregation = metricConfig.defaultHistogramAggregation,
+        defaultAggregationOverride = metricConfig.defaultAggregation,
         initialDelayMs = EXPORT_INITIAL_DELAY_MS,
         maxAttemptIntervalMs = EXPORT_MAX_ATTEMPT_INTERVAL_MS,
         maxAttempts = EXPORT_MAX_ATTEMPTS,

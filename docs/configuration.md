@@ -242,10 +242,16 @@ The OTLP exporter's settings are:
 - `temporalityPreference` (`otlpHttpMetricExporter` only): preferred aggregation temporality
   (`CUMULATIVE`, `DELTA`, or `LOW_MEMORY`). Defaults to `CUMULATIVE`, or
   `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE` if set.
+- `defaultAggregation` (`otlpHttpMetricExporter` only): a function from `InstrumentKind` to
+  `DefaultAggregation` that sets the default aggregation for every instrument kind. It takes
+  precedence over `defaultHistogramAggregation` and
+  `OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION`. If the function throws,
+  `DefaultAggregation.DEFAULT` is used and the failure is reported.
 - `defaultHistogramAggregation` (`otlpHttpMetricExporter` only): default aggregation for
-  histogram instruments (`EXPLICIT_BUCKET_HISTOGRAM` or `BASE2_EXPONENTIAL_BUCKET_HISTOGRAM`).
-  Defaults to `EXPLICIT_BUCKET_HISTOGRAM`, or
-  `OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION` if set.
+  histogram instruments when `defaultAggregation` is not set (`EXPLICIT_BUCKET_HISTOGRAM` or
+  `BASE2_EXPONENTIAL_BUCKET_HISTOGRAM`). Defaults to `EXPLICIT_BUCKET_HISTOGRAM`, or
+  `OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION` if set. An explicit DSL value
+  takes precedence over the environment variable.
 
 `maxConcurrentRequests` limits each exporter separately. Transport limits may reduce the number
 of requests that actually reach the collector:
