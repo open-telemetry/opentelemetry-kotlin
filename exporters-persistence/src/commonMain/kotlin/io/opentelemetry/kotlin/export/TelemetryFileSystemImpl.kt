@@ -72,9 +72,12 @@ internal class TelemetryFileSystemImpl(
         // the directory is supplied by the host app, so only delete files that we named
         list()
             .filter { it.endsWith(TMP_SUFFIX) }
-            .filter { PersistedTelemetryRecord.fromFilename(it.removeSuffix(TMP_SUFFIX)) != null }
+            .filter { isSdkFilename(it.removeSuffix(TMP_SUFFIX)) }
             .forEach(::delete)
     }
+
+    private fun isSdkFilename(filename: String): Boolean =
+        PersistedTelemetryRecord.fromFilename(filename)?.uid?.matches(SDK_UID) == true
 
     private fun isGzipped(source: BufferedSource): Boolean {
         return source.request(2) &&
@@ -84,6 +87,9 @@ internal class TelemetryFileSystemImpl(
 
     private companion object {
         const val TMP_SUFFIX = ".tmp"
+
+        // matches the uid that TelemetryRepositoryImpl generates
+        val SDK_UID = Regex("[a-z0-9]{16}")
         const val GZIP_MAGIC_1: Byte = 0x1f
         const val GZIP_MAGIC_2: Byte = 0x8b.toByte()
     }

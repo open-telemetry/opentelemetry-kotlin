@@ -2,8 +2,10 @@ package io.opentelemetry.kotlin.export
 
 import okio.Buffer
 import okio.BufferedSource
+import okio.ForwardingFileSystem
 import okio.ForwardingSource
 import okio.IOException
+import okio.Path
 import okio.Path.Companion.toPath
 import okio.buffer
 import okio.fakefilesystem.FakeFileSystem
@@ -153,14 +155,33 @@ internal class TelemetryFileSystemImplTest {
     }
 
     @Test
+    fun testFailedRenameLeavesExistingFileUnchanged() {
+        assertTrue(impl.write("test.gz", Buffer().writeUtf8("old content")))
+        val failingRename = object : ForwardingFileSystem(fakeFileSystem) {
+            override fun atomicMove(source: Path, target: Path): Unit = throw IOException("rename failed")
+        }
+
+        val written = TelemetryFileSystemImpl(failingRename, directory)
+            .write("test.gz", Buffer().writeUtf8("new content"))
+
+        assertFalse(written)
+        assertEquals(listOf("test.gz"), impl.list())
+        assertEquals("old content", checkNotNull(impl.read("test.gz")).use { it.readUtf8() })
+    }
+
+    @Test
     fun testInterruptedWritesAreRemovedOnInit() {
-        fakeFileSystem.write(directory / "SPANS_1_partial.gz.tmp") { writeUtf8("partial") }
+        fakeFileSystem.write(directory / "SPANS_1_abcdefgh12345678.gz.tmp") { writeUtf8("partial") }
         fakeFileSystem.write(directory / "SPANS_2_complete.gz") { writeUtf8("complete") }
         fakeFileSystem.write(directory / "host-app.tmp") { writeUtf8("not ours") }
+        fakeFileSystem.write(directory / "SPANS_3_host-backup.gz.tmp") { writeUtf8("not ours") }
 
         TelemetryFileSystemImpl(fakeFileSystem, directory)
 
-        assertEquals(setOf("SPANS_2_complete.gz", "host-app.tmp"), impl.list().toSet())
+        assertEquals(
+            setOf("SPANS_2_complete.gz", "host-app.tmp", "SPANS_3_host-backup.gz.tmp"),
+            impl.list().toSet(),
+        )
     }
 
     private fun onRead(action: () -> Unit): BufferedSource =
