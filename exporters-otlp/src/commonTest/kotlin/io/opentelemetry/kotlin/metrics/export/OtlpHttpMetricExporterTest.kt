@@ -81,11 +81,13 @@ internal class OtlpHttpMetricExporterTest {
         temporalityPreference: OtlpMetricTemporalityPreference = OtlpMetricTemporalityPreference.CUMULATIVE,
         defaultHistogramAggregation: OtlpDefaultHistogramAggregation =
             OtlpDefaultHistogramAggregation.EXPLICIT_BUCKET_HISTOGRAM,
+        defaultAggregationOverride: ((InstrumentKind) -> DefaultAggregation)? = null,
     ) = OtlpHttpMetricExporter(
         otlpClient = client,
         maxConcurrentRequests = 5,
         temporalityPreference = temporalityPreference,
         defaultHistogramAggregation = defaultHistogramAggregation,
+        defaultAggregationOverride = defaultAggregationOverride,
         initialDelayMs = 3,
         maxAttemptIntervalMs = 5,
         maxAttempts = 3,
@@ -309,6 +311,48 @@ internal class OtlpHttpMetricExporterTest {
                 exporter.aggregationTemporality(InstrumentKind.OBSERVABLE_COUNTER),
             )
             assertEquals(DefaultAggregation.EXPLICIT_BUCKET_HISTOGRAM, exporter.defaultAggregation(InstrumentKind.HISTOGRAM))
+        }
+    }
+
+    @Test
+    fun testDefaultAggregationDslAppliedToAllKinds() = runTest {
+        val errorHandler = FakeSdkErrorHandler()
+        val exporter = createOtlpHttpMetricExporter(errorHandler, getEnvVar = { name ->
+            if (name == OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION) {
+                "base2_exponential_bucket_histogram"
+            } else {
+                null
+            }
+        }) {
+            defaultHistogramAggregation = OtlpDefaultHistogramAggregation.EXPLICIT_BUCKET_HISTOGRAM
+            defaultAggregation = { kind ->
+                when (kind) {
+                    InstrumentKind.COUNTER -> DefaultAggregation.DROP
+                    InstrumentKind.HISTOGRAM -> DefaultAggregation.SUM
+                    else -> DefaultAggregation.DEFAULT
+                }
+            }
+        }
+        exporter.withShutdown { metricExporter ->
+            assertEquals(DefaultAggregation.DROP, metricExporter.defaultAggregation(InstrumentKind.COUNTER))
+            assertEquals(DefaultAggregation.SUM, metricExporter.defaultAggregation(InstrumentKind.HISTOGRAM))
+            assertEquals(DefaultAggregation.DEFAULT, metricExporter.defaultAggregation(InstrumentKind.GAUGE))
+            assertTrue(errorHandler.errors.isEmpty())
+        }
+    }
+
+    @Test
+    fun testThrowingDefaultAggregationFallsBackAndReports() = runTest {
+        val errorHandler = FakeSdkErrorHandler()
+        val exporter = createOtlpHttpMetricExporter(errorHandler, getEnvVar = { null }) {
+            defaultAggregation = { error("bad aggregation") }
+        }
+        exporter.withShutdown { metricExporter ->
+            assertEquals(
+                DefaultAggregation.DEFAULT,
+                metricExporter.defaultAggregation(InstrumentKind.COUNTER),
+            )
+            assertEquals(1, errorHandler.userCodeErrors.size)
         }
     }
 

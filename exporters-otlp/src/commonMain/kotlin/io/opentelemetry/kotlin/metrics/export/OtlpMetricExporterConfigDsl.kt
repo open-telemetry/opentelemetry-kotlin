@@ -105,9 +105,19 @@ public interface OtlpHttpMetricExporterConfigDsl : OtlpHttpExporterConfigDsl {
     public var temporalityPreference: OtlpMetricTemporalityPreference
 
     /**
-     * Default aggregation for histogram instruments.
+     * Default aggregation for all instrument kinds.
+     *
+     * When set, this function takes precedence over [defaultHistogramAggregation] and
+     * `OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION`. If the function throws,
+     * [DefaultAggregation.DEFAULT] is used and the failure is reported.
+     */
+    public var defaultAggregation: (InstrumentKind) -> DefaultAggregation
+
+    /**
+     * Default aggregation for histogram instruments when [defaultAggregation] is not set.
      * Defaults to [OtlpDefaultHistogramAggregation.EXPLICIT_BUCKET_HISTOGRAM], or the value of
-     * `OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION` if set.
+     * `OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION` if set. An explicit DSL value
+     * takes precedence over the environment variable.
      */
     public var defaultHistogramAggregation: OtlpDefaultHistogramAggregation
 }
@@ -125,6 +135,15 @@ internal class OtlpHttpMetricExporterConfig(
         }
     internal var temporalityPreferenceConfigured: Boolean = false
 
+    override var defaultAggregation: (InstrumentKind) -> DefaultAggregation = {
+        DefaultAggregation.DEFAULT
+    }
+        set(value) {
+            field = value
+            defaultAggregationConfigured = true
+        }
+    internal var defaultAggregationConfigured: Boolean = false
+
     override var defaultHistogramAggregation: OtlpDefaultHistogramAggregation =
         OtlpDefaultHistogramAggregation.EXPLICIT_BUCKET_HISTOGRAM
         set(value) {
@@ -138,6 +157,7 @@ internal class OtlpHttpMetricExporterConfig(
 internal data class ResolvedOtlpMetricConfig(
     val temporalityPreference: OtlpMetricTemporalityPreference,
     val defaultHistogramAggregation: OtlpDefaultHistogramAggregation,
+    val defaultAggregation: ((InstrumentKind) -> DefaultAggregation)?,
 )
 
 @OptIn(ExperimentalApi::class)
@@ -158,14 +178,22 @@ internal fun resolveOtlpMetricConfig(
     } else {
         readTemporalityPreference(sdkErrorHandler, getEnvVar)
     }
+    val defaultAggregation = if (config.defaultAggregationConfigured) {
+        config.defaultAggregation
+    } else {
+        null
+    }
     val defaultHistogramAggregation = if (config.defaultHistogramAggregationConfigured) {
         config.defaultHistogramAggregation
+    } else if (defaultAggregation != null) {
+        OtlpDefaultHistogramAggregation.EXPLICIT_BUCKET_HISTOGRAM
     } else {
         readDefaultHistogramAggregation(sdkErrorHandler, getEnvVar)
     }
     return ResolvedOtlpMetricConfig(
         temporalityPreference = temporalityPreference,
         defaultHistogramAggregation = defaultHistogramAggregation,
+        defaultAggregation = defaultAggregation,
     )
 }
 

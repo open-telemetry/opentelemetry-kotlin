@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `otlpHttpMetricExporter` accepts a `defaultAggregation` function from `InstrumentKind` to
+  `DefaultAggregation`. It takes precedence over `defaultHistogramAggregation` and
+  `OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION`; both continue to apply when it is
+  not set. ([#1987](https://github.com/open-telemetry/opentelemetry-kotlin/issues/1987))
 - `ReadWriteSpan.spanContext` is now read-only. Span processors can no longer replace a span's
   context or change its sampling decision. The context remains the same throughout the span's
   lifetime and after it ends. `ReadWriteLogRecord.spanContext` remains writable.

@@ -49,8 +49,10 @@ public final class io/opentelemetry/kotlin/metrics/export/OtlpDefaultHistogramAg
 }
 
 public abstract interface class io/opentelemetry/kotlin/metrics/export/OtlpHttpMetricExporterConfigDsl : io/opentelemetry/kotlin/export/OtlpHttpExporterConfigDsl {
+	public abstract fun getDefaultAggregation ()Lkotlin/jvm/functions/Function1;
 	public abstract fun getDefaultHistogramAggregation ()Lio/opentelemetry/kotlin/metrics/export/OtlpDefaultHistogramAggregation;
 	public abstract fun getTemporalityPreference ()Lio/opentelemetry/kotlin/metrics/export/OtlpMetricTemporalityPreference;
+	public abstract fun setDefaultAggregation (Lkotlin/jvm/functions/Function1;)V
 	public abstract fun setDefaultHistogramAggregation (Lio/opentelemetry/kotlin/metrics/export/OtlpDefaultHistogramAggregation;)V
 	public abstract fun setTemporalityPreference (Lio/opentelemetry/kotlin/metrics/export/OtlpMetricTemporalityPreference;)V
 }
