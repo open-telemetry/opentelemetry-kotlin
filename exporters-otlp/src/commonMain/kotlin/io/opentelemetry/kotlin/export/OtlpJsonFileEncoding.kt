@@ -1,11 +1,11 @@
 package io.opentelemetry.kotlin.export
 
 import io.opentelemetry.kotlin.InstrumentationScopeInfo
-import io.opentelemetry.kotlin.error.SdkErrorHandler
-import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.attributes.AnyValue
 import io.opentelemetry.kotlin.attributes.AttributeValue
 import io.opentelemetry.kotlin.attributes.toAttributeValues
+import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.logging.data.LogRecordData
 import io.opentelemetry.kotlin.logging.normalizeLogBody
 import io.opentelemetry.kotlin.propagation.utils.isValidSpanIdBytes
@@ -35,47 +35,57 @@ internal class OtlpJsonSpanEncoder(
 ) {
     fun encode(span: SpanData): String = buildJsonObject {
         putJsonArray("resourceSpans") {
-            add(buildJsonObject {
-                put("resource", span.resource.toOtlpResource())
-                val resourceSchemaUrl = span.resource.schemaUrl
-                if (!resourceSchemaUrl.isNullOrEmpty()) {
-                    put("schemaUrl", resourceSchemaUrl)
+            add(
+                buildJsonObject {
+                    put("resource", span.resource.toOtlpResource())
+                    val resourceSchemaUrl = span.resource.schemaUrl
+                    if (!resourceSchemaUrl.isNullOrEmpty()) {
+                        put("schemaUrl", resourceSchemaUrl)
+                    }
+                    putJsonArray("scopeSpans") {
+                        add(
+                            buildJsonObject {
+                                put("scope", span.instrumentationScopeInfo.toOtlpScope())
+                                val scopeSchemaUrl = span.instrumentationScopeInfo.schemaUrl
+                                if (!scopeSchemaUrl.isNullOrEmpty()) {
+                                    put("schemaUrl", scopeSchemaUrl)
+                                }
+                                put("spans", JsonArray(listOf(span.toOtlpSpan(sdkErrorHandler))))
+                            }
+                        )
+                    }
                 }
-                putJsonArray("scopeSpans") {
-                    add(buildJsonObject {
-                        put("scope", span.instrumentationScopeInfo.toOtlpScope())
-                        val scopeSchemaUrl = span.instrumentationScopeInfo.schemaUrl
-                        if (!scopeSchemaUrl.isNullOrEmpty()) {
-                            put("schemaUrl", scopeSchemaUrl)
-                        }
-                        put("spans", JsonArray(listOf(span.toOtlpSpan(sdkErrorHandler))))
-                    })
-                }
-            })
+            )
         }
     }.toString()
 }
 
-internal class OtlpJsonLogRecordEncoder {
+internal class OtlpJsonLogRecordEncoder(
+    private val sdkErrorHandler: SdkErrorHandler,
+) {
     fun encode(logRecord: LogRecordData): String = buildJsonObject {
         putJsonArray("resourceLogs") {
-            add(buildJsonObject {
-                put("resource", logRecord.resource.toOtlpResource())
-                val resourceSchemaUrl = logRecord.resource.schemaUrl
-                if (!resourceSchemaUrl.isNullOrEmpty()) {
-                    put("schemaUrl", resourceSchemaUrl)
+            add(
+                buildJsonObject {
+                    put("resource", logRecord.resource.toOtlpResource())
+                    val resourceSchemaUrl = logRecord.resource.schemaUrl
+                    if (!resourceSchemaUrl.isNullOrEmpty()) {
+                        put("schemaUrl", resourceSchemaUrl)
+                    }
+                    putJsonArray("scopeLogs") {
+                        add(
+                            buildJsonObject {
+                                put("scope", logRecord.instrumentationScopeInfo.toOtlpScope())
+                                val scopeSchemaUrl = logRecord.instrumentationScopeInfo.schemaUrl
+                                if (!scopeSchemaUrl.isNullOrEmpty()) {
+                                    put("schemaUrl", scopeSchemaUrl)
+                                }
+                                put("logRecords", JsonArray(listOf(logRecord.toOtlpLogRecord(sdkErrorHandler))))
+                            }
+                        )
+                    }
                 }
-                putJsonArray("scopeLogs") {
-                    add(buildJsonObject {
-                        put("scope", logRecord.instrumentationScopeInfo.toOtlpScope())
-                        val scopeSchemaUrl = logRecord.instrumentationScopeInfo.schemaUrl
-                        if (!scopeSchemaUrl.isNullOrEmpty()) {
-                            put("schemaUrl", scopeSchemaUrl)
-                        }
-                        put("logRecords", JsonArray(listOf(logRecord.toOtlpLogRecord())))
-                    })
-                }
-            })
+            )
         }
     }.toString()
 }
@@ -127,14 +137,14 @@ private fun SpanData.toOtlpSpan(sdkErrorHandler: SdkErrorHandler): JsonObject = 
     }
 }
 
-private fun LogRecordData.toOtlpLogRecord(): JsonObject = buildJsonObject {
+private fun LogRecordData.toOtlpLogRecord(sdkErrorHandler: SdkErrorHandler): JsonObject = buildJsonObject {
     timestamp?.let { put("timeUnixNano", it.toString()) }
     observedTimestamp?.let { put("observedTimeUnixNano", it.toString()) }
     severityNumber?.let { put("severityNumber", it.value) }
     if (!severityText.isNullOrEmpty()) {
         put("severityText", severityText)
     }
-    body.toOtlpBody()?.let { put("body", it) }
+    body.toOtlpBody(sdkErrorHandler)?.let { put("body", it) }
     val encodedAttributes = attributes.toOtlpAttributes()
     if (encodedAttributes.isNotEmpty()) {
         put("attributes", encodedAttributes)
@@ -231,10 +241,12 @@ private fun InstrumentationScopeInfo.toOtlpScope(): JsonObject = buildJsonObject
 
 private fun Map<String, Any>.toOtlpAttributes(): JsonArray = buildJsonArray {
     toAttributeValues().forEach { (key, value) ->
-        add(buildJsonObject {
-            put("key", key)
-            put("value", value.toOtlpAnyValue())
-        })
+        add(
+            buildJsonObject {
+                put("key", key)
+                put("value", value.toOtlpAnyValue())
+            }
+        )
     }
 }
 
@@ -260,12 +272,17 @@ private fun AnyValue.toOtlpJson(): JsonObject = when (this) {
     is AnyValue.ListValue -> listAnyValue(value)
     is AnyValue.MapValue -> buildJsonObject {
         putJsonObject("kvlistValue") {
-            put("values", JsonArray(value.map { (key, entry) ->
-                buildJsonObject {
-                    put("key", key)
-                    put("value", entry.toOtlpJson())
-                }
-            }))
+            put(
+                "values",
+                JsonArray(
+                    value.map { (key, entry) ->
+                        buildJsonObject {
+                            put("key", key)
+                            put("value", entry.toOtlpJson())
+                        }
+                    }
+                )
+            )
         }
     }
 }
@@ -276,18 +293,19 @@ private fun listAnyValue(values: List<AnyValue>): JsonObject = buildJsonObject {
     }
 }
 
-private fun Any?.toOtlpBody(): JsonObject? {
-    val normalized = normalizeLogBody(this) ?: return null
-    val anyValue = when (normalized) {
-        is AnyValue -> normalized
-        is String -> AnyValue.StringValue(normalized)
-        is Boolean -> AnyValue.BoolValue(normalized)
-        is Long -> AnyValue.LongValue(normalized)
-        is Double -> AnyValue.DoubleValue(normalized)
-        else -> AnyValue.StringValue(normalized.toString())
+private fun Any?.toOtlpBody(sdkErrorHandler: SdkErrorHandler): JsonObject? =
+    sdkErrorHandler.guardOrDefault(null, "Failed to encode log body") {
+        val normalized = normalizeLogBody(this) ?: return@guardOrDefault null
+        val anyValue = when (normalized) {
+            is AnyValue -> normalized
+            is String -> AnyValue.StringValue(normalized)
+            is Boolean -> AnyValue.BoolValue(normalized)
+            is Long -> AnyValue.LongValue(normalized)
+            is Double -> AnyValue.DoubleValue(normalized)
+            else -> AnyValue.StringValue(normalized.toString())
+        }
+        anyValue.toOtlpJson()
     }
-    return anyValue.toOtlpJson()
-}
 
 @OptIn(ExperimentalEncodingApi::class)
 private fun ByteArray.toBase64(): String = Base64.encode(this)

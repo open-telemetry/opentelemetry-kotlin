@@ -1,6 +1,7 @@
 package io.opentelemetry.kotlin.export
 
 import io.opentelemetry.kotlin.FakeInstrumentationScopeInfo
+import io.opentelemetry.kotlin.attributes.AnyValue
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.factory.hexToByteArray
@@ -8,6 +9,7 @@ import io.opentelemetry.kotlin.logging.SeverityNumber
 import io.opentelemetry.kotlin.logging.data.FakeLogRecordData
 import io.opentelemetry.kotlin.resource.FakeResource
 import io.opentelemetry.kotlin.tracing.FakeSpanContext
+import io.opentelemetry.kotlin.tracing.FakeTraceFlags
 import io.opentelemetry.kotlin.tracing.FakeTraceState
 import io.opentelemetry.kotlin.tracing.SpanKind
 import io.opentelemetry.kotlin.tracing.StatusData
@@ -146,7 +148,7 @@ internal class OtlpJsonFileEncodingTest {
             droppedAttributesCount = 1,
         )
 
-        val root = Json.parseToJsonElement(OtlpJsonLogRecordEncoder().encode(logRecord)).jsonObject
+        val root = Json.parseToJsonElement(OtlpJsonLogRecordEncoder(NoopSdkErrorHandler).encode(logRecord)).jsonObject
         val resourceLogs = root.getValue("resourceLogs").jsonArray.single().jsonObject
         assertEquals(
             "checkout",
@@ -203,7 +205,7 @@ internal class OtlpJsonFileEncodingTest {
             spanContext = FakeSpanContext(traceIdBytes = "12345678901234567890123456789012".hexToByteArray()),
         )
 
-        val root = Json.parseToJsonElement(OtlpJsonLogRecordEncoder().encode(logRecord)).jsonObject
+        val root = Json.parseToJsonElement(OtlpJsonLogRecordEncoder(NoopSdkErrorHandler).encode(logRecord)).jsonObject
         val encodedLog = root.getValue("resourceLogs").jsonArray.single().jsonObject
             .getValue("scopeLogs").jsonArray.single().jsonObject
             .getValue("logRecords").jsonArray.single().jsonObject
@@ -238,6 +240,155 @@ internal class OtlpJsonFileEncodingTest {
         assertFalse(encodedSpan.getValue("links").jsonArray.single().jsonObject.containsKey("traceState"))
         assertEquals(2, errorHandler.userCodeErrors.size)
         assertTrue(errorHandler.userCodeErrors.all { it.cause === failure })
+    }
+
+    @Test
+    fun testThrowingLogBodyIsReportedAndOmitted() {
+        val failure = IllegalStateException("broken body")
+        val badBody = object {
+            override fun toString(): String = throw failure
+        }
+        val errorHandler = FakeSdkErrorHandler()
+        val log = FakeLogRecordData(
+            body = badBody,
+            severityText = "ERROR",
+            attributes = mapOf("keep" to "yes"),
+        )
+
+        val root = Json.parseToJsonElement(OtlpJsonLogRecordEncoder(errorHandler).encode(log)).jsonObject
+        val encodedLog = root.getValue("resourceLogs").jsonArray.single().jsonObject
+            .getValue("scopeLogs").jsonArray.single().jsonObject
+            .getValue("logRecords").jsonArray.single().jsonObject
+
+        assertFalse(encodedLog.containsKey("body"))
+        assertEquals("ERROR", encodedLog.getValue("severityText").jsonPrimitive.content)
+        assertEquals(
+            "yes",
+            encodedLog.getValue("attributes").jsonArray.attributeValue("keep").getValue("stringValue").jsonPrimitive.content
+        )
+        assertEquals(1, errorHandler.userCodeErrors.size)
+        assertTrue(errorHandler.userCodeErrors.single().cause === failure)
+    }
+
+    @Test
+    fun testRecursiveAnyValuesAndSpecialDoubles() {
+        val nested = AnyValue.MapValue(
+            mapOf(
+                "list" to AnyValue.ListValue(
+                    listOf(
+                        AnyValue.NullValue,
+                        AnyValue.DoubleValue(Double.NaN),
+                        AnyValue.DoubleValue(Double.POSITIVE_INFINITY),
+                        AnyValue.DoubleValue(Double.NEGATIVE_INFINITY),
+                    )
+                ),
+                "inner" to AnyValue.MapValue(mapOf("flag" to AnyValue.BoolValue(true))),
+            )
+        )
+        val log = FakeLogRecordData(
+            body = nested,
+            attributes = mapOf(
+                "nan" to Double.NaN,
+                "posInf" to Double.POSITIVE_INFINITY,
+                "negInf" to Double.NEGATIVE_INFINITY,
+                "nested" to nested,
+            ),
+        )
+
+        val root = Json.parseToJsonElement(OtlpJsonLogRecordEncoder(NoopSdkErrorHandler).encode(log)).jsonObject
+        val encodedLog = root.getValue("resourceLogs").jsonArray.single().jsonObject
+            .getValue("scopeLogs").jsonArray.single().jsonObject
+            .getValue("logRecords").jsonArray.single().jsonObject
+
+        val bodyEntries = encodedLog.getValue("body").jsonObject.getValue("kvlistValue").jsonObject.getValue("values").jsonArray
+        val listItems = bodyEntries.attributeValue("list").getValue("arrayValue").jsonObject.getValue("values").jsonArray
+        assertEquals(JsonObject(emptyMap()), listItems[0].jsonObject)
+        assertEquals("NaN", listItems[1].jsonObject.getValue("doubleValue").jsonPrimitive.content)
+        assertTrue(listItems[1].jsonObject.getValue("doubleValue").jsonPrimitive.isString)
+        assertEquals("Infinity", listItems[2].jsonObject.getValue("doubleValue").jsonPrimitive.content)
+        assertEquals("-Infinity", listItems[3].jsonObject.getValue("doubleValue").jsonPrimitive.content)
+        val innerEntries = bodyEntries.attributeValue("inner").getValue("kvlistValue").jsonObject.getValue("values").jsonArray
+        assertEquals(true, innerEntries.attributeValue("flag").getValue("boolValue").jsonPrimitive.boolean)
+
+        val attrs = encodedLog.getValue("attributes").jsonArray
+        assertEquals("NaN", attrs.attributeValue("nan").getValue("doubleValue").jsonPrimitive.content)
+        assertTrue(attrs.attributeValue("nan").getValue("doubleValue").jsonPrimitive.isString)
+        assertEquals("Infinity", attrs.attributeValue("posInf").getValue("doubleValue").jsonPrimitive.content)
+        assertEquals("-Infinity", attrs.attributeValue("negInf").getValue("doubleValue").jsonPrimitive.content)
+        assertTrue(attrs.attributeValue("nested").containsKey("kvlistValue"))
+    }
+
+    @Test
+    fun testParentLinkAndTraceFlagEncoding() {
+        val traceId = "12345678901234567890123456789012".hexToByteArray()
+        val spanId = "1234567890123456".hexToByteArray()
+        val parentId = "abcdef0123456789".hexToByteArray()
+
+        val unsampledSpan = FakeSpanData(
+            spanContext = FakeSpanContext(
+                traceIdBytes = traceId,
+                spanIdBytes = spanId,
+                traceFlags = FakeTraceFlags(isSampled = false, isRandom = false),
+            ),
+            parent = FakeSpanContext.INVALID,
+        )
+        val unsampledJson = Json.parseToJsonElement(OtlpJsonSpanEncoder(NoopSdkErrorHandler).encode(unsampledSpan)).jsonObject
+            .getValue("resourceSpans").jsonArray.single().jsonObject
+            .getValue("scopeSpans").jsonArray.single().jsonObject
+            .getValue("spans").jsonArray.single().jsonObject
+        assertFalse(unsampledJson.containsKey("parentSpanId"))
+        assertFalse(unsampledJson.containsKey("flags"))
+
+        val localParentSpan = FakeSpanData(
+            spanContext = FakeSpanContext(
+                traceIdBytes = traceId,
+                spanIdBytes = spanId,
+                traceFlags = FakeTraceFlags(isSampled = false, isRandom = true),
+            ),
+            parent = FakeSpanContext(traceIdBytes = traceId, spanIdBytes = parentId, isRemote = false),
+            links = listOf(
+                FakeSpanLinkData(
+                    spanContext = FakeSpanContext(
+                        traceIdBytes = traceId,
+                        spanIdBytes = parentId,
+                        traceFlags = FakeTraceFlags(isSampled = true, isRandom = false),
+                        isRemote = false,
+                    )
+                ),
+                FakeSpanLinkData(
+                    spanContext = FakeSpanContext(
+                        traceIdBytes = traceId,
+                        spanIdBytes = parentId,
+                        traceFlags = FakeTraceFlags(isSampled = true, isRandom = true),
+                        isRemote = true,
+                    )
+                ),
+            ),
+        )
+        val localJson = Json.parseToJsonElement(OtlpJsonSpanEncoder(NoopSdkErrorHandler).encode(localParentSpan)).jsonObject
+            .getValue("resourceSpans").jsonArray.single().jsonObject
+            .getValue("scopeSpans").jsonArray.single().jsonObject
+            .getValue("spans").jsonArray.single().jsonObject
+        assertEquals("abcdef0123456789", localJson.getValue("parentSpanId").jsonPrimitive.content)
+        assertEquals(0x102, localJson.getValue("flags").jsonPrimitive.int)
+        val encodedLinks = localJson.getValue("links").jsonArray
+        assertEquals(0x101, encodedLinks[0].jsonObject.getValue("flags").jsonPrimitive.int)
+        assertEquals(0x303, encodedLinks[1].jsonObject.getValue("flags").jsonPrimitive.int)
+
+        val remoteParentSpan = FakeSpanData(
+            spanContext = FakeSpanContext(
+                traceIdBytes = traceId,
+                spanIdBytes = spanId,
+                traceFlags = FakeTraceFlags(isSampled = true, isRandom = true),
+            ),
+            parent = FakeSpanContext(traceIdBytes = traceId, spanIdBytes = parentId, isRemote = true),
+        )
+        val remoteJson = Json.parseToJsonElement(OtlpJsonSpanEncoder(NoopSdkErrorHandler).encode(remoteParentSpan)).jsonObject
+            .getValue("resourceSpans").jsonArray.single().jsonObject
+            .getValue("scopeSpans").jsonArray.single().jsonObject
+            .getValue("spans").jsonArray.single().jsonObject
+        assertEquals("abcdef0123456789", remoteJson.getValue("parentSpanId").jsonPrimitive.content)
+        assertEquals(0x303, remoteJson.getValue("flags").jsonPrimitive.int)
     }
 
     private fun JsonArray.attributeValue(key: String): JsonObject =
