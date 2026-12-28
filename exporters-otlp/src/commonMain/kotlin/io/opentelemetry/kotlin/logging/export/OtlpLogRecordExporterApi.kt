@@ -32,11 +32,12 @@ public fun ExportConfigDsl.otlpHttpLogRecordExporter(
 }
 
 /**
- * Creates a log record exporter that writes telemetry to a file.
+ * Creates an experimental log record exporter that writes each log record as OTLP JSON to stdout,
+ * a sink, or a file.
  */
-@OptIn(ExperimentalApi::class)
-internal fun ExportConfigDsl.otlpFileLogRecordExporter(
-    block: OtlpFileExporterConfigDsl.() -> Unit
+@ExperimentalApi
+public fun ExportConfigDsl.otlpFileLogRecordExporter(
+    block: (OtlpFileExporterConfigDsl.() -> Unit)? = null,
 ): LogRecordExporter =
     OtlpFileLogRecordExporter(
         fileExporter = createOtlpFileExporter(block),

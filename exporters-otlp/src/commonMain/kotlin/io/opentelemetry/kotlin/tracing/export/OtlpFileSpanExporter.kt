@@ -8,7 +8,7 @@ import io.opentelemetry.kotlin.export.OtlpResponse
 import io.opentelemetry.kotlin.export.TelemetryExporter
 import io.opentelemetry.kotlin.ioDispatcher
 import io.opentelemetry.kotlin.tracing.data.SpanData
-import io.opentelemetry.kotlin.tracing.encode.JsonSpanEncoder
+import io.opentelemetry.kotlin.export.OtlpJsonSpanEncoder
 import kotlin.coroutines.CoroutineContext
 
 /**
@@ -16,13 +16,14 @@ import kotlin.coroutines.CoroutineContext
  */
 internal class OtlpFileSpanExporter(
     private val fileExporter: OtlpFileExporter = OtlpFileExporter(),
-    private val encoder: JsonSpanEncoder = JsonSpanEncoder(),
     initialDelayMs: Long,
     maxAttemptIntervalMs: Long,
     maxAttempts: Int,
     private val sdkErrorHandler: SdkErrorHandler,
     coroutineContext: CoroutineContext = ioDispatcher
 ) : SpanExporter {
+
+    private val encoder = OtlpJsonSpanEncoder(sdkErrorHandler)
 
     private val exporter = TelemetryExporter<SpanData>(
         initialDelayMs,
