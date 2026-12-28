@@ -27,6 +27,10 @@ internal class OtlpFileSpanExporter(
 
     private val encoder = OtlpJsonSpanEncoder(sdkErrorHandler)
 
+    init {
+        fileExporter.useCoroutineContext(coroutineContext)
+    }
+
     private val exporter = TelemetryExporter<SpanData>(
         initialDelayMs,
         maxAttemptIntervalMs,

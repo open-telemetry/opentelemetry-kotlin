@@ -27,6 +27,10 @@ internal class OtlpFileLogRecordExporter(
 
     private val encoder = OtlpJsonLogRecordEncoder(sdkErrorHandler)
 
+    init {
+        fileExporter.useCoroutineContext(coroutineContext)
+    }
+
     private val exporter = TelemetryExporter<LogRecordData>(
         initialDelayMs,
         maxAttemptIntervalMs,

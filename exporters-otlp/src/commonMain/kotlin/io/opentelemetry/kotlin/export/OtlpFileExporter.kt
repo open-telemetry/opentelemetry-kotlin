@@ -3,8 +3,14 @@ package io.opentelemetry.kotlin.export
 import io.opentelemetry.kotlin.ReentrantReadWriteLock
 import io.opentelemetry.kotlin.export.OperationResultCode.Failure
 import io.opentelemetry.kotlin.export.OperationResultCode.Success
+import io.opentelemetry.kotlin.ioDispatcher
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
@@ -14,44 +20,56 @@ private const val DEFAULT_LIFECYCLE_TIMEOUT_MS = 5000L
  * Serializes writes to [sink] and ties flushing and closing to the exporter lifecycle.
  *
  * State changes are guarded by short critical sections that are never held while [sink],
- * [flushSink] or [closeSink] run, so [flush] and [close] can wait for a blocked writer with a
- * cancellable deadline instead of blocking on a lock.
+ * [flushSink] or [closeSink] run. Lifecycle flushes and closes run as separate jobs on
+ * [lifecycleScope], so [flush] and [close] can bound their whole wait, including the sink I/O,
+ * with a cancellable deadline instead of blocking on the sink or on a lock.
  */
 internal class OtlpFileExporter(
     private val sink: (String) -> Unit = { line -> print("$line\n") },
     private val flushSink: () -> Unit = {},
     private val closeSink: () -> Unit = {},
     private val lifecycleTimeoutMs: Long = DEFAULT_LIFECYCLE_TIMEOUT_MS,
+    coroutineContext: CoroutineContext = ioDispatcher,
 ) {
     private val stateLock = ReentrantReadWriteLock()
 
-    // Serializes sink writes between concurrent exportTelemetry calls.
-    private val writerLock = ReentrantReadWriteLock()
+    // Serializes every sink access: writes, batch flushes, lifecycle flushes and the final close.
+    private val sinkLock = ReentrantReadWriteLock()
 
-    // Held briefly while a writer is admitted, and while flush/close use the sink with no active
-    // writer. A blocked writer never holds it, so lifecycle calls never block on it.
-    private val gateLock = ReentrantReadWriteLock()
+    // Runs lifecycle flush and close jobs, so they never run on the caller's thread.
+    private val lifecycleJob = SupervisorJob()
+    private var lifecycleContext: CoroutineContext = coroutineContext
+    private val lifecycleScope by lazy { CoroutineScope(lifecycleJob + lifecycleContext) }
 
     private var activeWriters = 0
     private var closeRequested = false
-    private var closed = false
+    private var closeStarted = false
+    private var closeFailure: Throwable? = null
+    private val closeFinished = CompletableDeferred<Unit>()
     private var idleWaiters = mutableListOf<CompletableDeferred<Unit>>()
 
+    /**
+     * Makes lifecycle flush and close jobs run on [context]. Only has an effect if no lifecycle
+     * job has been started yet.
+     */
+    fun useCoroutineContext(context: CoroutineContext) {
+        lifecycleContext = context
+    }
+
     fun exportTelemetry(telemetry: List<String>): OtlpResponse {
-        var admitted = false
-        gateLock.write {
-            stateLock.write {
-                if (!closeRequested && !closed) {
-                    activeWriters++
-                    admitted = true
-                }
+        val admitted = stateLock.write {
+            if (!closeRequested) {
+                activeWriters++
+                true
+            } else {
+                false
             }
         }
         if (!admitted) {
             return OtlpResponse.Success
         }
         try {
-            writerLock.write {
+            sinkLock.write {
                 telemetry.forEach(sink)
                 // Flush once per batch so buffered output is visible when the export finishes.
                 flushSink()
@@ -63,8 +81,8 @@ internal class OtlpFileExporter(
     }
 
     /**
-     * Flushes the sink once any in-flight write has finished. Returns [Failure] if the writer
-     * doesn't finish within the lifecycle timeout.
+     * Flushes the sink once any in-flight write has finished. Returns [Failure] if the writes or
+     * the flush don't finish within the lifecycle timeout.
      */
     suspend fun flush(): OperationResultCode {
         val deadline = TimeSource.Monotonic.markNow() + lifecycleTimeoutMs.milliseconds
@@ -72,55 +90,74 @@ internal class OtlpFileExporter(
             if (!awaitIdle(deadline)) {
                 return Failure
             }
-            val flushed = gateLock.write {
-                val state = stateLock.write {
-                    when {
-                        closed || closeRequested -> SinkState.Closed
-                        activeWriters == 0 -> SinkState.Idle
-                        else -> SinkState.Busy
-                    }
+            val state = stateLock.write {
+                when {
+                    closeRequested -> SinkState.Closed
+                    activeWriters == 0 -> SinkState.Idle
+                    else -> SinkState.Busy
                 }
-                if (state == SinkState.Idle) {
-                    flushSink()
-                }
-                state
             }
-            when (flushed) {
-                SinkState.Idle, SinkState.Closed -> return Success
-                SinkState.Busy -> Unit
+            when (state) {
+                // Closing the sink flushes it, so there's nothing left to do here.
+                SinkState.Closed -> {
+                    return Success
+                }
+                SinkState.Busy -> {
+                    // A write started after the idle check; wait for it and try again.
+                }
+                SinkState.Idle -> {
+                    val flushed = CompletableDeferred<FlushOutcome>()
+                    lifecycleScope.launch {
+                        var failure: Throwable? = null
+                        try {
+                            sinkLock.write {
+                                // A close that started meanwhile flushes the sink itself.
+                                val closing = stateLock.write { closeRequested }
+                                if (!closing) {
+                                    flushSink()
+                                }
+                            }
+                        } catch (t: Throwable) {
+                            // Kept for the waiting caller; never rethrown here, so a flush that
+                            // nobody waits for any more can't crash the scope.
+                            failure = t
+                        }
+                        flushed.complete(FlushOutcome(failure))
+                    }
+                    val outcome = awaitWithin(deadline) { flushed.await() } ?: return Failure
+                    outcome.failure?.let { throw it }
+                    return Success
+                }
             }
         }
     }
 
     /**
      * Requests that the sink be closed, then closes it once any in-flight write has finished.
-     * If the writer doesn't finish within the lifecycle timeout, or this call is cancelled, the
-     * close request stays set and the writer flushes and closes the sink when it exits.
+     * Returns [Failure] if the writes or the close don't finish within the lifecycle timeout.
+     * If this call times out or is cancelled, the close request stays set and the sink is still
+     * flushed and closed once the in-flight work finishes.
      */
     suspend fun close(): OperationResultCode {
-        stateLock.write {
-            closeRequested = true
-        }
-        if (!awaitIdle(TimeSource.Monotonic.markNow() + lifecycleTimeoutMs.milliseconds)) {
+        val deadline = TimeSource.Monotonic.markNow() + lifecycleTimeoutMs.milliseconds
+        requestClose()
+        if (!awaitIdle(deadline)) {
             return Failure
         }
-        gateLock.write {
-            closeIfIdle()
-        }
+        awaitWithin(deadline) { closeFinished.await() } ?: return Failure
+        stateLock.write { closeFailure }?.let { throw it }
         return Success
     }
 
     /**
-     * Requests that the sink be closed without waiting for an in-flight write. Closes the sink
-     * immediately if no write is in progress; otherwise the writer closes it when it exits.
+     * Requests that the sink be closed without waiting for an in-flight write. Starts the close
+     * in the background if no write is in progress; otherwise the writer starts it when it exits.
      */
     fun requestClose() {
         stateLock.write {
             closeRequested = true
         }
-        gateLock.write {
-            closeIfIdle()
-        }
+        startCloseIfReady()
     }
 
     private fun writerFinished() {
@@ -136,26 +173,44 @@ internal class OtlpFileExporter(
             }
         }
         waiters.forEach { it.complete(Unit) }
-        gateLock.write {
-            closeIfIdle()
-        }
+        startCloseIfReady()
     }
 
-    // Must be called while holding gateLock.
-    private fun closeIfIdle() {
-        val shouldClose = stateLock.write {
-            if (closeRequested && !closed && activeWriters == 0) {
-                closed = true
+    private fun startCloseIfReady() {
+        val start = stateLock.write {
+            if (closeRequested && !closeStarted && activeWriters == 0) {
+                closeStarted = true
                 true
             } else {
                 false
             }
         }
-        if (shouldClose) {
+        if (!start) {
+            return
+        }
+        lifecycleScope.launch {
+            var failure: Throwable? = null
             try {
-                flushSink()
+                sinkLock.write {
+                    try {
+                        flushSink()
+                    } catch (t: Throwable) {
+                        failure = t
+                    } finally {
+                        try {
+                            closeSink()
+                        } catch (t: Throwable) {
+                            if (failure == null) {
+                                failure = t
+                            }
+                        }
+                    }
+                }
             } finally {
-                closeSink()
+                stateLock.write { closeFailure = failure }
+                closeFinished.complete(Unit)
+                // Nothing else runs on the scope after the sink is closed.
+                lifecycleScope.cancel()
             }
         }
     }
@@ -170,8 +225,7 @@ internal class OtlpFileExporter(
                 }
             } ?: return true
             val idle = try {
-                val remaining = deadline - TimeSource.Monotonic.markNow()
-                remaining.isPositive() && withTimeoutOrNull(remaining) {
+                awaitWithin(deadline) {
                     waiter.await()
                     true
                 } ?: false
@@ -185,5 +239,18 @@ internal class OtlpFileExporter(
         }
     }
 
+    private suspend fun <T : Any> awaitWithin(
+        deadline: TimeSource.Monotonic.ValueTimeMark,
+        block: suspend () -> T,
+    ): T? {
+        val remaining = deadline - TimeSource.Monotonic.markNow()
+        if (!remaining.isPositive()) {
+            return null
+        }
+        return withTimeoutOrNull(remaining) { block() }
+    }
+
     private enum class SinkState { Idle, Busy, Closed }
 }
+
+private class FlushOutcome(val failure: Throwable?)

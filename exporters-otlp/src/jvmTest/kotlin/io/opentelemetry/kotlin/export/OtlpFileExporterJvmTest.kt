@@ -342,6 +342,100 @@ internal class OtlpFileExporterJvmTest {
             }
         }
     }
+
+    @Test
+    fun testForceFlushDoesNotHangOnBlockedFlushSink() {
+        val held = HeldFlushSink()
+        val exporter = spanExporter(held.exporter())
+        try {
+            runBlocking {
+                val started = System.nanoTime()
+                val result = withTimeout(LIFECYCLE_WAIT_MS) { exporter.forceFlush() }
+                val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
+                assertTrue(awaitLatch(held.entered), "flush did not reach the sink")
+                assertEquals(OperationResultCode.Failure, result)
+                assertTrue(elapsedMs < HELD_SINK_RELEASE_WAIT_MS / 2, "forceFlush waited for the blocked flush to finish")
+                assertEquals(1L, held.release.count, "forceFlush only returned after the blocked flush was released")
+            }
+        } finally {
+            held.release.countDown()
+            runBlocking { exporter.shutdown() }
+        }
+    }
+
+    @Test
+    fun testCancellingForceFlushReturnsPromptlyWhenFlushSinkIsBlocked() {
+        val held = HeldFlushSink()
+        val exporter = logExporter(held.exporter())
+        try {
+            runBlocking {
+                val job = launch { exporter.forceFlush() }
+                assertTrue(awaitLatch(held.entered), "flush did not reach the sink")
+
+                withTimeout(LIFECYCLE_WAIT_MS) { job.cancelAndJoin() }
+
+                assertTrue(job.isCancelled)
+            }
+        } finally {
+            held.release.countDown()
+            runBlocking { exporter.shutdown() }
+        }
+    }
+
+    @Test
+    fun testShutdownDoesNotHangOnBlockedCloseSinkAndClosesItAfterwards() {
+        for (makeExporter in listOf(spanFileExporterFactory, logFileExporterFactory)) {
+            val held = HeldCloseSink()
+            val handle: LifecycleHandle = makeExporter(held.exporter())
+            val shutdown = handle.shutdown
+            try {
+                runBlocking {
+                    val started = System.nanoTime()
+                    val result = withTimeout(LIFECYCLE_WAIT_MS) { shutdown() }
+                    val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
+                    assertTrue(awaitLatch(held.entered), "close did not reach the sink")
+                    assertEquals(OperationResultCode.Failure, result)
+                    assertTrue(elapsedMs < HELD_SINK_RELEASE_WAIT_MS / 2, "shutdown waited for the blocked close to finish")
+                    assertEquals(1L, held.release.count, "shutdown only returned after the blocked close was released")
+                    assertEquals(0, held.closed.get(), "close reported done while the sink close was still blocked")
+                }
+                held.release.countDown()
+                assertTrue(
+                    held.closeCompleted.await(TIMEOUT_SECONDS, TimeUnit.SECONDS),
+                    "sink was not closed after the blocked close was released",
+                )
+            } finally {
+                held.release.countDown()
+            }
+        }
+    }
+
+    @Test
+    fun testCancellingShutdownReturnsPromptlyWhenCloseSinkIsBlocked() {
+        for (makeExporter in listOf(spanFileExporterFactory, logFileExporterFactory)) {
+            val held = HeldCloseSink()
+            val handle: LifecycleHandle = makeExporter(held.exporter())
+            val shutdown = handle.shutdown
+            try {
+                runBlocking {
+                    val job = launch { shutdown() }
+                    assertTrue(awaitLatch(held.entered), "close did not reach the sink")
+
+                    withTimeout(LIFECYCLE_WAIT_MS) { job.cancelAndJoin() }
+
+                    assertTrue(job.isCancelled)
+                    assertEquals(0, held.closed.get(), "close reported done while the sink close was still blocked")
+                }
+                held.release.countDown()
+                assertTrue(
+                    held.closeCompleted.await(TIMEOUT_SECONDS, TimeUnit.SECONDS),
+                    "sink was not closed after the blocked close was released",
+                )
+            } finally {
+                held.release.countDown()
+            }
+        }
+    }
 }
 
 private class HeldSink {
@@ -362,6 +456,10 @@ private class HeldSink {
         lifecycleTimeoutMs = SHORT_LIFECYCLE_TIMEOUT_MS,
     )
 }
+
+private class LifecycleHandle(
+    val shutdown: suspend () -> OperationResultCode,
+)
 
 private data class ExporterHandle(
     val export: suspend () -> Unit,
@@ -407,6 +505,8 @@ private const val TIMEOUT_SECONDS = 10L
 private const val HELD_SINK_WAIT_MS = 500L
 private const val SHORT_LIFECYCLE_TIMEOUT_MS = 200L
 private const val LIFECYCLE_WAIT_MS = 20_000L
+private const val HELD_SINK_RELEASE_WAIT_MS = 60_000L
+private const val LATCH_POLL_MS = 10L
 
 /**
  * Runs [block] with stdout redirected and returns the captured lines, checking that the output
@@ -431,4 +531,75 @@ private fun idleWaiterCount(exporter: OtlpFileExporter): Int {
     val field = OtlpFileExporter::class.java.getDeclaredField("idleWaiters")
     field.isAccessible = true
     return (field.get(exporter) as List<*>).size
+}
+
+private class HeldFlushSink {
+    val entered = CountDownLatch(1)
+    val release = CountDownLatch(1)
+
+    fun exporter(): OtlpFileExporter = OtlpFileExporter(
+        flushSink = {
+            entered.countDown()
+            check(release.await(HELD_SINK_RELEASE_WAIT_MS, TimeUnit.MILLISECONDS))
+        },
+        lifecycleTimeoutMs = SHORT_LIFECYCLE_TIMEOUT_MS,
+    )
+}
+
+private class HeldCloseSink {
+    val entered = CountDownLatch(1)
+    val release = CountDownLatch(1)
+    val closeCompleted = CountDownLatch(1)
+    val closed = AtomicInteger()
+
+    fun exporter(): OtlpFileExporter = OtlpFileExporter(
+        closeSink = {
+            entered.countDown()
+            check(release.await(HELD_SINK_RELEASE_WAIT_MS, TimeUnit.MILLISECONDS))
+            closed.incrementAndGet()
+            closeCompleted.countDown()
+        },
+        lifecycleTimeoutMs = SHORT_LIFECYCLE_TIMEOUT_MS,
+    )
+}
+
+private fun spanExporter(fileExporter: OtlpFileExporter): OtlpFileSpanExporter = OtlpFileSpanExporter(
+    fileExporter = fileExporter,
+    initialDelayMs = 3,
+    maxAttemptIntervalMs = 5,
+    maxAttempts = 3,
+    sdkErrorHandler = NoopSdkErrorHandler,
+)
+
+private fun logExporter(fileExporter: OtlpFileExporter): OtlpFileLogRecordExporter = OtlpFileLogRecordExporter(
+    fileExporter = fileExporter,
+    initialDelayMs = 3,
+    maxAttemptIntervalMs = 5,
+    maxAttempts = 3,
+    sdkErrorHandler = NoopSdkErrorHandler,
+)
+
+private val spanFileExporterFactory: (OtlpFileExporter) -> LifecycleHandle = { fileExporter ->
+    val exporter = spanExporter(fileExporter)
+    LifecycleHandle { exporter.shutdown() }
+}
+
+private val logFileExporterFactory: (OtlpFileExporter) -> LifecycleHandle = { fileExporter ->
+    val exporter = logExporter(fileExporter)
+    LifecycleHandle { exporter.shutdown() }
+}
+
+/**
+ * Waits for [latch] off the runBlocking thread, so coroutines launched in the same runBlocking
+ * can still start while the test waits.
+ */
+private suspend fun awaitLatch(latch: CountDownLatch): Boolean {
+    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT_SECONDS)
+    while (!latch.await(LATCH_POLL_MS, TimeUnit.MILLISECONDS)) {
+        if (System.nanoTime() > deadline) {
+            return false
+        }
+        delay(LATCH_POLL_MS)
+    }
+    return true
 }
