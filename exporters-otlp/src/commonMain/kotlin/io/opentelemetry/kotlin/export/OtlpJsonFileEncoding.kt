@@ -3,7 +3,6 @@ package io.opentelemetry.kotlin.export
 import io.opentelemetry.kotlin.InstrumentationScopeInfo
 import io.opentelemetry.kotlin.attributes.AnyValue
 import io.opentelemetry.kotlin.attributes.AttributeValue
-import io.opentelemetry.kotlin.attributes.toAttributeValues
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.guardOrDefault
 import io.opentelemetry.kotlin.logging.data.LogRecordData
@@ -25,72 +24,11 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
-internal class OtlpJsonSpanEncoder(
-    private val sdkErrorHandler: SdkErrorHandler,
-) {
-    fun encode(span: SpanData): String = buildJsonObject {
-        putJsonArray("resourceSpans") {
-            add(
-                buildJsonObject {
-                    put("resource", span.resource.toOtlpResource())
-                    val resourceSchemaUrl = span.resource.schemaUrl
-                    if (!resourceSchemaUrl.isNullOrEmpty()) {
-                        put("schemaUrl", resourceSchemaUrl)
-                    }
-                    putJsonArray("scopeSpans") {
-                        add(
-                            buildJsonObject {
-                                put("scope", span.instrumentationScopeInfo.toOtlpScope())
-                                val scopeSchemaUrl = span.instrumentationScopeInfo.schemaUrl
-                                if (!scopeSchemaUrl.isNullOrEmpty()) {
-                                    put("schemaUrl", scopeSchemaUrl)
-                                }
-                                put("spans", JsonArray(listOf(span.toOtlpSpan(sdkErrorHandler))))
-                            }
-                        )
-                    }
-                }
-            )
-        }
-    }.toString()
-}
-
-internal class OtlpJsonLogRecordEncoder(
-    private val sdkErrorHandler: SdkErrorHandler,
-) {
-    fun encode(logRecord: LogRecordData): String = buildJsonObject {
-        putJsonArray("resourceLogs") {
-            add(
-                buildJsonObject {
-                    put("resource", logRecord.resource.toOtlpResource())
-                    val resourceSchemaUrl = logRecord.resource.schemaUrl
-                    if (!resourceSchemaUrl.isNullOrEmpty()) {
-                        put("schemaUrl", resourceSchemaUrl)
-                    }
-                    putJsonArray("scopeLogs") {
-                        add(
-                            buildJsonObject {
-                                put("scope", logRecord.instrumentationScopeInfo.toOtlpScope())
-                                val scopeSchemaUrl = logRecord.instrumentationScopeInfo.schemaUrl
-                                if (!scopeSchemaUrl.isNullOrEmpty()) {
-                                    put("schemaUrl", scopeSchemaUrl)
-                                }
-                                put("logRecords", JsonArray(listOf(logRecord.toOtlpLogRecord(sdkErrorHandler))))
-                            }
-                        )
-                    }
-                }
-            )
-        }
-    }.toString()
-}
-
-private fun SpanData.toOtlpSpan(sdkErrorHandler: SdkErrorHandler): JsonObject = buildJsonObject {
+internal fun SpanData.toOtlpSpan(sdkErrorHandler: SdkErrorHandler): JsonObject = buildJsonObject {
     put("traceId", spanContext.traceId)
     put("spanId", spanContext.spanId)
     val state = sdkErrorHandler.traceStateString(spanContext)
@@ -110,7 +48,7 @@ private fun SpanData.toOtlpSpan(sdkErrorHandler: SdkErrorHandler): JsonObject = 
     put("kind", spanKind.toOtlpKind())
     put("startTimeUnixNano", startTimestamp.toString())
     endTimestamp?.let { put("endTimeUnixNano", it.toString()) }
-    val encodedAttributes = attributes.toOtlpAttributes()
+    val encodedAttributes = attributes.toOtlpAttributes(sdkErrorHandler)
     if (encodedAttributes.isNotEmpty()) {
         put("attributes", encodedAttributes)
     }
@@ -118,7 +56,7 @@ private fun SpanData.toOtlpSpan(sdkErrorHandler: SdkErrorHandler): JsonObject = 
         put("droppedAttributesCount", droppedAttributesCount)
     }
     if (events.isNotEmpty()) {
-        put("events", JsonArray(events.map { it.toOtlpEvent() }))
+        put("events", JsonArray(events.map { it.toOtlpEvent(sdkErrorHandler) }))
     }
     if (droppedEventsCount > 0) {
         put("droppedEventsCount", droppedEventsCount)
@@ -137,7 +75,7 @@ private fun SpanData.toOtlpSpan(sdkErrorHandler: SdkErrorHandler): JsonObject = 
     }
 }
 
-private fun LogRecordData.toOtlpLogRecord(sdkErrorHandler: SdkErrorHandler): JsonObject = buildJsonObject {
+internal fun LogRecordData.toOtlpLogRecord(sdkErrorHandler: SdkErrorHandler): JsonObject = buildJsonObject {
     timestamp?.let { put("timeUnixNano", it.toString()) }
     observedTimestamp?.let { put("observedTimeUnixNano", it.toString()) }
     severityNumber?.let { put("severityNumber", it.value) }
@@ -145,7 +83,7 @@ private fun LogRecordData.toOtlpLogRecord(sdkErrorHandler: SdkErrorHandler): Jso
         put("severityText", severityText)
     }
     body.toOtlpBody(sdkErrorHandler)?.let { put("body", it) }
-    val encodedAttributes = attributes.toOtlpAttributes()
+    val encodedAttributes = attributes.toOtlpAttributes(sdkErrorHandler)
     if (encodedAttributes.isNotEmpty()) {
         put("attributes", encodedAttributes)
     }
@@ -168,12 +106,12 @@ private fun LogRecordData.toOtlpLogRecord(sdkErrorHandler: SdkErrorHandler): Jso
     }
 }
 
-private fun SpanEventData.toOtlpEvent(): JsonObject = buildJsonObject {
+internal fun SpanEventData.toOtlpEvent(sdkErrorHandler: SdkErrorHandler): JsonObject = buildJsonObject {
     put("timeUnixNano", timestamp.toString())
     if (name.isNotEmpty()) {
         put("name", name)
     }
-    val encodedAttributes = attributes.toOtlpAttributes()
+    val encodedAttributes = attributes.toOtlpAttributes(sdkErrorHandler)
     if (encodedAttributes.isNotEmpty()) {
         put("attributes", encodedAttributes)
     }
@@ -182,14 +120,14 @@ private fun SpanEventData.toOtlpEvent(): JsonObject = buildJsonObject {
     }
 }
 
-private fun SpanLinkData.toOtlpLink(sdkErrorHandler: SdkErrorHandler): JsonObject = buildJsonObject {
+internal fun SpanLinkData.toOtlpLink(sdkErrorHandler: SdkErrorHandler): JsonObject = buildJsonObject {
     put("traceId", spanContext.traceId)
     put("spanId", spanContext.spanId)
     val state = sdkErrorHandler.traceStateString(spanContext)
     if (state.isNotEmpty()) {
         put("traceState", state)
     }
-    val encodedAttributes = attributes.toOtlpAttributes()
+    val encodedAttributes = attributes.toOtlpAttributes(sdkErrorHandler)
     if (encodedAttributes.isNotEmpty()) {
         put("attributes", encodedAttributes)
     }
@@ -202,7 +140,7 @@ private fun SpanLinkData.toOtlpLink(sdkErrorHandler: SdkErrorHandler): JsonObjec
     }
 }
 
-private fun StatusData.toOtlpStatus(): JsonObject = buildJsonObject {
+internal fun StatusData.toOtlpStatus(): JsonObject = buildJsonObject {
     if (!description.isNullOrEmpty()) {
         put("message", description)
     }
@@ -216,21 +154,21 @@ private fun StatusData.toOtlpStatus(): JsonObject = buildJsonObject {
     }
 }
 
-private fun Resource.toOtlpResource(): JsonObject = buildJsonObject {
-    val encodedAttributes = attributes.toOtlpAttributes()
+internal fun Resource.toOtlpResource(sdkErrorHandler: SdkErrorHandler): JsonObject = buildJsonObject {
+    val encodedAttributes = attributes.toOtlpAttributes(sdkErrorHandler)
     if (encodedAttributes.isNotEmpty()) {
         put("attributes", encodedAttributes)
     }
 }
 
-private fun InstrumentationScopeInfo.toOtlpScope(): JsonObject = buildJsonObject {
+internal fun InstrumentationScopeInfo.toOtlpScope(sdkErrorHandler: SdkErrorHandler): JsonObject = buildJsonObject {
     if (name.isNotEmpty()) {
         put("name", name)
     }
     if (!version.isNullOrEmpty()) {
         put("version", version)
     }
-    val encodedAttributes = attributes.toOtlpAttributes()
+    val encodedAttributes = attributes.toOtlpAttributes(sdkErrorHandler)
     if (encodedAttributes.isNotEmpty()) {
         put("attributes", encodedAttributes)
     }
@@ -239,18 +177,25 @@ private fun InstrumentationScopeInfo.toOtlpScope(): JsonObject = buildJsonObject
     }
 }
 
-private fun Map<String, Any>.toOtlpAttributes(): JsonArray = buildJsonArray {
-    toAttributeValues().forEach { (key, value) ->
-        add(
-            buildJsonObject {
-                put("key", key)
-                put("value", value.toOtlpAnyValue())
-            }
-        )
+internal fun Map<String, Any>.toOtlpAttributes(sdkErrorHandler: SdkErrorHandler): JsonArray = buildJsonArray {
+    // Attributes from custom SpanData or LogRecordData implementations may run user code while
+    // being converted, so a failure drops only that attribute and is reported.
+    forEach { (key, value) ->
+        val encoded = sdkErrorHandler.guardOrDefault<JsonObject?>(null, "Failed to encode attribute") {
+            AttributeValue.fromPublic(value).toOtlpAnyValue()
+        }
+        if (encoded != null) {
+            add(
+                buildJsonObject {
+                    put("key", key)
+                    put("value", encoded)
+                }
+            )
+        }
     }
 }
 
-private fun AttributeValue.toOtlpAnyValue(): JsonObject = when (this) {
+internal fun AttributeValue.toOtlpAnyValue(): JsonObject = when (this) {
     is AttributeValue.Str -> AnyValue.StringValue(value).toOtlpJson()
     is AttributeValue.Bool -> AnyValue.BoolValue(value).toOtlpJson()
     is AttributeValue.Long -> AnyValue.LongValue(value).toOtlpJson()
@@ -262,7 +207,7 @@ private fun AttributeValue.toOtlpAnyValue(): JsonObject = when (this) {
     is AttributeValue.Value -> value.toOtlpJson()
 }
 
-private fun AnyValue.toOtlpJson(): JsonObject = when (this) {
+internal fun AnyValue.toOtlpJson(): JsonObject = when (this) {
     AnyValue.NullValue -> JsonObject(emptyMap())
     is AnyValue.StringValue -> buildJsonObject { put("stringValue", value) }
     is AnyValue.BoolValue -> buildJsonObject { put("boolValue", value) }
@@ -287,13 +232,13 @@ private fun AnyValue.toOtlpJson(): JsonObject = when (this) {
     }
 }
 
-private fun listAnyValue(values: List<AnyValue>): JsonObject = buildJsonObject {
+internal fun listAnyValue(values: List<AnyValue>): JsonObject = buildJsonObject {
     putJsonObject("arrayValue") {
         put("values", JsonArray(values.map { it.toOtlpJson() }))
     }
 }
 
-private fun Any?.toOtlpBody(sdkErrorHandler: SdkErrorHandler): JsonObject? =
+internal fun Any?.toOtlpBody(sdkErrorHandler: SdkErrorHandler): JsonObject? =
     sdkErrorHandler.guardOrDefault(null, "Failed to encode log body") {
         val normalized = normalizeLogBody(this) ?: return@guardOrDefault null
         val anyValue = when (normalized) {
@@ -308,17 +253,21 @@ private fun Any?.toOtlpBody(sdkErrorHandler: SdkErrorHandler): JsonObject? =
     }
 
 @OptIn(ExperimentalEncodingApi::class)
-private fun ByteArray.toBase64(): String = Base64.encode(this)
+internal fun ByteArray.toBase64(): String = Base64.encode(this)
 
-private fun doubleJson(value: Double): JsonElement =
-    if (value.isFinite()) JsonPrimitive(value) else JsonPrimitive(value.toString())
+internal fun doubleJson(value: Double): JsonElement =
+    if (value.isFinite()) {
+        JsonPrimitive(value)
+    } else {
+        JsonPrimitive(value.toString())
+    }
 
-private fun SdkErrorHandler.traceStateString(context: SpanContext): String =
+internal fun SdkErrorHandler.traceStateString(context: SpanContext): String =
     guardOrDefault("", "Failed to read trace state") {
         context.traceState.asMap().entries.joinToString(",") { (key, value) -> "$key=$value" }
     }
 
-private fun SpanKind.toOtlpKind(): Int = when (this) {
+internal fun SpanKind.toOtlpKind(): Int = when (this) {
     SpanKind.INTERNAL -> 1
     SpanKind.SERVER -> 2
     SpanKind.CLIENT -> 3
@@ -331,7 +280,7 @@ private const val RANDOM_FLAG = 0x2
 private const val CONTEXT_HAS_IS_REMOTE_FLAG = 0x100
 private const val CONTEXT_IS_REMOTE_FLAG = 0x200
 
-private fun SpanContext.traceFlagsInt(): Int {
+internal fun SpanContext.traceFlagsInt(): Int {
     var flags = 0
     if (traceFlags.isSampled) {
         flags = flags or SAMPLED_FLAG
@@ -342,7 +291,7 @@ private fun SpanContext.traceFlagsInt(): Int {
     return flags
 }
 
-private fun SpanContext.spanFlags(parent: SpanContext): Int {
+internal fun SpanContext.spanFlags(parent: SpanContext): Int {
     var flags = traceFlagsInt()
     if (parent.isValid) {
         flags = flags or CONTEXT_HAS_IS_REMOTE_FLAG
@@ -353,7 +302,7 @@ private fun SpanContext.spanFlags(parent: SpanContext): Int {
     return flags
 }
 
-private fun SpanContext.linkFlags(): Int {
+internal fun SpanContext.linkFlags(): Int {
     var flags = traceFlagsInt()
     if (isValid) {
         flags = flags or CONTEXT_HAS_IS_REMOTE_FLAG

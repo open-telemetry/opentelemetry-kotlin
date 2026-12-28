@@ -391,7 +391,90 @@ internal class OtlpJsonFileEncodingTest {
         assertEquals(0x303, remoteJson.getValue("flags").jsonPrimitive.int)
     }
 
+    @Test
+    fun testThrowingAttributeIsReportedAndOnlyThatAttributeIsOmitted() {
+        val failure = IllegalStateException("broken attribute")
+        val badValue = object {
+            override fun toString(): String = throw failure
+        }
+        val errorHandler = FakeSdkErrorHandler()
+        val span = FakeSpanData(
+            name = "span",
+            resource = FakeResource(attributes = mapOf("resource.bad" to badValue, "service.name" to "checkout")),
+            instrumentationScopeInfo = FakeInstrumentationScopeInfo(
+                name = "scope",
+                attributes = mapOf("scope.bad" to badValue, "scope.keep" to "yes"),
+            ),
+            attributes = mapOf("span.bad" to badValue, "span.keep" to "yes"),
+            events = listOf(
+                FakeSpanEventData(name = "event", attributes = mapOf("event.bad" to badValue, "event.keep" to 1L)),
+            ),
+            links = listOf(
+                FakeSpanLinkData(
+                    spanContext = FakeSpanContext.VALID,
+                    attributes = mapOf("link.bad" to badValue, "link.keep" to true),
+                ),
+            ),
+        )
+
+        val root = Json.parseToJsonElement(OtlpJsonSpanEncoder(errorHandler).encode(span)).jsonObject
+        val resourceSpan = root.getValue("resourceSpans").jsonArray.single().jsonObject
+        val resourceAttributes = resourceSpan.getValue("resource").jsonObject.getValue("attributes").jsonArray
+        val scopeSpan = resourceSpan.getValue("scopeSpans").jsonArray.single().jsonObject
+        val scopeAttributes = scopeSpan.getValue("scope").jsonObject.getValue("attributes").jsonArray
+        val encodedSpan = scopeSpan.getValue("spans").jsonArray.single().jsonObject
+        val spanAttributes = encodedSpan.getValue("attributes").jsonArray
+        val eventAttributes = encodedSpan.getValue("events").jsonArray.single().jsonObject.getValue("attributes").jsonArray
+        val linkAttributes = encodedSpan.getValue("links").jsonArray.single().jsonObject.getValue("attributes").jsonArray
+
+        assertEquals("span", encodedSpan.getValue("name").jsonPrimitive.content)
+        assertEquals(listOf("service.name"), resourceAttributes.attributeKeys())
+        assertEquals(listOf("scope.keep"), scopeAttributes.attributeKeys())
+        assertEquals(listOf("span.keep"), spanAttributes.attributeKeys())
+        assertEquals(listOf("event.keep"), eventAttributes.attributeKeys())
+        assertEquals(listOf("link.keep"), linkAttributes.attributeKeys())
+        assertEquals(
+            "yes",
+            spanAttributes.attributeValue("span.keep").getValue("stringValue").jsonPrimitive.content,
+        )
+        assertEquals(5, errorHandler.userCodeErrors.size)
+        assertTrue(errorHandler.userCodeErrors.all { it.cause === failure })
+
+        val logErrorHandler = FakeSdkErrorHandler()
+        val log = FakeLogRecordData(
+            body = "hello",
+            resource = FakeResource(attributes = mapOf("resource.bad" to badValue, "service.name" to "checkout")),
+            instrumentationScopeInfo = FakeInstrumentationScopeInfo(
+                name = "scope",
+                attributes = mapOf("scope.bad" to badValue, "scope.keep" to "yes"),
+            ),
+            attributes = mapOf("log.keep" to "yes", "log.bad" to badValue),
+        )
+
+        val logRoot = Json.parseToJsonElement(OtlpJsonLogRecordEncoder(logErrorHandler).encode(log)).jsonObject
+        val resourceLog = logRoot.getValue("resourceLogs").jsonArray.single().jsonObject
+        val scopeLog = resourceLog.getValue("scopeLogs").jsonArray.single().jsonObject
+        val encodedLog = scopeLog.getValue("logRecords").jsonArray.single().jsonObject
+        val logAttributes = encodedLog.getValue("attributes").jsonArray
+
+        assertEquals("hello", encodedLog.getValue("body").jsonObject.getValue("stringValue").jsonPrimitive.content)
+        assertEquals(
+            listOf("service.name"),
+            resourceLog.getValue("resource").jsonObject.getValue("attributes").jsonArray.attributeKeys(),
+        )
+        assertEquals(
+            listOf("scope.keep"),
+            scopeLog.getValue("scope").jsonObject.getValue("attributes").jsonArray.attributeKeys(),
+        )
+        assertEquals(listOf("log.keep"), logAttributes.attributeKeys())
+        assertEquals(3, logErrorHandler.userCodeErrors.size)
+        assertTrue(logErrorHandler.userCodeErrors.all { it.cause === failure })
+    }
+
     private fun JsonArray.attributeValue(key: String): JsonObject =
         single { it.jsonObject.getValue("key").jsonPrimitive.content == key }
             .jsonObject.getValue("value").jsonObject
+
+    private fun JsonArray.attributeKeys(): List<String> =
+        map { it.jsonObject.getValue("key").jsonPrimitive.content }
 }
