@@ -5,10 +5,16 @@ import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.init.ExportConfigDsl
 import io.opentelemetry.kotlin.logging.data.FakeLogRecordData
+import io.opentelemetry.kotlin.logging.export.OtlpFileLogRecordExporter
 import io.opentelemetry.kotlin.logging.export.otlpFileLogRecordExporter
 import io.opentelemetry.kotlin.tracing.data.FakeSpanData
+import io.opentelemetry.kotlin.tracing.export.OtlpFileSpanExporter
 import io.opentelemetry.kotlin.tracing.export.otlpFileSpanExporter
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
@@ -189,6 +195,127 @@ internal class OtlpFileExporterJvmTest {
             pool.shutdownNow()
         }
     }
+
+    @Test
+    fun testForceFlushDoesNotHangOnBlockedSink() {
+        val held = HeldSink()
+        val exporter = spanExporter(held)
+        try {
+            runBlocking {
+                exporter.export(listOf(FakeSpanData()))
+                assertTrue(held.entered.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+
+                val result = withTimeout(LIFECYCLE_WAIT_MS) { exporter.forceFlush() }
+
+                assertEquals(OperationResultCode.Failure, result)
+                assertEquals(0, held.closed.get(), "sink closed while the write was still blocked")
+            }
+        } finally {
+            held.release.countDown()
+            runBlocking { exporter.shutdown() }
+        }
+    }
+
+    @Test
+    fun testShutdownDoesNotHangOnBlockedSinkAndClosesItAfterwards() {
+        val held = HeldSink()
+        val exporter = logExporter(held)
+        try {
+            runBlocking {
+                exporter.export(listOf(FakeLogRecordData()))
+                assertTrue(held.entered.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+
+                val result = withTimeout(LIFECYCLE_WAIT_MS) { exporter.shutdown() }
+
+                assertEquals(OperationResultCode.Failure, result)
+                assertEquals(0, held.closed.get(), "sink closed while the write was still blocked")
+            }
+            held.release.countDown()
+            assertTrue(held.closeCompleted.await(TIMEOUT_SECONDS, TimeUnit.SECONDS), "sink was not closed after the write finished")
+        } finally {
+            held.release.countDown()
+        }
+    }
+
+    @Test
+    fun testCancellingShutdownClosesSinkAfterBlockedWriteFinishes() {
+        for (exporter in listOf(spanExporterFactory, logExporterFactory)) {
+            val held = HeldSink()
+            val (export, shutdown) = exporter(held)
+            try {
+                runBlocking {
+                    export()
+                    assertTrue(held.entered.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+
+                    val job = launch { shutdown() }
+                    // Let shutdown start waiting for the blocked write before cancelling it.
+                    delay(HELD_SINK_WAIT_MS)
+                    withTimeout(LIFECYCLE_WAIT_MS) { job.cancelAndJoin() }
+
+                    assertTrue(job.isCancelled)
+                    assertEquals(0, held.closed.get(), "sink closed while the write was still blocked")
+                }
+                held.release.countDown()
+                assertTrue(
+                    held.closeCompleted.await(TIMEOUT_SECONDS, TimeUnit.SECONDS),
+                    "sink was not closed after the cancelled shutdown's write finished",
+                )
+            } finally {
+                held.release.countDown()
+                runBlocking { shutdown() }
+            }
+        }
+    }
+}
+
+private class HeldSink {
+    val entered = CountDownLatch(1)
+    val release = CountDownLatch(1)
+    val closeCompleted = CountDownLatch(1)
+    val closed = AtomicInteger()
+
+    fun exporter(): OtlpFileExporter = OtlpFileExporter(
+        sink = {
+            entered.countDown()
+            check(release.await(LIFECYCLE_WAIT_MS, TimeUnit.MILLISECONDS))
+        },
+        closeSink = {
+            closed.incrementAndGet()
+            closeCompleted.countDown()
+        },
+        lifecycleTimeoutMs = SHORT_LIFECYCLE_TIMEOUT_MS,
+    )
+}
+
+private data class ExporterHandle(
+    val export: suspend () -> Unit,
+    val shutdown: suspend () -> Unit,
+)
+
+private fun spanExporter(held: HeldSink): OtlpFileSpanExporter = OtlpFileSpanExporter(
+    fileExporter = held.exporter(),
+    initialDelayMs = 3,
+    maxAttemptIntervalMs = 5,
+    maxAttempts = 3,
+    sdkErrorHandler = NoopSdkErrorHandler,
+)
+
+private fun logExporter(held: HeldSink): OtlpFileLogRecordExporter = OtlpFileLogRecordExporter(
+    fileExporter = held.exporter(),
+    initialDelayMs = 3,
+    maxAttemptIntervalMs = 5,
+    maxAttempts = 3,
+    sdkErrorHandler = NoopSdkErrorHandler,
+)
+
+private val spanExporterFactory: (HeldSink) -> ExporterHandle = { held ->
+    val exporter = spanExporter(held)
+    ExporterHandle({ exporter.export(listOf(FakeSpanData())) }, { exporter.shutdown() })
+}
+
+private val logExporterFactory: (HeldSink) -> ExporterHandle = { held ->
+    val exporter = logExporter(held)
+    ExporterHandle({ exporter.export(listOf(FakeLogRecordData())) }, { exporter.shutdown() })
 }
 
 private fun fakeConfig(): ExportConfigDsl = object : ExportConfigDsl {
@@ -199,6 +326,8 @@ private fun fakeConfig(): ExportConfigDsl = object : ExportConfigDsl {
 private const val WORKER_COUNT = 4
 private const val TIMEOUT_SECONDS = 10L
 private const val HELD_SINK_WAIT_MS = 500L
+private const val SHORT_LIFECYCLE_TIMEOUT_MS = 200L
+private const val LIFECYCLE_WAIT_MS = 20_000L
 
 /**
  * Runs [block] with stdout redirected and returns the captured lines, checking that the output

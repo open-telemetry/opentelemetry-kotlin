@@ -1,7 +1,9 @@
 package io.opentelemetry.kotlin.logging.export
 
 import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.sdkGuard
 import io.opentelemetry.kotlin.error.sdkGuardOrDefault
+import io.opentelemetry.kotlin.error.sdkGuardOrDefaultSuspend
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.OtlpFileExporter
 import io.opentelemetry.kotlin.export.OtlpJsonLogRecordEncoder
@@ -48,13 +50,38 @@ internal class OtlpFileLogRecordExporter(
 
     override suspend fun forceFlush(): OperationResultCode {
         val result = exporter.forceFlush()
-        fileExporter.flush()
-        return result
+        val flushed = sdkErrorHandler.sdkGuardOrDefaultSuspend(OperationResultCode.Failure, "OTLP file flush failed") {
+            fileExporter.flush()
+        }
+        return if (result == OperationResultCode.Failure || flushed == OperationResultCode.Failure) {
+            OperationResultCode.Failure
+        } else {
+            OperationResultCode.Success
+        }
     }
 
     override suspend fun shutdown(): OperationResultCode {
-        val result = exporter.shutdown()
-        fileExporter.close()
-        return result
+        var result: OperationResultCode = OperationResultCode.Failure
+        var completed = false
+        try {
+            result = exporter.shutdown()
+            completed = true
+        } finally {
+            if (!completed) {
+                // Cancelled or failed while waiting for workers: arrange the close without waiting
+                // for an in-flight write, so the caller isn't blocked.
+                sdkErrorHandler.sdkGuard("OTLP file close failed") {
+                    fileExporter.requestClose()
+                }
+            }
+        }
+        val closed = sdkErrorHandler.sdkGuardOrDefaultSuspend(OperationResultCode.Failure, "OTLP file close failed") {
+            fileExporter.close()
+        }
+        return if (result == OperationResultCode.Failure || closed == OperationResultCode.Failure) {
+            OperationResultCode.Failure
+        } else {
+            OperationResultCode.Success
+        }
     }
 }
