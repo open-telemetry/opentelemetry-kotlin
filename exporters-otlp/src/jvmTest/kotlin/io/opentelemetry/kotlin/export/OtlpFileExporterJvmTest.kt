@@ -10,6 +10,10 @@ import io.opentelemetry.kotlin.logging.export.otlpFileLogRecordExporter
 import io.opentelemetry.kotlin.tracing.data.FakeSpanData
 import io.opentelemetry.kotlin.tracing.export.OtlpFileSpanExporter
 import io.opentelemetry.kotlin.tracing.export.otlpFileSpanExporter
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -266,6 +270,78 @@ internal class OtlpFileExporterJvmTest {
             }
         }
     }
+
+    @Test
+    fun testCancelledFlushDoesNotRetainIdleWaiters() {
+        val held = HeldSink()
+        // Long lifecycle timeout so each flush is still waiting when it gets cancelled.
+        val exporter = OtlpFileExporter(
+            sink = {
+                held.entered.countDown()
+                check(held.release.await(LIFECYCLE_WAIT_MS, TimeUnit.MILLISECONDS))
+            },
+            lifecycleTimeoutMs = LIFECYCLE_WAIT_MS,
+        )
+        val pool = Executors.newSingleThreadExecutor()
+        try {
+            pool.submit { exporter.exportTelemetry(listOf("{}")) }
+            assertTrue(held.entered.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+
+            repeat(CANCELLED_FLUSH_COUNT) {
+                runBlocking {
+                    val job = launch { exporter.flush() }
+                    delay(HELD_SINK_WAIT_MS)
+                    withTimeout(LIFECYCLE_WAIT_MS) { job.cancelAndJoin() }
+                    assertTrue(job.isCancelled)
+                }
+                assertEquals(0, idleWaiterCount(exporter), "a cancelled flush left its waiter registered")
+            }
+        } finally {
+            held.release.countDown()
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
+    @Suppress("InjectDispatcher")
+    fun testUnconfinedFlushDoesNotDeadlockWhenTheWriterFinishes() {
+        repeat(UNCONFINED_ITERATIONS) {
+            val held = HeldSink()
+            // Long lifecycle timeout so the flush is still waiting when the write finishes.
+            val exporter = OtlpFileExporter(
+                sink = {
+                    held.entered.countDown()
+                    check(held.release.await(LIFECYCLE_WAIT_MS, TimeUnit.MILLISECONDS))
+                },
+                lifecycleTimeoutMs = LIFECYCLE_WAIT_MS,
+            )
+            val pool = Executors.newCachedThreadPool()
+            try {
+                val export = pool.submit { exporter.exportTelemetry(listOf("{}")) }
+                assertTrue(held.entered.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+
+                // UNDISPATCHED runs the flush inline until it suspends waiting for the writer,
+                // so completing its waiter resumes it on the thread that finishes the write.
+                val flush = CoroutineScope(Dispatchers.Unconfined).async(start = CoroutineStart.UNDISPATCHED) {
+                    exporter.flush()
+                }
+                // Keep other exports contending for the locks while the blocked write finishes.
+                val contenders = (1..WORKER_COUNT).map {
+                    pool.submit {
+                        repeat(CONTENDER_EXPORTS) { exporter.exportTelemetry(listOf("{}")) }
+                    }
+                }
+                held.release.countDown()
+
+                export.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                contenders.forEach { it.get(TIMEOUT_SECONDS, TimeUnit.SECONDS) }
+                runBlocking { withTimeout(LIFECYCLE_WAIT_MS) { flush.await() } }
+            } finally {
+                held.release.countDown()
+                pool.shutdownNow()
+            }
+        }
+    }
 }
 
 private class HeldSink {
@@ -324,6 +400,9 @@ private fun fakeConfig(): ExportConfigDsl = object : ExportConfigDsl {
 }
 
 private const val WORKER_COUNT = 4
+private const val CANCELLED_FLUSH_COUNT = 5
+private const val UNCONFINED_ITERATIONS = 50
+private const val CONTENDER_EXPORTS = 20
 private const val TIMEOUT_SECONDS = 10L
 private const val HELD_SINK_WAIT_MS = 500L
 private const val SHORT_LIFECYCLE_TIMEOUT_MS = 200L
@@ -346,4 +425,10 @@ private inline fun captureStdout(block: () -> Unit): List<String> {
     val contents = captured.toString("UTF-8")
     assertTrue(contents.endsWith("\n"), "stdout output should end with a newline")
     return contents.split("\n").dropLast(1)
+}
+
+private fun idleWaiterCount(exporter: OtlpFileExporter): Int {
+    val field = OtlpFileExporter::class.java.getDeclaredField("idleWaiters")
+    field.isAccessible = true
+    return (field.get(exporter) as List<*>).size
 }

@@ -124,13 +124,18 @@ internal class OtlpFileExporter(
     }
 
     private fun writerFinished() {
-        stateLock.write {
+        // Detach the waiters under the lock but complete them outside it: completing a deferred
+        // can resume an unconfined waiter inline, and that waiter must not run while this thread
+        // still holds stateLock.
+        val waiters = stateLock.write {
             activeWriters--
             if (activeWriters == 0) {
-                idleWaiters.forEach { it.complete(Unit) }
-                idleWaiters = mutableListOf()
+                idleWaiters.also { idleWaiters = mutableListOf() }
+            } else {
+                emptyList()
             }
         }
+        waiters.forEach { it.complete(Unit) }
         gateLock.write {
             closeIfIdle()
         }
@@ -164,13 +169,17 @@ internal class OtlpFileExporter(
                     CompletableDeferred<Unit>().also { idleWaiters.add(it) }
                 }
             } ?: return true
-            val remaining = deadline - TimeSource.Monotonic.markNow()
-            val idle = remaining.isPositive() && withTimeoutOrNull(remaining) {
-                waiter.await()
-                true
-            } ?: false
-            if (!idle) {
+            val idle = try {
+                val remaining = deadline - TimeSource.Monotonic.markNow()
+                remaining.isPositive() && withTimeoutOrNull(remaining) {
+                    waiter.await()
+                    true
+                } ?: false
+            } finally {
+                // Also runs when the caller is cancelled, so no waiter is left behind.
                 stateLock.write { idleWaiters.remove(waiter) }
+            }
+            if (!idle) {
                 return false
             }
         }
