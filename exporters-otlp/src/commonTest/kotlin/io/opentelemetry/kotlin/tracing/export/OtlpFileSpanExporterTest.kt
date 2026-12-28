@@ -135,11 +135,18 @@ internal class OtlpFileSpanExporterTest {
 
         exporter.export(listOf(FakeSpanData()))
         advanceUntilIdle()
+        val beforeFlush = errorHandler.errors.size
         val result = exporter.forceFlush()
+        assertEquals(beforeFlush + 1, errorHandler.errors.size)
+
         exporter.shutdown()
 
         assertEquals(OperationResultCode.Failure, result)
-        assertTrue(errorHandler.sdkCodeErrors.isNotEmpty())
+        assertEquals(beforeFlush + 2, errorHandler.errors.size)
+        assertEquals(
+            listOf("OTLP file flush failed", "OTLP file close failed"),
+            errorHandler.sdkCodeErrors.map { it.message },
+        )
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -155,11 +162,13 @@ internal class OtlpFileSpanExporterTest {
 
         exporter.export(listOf(FakeSpanData()))
         advanceUntilIdle()
+        val beforeShutdown = errorHandler.errors.size
         val result = exporter.shutdown()
 
         assertEquals(OperationResultCode.Failure, result)
+        assertEquals(beforeShutdown + 1, errorHandler.errors.size)
         assertTrue(flushed)
-        assertTrue(errorHandler.sdkCodeErrors.isNotEmpty())
+        assertEquals(listOf("OTLP file close failed"), errorHandler.sdkCodeErrors.map { it.message })
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -175,10 +184,12 @@ internal class OtlpFileSpanExporterTest {
 
         exporter.export(listOf(FakeSpanData()))
         advanceUntilIdle()
+        val beforeShutdown = errorHandler.errors.size
         val result = exporter.shutdown()
 
         assertEquals(OperationResultCode.Failure, result)
+        assertEquals(beforeShutdown + 1, errorHandler.errors.size)
         assertTrue(closed, "sink should be closed even when flushing fails")
-        assertTrue(errorHandler.sdkCodeErrors.isNotEmpty())
+        assertEquals(listOf("OTLP file close failed"), errorHandler.sdkCodeErrors.map { it.message })
     }
 }

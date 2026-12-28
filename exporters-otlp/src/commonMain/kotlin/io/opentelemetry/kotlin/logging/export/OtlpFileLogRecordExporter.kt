@@ -29,6 +29,7 @@ internal class OtlpFileLogRecordExporter(
 
     init {
         fileExporter.useCoroutineContext(coroutineContext)
+        fileExporter.useSdkErrorHandler(sdkErrorHandler)
     }
 
     private val exporter = TelemetryExporter<LogRecordData>(

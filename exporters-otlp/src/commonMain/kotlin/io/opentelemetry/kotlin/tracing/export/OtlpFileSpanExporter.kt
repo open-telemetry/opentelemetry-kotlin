@@ -29,6 +29,7 @@ internal class OtlpFileSpanExporter(
 
     init {
         fileExporter.useCoroutineContext(coroutineContext)
+        fileExporter.useSdkErrorHandler(sdkErrorHandler)
     }
 
     private val exporter = TelemetryExporter<SpanData>(

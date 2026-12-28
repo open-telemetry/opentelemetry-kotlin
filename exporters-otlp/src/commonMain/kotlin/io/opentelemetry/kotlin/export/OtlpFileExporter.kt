@@ -1,6 +1,9 @@
 package io.opentelemetry.kotlin.export
 
 import io.opentelemetry.kotlin.ReentrantReadWriteLock
+import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.reportSdkCodeError
 import io.opentelemetry.kotlin.export.OperationResultCode.Failure
 import io.opentelemetry.kotlin.export.OperationResultCode.Success
 import io.opentelemetry.kotlin.ioDispatcher
@@ -44,9 +47,18 @@ internal class OtlpFileExporter(
     private var activeWriters = 0
     private var closeRequested = false
     private var closeStarted = false
-    private var closeFailure: Throwable? = null
-    private val closeFinished = CompletableDeferred<Unit>()
+    private val closeFinished = CompletableDeferred<OperationResultCode>()
+    private var inFlightFlush: CompletableDeferred<OperationResultCode>? = null
+    private var sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler
     private var idleWaiters = mutableListOf<CompletableDeferred<Unit>>()
+
+    /**
+     * Reports lifecycle flush and close failures to [handler], including failures that happen
+     * after the caller stopped waiting.
+     */
+    fun useSdkErrorHandler(handler: SdkErrorHandler) {
+        stateLock.write { sdkErrorHandler = handler }
+    }
 
     /**
      * Makes lifecycle flush and close jobs run on [context]. Only has an effect if no lifecycle
@@ -83,6 +95,7 @@ internal class OtlpFileExporter(
     /**
      * Flushes the sink once any in-flight write has finished. Returns [Failure] if the writes or
      * the flush don't finish within the lifecycle timeout.
+     * Concurrent calls share a single in-flight flush, so a blocked sink can't accumulate jobs.
      */
     suspend fun flush(): OperationResultCode {
         val deadline = TimeSource.Monotonic.markNow() + lifecycleTimeoutMs.milliseconds
@@ -90,46 +103,80 @@ internal class OtlpFileExporter(
             if (!awaitIdle(deadline)) {
                 return Failure
             }
-            val state = stateLock.write {
-                when {
-                    closeRequested -> SinkState.Closed
-                    activeWriters == 0 -> SinkState.Idle
-                    else -> SinkState.Busy
+            var start = false
+            var closed = false
+            val flushed = stateLock.write {
+                closed = closeRequested
+                if (closed || activeWriters != 0) {
+                    null
+                } else {
+                    inFlightFlush ?: CompletableDeferred<OperationResultCode>().also {
+                        inFlightFlush = it
+                        start = true
+                    }
                 }
             }
-            when (state) {
-                // Closing the sink flushes it, so there's nothing left to do here.
-                SinkState.Closed -> {
-                    return Success
+            // Closing the sink flushes it, so there's nothing left to do here.
+            if (closed) {
+                return Success
+            }
+            if (flushed != null) {
+                if (start) {
+                    startFlush(flushed)
                 }
-                SinkState.Busy -> {
-                    // A write started after the idle check; wait for it and try again.
-                }
-                SinkState.Idle -> {
-                    val flushed = CompletableDeferred<FlushOutcome>()
-                    lifecycleScope.launch {
-                        var failure: Throwable? = null
-                        try {
-                            sinkLock.write {
-                                // A close that started meanwhile flushes the sink itself.
-                                val closing = stateLock.write { closeRequested }
-                                if (!closing) {
-                                    flushSink()
-                                }
-                            }
-                        } catch (t: Throwable) {
-                            // Kept for the waiting caller; never rethrown here, so a flush that
-                            // nobody waits for any more can't crash the scope.
-                            failure = t
+                return awaitWithin(deadline) { flushed.await() } ?: Failure
+            }
+            // A write started after the idle check; wait for it and try again.
+        }
+    }
+
+    private fun startFlush(flushed: CompletableDeferred<OperationResultCode>) {
+        val job = lifecycleScope.launch {
+            var result: OperationResultCode = Failure
+            try {
+                var failure: Throwable? = null
+                try {
+                    sinkLock.write {
+                        // A close that started meanwhile flushes the sink itself.
+                        val closing = stateLock.write { closeRequested }
+                        if (!closing) {
+                            flushSink()
                         }
-                        flushed.complete(FlushOutcome(failure))
                     }
-                    val outcome = awaitWithin(deadline) { flushed.await() } ?: return Failure
-                    outcome.failure?.let { throw it }
-                    return Success
+                } catch (t: Throwable) {
+                    failure = t
                 }
+                val error = failure
+                if (error != null) {
+                    reportError(error, "OTLP file flush failed")
+                } else {
+                    result = Success
+                }
+            } finally {
+                finishFlush(flushed, result)
             }
         }
+        // If the sink was closed before this job started, the job never runs.
+        job.invokeOnCompletion {
+            if (!flushed.isCompleted) {
+                finishFlush(flushed, Success)
+            }
+        }
+    }
+
+    private fun finishFlush(flushed: CompletableDeferred<OperationResultCode>, result: OperationResultCode) {
+        stateLock.write {
+            if (inFlightFlush === flushed) {
+                inFlightFlush = null
+            }
+        }
+        // Complete outside stateLock: an unconfined waiter may resume inline.
+        flushed.complete(result)
+    }
+
+    private fun reportError(error: Throwable, details: String) {
+        val handler = stateLock.read { sdkErrorHandler }
+        handler.reportSdkCodeError(error, details)
     }
 
     /**
@@ -144,9 +191,7 @@ internal class OtlpFileExporter(
         if (!awaitIdle(deadline)) {
             return Failure
         }
-        awaitWithin(deadline) { closeFinished.await() } ?: return Failure
-        stateLock.write { closeFailure }?.let { throw it }
-        return Success
+        return awaitWithin(deadline) { closeFinished.await() } ?: Failure
     }
 
     /**
@@ -177,6 +222,8 @@ internal class OtlpFileExporter(
     }
 
     private fun startCloseIfReady() {
+        // closeStarted is never reset, so repeated close() and requestClose() calls launch only
+        // one close job.
         val start = stateLock.write {
             if (closeRequested && !closeStarted && activeWriters == 0) {
                 closeStarted = true
@@ -189,28 +236,41 @@ internal class OtlpFileExporter(
             return
         }
         lifecycleScope.launch {
-            var failure: Throwable? = null
+            var flushFailure: Throwable? = null
+            var closeFailure: Throwable? = null
+            var result: OperationResultCode = Failure
             try {
                 sinkLock.write {
                     try {
                         flushSink()
                     } catch (t: Throwable) {
-                        failure = t
+                        flushFailure = t
                     } finally {
                         try {
                             closeSink()
                         } catch (t: Throwable) {
-                            if (failure == null) {
-                                failure = t
-                            }
+                            closeFailure = t
                         }
                     }
                 }
             } finally {
-                stateLock.write { closeFailure = failure }
-                closeFinished.complete(Unit)
-                // Nothing else runs on the scope after the sink is closed.
-                lifecycleScope.cancel()
+                try {
+                    val first = flushFailure
+                    val second = closeFailure
+                    if (first != null) {
+                        reportError(first, "OTLP file close failed")
+                    }
+                    if (second != null) {
+                        reportError(second, "OTLP file close failed")
+                    }
+                    if (first == null && second == null) {
+                        result = Success
+                    }
+                } finally {
+                    closeFinished.complete(result)
+                    // Nothing else runs on the scope after the sink is closed.
+                    lifecycleScope.cancel()
+                }
             }
         }
     }
@@ -249,8 +309,4 @@ internal class OtlpFileExporter(
         }
         return withTimeoutOrNull(remaining) { block() }
     }
-
-    private enum class SinkState { Idle, Busy, Closed }
 }
-
-private class FlushOutcome(val failure: Throwable?)
