@@ -500,11 +500,13 @@ public object RpcAttributes {
         /**
         * [Connect RPC](https://connectrpc.com/)
         */
+        @IncubatingApi
         CONNECTRPC("connectrpc"),
 
         /**
         * [JSON-RPC](https://www.jsonrpc.org/)
         */
+        @IncubatingApi
         JSONRPC("jsonrpc"),
     }
 }

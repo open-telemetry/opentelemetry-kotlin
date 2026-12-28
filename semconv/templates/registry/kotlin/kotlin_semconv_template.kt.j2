@@ -22,6 +22,8 @@ public object {{ my_class_name }} {
 
   {%- for attribute in ctx.attributes | rejectattr("name", "in", ctx.excluded_attributes) -%}
     {%- if attribute is enum %}
+    {#- The class annotation already covers values that are deprecated or not stable, so only the values of a stable class need their own. -#}
+    {%- set class_annotated = attribute is deprecated or attribute.stability != "stable" %}
 
     {{ attribute.name | screaming_snake_case | comment | indent(4) }}
     {%- if attribute is deprecated %}
@@ -33,6 +35,13 @@ public object {{ my_class_name }} {
       {%- for member in attribute.type.members %}
 
         {{ [member.brief or (member.id ~ '.')] | comment | indent(8) }}
+        {%- if not class_annotated %}
+        {%- if member.deprecated %}
+        @Deprecated("{{ member.deprecated.note | replace('\n', ' ') | trim  }}")
+        {%- elif member.stability != "stable" %}
+        @IncubatingApi
+        {%- endif %}
+        {%- endif %}
         {{ member.id | screaming_snake_case }}({{ member.value | print_member_value }}),
       {%- endfor %}
     }

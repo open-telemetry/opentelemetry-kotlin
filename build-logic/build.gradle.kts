@@ -17,6 +17,7 @@ dependencies {
     implementation(libs.detekt.gradle.plugin)
     implementation(libs.mavenPublish)
     implementation(libs.kotlinpoet)
+    implementation(libs.snakeyaml)
 
     testImplementation(kotlin("test"))
     testImplementation(libs.junit.jupiter.api)
