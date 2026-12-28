@@ -32,10 +32,11 @@ public fun ExportConfigDsl.otlpHttpSpanExporter(
 }
 
 /**
- * Creates a span exporter that writes telemetry to a file.
+ * Creates an experimental span exporter that writes each span as OTLP JSON to stdout, a sink,
+ * or a file.
  */
-@OptIn(ExperimentalApi::class)
-internal fun ExportConfigDsl.otlpFileSpanExporter(
+@ExperimentalApi
+public fun ExportConfigDsl.otlpFileSpanExporter(
     block: (OtlpFileExporterConfigDsl.() -> Unit)? = null,
 ): SpanExporter =
     OtlpFileSpanExporter(

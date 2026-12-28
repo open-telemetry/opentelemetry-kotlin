@@ -178,6 +178,7 @@ These functions are available inside `export { }`:
 | `compositeSpanExporter`, `compositeLogRecordExporter`, `compositeMetricExporter` | Pass each batch to several exporters. |  `implementation`        |
 | `stdoutSpanExporter`, `stdoutLogRecordExporter`           | Print telemetry to the platform log (Java logging on JVM).                                               | `implementation`        |
 | `otlpHttpSpanExporter`, `otlpHttpLogRecordExporter`, `otlpHttpMetricExporter` | Send telemetry to an OTLP/HTTP endpoint. | `exporters-otlp` |
+| `otlpFileSpanExporter`, `otlpFileLogRecordExporter`         | Write each span or log record as an OTLP JSON line to stdout or a file. Experimental. | `exporters-otlp` |
 | `persistingSpanProcessor`, `persistingLogRecordProcessor` | Write telemetry to disk before exporting, so it survives the process being killed. | `exporters-persistence` |
 | `inMemorySpanExporter`, `inMemoryLogRecordExporter`       | Keep telemetry in memory, for tests.                                               | `exporters-in-memory`   |
 
@@ -246,6 +247,10 @@ The OTLP exporter's settings are:
   histogram instruments (`EXPLICIT_BUCKET_HISTOGRAM` or `BASE2_EXPONENTIAL_BUCKET_HISTOGRAM`).
   Defaults to `EXPLICIT_BUCKET_HISTOGRAM`, or
   `OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION` if set.
+
+The experimental file exporters write to stdout by default. Set `filePath` to append each line
+to a file, or set `sink` to receive each line without a trailing newline. `filePath` takes
+precedence over `sink`.
 
 `maxConcurrentRequests` limits each exporter separately. Transport limits may reduce the number
 of requests that actually reach the collector:

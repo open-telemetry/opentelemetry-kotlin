@@ -127,4 +127,69 @@ internal class OtlpFileSpanExporterTest {
         assertEquals(OperationResultCode.Success, result)
         assertTrue(errorHandler.errors.isNotEmpty())
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun testThrowingFlushIsReportedAndReturnsFailure() = runTest(dispatcher) {
+        val exporter = exporter(OtlpFileExporter(flushSink = { error("flush boom") }))
+
+        exporter.export(listOf(FakeSpanData()))
+        advanceUntilIdle()
+        val beforeFlush = errorHandler.errors.size
+        val result = exporter.forceFlush()
+        assertEquals(beforeFlush + 1, errorHandler.errors.size)
+
+        exporter.shutdown()
+
+        assertEquals(OperationResultCode.Failure, result)
+        assertEquals(beforeFlush + 2, errorHandler.errors.size)
+        assertEquals(
+            listOf("OTLP file flush failed", "OTLP file close failed"),
+            errorHandler.sdkCodeErrors.map { it.message },
+        )
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun testThrowingCloseIsReportedAndReturnsFailure() = runTest(dispatcher) {
+        var flushed = false
+        val exporter = exporter(
+            OtlpFileExporter(
+                flushSink = { flushed = true },
+                closeSink = { error("close boom") },
+            )
+        )
+
+        exporter.export(listOf(FakeSpanData()))
+        advanceUntilIdle()
+        val beforeShutdown = errorHandler.errors.size
+        val result = exporter.shutdown()
+
+        assertEquals(OperationResultCode.Failure, result)
+        assertEquals(beforeShutdown + 1, errorHandler.errors.size)
+        assertTrue(flushed)
+        assertEquals(listOf("OTLP file close failed"), errorHandler.sdkCodeErrors.map { it.message })
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun testThrowingFlushOnShutdownStillClosesSink() = runTest(dispatcher) {
+        var closed = false
+        val exporter = exporter(
+            OtlpFileExporter(
+                flushSink = { error("flush boom") },
+                closeSink = { closed = true },
+            )
+        )
+
+        exporter.export(listOf(FakeSpanData()))
+        advanceUntilIdle()
+        val beforeShutdown = errorHandler.errors.size
+        val result = exporter.shutdown()
+
+        assertEquals(OperationResultCode.Failure, result)
+        assertEquals(beforeShutdown + 1, errorHandler.errors.size)
+        assertTrue(closed, "sink should be closed even when flushing fails")
+        assertEquals(listOf("OTLP file close failed"), errorHandler.sdkCodeErrors.map { it.message })
+    }
 }

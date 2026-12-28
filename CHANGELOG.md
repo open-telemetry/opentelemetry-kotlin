@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add public experimental `otlpFileSpanExporter` and `otlpFileLogRecordExporter` functions.
+  File exporters now write newline-terminated lines to stdout by default, and accept a `filePath`
+  to append lines to a file.
+  ([#1981](https://github.com/open-telemetry/opentelemetry-kotlin/issues/1981))
 - `ReadWriteSpan.spanContext` is now read-only. Span processors can no longer replace a span's
   context or change its sampling decision. The context remains the same throughout the span's
   lifetime and after it ends. `ReadWriteLogRecord.spanContext` remains writable.
