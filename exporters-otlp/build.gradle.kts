@@ -21,11 +21,13 @@ kotlin {
             dependencies {
                 api(project(":sdk-api"))
                 implementation(project(":sdk-common"))
+                implementation(project(":propagation-utils"))
                 implementation(project(":exporters-protobuf"))
                 implementation(project(":exporters-json"))
                 implementation(project(":serializable-models"))
                 implementation(project(":platform-implementations"))
                 implementation(project(":platform-io"))
+                implementation(libs.kotlin.serialization)
                 api(libs.ktor.client.core)
                 implementation(libs.ktor.client.encoding)
             }
@@ -33,6 +35,7 @@ kotlin {
         commonTest {
             dependencies {
                 implementation(project(":test-fakes"))
+                implementation(libs.kotlin.serialization)
                 implementation(libs.kotlinx.coroutines.test)
                 implementation(libs.ktor.client.mock)
             }
