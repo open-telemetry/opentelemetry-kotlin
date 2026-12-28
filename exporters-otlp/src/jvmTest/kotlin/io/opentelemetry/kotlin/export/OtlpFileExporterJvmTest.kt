@@ -15,6 +15,8 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.io.ByteArrayOutputStream
+import java.io.PrintStream
 import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -97,6 +99,49 @@ internal class OtlpFileExporterJvmTest {
     }
 
     @Test
+    fun testDefaultSpanExporterWritesOtlpJsonToStdout() = runBlocking {
+        val lines = captureStdout {
+            val exporter = fakeConfig().otlpFileSpanExporter()
+            assertEquals(OperationResultCode.Success, exporter.export(listOf(FakeSpanData(), FakeSpanData())))
+            assertEquals(OperationResultCode.Success, exporter.export(listOf(FakeSpanData())))
+            assertEquals(OperationResultCode.Success, exporter.forceFlush())
+            assertEquals(OperationResultCode.Success, exporter.shutdown())
+        }
+        assertEquals(3, lines.size)
+        lines.forEach { line ->
+            val root = assertIs<JsonObject>(Json.parseToJsonElement(line))
+            val resourceSpans = root.getValue("resourceSpans").jsonArray.single().jsonObject
+            val scopeSpans = resourceSpans.getValue("scopeSpans").jsonArray.single().jsonObject
+            val span = scopeSpans.getValue("spans").jsonArray.single().jsonObject
+            assertTrue(span.getValue("startTimeUnixNano").jsonPrimitive.isString)
+        }
+    }
+
+    @Test
+    fun testDefaultLogRecordExporterWritesOtlpJsonToStdout() = runBlocking {
+        val lines = captureStdout {
+            val exporter = fakeConfig().otlpFileLogRecordExporter()
+            assertEquals(
+                OperationResultCode.Success,
+                exporter.export(listOf(FakeLogRecordData(), FakeLogRecordData())),
+            )
+            assertEquals(OperationResultCode.Success, exporter.forceFlush())
+            assertEquals(OperationResultCode.Success, exporter.shutdown())
+        }
+        assertEquals(2, lines.size)
+        lines.forEach { line ->
+            val root = assertIs<JsonObject>(Json.parseToJsonElement(line))
+            val resourceLogs = root.getValue("resourceLogs").jsonArray.single().jsonObject
+            val scopeLogs = resourceLogs.getValue("scopeLogs").jsonArray.single().jsonObject
+            val logRecord = scopeLogs.getValue("logRecords").jsonArray.single().jsonObject
+            assertEquals(
+                "Hello, World!",
+                logRecord.getValue("body").jsonObject.getValue("stringValue").jsonPrimitive.content,
+            )
+        }
+    }
+
+    @Test
     fun testSinkCallsNeverOverlap() {
         val firstSinkEntered = CountDownLatch(1)
         val releaseFirstSink = CountDownLatch(1)
@@ -105,7 +150,7 @@ internal class OtlpFileExporterJvmTest {
         val overlappingSinkCalls = AtomicInteger()
         val completedSinkCalls = AtomicInteger()
 
-        val exporter = OtlpFileExporter { _ ->
+        val exporter = OtlpFileExporter(sink = { _ ->
             if (activeSinkCalls.incrementAndGet() > 1) {
                 overlappingSinkCalls.incrementAndGet()
             }
@@ -115,7 +160,7 @@ internal class OtlpFileExporterJvmTest {
             }
             activeSinkCalls.decrementAndGet()
             completedSinkCalls.incrementAndGet()
-        }
+        })
 
         val pool = Executors.newFixedThreadPool(WORKER_COUNT + 1)
         try {
@@ -154,3 +199,22 @@ private fun fakeConfig(): ExportConfigDsl = object : ExportConfigDsl {
 private const val WORKER_COUNT = 4
 private const val TIMEOUT_SECONDS = 10L
 private const val HELD_SINK_WAIT_MS = 500L
+
+/**
+ * Runs [block] with stdout redirected and returns the captured lines, checking that the output
+ * ends with a newline so every record is followed by exactly one.
+ */
+private inline fun captureStdout(block: () -> Unit): List<String> {
+    val original = System.out
+    val captured = ByteArrayOutputStream()
+    try {
+        System.setOut(PrintStream(captured, true, "UTF-8"))
+        block()
+    } finally {
+        System.out.flush()
+        System.setOut(original)
+    }
+    val contents = captured.toString("UTF-8")
+    assertTrue(contents.endsWith("\n"), "stdout output should end with a newline")
+    return contents.split("\n").dropLast(1)
+}

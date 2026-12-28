@@ -4,11 +4,11 @@ import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.sdkGuardOrDefault
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.OtlpFileExporter
+import io.opentelemetry.kotlin.export.OtlpJsonSpanEncoder
 import io.opentelemetry.kotlin.export.OtlpResponse
 import io.opentelemetry.kotlin.export.TelemetryExporter
 import io.opentelemetry.kotlin.ioDispatcher
 import io.opentelemetry.kotlin.tracing.data.SpanData
-import io.opentelemetry.kotlin.export.OtlpJsonSpanEncoder
 import kotlin.coroutines.CoroutineContext
 
 /**
@@ -46,6 +46,15 @@ internal class OtlpFileSpanExporter(
         return exporter.export(telemetry)
     }
 
-    override suspend fun forceFlush(): OperationResultCode = exporter.forceFlush()
-    override suspend fun shutdown(): OperationResultCode = exporter.shutdown()
+    override suspend fun forceFlush(): OperationResultCode {
+        val result = exporter.forceFlush()
+        fileExporter.flush()
+        return result
+    }
+
+    override suspend fun shutdown(): OperationResultCode {
+        val result = exporter.shutdown()
+        fileExporter.close()
+        return result
+    }
 }

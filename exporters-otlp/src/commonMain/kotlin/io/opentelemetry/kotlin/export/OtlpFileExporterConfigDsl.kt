@@ -4,9 +4,9 @@ import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.ImplementationRestricted
 import io.opentelemetry.kotlin.getFileSystem
 import io.opentelemetry.kotlin.init.ConfigDsl
+import okio.BufferedSink
 import okio.Path.Companion.toPath
 import okio.buffer
-import okio.use
 
 @SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
@@ -38,16 +38,31 @@ internal fun createOtlpFileExporter(
 ): OtlpFileExporter {
     val config = OtlpFileExporterConfig()
     block?.invoke(config)
-    val sink = config.filePath?.let(::fileSink) ?: config.sink
-    return OtlpFileExporter(sink = sink)
+    val filePath = config.filePath ?: return OtlpFileExporter(sink = config.sink)
+    return createFileOutputExporter(filePath)
 }
 
-private fun fileSink(filePath: String): (String) -> Unit {
+/**
+ * Writes to [filePath] through a buffered sink that stays open across batches, so a batch of
+ * records only opens the file once. The sink is opened on the first write and closed on shutdown.
+ */
+private fun createFileOutputExporter(filePath: String): OtlpFileExporter {
     val target = filePath.toPath()
-    return { line ->
-        getFileSystem().appendingSink(target).buffer().use { output ->
-            output.writeUtf8(line)
-            output.writeUtf8("\n")
-        }
-    }
+    var output: BufferedSink? = null
+
+    fun openOutput(): BufferedSink =
+        output ?: getFileSystem().appendingSink(target).buffer().also { output = it }
+
+    return OtlpFileExporter(
+        sink = { line ->
+            val sink = openOutput()
+            sink.writeUtf8(line)
+            sink.writeUtf8("\n")
+        },
+        flushSink = { output?.flush() },
+        closeSink = {
+            output?.close()
+            output = null
+        },
+    )
 }
