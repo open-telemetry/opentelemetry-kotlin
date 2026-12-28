@@ -10,6 +10,7 @@ import io.opentelemetry.kotlin.logging.export.otlpFileLogRecordExporter
 import io.opentelemetry.kotlin.tracing.data.FakeSpanData
 import io.opentelemetry.kotlin.tracing.export.OtlpFileSpanExporter
 import io.opentelemetry.kotlin.tracing.export.otlpFileSpanExporter
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -28,10 +29,12 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
 import java.nio.file.Files
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -383,6 +386,153 @@ internal class OtlpFileExporterJvmTest {
     }
 
     @Test
+    fun testForceFlushWaitsForBlockedShutdownFlush() {
+        for (logs in listOf(false, true)) {
+            val held = HeldFlushSink()
+            val fileExporter = held.exporter()
+            val flush: suspend () -> OperationResultCode
+            val shutdown: suspend () -> OperationResultCode
+            if (logs) {
+                val exporter = logExporter(fileExporter)
+                flush = { exporter.forceFlush() }
+                shutdown = { exporter.shutdown() }
+            } else {
+                val exporter = spanExporter(fileExporter)
+                flush = { exporter.forceFlush() }
+                shutdown = { exporter.shutdown() }
+            }
+            try {
+                runBlocking {
+                    val closing = launch { shutdown() }
+                    assertTrue(awaitLatch(held.entered), "shutdown did not reach the final flush")
+
+                    val started = System.nanoTime()
+                    val blocked = withTimeout(LIFECYCLE_WAIT_MS) { flush() }
+                    val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
+                    assertEquals(OperationResultCode.Failure, blocked, "forceFlush succeeded while the shutdown flush was blocked")
+                    assertTrue(elapsedMs >= SHORT_LIFECYCLE_TIMEOUT_MS / 2, "forceFlush did not wait for its deadline")
+                    assertEquals(1L, held.release.count, "forceFlush only returned after the shutdown flush was released")
+
+                    val waiting = launch { flush() }
+                    delay(SHORT_LIFECYCLE_TIMEOUT_MS / 2)
+                    assertTrue(waiting.isActive, "forceFlush finished while the shutdown flush was blocked")
+                    withTimeout(LIFECYCLE_WAIT_MS) { waiting.cancelAndJoin() }
+                    assertTrue(waiting.isCancelled)
+
+                    held.release.countDown()
+                    withTimeout(LIFECYCLE_WAIT_MS) { closing.join() }
+                    assertEquals(OperationResultCode.Success, withTimeout(LIFECYCLE_WAIT_MS) { flush() })
+                }
+            } finally {
+                held.release.countDown()
+            }
+        }
+    }
+
+    @Test
+    fun testForceFlushReturnsFailureAfterShutdownFlushFailed() {
+        for (logs in listOf(false, true)) {
+            val fileExporter = OtlpFileExporter(
+                flushSink = { error("flush boom") },
+                lifecycleTimeoutMs = SHORT_LIFECYCLE_TIMEOUT_MS,
+            )
+            val flush: suspend () -> OperationResultCode
+            val shutdown: suspend () -> OperationResultCode
+            if (logs) {
+                val exporter = logExporter(fileExporter)
+                flush = { exporter.forceFlush() }
+                shutdown = { exporter.shutdown() }
+            } else {
+                val exporter = spanExporter(fileExporter)
+                flush = { exporter.forceFlush() }
+                shutdown = { exporter.shutdown() }
+            }
+            runBlocking {
+                assertEquals(OperationResultCode.Failure, withTimeout(LIFECYCLE_WAIT_MS) { shutdown() })
+                assertEquals(
+                    OperationResultCode.Failure,
+                    withTimeout(LIFECYCLE_WAIT_MS) { flush() },
+                    "forceFlush succeeded after the shutdown flush failed",
+                )
+            }
+        }
+    }
+
+    @Test
+    fun testFlushStartedBeforeCloseReportsTheCloseResult() {
+        for (failClose in listOf(false, true)) {
+            val dispatcher = ManualDispatcher()
+            val fileExporter = OtlpFileExporter(
+                flushSink = {},
+                closeSink = {
+                    if (failClose) {
+                        error("close boom")
+                    }
+                },
+                lifecycleTimeoutMs = LIFECYCLE_WAIT_MS,
+                coroutineContext = dispatcher,
+            )
+            runBlocking {
+                val flushing = async { fileExporter.flush() }
+                assertTrue(dispatcher.awaitQueued(1), "flush job was not queued")
+                val closing = async { fileExporter.close() }
+                assertTrue(dispatcher.awaitQueued(2), "close job was not queued")
+
+                // Run the flush job after close was requested but before the close job runs.
+                dispatcher.runNext()
+                delay(SHORT_LIFECYCLE_TIMEOUT_MS)
+                assertTrue(flushing.isActive, "flush finished before the close ran")
+
+                dispatcher.runNext()
+                val expected = if (failClose) {
+                    OperationResultCode.Failure
+                } else {
+                    OperationResultCode.Success
+                }
+                assertEquals(expected, withTimeout(LIFECYCLE_WAIT_MS) { flushing.await() })
+                assertEquals(expected, withTimeout(LIFECYCLE_WAIT_MS) { closing.await() })
+            }
+        }
+    }
+
+    @Test
+    fun testFlushCancelledBeforeStartReportsTheCloseResult() {
+        for (failClose in listOf(false, true)) {
+            val dispatcher = ManualDispatcher()
+            val fileExporter = OtlpFileExporter(
+                closeSink = {
+                    if (failClose) {
+                        error("close boom")
+                    }
+                },
+                lifecycleTimeoutMs = LIFECYCLE_WAIT_MS,
+                coroutineContext = dispatcher,
+            )
+            runBlocking {
+                val flushing = async { fileExporter.flush() }
+                assertTrue(dispatcher.awaitQueued(1), "flush job was not queued")
+                val closing = async { fileExporter.close() }
+                assertTrue(dispatcher.awaitQueued(2), "close job was not queued")
+
+                // Finish the close first, which cancels the lifecycle scope before the flush job starts.
+                dispatcher.runLast()
+                val expected = if (failClose) {
+                    OperationResultCode.Failure
+                } else {
+                    OperationResultCode.Success
+                }
+                assertEquals(expected, withTimeout(LIFECYCLE_WAIT_MS) { closing.await() })
+                dispatcher.runAll()
+                assertEquals(
+                    expected,
+                    withTimeout(LIFECYCLE_WAIT_MS) { flushing.await() },
+                    "flush cancelled before start did not report the close result",
+                )
+            }
+        }
+    }
+
+    @Test
     fun testShutdownDoesNotHangOnBlockedCloseSinkAndClosesItAfterwards() {
         for (makeExporter in listOf(spanFileExporterFactory, logFileExporterFactory)) {
             val held = HeldCloseSink()
@@ -602,4 +752,47 @@ private suspend fun awaitLatch(latch: CountDownLatch): Boolean {
         delay(LATCH_POLL_MS)
     }
     return true
+}
+
+/**
+ * Holds lifecycle jobs until the test runs them, so a flush job can be started before or after
+ * the close job in a fixed order.
+ */
+private class ManualDispatcher : CoroutineDispatcher() {
+    private val tasks = ConcurrentLinkedQueue<Runnable>()
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        tasks.add(block)
+    }
+
+    fun runNext() {
+        tasks.poll()?.run()
+    }
+
+    fun runLast() {
+        val snapshot = tasks.toList()
+        if (snapshot.isNotEmpty()) {
+            val last = snapshot.last()
+            tasks.remove(last)
+            last.run()
+        }
+    }
+
+    fun runAll() {
+        while (true) {
+            val next = tasks.poll() ?: return
+            next.run()
+        }
+    }
+
+    suspend fun awaitQueued(count: Int): Boolean {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT_SECONDS)
+        while (tasks.size < count) {
+            if (System.nanoTime() > deadline) {
+                return false
+            }
+            delay(LATCH_POLL_MS)
+        }
+        return true
+    }
 }

@@ -48,6 +48,7 @@ internal class OtlpFileExporter(
     private var closeRequested = false
     private var closeStarted = false
     private val closeFinished = CompletableDeferred<OperationResultCode>()
+    private var closeResult: OperationResultCode = Failure
     private var inFlightFlush: CompletableDeferred<OperationResultCode>? = null
     private var sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler
     private var idleWaiters = mutableListOf<CompletableDeferred<Unit>>()
@@ -116,9 +117,9 @@ internal class OtlpFileExporter(
                     }
                 }
             }
-            // Closing the sink flushes it, so there's nothing left to do here.
+            // Closing the sink flushes it, so this flush is only done once that close has finished.
             if (closed) {
-                return Success
+                return awaitWithin(deadline) { closeFinished.await() } ?: Failure
             }
             if (flushed != null) {
                 if (start) {
@@ -133,13 +134,16 @@ internal class OtlpFileExporter(
     private fun startFlush(flushed: CompletableDeferred<OperationResultCode>) {
         val job = lifecycleScope.launch {
             var result: OperationResultCode = Failure
+            var waitForClose = false
             try {
                 var failure: Throwable? = null
                 try {
                     sinkLock.write {
                         // A close that started meanwhile flushes the sink itself.
                         val closing = stateLock.write { closeRequested }
-                        if (!closing) {
+                        if (closing) {
+                            waitForClose = true
+                        } else {
                             flushSink()
                         }
                     }
@@ -149,18 +153,34 @@ internal class OtlpFileExporter(
                 val error = failure
                 if (error != null) {
                     reportError(error, "OTLP file flush failed")
-                } else {
+                } else if (!waitForClose) {
                     result = Success
                 }
             } finally {
-                finishFlush(flushed, result)
+                if (waitForClose) {
+                    // The close flushes the sink, so report its result instead of assuming success.
+                    completeFlushFromClose(flushed)
+                } else {
+                    finishFlush(flushed, result)
+                }
             }
         }
         // If the sink was closed before this job started, the job never runs.
         job.invokeOnCompletion {
             if (!flushed.isCompleted) {
-                finishFlush(flushed, Success)
+                completeFlushFromClose(flushed)
             }
+        }
+    }
+
+    /**
+     * Completes [flushed] with the result of the close, once the close has finished. Registered
+     * outside [sinkLock] and [stateLock], and runs outside them when the close completes.
+     */
+    private fun completeFlushFromClose(flushed: CompletableDeferred<OperationResultCode>) {
+        closeFinished.invokeOnCompletion {
+            // closeResult is written before closeFinished is completed.
+            finishFlush(flushed, stateLock.read { closeResult })
         }
     }
 
@@ -267,6 +287,7 @@ internal class OtlpFileExporter(
                         result = Success
                     }
                 } finally {
+                    closeResult = result
                     closeFinished.complete(result)
                     // Nothing else runs on the scope after the sink is closed.
                     lifecycleScope.cancel()
