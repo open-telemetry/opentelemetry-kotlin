@@ -37,7 +37,7 @@ public class {{ my_class_name }}(
   {%- endfor %}
 ) : OpenTelemetryEvent {
 
-    @OptIn(ExperimentalApi::class)
+    @OptIn(ExperimentalApi::class{% if not class_annotated %}, IncubatingApi::class{% endif %})
     {%- if not class_annotated %}
     @Suppress("DEPRECATION")
     {%- endif %}

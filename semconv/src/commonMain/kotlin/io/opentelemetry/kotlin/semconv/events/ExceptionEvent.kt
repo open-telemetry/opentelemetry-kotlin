@@ -50,7 +50,7 @@ public class ExceptionEvent(
     public val exceptionType: String? = null,
 ) : OpenTelemetryEvent {
 
-    @OptIn(ExperimentalApi::class)
+    @OptIn(ExperimentalApi::class, IncubatingApi::class)
     @Suppress("DEPRECATION")
     override fun emit(
         logger: Logger,
