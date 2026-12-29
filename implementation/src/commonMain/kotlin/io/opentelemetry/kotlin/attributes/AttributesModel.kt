@@ -56,6 +56,18 @@ internal class AttributesModel(
         attrs.remove(key)
     }
 
+    /**
+     * Copies the selected attributes, preserving both limits, the drop callback and the current
+     * drop count. Filtering does not report drops.
+     */
+    fun copyRetainingKeys(keys: Set<String>) =
+        AttributesModel(
+            attributeLimit = attributeLimit,
+            attributeValueLengthLimit = lengthLimit,
+            attrs = attrs.filterTo(mutableMapOf()) { it.key in keys },
+            onDropped = onDropped,
+        ).also { it.droppedAttributesCountImpl = droppedAttributesCountImpl }
+
     private var droppedAttributesCountImpl = 0
 
     /**

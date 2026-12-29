@@ -10,6 +10,7 @@ import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.error.sdkGuard
 import io.opentelemetry.kotlin.error.userCode
+import io.opentelemetry.kotlin.metrics.instrument.SdkInstrument
 import kotlin.concurrent.Volatile
 
 /**
@@ -123,7 +124,7 @@ internal interface ObservableStorageWriter {
     fun recordDouble(value: Double, attributes: AttributesModel, timestampEpochNanos: Long)
 }
 
-internal interface SdkObservableInstrument : Instrument {
+internal interface SdkObservableInstrument : SdkInstrument {
     fun activate(writer: ObservableStorageWriter?, timestampEpochNanos: Long)
     fun deactivate()
 }

@@ -2,6 +2,9 @@ package io.opentelemetry.kotlin.metrics
 
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
+import io.opentelemetry.kotlin.metrics.instrument.InstrumentDescriptor
+import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
+import io.opentelemetry.kotlin.metrics.instrument.InstrumentValueType
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -11,8 +14,16 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 internal class CallbackRegistryConcurrencyTest {
+    private val descriptor = InstrumentDescriptor(
+        name = "requests",
+        unit = null,
+        description = null,
+        kind = InstrumentKind.OBSERVABLE_COUNTER,
+        valueType = InstrumentValueType.LONG,
+    )
+    private val metricDescriptors = listOf(MetricDescriptor.create(descriptor, view = null))
     private val registry = CallbackRegistry(NoopSdkErrorHandler)
-    private val counter = ObservableLongCounterImpl("requests", null, null, registry)
+    private val counter = ObservableLongCounterImpl(descriptor, metricDescriptors, registry)
 
     @Test
     fun concurrentReadersEachReceiveEveryObservationOnce() {

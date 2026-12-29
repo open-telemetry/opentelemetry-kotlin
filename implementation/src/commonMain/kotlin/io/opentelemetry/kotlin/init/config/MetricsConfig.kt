@@ -4,7 +4,9 @@ import io.opentelemetry.kotlin.ThreadSafe
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.metrics.ExemplarFilter
 import io.opentelemetry.kotlin.metrics.export.MetricReader
+import io.opentelemetry.kotlin.metrics.view.View
 import io.opentelemetry.kotlin.resource.Resource
+import kotlin.collections.emptyList
 
 /**
  * Configuration for the Metrics API.
@@ -27,4 +29,7 @@ internal class MetricsConfig(
 
     /** Which measurements are eligible for exemplar sampling. */
     val exemplarFilter: ExemplarFilter = ExemplarFilter.TRACE_BASED,
+
+    /** Views in DSL registration order. */
+    val views: List<View> = emptyList(),
 )

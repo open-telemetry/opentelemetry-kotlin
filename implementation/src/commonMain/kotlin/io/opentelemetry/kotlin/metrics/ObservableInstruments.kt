@@ -1,11 +1,11 @@
 package io.opentelemetry.kotlin.metrics
 
 import io.opentelemetry.kotlin.ReentrantReadWriteLock
+import io.opentelemetry.kotlin.metrics.instrument.InstrumentDescriptor
 
 internal abstract class BaseObservableLongInstrument(
-    override val name: String,
-    override val unit: String?,
-    override val description: String?,
+    override val descriptor: InstrumentDescriptor,
+    override val metricDescriptors: List<MetricDescriptor>,
     private val callbackRegistry: CallbackRegistry,
 ) : AsynchronousInstrument<ObservableLongMeasurement>, SdkObservableInstrument {
 
@@ -15,7 +15,7 @@ internal abstract class BaseObservableLongInstrument(
 
     override fun registerCallback(callback: (ObservableLongMeasurement) -> Unit): AutoCloseable {
         return lifecycleLock.write {
-            if (closed) {
+            if (closed || metricDescriptors.isEmpty()) {
                 AutoCloseable { }
             } else {
                 callbackRegistry.register(setOf(this)) {
@@ -44,9 +44,8 @@ internal abstract class BaseObservableLongInstrument(
 }
 
 internal abstract class BaseObservableDoubleInstrument(
-    override val name: String,
-    override val unit: String?,
-    override val description: String?,
+    override val descriptor: InstrumentDescriptor,
+    override val metricDescriptors: List<MetricDescriptor>,
     private val callbackRegistry: CallbackRegistry,
 ) : AsynchronousInstrument<ObservableDoubleMeasurement>, SdkObservableInstrument {
 
@@ -56,7 +55,7 @@ internal abstract class BaseObservableDoubleInstrument(
 
     override fun registerCallback(callback: (ObservableDoubleMeasurement) -> Unit): AutoCloseable {
         return lifecycleLock.write {
-            if (closed) {
+            if (closed || metricDescriptors.isEmpty()) {
                 AutoCloseable { }
             } else {
                 callbackRegistry.register(setOf(this)) {
@@ -85,29 +84,25 @@ internal abstract class BaseObservableDoubleInstrument(
 }
 
 internal class ObservableLongCounterImpl(
-    name: String,
-    unit: String?,
-    description: String?,
+    descriptor: InstrumentDescriptor,
+    metricDescriptors: List<MetricDescriptor>,
     callbackRegistry: CallbackRegistry,
-) : BaseObservableLongInstrument(name, unit, description, callbackRegistry), ObservableLongCounter
+) : BaseObservableLongInstrument(descriptor, metricDescriptors, callbackRegistry), ObservableLongCounter
 
 internal class ObservableDoubleCounterImpl(
-    name: String,
-    unit: String?,
-    description: String?,
+    descriptor: InstrumentDescriptor,
+    metricDescriptors: List<MetricDescriptor>,
     callbackRegistry: CallbackRegistry,
-) : BaseObservableDoubleInstrument(name, unit, description, callbackRegistry), ObservableDoubleCounter
+) : BaseObservableDoubleInstrument(descriptor, metricDescriptors, callbackRegistry), ObservableDoubleCounter
 
 internal class ObservableLongUpDownCounterImpl(
-    name: String,
-    unit: String?,
-    description: String?,
+    descriptor: InstrumentDescriptor,
+    metricDescriptors: List<MetricDescriptor>,
     callbackRegistry: CallbackRegistry,
-) : BaseObservableLongInstrument(name, unit, description, callbackRegistry), ObservableLongUpDownCounter
+) : BaseObservableLongInstrument(descriptor, metricDescriptors, callbackRegistry), ObservableLongUpDownCounter
 
 internal class ObservableDoubleUpDownCounterImpl(
-    name: String,
-    unit: String?,
-    description: String?,
+    descriptor: InstrumentDescriptor,
+    metricDescriptors: List<MetricDescriptor>,
     callbackRegistry: CallbackRegistry,
-) : BaseObservableDoubleInstrument(name, unit, description, callbackRegistry), ObservableDoubleUpDownCounter
+) : BaseObservableDoubleInstrument(descriptor, metricDescriptors, callbackRegistry), ObservableDoubleUpDownCounter

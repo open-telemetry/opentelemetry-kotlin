@@ -1,6 +1,7 @@
 package io.opentelemetry.kotlin.metrics.instrument
 
 import io.opentelemetry.kotlin.metrics.Instrument
+import io.opentelemetry.kotlin.metrics.MetricDescriptor
 
 /**
  * Internal bridge between an API instrument and SDK measurement processing.
@@ -16,6 +17,8 @@ import io.opentelemetry.kotlin.metrics.Instrument
  */
 internal interface SdkInstrument : Instrument {
     val descriptor: InstrumentDescriptor
+
+    val metricDescriptors: List<MetricDescriptor>
 
     override val name: String
         get() = descriptor.name
