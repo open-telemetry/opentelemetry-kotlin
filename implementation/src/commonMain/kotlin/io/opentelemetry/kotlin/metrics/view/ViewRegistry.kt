@@ -56,7 +56,7 @@ internal class ViewRegistry(
                     .filterNot { it.aggregation == Aggregation.Drop }
                     .map { view -> MetricDescriptor.create(instrumentDescriptor, view) }
             }
-        if (views.isNotEmpty() && metricDescriptors.isNotEmpty()) {
+        if (metricDescriptors.isNotEmpty()) {
             if (registeredReaders.isEmpty()) {
                 checkStreamNames(instrumentDescriptor, scope, metricDescriptors, readerIndex = null, reader = null)
             } else {
