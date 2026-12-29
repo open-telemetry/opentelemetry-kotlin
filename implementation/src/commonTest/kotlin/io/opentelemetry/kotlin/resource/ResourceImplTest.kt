@@ -172,6 +172,20 @@ internal class ResourceImplTest {
     }
 
     @Test
+    fun testMergeSchemaUrlOtherEmpty() {
+        val base = ResourceImpl(AttributesModel(), "https://example.com/base")
+        val other = ResourceImpl(AttributesModel(), "")
+        assertEquals("https://example.com/base", base.merge(other).schemaUrl)
+    }
+
+    @Test
+    fun testMergeSchemaUrlBaseEmpty() {
+        val base = ResourceImpl(AttributesModel(), "")
+        val other = ResourceImpl(AttributesModel(), "https://example.com/other")
+        assertEquals("https://example.com/other", base.merge(other).schemaUrl)
+    }
+
+    @Test
     fun testMergeEmptySchemaUrlReportsNothing() {
         val empty = ResourceImpl(AttributesModel(), "")
         val schema = ResourceImpl(AttributesModel(), "https://example.com/schema")

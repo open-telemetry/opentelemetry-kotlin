@@ -21,9 +21,10 @@ internal class ResourceImpl(
 
     override fun merge(other: Resource): Resource {
         val mergedAttrs = (attributes + other.attributes).toResourceAttributesModel("Resource.merge")
+        // The spec treats an empty schema URL as unset, so it must never replace an existing one.
         val mergedSchema = when {
-            schemaUrl == null -> other.schemaUrl
-            other.schemaUrl == null -> schemaUrl
+            other.schemaUrl.isNullOrEmpty() -> schemaUrl
+            schemaUrl.isNullOrEmpty() -> other.schemaUrl
             schemaUrl == other.schemaUrl -> schemaUrl
             else -> other.schemaUrl.also { reportSchemaUrlConflict(schemaUrl, it) }
         }
