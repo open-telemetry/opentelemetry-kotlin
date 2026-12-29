@@ -18,8 +18,8 @@ import io.opentelemetry.kotlin.semconv.IncubatingApi
 *
 * For instrumentation that tracks user behavior during user sessions, a `session.end` event SHOULD be emitted every time a session ends. When a session ends and continues as a new session, this event SHOULD be emitted prior to the `session.start` event.
 */
-@ExperimentalApi
 @IncubatingApi
+@Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
 public class SessionEndEvent(
     /**
     * The ID of the session being ended.
@@ -27,6 +27,7 @@ public class SessionEndEvent(
     public val sessionId: String,
 ) : OpenTelemetryEvent {
 
+    @OptIn(ExperimentalApi::class)
     override fun emit(
         logger: Logger,
         timestamp: Long,

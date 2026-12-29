@@ -22,4 +22,7 @@ public sealed interface PointData : AttributeContainer {
 
     /** Time at which the point took effect as Unix epoch nanoseconds. */
     public val epochNanos: Long
+
+    /** Sampled measurements associated with this point, or an empty list when none are available. */
+    public val exemplars: List<ExemplarData>
 }

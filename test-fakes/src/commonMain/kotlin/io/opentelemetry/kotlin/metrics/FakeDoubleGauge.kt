@@ -2,6 +2,7 @@ package io.opentelemetry.kotlin.metrics
 
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.attributes.FakeAttributesMutator
+import io.opentelemetry.kotlin.context.Context
 
 class FakeDoubleGauge(
     override val name: String,
@@ -13,7 +14,7 @@ class FakeDoubleGauge(
 
     override fun enabled(): Boolean = enabledResult()
 
-    override fun record(value: Double, attributes: (AttributesMutator.() -> Unit)?) {
+    override fun record(value: Double, context: Context?, attributes: (AttributesMutator.() -> Unit)?) {
         records.add(value to FakeAttributesMutator().apply { attributes?.invoke(this) }.attributes)
     }
 }

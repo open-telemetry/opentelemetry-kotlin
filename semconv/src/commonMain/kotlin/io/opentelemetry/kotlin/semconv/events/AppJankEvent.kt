@@ -18,8 +18,8 @@ import io.opentelemetry.kotlin.semconv.IncubatingApi
 *
 * Jank happens when the UI is rendered slowly enough for the user to experience some disruption or sluggishness.
 */
-@ExperimentalApi
 @IncubatingApi
+@Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
 public class AppJankEvent(
     /**
     * A number of frame renders that experienced jank.
@@ -39,6 +39,7 @@ public class AppJankEvent(
     public val appJankThreshold: Double? = null,
 ) : OpenTelemetryEvent {
 
+    @OptIn(ExperimentalApi::class)
     override fun emit(
         logger: Logger,
         timestamp: Long,

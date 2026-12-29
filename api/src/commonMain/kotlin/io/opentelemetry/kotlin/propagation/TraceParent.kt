@@ -1,18 +1,16 @@
 package io.opentelemetry.kotlin.propagation
 
-import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.propagation.utils.SPAN_ID_HEX_LENGTH
 import io.opentelemetry.kotlin.propagation.utils.TRACE_ID_HEX_LENGTH
 import io.opentelemetry.kotlin.propagation.utils.isValidLowercaseHex
+import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.TraceFlags
-import io.opentelemetry.kotlin.tracing.createSpanContext
 
 /**
  * Implementation of a W3C `traceparent` header.
  *
  * https://www.w3.org/TR/trace-context/#traceparent-header
  */
-@OptIn(ExperimentalApi::class)
 internal class TraceParent private constructor(
     val version: String,
     val traceId: String,
@@ -67,10 +65,6 @@ internal class TraceParent private constructor(
             if (header.length < LEN_V00) {
                 return null
             }
-            if (header.any { it.isUpperCase() }) {
-                return null
-            }
-
             val parts = header.split(FIELD_SEPARATOR)
             if (parts.size < EXPECTED_FIELD_COUNT) {
                 return null
@@ -95,7 +89,7 @@ internal class TraceParent private constructor(
             )
         }
 
-        private fun decodeFlags(byte: Int): TraceFlags = createSpanContext(ByteArray(0), ByteArray(0)) {
+        private fun decodeFlags(byte: Int): TraceFlags = SpanContext.create(ByteArray(0), ByteArray(0)) {
             isSampled = (byte and FLAG_SAMPLED) != 0
             isRandom = (byte and FLAG_RANDOM) != 0
         }.traceFlags

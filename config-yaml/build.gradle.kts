@@ -16,6 +16,7 @@ kotlin {
                 implementation(project(":platform-implementations"))
                 implementation(project(":platform-io"))
                 implementation(project(":propagation-utils"))
+                implementation(project(":sdk-common"))
                 implementation(libs.yamlkt)
                 implementation(libs.okio)
             }

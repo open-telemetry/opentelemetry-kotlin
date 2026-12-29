@@ -15,7 +15,7 @@ class FakeReadWriteSpan private constructor(
     name: String,
     status: StatusData,
     override val parent: SpanContext,
-    spanContext: SpanContext,
+    override val spanContext: SpanContext,
     override val spanKind: SpanKind,
     override val startTimestamp: Long,
     override val events: List<SpanEventData>,
@@ -26,8 +26,9 @@ class FakeReadWriteSpan private constructor(
     override val endTimestamp: Long?,
     override val resource: Resource,
     override val instrumentationScopeInfo: InstrumentationScopeInfo,
-    override val hasEnded: Boolean,
+    override val isEnded: Boolean,
     override val droppedAttributesCount: Int,
+    override val spanType: String?,
 ) : ReadWriteSpan, AttributesMutator by attrs {
 
     constructor(
@@ -45,8 +46,9 @@ class FakeReadWriteSpan private constructor(
         endTimestamp: Long? = 0,
         resource: Resource = FakeResource(),
         instrumentationScopeInfo: InstrumentationScopeInfo = FakeInstrumentationScopeInfo(),
-        hasEnded: Boolean = false,
-        droppedAttributesCount: Int = 0
+        isEnded: Boolean = false,
+        droppedAttributesCount: Int = 0,
+        spanType: String? = null,
     ) : this(
         name,
         status,
@@ -62,13 +64,12 @@ class FakeReadWriteSpan private constructor(
         endTimestamp,
         resource,
         instrumentationScopeInfo,
-        hasEnded,
-        droppedAttributesCount
+        isEnded,
+        droppedAttributesCount,
+        spanType,
     )
 
     override val attributes: Map<String, Any> get() = attrs.attributes
-
-    override var spanContext: SpanContext = spanContext
 
     private var nameImpl: String = name
     override val name: String get() = nameImpl

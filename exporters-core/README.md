@@ -1,3 +1,3 @@
 # exporters-core
 
-This module contains core span/log processor/exporter implementations.
+This module contains core span/log/metric processor/exporter implementations.

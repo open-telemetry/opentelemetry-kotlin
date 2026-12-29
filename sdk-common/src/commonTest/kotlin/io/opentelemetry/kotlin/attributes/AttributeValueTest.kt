@@ -89,6 +89,9 @@ internal class AttributeValueTest {
         assertEquals(AttributeValue.Double(1.0), AttributeValue.fromPublic(1.0))
         assertEquals(AttributeValue.Long(1), AttributeValue.fromPublic(1L))
         assertEquals(AttributeValue.Double(1.5), AttributeValue.fromPublic(1.5f))
+        assertEquals(AttributeValue.Double(42.0), AttributeValue.fromPublic(42.0f))
+        assertEquals(AttributeValue.Double(1.1), AttributeValue.fromPublic(1.1f))
+        assertEquals(AttributeValue.DoubleList(listOf(1.0, 1.1)), AttributeValue.fromPublic(listOf(1.0f, 1.1f)))
         assertEquals(AttributeValue.DoubleList(listOf(1.0, 2.0)), AttributeValue.fromPublic(listOf(1.0, 2.0)))
         assertEquals(AttributeValue.LongList(listOf(1, 2)), AttributeValue.fromPublic(listOf(1L, 2L)))
         assertEquals(AttributeValue.DoubleList(listOf(1.0, 2.5)), AttributeValue.fromPublic(listOf(1L, 2.5f)))
@@ -122,9 +125,163 @@ internal class AttributeValueTest {
     @Test
     fun testFromPublicLists() {
         assertEquals(AttributeValue.StrList(emptyList()), AttributeValue.fromPublic(emptyList<Long>()))
-        assertEquals(AttributeValue.StrList(listOf("a", "true", "null")), AttributeValue.fromPublic(listOf("a", true, null)))
+        assertEquals(
+            AttributeValue.Value(
+                AnyValue.ListValue(
+                    listOf(
+                        AnyValue.StringValue("a"),
+                        AnyValue.BoolValue(true),
+                        AnyValue.NullValue,
+                    )
+                )
+            ),
+            AttributeValue.fromPublic(listOf("a", true, null))
+        )
         assertEquals(AttributeValue.BoolList(listOf(true)), AttributeValue.fromPublic(setOf(true)))
         assertEquals(AttributeValue.StrList(listOf("a")), AttributeValue.fromPublic(arrayOf("a")))
+    }
+
+    @Test
+    fun testFromPublicPrimitiveArrays() {
+        assertEquals(AttributeValue.BoolList(listOf(true, false)), AttributeValue.fromPublic(booleanArrayOf(true, false)))
+        assertEquals(AttributeValue.LongList(listOf(10L, 20L)), AttributeValue.fromPublic(longArrayOf(10L, 20L)))
+        assertEquals(AttributeValue.LongList(listOf(1L, 2L)), AttributeValue.fromPublic(intArrayOf(1, 2)))
+        assertEquals(AttributeValue.LongList(listOf(3L, 4L)), AttributeValue.fromPublic(shortArrayOf(3.toShort(), 4.toShort())))
+        assertEquals(AttributeValue.DoubleList(listOf(1.5, 2.5)), AttributeValue.fromPublic(doubleArrayOf(1.5, 2.5)))
+        assertEquals(AttributeValue.DoubleList(listOf(3.5, 4.5)), AttributeValue.fromPublic(floatArrayOf(3.5f, 4.5f)))
+        assertEquals(AttributeValue.StrList(listOf("x", "y")), AttributeValue.fromPublic(charArrayOf('x', 'y')))
+    }
+
+    @Test
+    fun testFromPublicMaps() {
+        val map = mapOf("k" to "v", 123 to 456L, "nullKey" to null)
+        val expected = AttributeValue.Value(
+            AnyValue.MapValue(
+                mapOf(
+                    "k" to AnyValue.StringValue("v"),
+                    "123" to AnyValue.LongValue(456L),
+                    "nullKey" to AnyValue.NullValue,
+                )
+            )
+        )
+        assertEquals(expected, AttributeValue.fromPublic(map))
+    }
+
+    @Test
+    fun testFromPublicMapKeyCollisionsKeepLastEntry() {
+        val map = mapOf(1 to "numeric", "1" to "text")
+        val expected = AttributeValue.Value(
+            AnyValue.MapValue(
+                mapOf("1" to AnyValue.StringValue("text"))
+            )
+        )
+        assertEquals(expected, AttributeValue.fromPublic(map))
+    }
+
+    @Test
+    fun testFromPublicMapKeyCollisionsWithMultipleKeysKeepLastEntry() {
+        val map = linkedMapOf<Any, String>(
+            CollidingKey(1) to "first",
+            CollidingKey(2) to "second",
+            CollidingKey(3) to "third",
+        )
+        val expected = AttributeValue.Value(
+            AnyValue.MapValue(
+                mapOf("same" to AnyValue.StringValue("third"))
+            )
+        )
+        assertEquals(expected, AttributeValue.fromPublic(map))
+    }
+
+    @Test
+    fun testFromPublicPreservesDoubleValueForWholeValuedDoubleAndNegativeZero() {
+        val map = mapOf("whole" to 1.0, "negZero" to -0.0)
+        val expected = AttributeValue.Value(
+            AnyValue.MapValue(
+                mapOf(
+                    "whole" to AnyValue.DoubleValue(1.0),
+                    "negZero" to AnyValue.DoubleValue(-0.0),
+                )
+            )
+        )
+        assertEquals(expected, AttributeValue.fromPublic(map))
+    }
+
+    @Test
+    fun testFromPublicNestedMapsDepthBoundary() {
+        var current: Any = "leaf"
+        repeat(15) {
+            current = mapOf("next" to current)
+        }
+        val attr15 = AttributeValue.fromPublic(current) as AttributeValue.Value
+        var node: AnyValue = attr15.value
+        repeat(15) {
+            val mapValue = node as AnyValue.MapValue
+            node = checkNotNull(mapValue.value["next"])
+        }
+        assertEquals(AnyValue.StringValue("leaf"), node)
+
+        var deeper: Any = "leaf"
+        repeat(16) {
+            deeper = mapOf("next" to deeper)
+        }
+        val attr16 = AttributeValue.fromPublic(deeper) as AttributeValue.Value
+        var deepNode: AnyValue = attr16.value
+        repeat(16) {
+            val mapValue = deepNode as AnyValue.MapValue
+            deepNode = checkNotNull(mapValue.value["next"])
+        }
+        assertEquals(AnyValue.NullValue, deepNode)
+    }
+
+    @Test
+    fun testFromPublicListsWithBytes() {
+        val b1 = byteArrayOf(1, 2)
+        val b2 = byteArrayOf(3, 4)
+        val list = listOf(b1, b2)
+        val expected = AttributeValue.Value(
+            AnyValue.ListValue(
+                listOf(
+                    AnyValue.BytesValue(b1),
+                    AnyValue.BytesValue(b2),
+                )
+            )
+        )
+        assertEquals(expected, AttributeValue.fromPublic(list))
+    }
+
+    @Test
+    fun testFromPublicSelfReferentialRootList() {
+        val list = ArrayList<Any?>()
+        list.add(list)
+        val expected = AttributeValue.Value(AnyValue.ListValue(listOf(AnyValue.NullValue)))
+        assertEquals(expected, AttributeValue.fromPublic(list))
+    }
+
+    @Test
+    fun testFromPublicSelfReferentialRootArray() {
+        val arr = arrayOfNulls<Any>(1)
+        arr[0] = arr
+        val expected = AttributeValue.Value(AnyValue.ListValue(listOf(AnyValue.NullValue)))
+        assertEquals(expected, AttributeValue.fromPublic(arr))
+    }
+
+    @Test
+    fun testFromPublicSelfReferentialRootListWithNullAndElements() {
+        val list = ArrayList<Any?>()
+        list.add("entry")
+        list.add(null)
+        list.add(list)
+        val expected = AttributeValue.Value(
+            AnyValue.ListValue(
+                listOf(
+                    AnyValue.StringValue("entry"),
+                    AnyValue.NullValue,
+                    AnyValue.NullValue,
+                )
+            )
+        )
+        assertEquals(expected, AttributeValue.fromPublic(list))
     }
 
     @Test
@@ -193,7 +350,7 @@ internal class AttributeValueTest {
         val value = AttributeValue.Value(AnyValue.MapValue(mapOf("list" to AnyValue.ListValue(items))), 2)
         items.add(AnyValue.StringValue("extra"))
         source[0] = 9
-        val stored = ((value.value as AnyValue.MapValue).values["list"] as AnyValue.ListValue).values
+        val stored = ((value.value as AnyValue.MapValue).value["list"] as AnyValue.ListValue).value
         assertEquals(2, stored.size)
         assertEquals(AnyValue.StringValue("ab"), stored[0])
         assertContentEquals(byteArrayOf(1, 2), (stored[1] as AnyValue.BytesValue).value)
@@ -243,9 +400,43 @@ internal class AttributeValueTest {
         assertEquals("LongList(value=[1, 2])", AttributeValue.LongList(listOf(1, 2)).toString())
     }
 
+    @Test
+    fun testFromPublicUnsignedIntegers() {
+        val maxSigned = Long.MAX_VALUE.toULong()
+        val overflow = maxSigned + 1uL
+
+        assertEquals(AttributeValue.Long(5L), AttributeValue.fromPublic(5u.toUByte()))
+        assertEquals(AttributeValue.Long(12L), AttributeValue.fromPublic(12u.toUShort()))
+        assertEquals(AttributeValue.Long(5L), AttributeValue.fromPublic(5u))
+        assertEquals(AttributeValue.Long(Long.MAX_VALUE), AttributeValue.fromPublic(maxSigned))
+        assertEquals(AttributeValue.Str(overflow.toString()), AttributeValue.fromPublic(overflow))
+        assertEquals(AttributeValue.LongList(listOf(1L, 2L)), AttributeValue.fromPublic(listOf(1u, 2u)))
+        assertEquals(
+            AttributeValue.Value(
+                AnyValue.ListValue(listOf(AnyValue.LongValue(1L), AnyValue.StringValue(overflow.toString())))
+            ),
+            AttributeValue.fromPublic(listOf(1uL, overflow))
+        )
+        assertEquals(
+            AttributeValue.Value(
+                AnyValue.MapValue(
+                    mapOf(
+                        "uByte" to AnyValue.LongValue(7L),
+                        "overflow" to AnyValue.StringValue(ULong.MAX_VALUE.toString()),
+                    )
+                )
+            ),
+            AttributeValue.fromPublic(mapOf("uByte" to 7u.toUByte(), "overflow" to ULong.MAX_VALUE))
+        )
+    }
+
     private fun Any.toAnyForm(): Any = when (this) {
         is ByteArray -> AnyValue.BytesValue(this)
         else -> this
+    }
+
+    private class CollidingKey(val id: Int) {
+        override fun toString(): String = "same"
     }
 
     private class RecordingAttributesMutator : AttributesMutator {

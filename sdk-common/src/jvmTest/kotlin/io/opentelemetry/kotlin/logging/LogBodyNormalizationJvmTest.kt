@@ -3,8 +3,18 @@ package io.opentelemetry.kotlin.logging
 import io.opentelemetry.kotlin.attributes.AnyValue
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 internal class LogBodyNormalizationJvmTest {
+
+    @Test
+    fun testFloatArrayDecimalAndSpecialValuesArePreserved() {
+        val body = assertIs<AnyValue.ListValue>(normalizeLogBody(floatArrayOf(1.1f, Float.NaN, -0.0f)))
+        assertEquals(1.1, assertIs<AnyValue.DoubleValue>(body.value[0]).value)
+        assertTrue(assertIs<AnyValue.DoubleValue>(body.value[1]).value.isNaN())
+        assertEquals((-0.0).toBits(), assertIs<AnyValue.DoubleValue>(body.value[2]).value.toBits())
+    }
 
     @Test
     fun testIntegralTypesAreWidened() {

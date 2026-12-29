@@ -1,26 +1,24 @@
 package io.opentelemetry.kotlin.config.yaml.tracing
 
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.behavior.SpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
 import io.opentelemetry.kotlin.config.schema.model.SpanProcessor
+import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorHandler
 
 /**
  * Maps`tracer_provider.processors` onto processor behavior.
  */
-@ExperimentalApi
-fun List<SpanProcessor>.toBehavior(): SpanProcessorBehavior? {
-    // TODO: Add support to multiple exporters being in use simultaneously once we have the SpanProcessor
-    //  fully implemented.
+@OptIn(ExperimentalApi::class)
+fun List<SpanProcessor>.toBehavior(
+    sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
+): List<SpanProcessorBehavior> {
+    val processors = mutableListOf<SpanProcessorBehavior>()
     for ((batch, simple) in this) {
         when {
-            batch != null -> return SpanProcessorBehavior(
-                batch = batch.toBehavior()
-            )
-            simple != null -> return SpanProcessorBehavior(
-                simple = simple.toBehavior()
-            )
+            batch != null -> processors += batch.toBehavior(sdkErrorHandler)
+            simple != null -> processors += simple.toBehavior(sdkErrorHandler)
         }
     }
-
-    return null
+    return processors
 }

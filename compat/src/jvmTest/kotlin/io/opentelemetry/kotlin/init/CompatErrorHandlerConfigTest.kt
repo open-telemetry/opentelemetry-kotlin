@@ -12,8 +12,6 @@ import kotlin.test.assertNotNull
 
 internal class CompatErrorHandlerConfigTest {
 
-    private val clock = FakeClock()
-
     @Test
     fun `configured error handler receives reports`() {
         val handler = FakeSdkErrorHandler()
@@ -49,15 +47,16 @@ internal class CompatErrorHandlerConfigTest {
     }
 
     /**
-     * Builds a compat config, capturing the [SdkErrorHandler] handed to the `export` block. When
-     * [configureHandlerFirst] is false the handler is configured after that block has already run.
+     * Builds a compat config and its tracer provider, capturing the [SdkErrorHandler] handed to the
+     * `export` block. When [configureHandlerFirst] is false the handler is configured after that block
+     * is declared.
      */
     private fun captureExportErrorHandler(
         configureHandlerFirst: Boolean = true,
         configure: CompatOpenTelemetryConfig.() -> Unit,
     ): SdkErrorHandler {
         var captured: SdkErrorHandler? = null
-        val cfg = CompatOpenTelemetryConfig(clock)
+        val cfg = CompatOpenTelemetryConfig()
         if (configureHandlerFirst) {
             cfg.configure()
         }
@@ -70,6 +69,8 @@ internal class CompatErrorHandlerConfigTest {
         if (!configureHandlerFirst) {
             cfg.configure()
         }
+        // The export block runs when the provider is built.
+        CompatSdkConfigFactory(cfg, cfg.toBehavior(), FakeClock()).buildTracerProvider()
         return assertNotNull(captured)
     }
 

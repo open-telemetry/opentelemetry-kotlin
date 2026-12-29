@@ -2,16 +2,19 @@ package io.opentelemetry.kotlin.config
 
 import io.opentelemetry.kotlin.behavior.BehaviorResolver
 import io.opentelemetry.kotlin.behavior.BehaviorResolverImpl
-import io.opentelemetry.kotlin.behavior.LogLimitsBehavior
-import io.opentelemetry.kotlin.behavior.LoggerProviderBehavior
 import io.opentelemetry.kotlin.behavior.OpenTelemetryBehavior
+import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
+import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
+import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
 import io.opentelemetry.kotlin.config.envar.reader.EnvVarReader
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -198,22 +201,42 @@ internal class OpenTelemetryConfigReaderTest {
     }
 
     @Test
-    fun `should treat an unreadable config file as empty`() {
+    fun `should fail fast and report an unreadable config file`() {
         val handler = FakeSdkErrorHandler()
-        val behavior = read(
-            env = mapOf(LOGRECORD_COUNT to "64"),
-            dsl = logAttributeValueLengthLimit(256),
-            configFilePath = PATH,
-            onRead = { error("cannot read $it") },
-            handler = handler,
-        )
-        assertNull(behavior.logRecordAttributeCountLimit())
-        assertEquals(256, behavior.logRecordAttributeValueLengthLimit())
+        val error = assertFailsWith<IllegalStateException> {
+            read(
+                env = mapOf(LOGRECORD_COUNT to "64"),
+                dsl = logAttributeValueLengthLimit(256),
+                configFilePath = PATH,
+                onRead = { error("cannot read $it") },
+                handler = handler,
+            )
+        }
+        assertTrue(error.message.orEmpty().contains(PATH))
         val misuse = handler.apiMisuses.single()
         assertEquals("OTEL_CONFIG_FILE", misuse.api)
         assertTrue(misuse.message.contains("cannot read $PATH"))
         assertEquals(SdkErrorSeverity.ERROR, misuse.severity)
         assertEquals(1, handler.errors.size)
+    }
+
+    @Test
+    fun `should route problems reported while reading the config file to the error handler`() {
+        val handler = FakeSdkErrorHandler()
+        val reported = SdkError.ApiMisuse(api = "resource", message = "bad", severity = SdkErrorSeverity.WARNING)
+        val reader = OpenTelemetryConfigReader(
+            envVarReader = null,
+            declarativeConfigReader = object : DeclarativeBehaviorReader {
+                override fun read(path: String) = OpenTelemetryBehavior()
+                override fun read(path: String, sdkErrorHandler: SdkErrorHandler): OpenTelemetryBehavior {
+                    sdkErrorHandler.onError(reported)
+                    return OpenTelemetryBehavior()
+                }
+            },
+            sdkErrorHandler = handler,
+        )
+        reader.read(configFilePath = PATH)
+        assertSame(reported, handler.errors.single())
     }
 
     @Test
@@ -226,9 +249,10 @@ internal class OpenTelemetryConfigReaderTest {
             ),
             handler = handler,
         )
+        val processor = behavior.tracerProvider?.processors?.getOrNull(0) as BatchSpanProcessorBehavior
         assertEquals(
             mapOf("key" to "value"),
-            behavior.tracerProvider?.processor?.batch?.exporter?.http?.headers
+            processor.exporter?.http?.headers
         )
         assertTrue(handler.sdkCodeErrors.isEmpty())
     }
@@ -382,20 +406,20 @@ internal class OpenTelemetryConfigReaderTest {
     }
 
     private fun OpenTelemetryBehavior.logRecordAttributeCountLimit() =
-        loggerProvider?.logLimits?.attributeCountLimit
+        loggerProvider?.logRecordLimits?.attributeCountLimit
 
     private fun OpenTelemetryBehavior.logRecordAttributeValueLengthLimit() =
-        loggerProvider?.logLimits?.attributeValueLengthLimit
+        loggerProvider?.logRecordLimits?.attributeValueLengthLimit
 
     private fun logAttributeCountLimit(limit: Int) = OpenTelemetryBehavior(
         loggerProvider = LoggerProviderBehavior(
-            logLimits = LogLimitsBehavior(attributeCountLimit = limit),
+            logRecordLimits = LogRecordLimitsBehavior(attributeCountLimit = limit),
         ),
     )
 
     private fun logAttributeValueLengthLimit(limit: Int) = OpenTelemetryBehavior(
         loggerProvider = LoggerProviderBehavior(
-            logLimits = LogLimitsBehavior(attributeValueLengthLimit = limit),
+            logRecordLimits = LogRecordLimitsBehavior(attributeValueLengthLimit = limit),
         ),
     )
 

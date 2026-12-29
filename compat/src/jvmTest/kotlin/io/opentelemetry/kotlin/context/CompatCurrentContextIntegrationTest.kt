@@ -7,12 +7,14 @@ import io.opentelemetry.kotlin.aliases.OtelJavaContextKey
 import io.opentelemetry.kotlin.aliases.OtelJavaOpenTelemetrySdk
 import io.opentelemetry.kotlin.aliases.OtelJavaSdkTracerProvider
 import io.opentelemetry.kotlin.aliases.OtelJavaSpan
-import io.opentelemetry.kotlin.baggage.createBaggage
+import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.createCompatOpenTelemetry
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.framework.SdkTracker
 import io.opentelemetry.kotlin.toOtelJavaApi
 import io.opentelemetry.kotlin.toOtelKotlinApi
+import io.opentelemetry.kotlin.tracing.Span
+import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import io.opentelemetry.kotlin.tracing.model.OtelJavaSpanAdapter
 import org.junit.After
@@ -49,8 +51,8 @@ internal class CompatCurrentContextIntegrationTest {
 
     @Test
     fun `kotlin context value is visible to java`() {
-        val key = createContextKey<String>("key")
-        val scope = otel.context.currentContext().set(key, "value").attach()
+        val key = ContextKey.create<String>("key")
+        val scope = Context.current().set(key, "value").attach()
         try {
             assertEquals("value", OtelJavaContext.current().toOtelKotlinContext().get(key))
         } finally {
@@ -63,15 +65,15 @@ internal class CompatCurrentContextIntegrationTest {
     fun `java context value is visible to kotlin`() {
         val key = OtelJavaContextKey.named<String>("key")
         OtelJavaContext.current().with(key, "value").makeCurrent().use {
-            assertEquals("value", otel.context.currentContext().toOtelJavaContext().get(key))
+            assertEquals("value", Context.current().toOtelJavaContext().get(key))
         }
-        assertEquals(otel.context.rootContext(), otel.context.currentContext())
+        assertEquals(Context.root(), Context.current())
     }
 
     @Test
     fun `kotlin span is current in java`() {
         val span = tracer.startSpan("kotlin")
-        val scope = otel.context.currentContext().storeSpan(span).attach()
+        val scope = Span.storeInContext(Context.current(), span).attach()
         try {
             val javaSpan = OtelJavaSpan.current()
             assertEquals(span.spanContext.traceId, javaSpan.spanContext.traceId)
@@ -88,7 +90,7 @@ internal class CompatCurrentContextIntegrationTest {
         val parent = javaTracer.spanBuilder("java").startSpan()
         val child = try {
             parent.makeCurrent().use {
-                assertEquals(parent.spanContext.spanId, otel.context.currentContext().extractSpan().spanContext.spanId)
+                assertEquals(parent.spanContext.spanId, SpanContext.current().spanId)
                 tracer.startSpan("kotlin")
             }
         } finally {
@@ -102,7 +104,7 @@ internal class CompatCurrentContextIntegrationTest {
     @Test
     fun `kotlin span is parent of java span`() {
         val parent = tracer.startSpan("kotlin")
-        val scope = otel.context.currentContext().storeSpan(parent).attach()
+        val scope = Span.storeInContext(Context.current(), parent).attach()
         val child = try {
             javaTracer.spanBuilder("java").startSpan()
         } finally {
@@ -115,8 +117,8 @@ internal class CompatCurrentContextIntegrationTest {
 
     @Test
     fun `kotlin baggage is visible to java`() {
-        val baggage = createBaggage { put("key", "value") }
-        val scope = otel.context.currentContext().storeBaggage(baggage).attach()
+        val baggage = Baggage.create { put("key", "value") }
+        val scope = Baggage.storeInContext(Context.current(), baggage).attach()
         try {
             assertEquals("value", OtelJavaBaggage.current().getEntryValue("key"))
         } finally {
@@ -128,20 +130,20 @@ internal class CompatCurrentContextIntegrationTest {
     @Test
     fun `java baggage is visible to kotlin`() {
         OtelJavaBaggage.builder().put("key", "value").build().makeCurrent().use {
-            assertEquals("value", otel.context.currentContext().extractBaggage().getValue("key"))
+            assertEquals("value", Baggage.fromContext(Context.current()).getValue("key"))
         }
-        assertTrue(otel.context.currentContext().extractBaggage().asMap().isEmpty())
+        assertTrue(Baggage.fromContext(Context.current()).asMap().isEmpty())
     }
 
     @Test
     fun `nested scopes restore across apis`() {
-        val kotlinKey = createContextKey<String>("kotlin")
+        val kotlinKey = ContextKey.create<String>("kotlin")
         val javaKey = OtelJavaContextKey.named<String>("java")
 
-        val outer = otel.context.currentContext().set(kotlinKey, "outer").attach()
+        val outer = Context.current().set(kotlinKey, "outer").attach()
         try {
             OtelJavaContext.current().with(javaKey, "inner").makeCurrent().use {
-                val ctx = otel.context.currentContext()
+                val ctx = Context.current()
                 assertEquals("outer", ctx.get(kotlinKey))
                 assertEquals("inner", ctx.toOtelJavaContext().get(javaKey))
             }
@@ -173,16 +175,16 @@ internal class CompatCurrentContextIntegrationTest {
     @Test
     fun `context configuration is ignored with a warning`() {
         val handler = FakeSdkErrorHandler()
-        val sdk = createCompatOpenTelemetry {
+        createCompatOpenTelemetry {
             errorHandler(handler)
-            context { storage = createOtelJavaCurrentContextStorage() }
+            context { storage { createOtelJavaCurrentContextStorage() } }
         }.also(sdks::track)
         assertEquals(1, handler.apiMisuses.count { it.api == "OpenTelemetryConfigDsl.context" })
         assertEquals(1, handler.apiMisuses.count { it.api == "createCompatOpenTelemetry" })
 
         val key = OtelJavaContextKey.named<String>("key")
         OtelJavaContext.current().with(key, "value").makeCurrent().use {
-            assertEquals("value", sdk.context.currentContext().toOtelJavaContext().get(key))
+            assertEquals("value", Context.current().toOtelJavaContext().get(key))
         }
     }
 }

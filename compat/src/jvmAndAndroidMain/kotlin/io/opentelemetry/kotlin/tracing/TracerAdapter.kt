@@ -8,21 +8,18 @@ import io.opentelemetry.kotlin.context.toOtelJavaContext
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.sdkGuardOrDefault
 import io.opentelemetry.kotlin.error.userCode
-import io.opentelemetry.kotlin.factory.ContextFactory
 import io.opentelemetry.kotlin.tracing.ext.toOtelJavaSpanKind
-import io.opentelemetry.kotlin.tracing.ext.toOtelKotlinSpanContext
 import io.opentelemetry.kotlin.tracing.model.CompatSpanCreationState
 import io.opentelemetry.kotlin.tracing.model.SpanAdapter
 import java.util.concurrent.TimeUnit
 
 internal class TracerAdapter(
     private val tracer: OtelJavaTracer,
-    private val contextFactory: ContextFactory,
     private val sdkErrorHandler: SdkErrorHandler,
 ) : Tracer {
 
     private val invalidSpan: Span by lazy {
-        createNonRecordingSpan(createInvalidSpanContext())
+        Span.nonRecording(SpanContext.invalid)
     }
 
     override fun enabled(): Boolean =
@@ -35,10 +32,11 @@ internal class TracerAdapter(
         parentContext: Context?,
         spanKind: SpanKind,
         startTimestamp: Long,
+        spanType: String?,
         action: (SpanCreationAction.() -> Unit)?
     ): Span {
         val parentCtx = sdkErrorHandler.sdkGuardOrDefault(null, "Tracer.startSpan failed") {
-            (parentContext ?: contextFactory.current()).toOtelJavaContext()
+            (parentContext ?: Context.current()).toOtelJavaContext()
         } ?: return invalidSpan
 
         return sdkErrorHandler.sdkGuardOrDefault(null, "Tracer.startSpan failed") {
@@ -67,7 +65,7 @@ internal class TracerAdapter(
 
         return SpanAdapter(
             impl = builder.startSpan(),
-            parentCtx = parentCtx,
+            parent = OtelJavaSpan.fromContext(parentCtx).spanContext.toOtelKotlinSpanContext(),
             spanKind = spanKind,
             sdkErrorHandler = sdkErrorHandler,
         )
@@ -76,6 +74,6 @@ internal class TracerAdapter(
     private fun fallbackSpan(parentCtx: OtelJavaContext): Span =
         sdkErrorHandler.sdkGuardOrDefault(invalidSpan) {
             val parent = OtelJavaSpan.fromContext(parentCtx).spanContext.toOtelKotlinSpanContext()
-            createNonRecordingSpan(parent, parent = parent)
+            Span.nonRecording(parent, parent = parent)
         }
 }

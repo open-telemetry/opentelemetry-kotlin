@@ -3,15 +3,16 @@ package io.opentelemetry.kotlin.tracing.sampling
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.attributes.AttributeContainer
 import io.opentelemetry.kotlin.attributes.AttributesModel
+import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_LIMIT
+import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_VALUE_LENGTH_LIMIT
 import io.opentelemetry.kotlin.context.Context
-import io.opentelemetry.kotlin.context.rootContext
+import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.factory.hexToByteArray
 import io.opentelemetry.kotlin.init.SamplerConfigImpl
+import io.opentelemetry.kotlin.tracing.Span
+import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.SpanKind
 import io.opentelemetry.kotlin.tracing.SpanLinkImpl
-import io.opentelemetry.kotlin.tracing.createInvalidSpanContext
-import io.opentelemetry.kotlin.tracing.createNonRecordingSpan
-import io.opentelemetry.kotlin.tracing.createSpanContext
 import io.opentelemetry.kotlin.tracing.model.SpanLink
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -58,6 +59,20 @@ internal class ComposableRuleBasedSamplerTest {
     }
 
     @Test
+    fun `throwing predicate is treated as no match and the next rule is tried`() {
+        val errorHandler = FakeSdkErrorHandler()
+        val sampler = SamplerConfigImpl(errorHandler).composableRuleBased {
+            rule({ _, _, _, _, _ -> error("boom") }) { composableAlwaysOff() }
+            rule(matchesEverything) { composableAlwaysOn() }
+        }
+
+        val intent = sampler.intentFor()
+        assertEquals(0L, intent.threshold)
+        assertTrue(intent.adjustedCountReliable)
+        assertEquals("boom", errorHandler.userCodeErrors.single().cause.message)
+    }
+
+    @Test
     fun `returns non sampling intent when no rule matches`() {
         val sampler = samplerDsl.composableRuleBased {
             rule(matchesNothing) { composableAlwaysOn() }
@@ -82,7 +97,7 @@ internal class ComposableRuleBasedSamplerTest {
                 rule({ _, name, _, _, _ -> name == "other" }) { composableAlwaysOn() }
             }
         }.shouldSample(
-            context = rootContext(),
+            context = Context.root(),
             traceIdBytes = traceId.hexToByteArray(),
             name = "span",
             spanKind = SpanKind.INTERNAL,
@@ -101,7 +116,7 @@ internal class ComposableRuleBasedSamplerTest {
                 rule({ _, name, _, _, _ -> name == "span" }) { composableAlwaysOn() }
             }
         }.shouldSample(
-            context = rootContext(),
+            context = Context.root(),
             traceIdBytes = traceId.hexToByteArray(),
             name = "span",
             spanKind = SpanKind.INTERNAL,
@@ -150,7 +165,9 @@ internal class ComposableRuleBasedSamplerTest {
 
         val context = contextWithParent(sampled = true, isRemote = true)
         val attributes = AttributesModel().apply { setStringAttribute("http.route", "/checkout") }
-        val links = listOf(SpanLinkImpl(createInvalidSpanContext(), AttributesModel()))
+        val links = listOf(
+            SpanLinkImpl(SpanContext.invalid, DEFAULT_ATTRIBUTE_LIMIT, DEFAULT_ATTRIBUTE_VALUE_LENGTH_LIMIT)
+        )
         sampler.intentFor(
             context = context,
             name = "checkout",
@@ -234,19 +251,19 @@ internal class ComposableRuleBasedSamplerTest {
     }
 
     private fun contextWithParent(sampled: Boolean, isRemote: Boolean, otValue: String? = null): Context {
-        val parentSpanContext = createSpanContext("12345678901234567890123456789012", "1234567890123456") {
+        val parentSpanContext = SpanContext.create("12345678901234567890123456789012", "1234567890123456") {
             isSampled = sampled
             this.isRemote = isRemote
             if (otValue != null) {
                 traceState { put("ot", otValue) }
             }
         }
-        val parentSpan = createNonRecordingSpan(parentSpanContext)
-        return rootContext().storeSpan(parentSpan)
+        val parentSpan = Span.nonRecording(parentSpanContext)
+        return Span.storeInContext(Context.root(), parentSpan)
     }
 
     private fun ComposableSampler.intentFor(
-        context: Context = rootContext(),
+        context: Context = Context.root(),
         name: String = "span",
         spanKind: SpanKind = SpanKind.INTERNAL,
         attributes: AttributeContainer = AttributesModel(),

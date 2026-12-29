@@ -36,11 +36,11 @@ internal class MetricDescriptorTest {
     fun `selector does not participate in resolved descriptor equality`() {
         val first = MetricDescriptor.create(
             sourceInstrument = instrument,
-            view = view(selector = { _, _ -> true }),
+            view = view(selector = InstrumentSelector(name = "instrument-*")),
         )
         val second = MetricDescriptor.create(
             sourceInstrument = instrument,
-            view = view(selector = { _, _ -> true }),
+            view = view(selector = InstrumentSelector(name = "instrument-name")),
         )
 
         assertEquals(first, second)
@@ -63,6 +63,34 @@ internal class MetricDescriptorTest {
     }
 
     @Test
+    fun `null and empty descriptions are equivalent`() {
+        val nullDescription = InstrumentDescriptor(
+            name = instrument.name,
+            unit = instrument.unit,
+            description = null,
+            kind = instrument.kind,
+            valueType = instrument.valueType,
+        )
+        val emptyDescription = InstrumentDescriptor(
+            name = instrument.name,
+            unit = instrument.unit,
+            description = "",
+            kind = instrument.kind,
+            valueType = instrument.valueType,
+        )
+
+        listOf(null, view()).forEach { view ->
+            val first = MetricDescriptor.create(sourceInstrument = nullDescription, view = view)
+            val second = MetricDescriptor.create(sourceInstrument = emptyDescription, view = view)
+
+            assertEquals(null, first.description)
+            assertEquals("", second.description)
+            assertEquals(first, second)
+            assertEquals(first.hashCode(), second.hashCode())
+        }
+    }
+
+    @Test
     fun `invalid cardinality limit falls back to the SDK default`() {
         listOf(0, -1).forEach { invalidLimit ->
             val descriptor = MetricDescriptor.create(
@@ -75,10 +103,10 @@ internal class MetricDescriptorTest {
     }
 
     private fun view(
-        selector: InstrumentSelector = InstrumentSelector { _, _ -> true },
+        selector: InstrumentSelector = InstrumentSelector(name = "*"),
         name: String? = null,
         description: String? = null,
-        cardinalityLimit: Int = MetricStorage.DEFAULT_MAX_CARDINALITY,
+        cardinalityLimit: Int? = null,
     ): View = View(
         selector = selector,
         name = name,

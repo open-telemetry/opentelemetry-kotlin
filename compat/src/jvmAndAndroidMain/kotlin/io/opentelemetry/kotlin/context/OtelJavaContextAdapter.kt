@@ -8,14 +8,14 @@ import io.opentelemetry.kotlin.aliases.OtelJavaContext
 import io.opentelemetry.kotlin.aliases.OtelJavaContextKey
 import io.opentelemetry.kotlin.aliases.OtelJavaScope
 import io.opentelemetry.kotlin.aliases.OtelJavaSpan
+import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.baggage.toOtelJavaBaggage
 import io.opentelemetry.kotlin.baggage.toOtelKotlinBaggage
 import io.opentelemetry.kotlin.tracing.Span
-import io.opentelemetry.kotlin.tracing.createInvalidSpanContext
-import io.opentelemetry.kotlin.tracing.createNonRecordingSpan
+import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.ext.asOtelJavaSpan
-import io.opentelemetry.kotlin.tracing.ext.toOtelKotlinSpanContext
 import io.opentelemetry.kotlin.tracing.model.OtelJavaSpanAdapter
+import io.opentelemetry.kotlin.tracing.toOtelKotlinSpanContext
 import java.util.WeakHashMap
 
 /**
@@ -24,7 +24,7 @@ import java.util.WeakHashMap
  * Java's span and baggage keys map onto the Kotlin span and baggage. Any other Java key maps to a
  * Kotlin key that is created on first use and held for as long as the Java key is reachable.
  */
-@ExperimentalApi
+@OptIn(ExperimentalApi::class)
 internal class OtelJavaContextAdapter(
     internal val impl: Context,
 ) : OtelJavaContext {
@@ -40,10 +40,10 @@ internal class OtelJavaContextAdapter(
 
     override fun <V : Any> with(key: OtelJavaContextKey<V>, value: V?): OtelJavaContext {
         val ctx = when {
-            key === otelJavaSpanContextKey -> impl.storeSpan((value as? OtelJavaSpan).toOtelKotlinSpan())
+            key === otelJavaSpanContextKey -> Span.storeInContext(impl, (value as? OtelJavaSpan).toOtelKotlinSpan())
             key === otelJavaBaggageContextKey -> when (value) {
-                is OtelJavaBaggage -> impl.storeBaggage(value.toOtelKotlinBaggage())
-                else -> impl.clearBaggage()
+                is OtelJavaBaggage -> Baggage.storeInContext(impl, value.toOtelKotlinBaggage())
+                else -> Baggage.clearFromContext(impl)
             }
             else -> impl.set(key.toKotlinKey(), value)
         }
@@ -56,7 +56,7 @@ internal class OtelJavaContextAdapter(
     }
 
     private fun getSpan(): OtelJavaSpan? {
-        val span = impl.extractSpan()
+        val span = Span.fromContext(impl)
         if (!span.spanContext.isValid) {
             return null
         }
@@ -64,7 +64,7 @@ internal class OtelJavaContextAdapter(
     }
 
     private fun getBaggage(): OtelJavaBaggage? {
-        val baggage = impl.extractBaggage()
+        val baggage = Baggage.fromContext(impl)
         return when {
             baggage.asMap().isEmpty() -> null
             else -> baggage.toOtelJavaBaggage()
@@ -73,8 +73,8 @@ internal class OtelJavaContextAdapter(
 
     private fun OtelJavaSpan?.toOtelKotlinSpan(): Span = when (this) {
         is OtelJavaSpanAdapter -> span
-        null -> createNonRecordingSpan(createInvalidSpanContext())
-        else -> createNonRecordingSpan(spanContext.toOtelKotlinSpanContext())
+        null -> Span.nonRecording(SpanContext.invalid)
+        else -> Span.nonRecording(spanContext.toOtelKotlinSpanContext())
     }
 
     override fun equals(other: Any?): Boolean = other is OtelJavaContextAdapter && other.impl == impl
@@ -87,7 +87,7 @@ internal class OtelJavaContextAdapter(
 
         @Suppress("UNCHECKED_CAST")
         fun <V> OtelJavaContextKey<V>.toKotlinKey(): ContextKey<V> = synchronized(keys) {
-            keys.getOrPut(this) { createContextKey<V>(toString()) }
+            keys.getOrPut(this) { ContextKey.create<V>(toString()) }
         } as ContextKey<V>
     }
 }

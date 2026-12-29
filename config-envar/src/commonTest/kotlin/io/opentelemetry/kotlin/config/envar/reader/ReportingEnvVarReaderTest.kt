@@ -63,6 +63,15 @@ internal class ReportingEnvVarReaderTest {
         assertEquals(name, warnings.single().name)
     }
 
+    @Test
+    fun `should split comma-separated lists and drop empty items`() {
+        val read = { rawValue: String? -> reader(rawValue).readStringListAndTransform(name) { Value(it) } }
+        assertEquals(listOf("otlp", "console"), read(" otlp , console "))
+        assertEquals(listOf("otlp"), read("otlp,,"))
+        assertEquals(emptyList<String>(), read(" , "))
+        assertNull(read(null))
+    }
+
     private fun reader(
         rawValue: String?,
         onWarning: (EnvVarReadWarning) -> Unit = {},

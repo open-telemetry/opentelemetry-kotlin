@@ -1,12 +1,13 @@
 package io.opentelemetry.kotlin.config.dsl.tracing
 
-import io.opentelemetry.kotlin.behavior.BatchSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
-import io.opentelemetry.kotlin.behavior.SamplerBehavior
-import io.opentelemetry.kotlin.behavior.SimpleSpanProcessorBehavior
-import io.opentelemetry.kotlin.behavior.SpanExporterBehavior
-import io.opentelemetry.kotlin.behavior.SpanProcessorBehavior
-import io.opentelemetry.kotlin.behavior.TracerProviderBehavior
+import io.opentelemetry.kotlin.behavior.IdGeneratorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanExporterBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
+import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -42,35 +43,7 @@ internal class TracerProviderConfigDslImplTest {
     }
 
     @Test
-    fun samplerDoesNotDropProcessor() {
-        val dsl = TracerProviderConfigDslImpl()
-        dsl.export { error("behavior mapping does not run the export lambda") }
-        dsl.sampler { alwaysOff() }
-
-        assertEquals(
-            TracerProviderBehavior(
-                processor = SpanProcessorBehavior(),
-                sampler = SamplerBehavior.AlwaysOff
-            ),
-            dsl.toBehavior()
-        )
-    }
-
-    @Test
-    fun exportCallSetsProcessor() {
-        val dsl = TracerProviderConfigDslImpl()
-        dsl.export { error("behavior mapping does not run the export lambda") }
-
-        assertEquals(
-            TracerProviderBehavior(
-                processor = SpanProcessorBehavior()
-            ),
-            dsl.toBehavior(),
-        )
-    }
-
-    @Test
-    fun processorCallSetsSimple() {
+    fun processorCallSetsProcessors() {
         val dsl = TracerProviderConfigDslImpl().apply {
             processor {
                 simple {
@@ -79,24 +52,6 @@ internal class TracerProviderConfigDslImplTest {
                     }
                 }
             }
-        }
-        assertEquals(
-            TracerProviderBehavior(
-                processor = SpanProcessorBehavior(
-                    simple = SimpleSpanProcessorBehavior(
-                        exporter = SpanExporterBehavior(
-                            console = ConsoleExporterBehavior()
-                        )
-                    )
-                ),
-            ),
-            dsl.toBehavior()
-        )
-    }
-
-    @Test
-    fun processorCallSetsBatch() {
-        val dsl = TracerProviderConfigDslImpl().apply {
             processor {
                 batch {
                     exporter {
@@ -105,23 +60,27 @@ internal class TracerProviderConfigDslImplTest {
                     scheduleDelay = 1
                     exporterTimeout = 2
                     maxQueueSize = 3
-                    maxExportBatchSize = 4
+                    requestedQueueSize = 4
                 }
             }
         }
-
         assertEquals(
             TracerProviderBehavior(
-                processor = SpanProcessorBehavior(
-                    batch = BatchSpanProcessorBehavior(
+                processors = listOf(
+                    SimpleSpanProcessorBehavior(
                         exporter = SpanExporterBehavior(
                             console = ConsoleExporterBehavior()
-                        ),
+                        )
+                    ),
+                    BatchSpanProcessorBehavior(
                         scheduleDelay = 1,
                         exportTimeout = 2,
                         maxQueueSize = 3,
-                        maxExportBatchSize = 4
-                    )
+                        requestedQueueSize = 4,
+                        exporter = SpanExporterBehavior(
+                            console = ConsoleExporterBehavior()
+                        )
+                    ),
                 ),
             ),
             dsl.toBehavior()
@@ -129,55 +88,40 @@ internal class TracerProviderConfigDslImplTest {
     }
 
     @Test
-    fun exportKeepsProcessorAlreadyChosen() {
+    fun limitsCallSetsLimits() {
         val dsl = TracerProviderConfigDslImpl().apply {
-            processor {
-                simple {
-                    exporter {
-                        console()
-                    }
-                }
+            limits {
+                attributeCountLimit = 1
+                attributeValueLengthLimit = 2
+                linkCountLimit = 3
+                eventCountLimit = 4
+                attributeCountPerEventLimit = 5
+                attributeCountPerLinkLimit = 6
             }
         }
-        dsl.export { error("behavior mapping does not run the export lambda") }
-
         assertEquals(
             TracerProviderBehavior(
-                processor = SpanProcessorBehavior(
-                    simple = SimpleSpanProcessorBehavior(
-                        exporter = SpanExporterBehavior(
-                            console = ConsoleExporterBehavior()
-                        )
-                    )
-                ),
+                spanLimits = SpanLimitsBehavior(
+                    attributeCountLimit = 1,
+                    attributeValueLengthLimit = 2,
+                    linkCountLimit = 3,
+                    eventCountLimit = 4,
+                    attributeCountPerEventLimit = 5,
+                    attributeCountPerLinkLimit = 6
+                )
             ),
             dsl.toBehavior()
         )
     }
 
     @Test
-    fun processorDoesNotDropSampler() {
+    fun idGeneratorCallSetsIdGenerator() {
         val dsl = TracerProviderConfigDslImpl().apply {
-            sampler { alwaysOff() }
-            processor {
-                simple {
-                    exporter {
-                        console()
-                    }
-                }
-            }
+            idGenerator()
         }
-
         assertEquals(
             TracerProviderBehavior(
-                processor = SpanProcessorBehavior(
-                    simple = SimpleSpanProcessorBehavior(
-                        exporter = SpanExporterBehavior(
-                            console = ConsoleExporterBehavior()
-                        )
-                    )
-                ),
-                sampler = SamplerBehavior.AlwaysOff
+                idGenerator = IdGeneratorBehavior.Random
             ),
             dsl.toBehavior()
         )

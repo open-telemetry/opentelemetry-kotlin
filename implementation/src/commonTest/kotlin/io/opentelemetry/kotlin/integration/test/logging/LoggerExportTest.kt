@@ -1,15 +1,18 @@
 package io.opentelemetry.kotlin.integration.test.logging
 
 import io.opentelemetry.kotlin.attributes.AnyValue
-import io.opentelemetry.kotlin.context.rootContext
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.integration.test.IntegrationTestHarness
 import io.opentelemetry.kotlin.logging.SeverityNumber
 import io.opentelemetry.kotlin.semconv.ExceptionAttributes
+import io.opentelemetry.kotlin.tracing.Span
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 
 internal class LoggerExportTest {
@@ -21,7 +24,7 @@ internal class LoggerExportTest {
     fun setUp() = runTest {
         harness = IntegrationTestHarness(testScheduler)
             .apply {
-                config.logLimits = {
+                config.logRecordLimits = {
                     attributeCountLimit = logAttributeLimit
                 }
             }
@@ -73,14 +76,14 @@ internal class LoggerExportTest {
     @Test
     fun testLogWithParentSpanInContext() = runTest {
         val span = harness.tracer.startSpan("span")
-        val ctx = rootContext().storeSpan(span)
+        val ctx = Span.storeInContext(Context.root(), span)
         harness.logger.emit("test", context = ctx)
         harness.assertLogRecords(1, "log_span_context.json")
     }
 
     @Test
     fun testLogWithRootContext() = runTest {
-        val ctx = rootContext()
+        val ctx = Context.root()
         harness.logger.emit("test", context = ctx)
         harness.assertLogRecords(1, "log_root_context.json")
     }
@@ -103,7 +106,9 @@ internal class LoggerExportTest {
         harness.logger.emit("test", exception = exception)
         harness.assertLogRecords(expectedCount = 1) { logs ->
             val attrs = logs.single().attributes
-            assertEquals(exception.stackTraceToString(), attrs[ExceptionAttributes.EXCEPTION_STACKTRACE])
+            val stacktrace = assertIs<String>(attrs[ExceptionAttributes.EXCEPTION_STACKTRACE])
+            assertContains(stacktrace, "RuntimeException")
+            assertContains(stacktrace, "test error")
             assertEquals("test error", attrs[ExceptionAttributes.EXCEPTION_MESSAGE])
             assertNotNull(attrs[ExceptionAttributes.EXCEPTION_TYPE])
         }

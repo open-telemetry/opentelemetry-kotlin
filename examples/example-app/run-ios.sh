@@ -2,27 +2,24 @@
 set -e
 
 cd "$(dirname "$0")"
+source ./apple-simulator.sh
+
+BUNDLE_ID=io.opentelemetry.kotlin.example.ExampleApp
+APP_PATH=iosApp/build/Build/Products/Debug-iphonesimulator/ExampleApp.app
+MIN_IOS_MAJOR=$(deployment_target iosApp IPHONEOS_DEPLOYMENT_TARGET)
+
+check_xcode_version
 
 echo "Finding available iOS simulator..."
-DEVICE_LINE=$(xcrun simctl list devices available iPhone | grep "iPhone" | head -1)
-SIMULATOR_NAME=$(echo "$DEVICE_LINE" | sed -E 's/^[[:space:]]+([^(]+) \(.*/\1/' | xargs)
-SIMULATOR_ID=$(echo "$DEVICE_LINE" | sed -E 's/.*\(([A-F0-9-]+)\).*/\1/')
-
+find_simulator iOS iPhone "$MIN_IOS_MAJOR"
 if [ -z "$SIMULATOR_ID" ]; then
-    echo "Error: No iPhone simulator found. Please create one in Xcode."
-    exit 1
+    fail "No iPhone simulator with iOS $MIN_IOS_MAJOR+ found. Install an iOS runtime and create an iPhone simulator in Xcode."
 fi
 echo "Using simulator: $SIMULATOR_NAME (ID: $SIMULATOR_ID)"
 
-# Build the app
-./build-ios.sh
+# Build the app for the same simulator
+SIMULATOR_ID="$SIMULATOR_ID" SIMULATOR_NAME="$SIMULATOR_NAME" ./build-ios.sh
 
-# Launch in simulator
 echo ""
 echo "Launching iOS simulator..."
-xcrun simctl boot "$SIMULATOR_ID" 2>/dev/null || echo "Simulator already running"
-open -a Simulator
-xcrun simctl install booted iosApp/build/Build/Products/Debug-iphonesimulator/ExampleApp.app
-APP_PID=$(xcrun simctl launch booted io.opentelemetry.kotlin.example.ExampleApp | awk '{print $NF}')
-echo "App launched successfully (PID: $APP_PID)"
-echo "The app is now running in the iOS Simulator."
+install_and_launch "$APP_PATH" "$BUNDLE_ID"

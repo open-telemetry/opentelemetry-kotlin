@@ -4,18 +4,25 @@ import io.opentelemetry.kotlin.Clock
 import io.opentelemetry.kotlin.ClockProvider
 import io.opentelemetry.kotlin.InstrumentationScopeInfo
 import io.opentelemetry.kotlin.ReentrantReadWriteLock
+import io.opentelemetry.kotlin.ReportOnce
 import io.opentelemetry.kotlin.ThreadLocal
 import io.opentelemetry.kotlin.attributes.AnyValue
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.attributes.AttributesMutator
+import io.opentelemetry.kotlin.attributes.LazyAttributesHolder
+import io.opentelemetry.kotlin.attributes.reportLimitDrop
+import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.guard
 import io.opentelemetry.kotlin.error.guardOrDefault
+import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.error.sdkGuard
 import io.opentelemetry.kotlin.error.sdkGuardOrDefault
 import io.opentelemetry.kotlin.error.userCode
 import io.opentelemetry.kotlin.init.config.SpanLimitConfig
 import io.opentelemetry.kotlin.resource.Resource
+import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.SpanCreationAction
 import io.opentelemetry.kotlin.tracing.SpanDataImpl
@@ -37,11 +44,12 @@ internal class SpanModel(
     private val processor: SpanProcessor?,
     name: String,
     override val spanKind: SpanKind,
+    override val spanType: String?,
     override val startTimestamp: Long,
     override val instrumentationScopeInfo: InstrumentationScopeInfo,
     override val resource: Resource,
     override val parent: SpanContext,
-    spanContext: SpanContext,
+    override val spanContext: SpanContext,
     private val spanLimitConfig: SpanLimitConfig,
     initialLinks: List<SpanLink>,
     private val initialDroppedAttributesCount: Int = 0,
@@ -55,12 +63,38 @@ internal class SpanModel(
         ENDED
     }
 
+    /**
+     * The instance returned to the caller by the span creation API. Exposed to processors via
+     * [ReadWriteSpan.createdSpan] so they can obtain the same instance, as the spec requires.
+     */
+    override val createdSpan: Span = CreatedSpan(this)
+
     private val lock = ReentrantReadWriteLock()
+
+    private val limitDropReported = ReportOnce()
+
+    init {
+        when {
+            initialDroppedAttributesCount > 0 -> reportLimitDrop("Tracer.startSpan", "Attribute")
+            initialDroppedLinksCount > 0 -> reportLimitDrop("Tracer.startSpan", "Link")
+            initialLinks.any(::hasDroppedAttributes) -> reportLimitDrop("Tracer.startSpan", "Link attribute")
+        }
+    }
+
+    private var readWriteSpanImpl: ReadWriteSpan? = null
+
+    /**
+     * The view passed to processors in `onStart` and `onEnding`, so they see the same object in
+     * each callback.
+     */
+    internal val readWriteSpan: ReadWriteSpan
+        get() = lock.write {
+            readWriteSpanImpl ?: ReadWriteSpanImpl(this).also { readWriteSpanImpl = it }
+        }
     private val endingSpan = lazy { ThreadLocal<SpanModel>() }
 
     private var state: State = State.STARTED
 
-    private var spanContextImpl: SpanContext = spanContext
     private var nameImpl: String = name
     private var statusImpl: StatusData = StatusData.Unset
 
@@ -69,12 +103,6 @@ internal class SpanModel(
 
     override val status: StatusData
         get() = lock.read { statusImpl }
-
-    override var spanContext: SpanContext
-        get() = lock.read { spanContextImpl }
-        set(value) = mutate("Span.spanContext failed") {
-            spanContextImpl = value
-        }
 
     /**
      * Runs [action] behind the write lock if the span is still recording. Input supplied by the
@@ -98,6 +126,16 @@ internal class SpanModel(
     }
 
     override fun setName(name: String) {
+        if (name.isBlank()) {
+            sdkErrorHandler.reportError(
+                SdkError.ApiMisuse(
+                    api = "Span.setName",
+                    message = "Span name must be non-empty",
+                    severity = SdkErrorSeverity.WARNING,
+                )
+            )
+            return
+        }
         mutate("Span.setName failed") {
             nameImpl = name
         }
@@ -151,12 +189,13 @@ internal class SpanModel(
                     val previousEndingSpan = callbackSpan.get()
                     callbackSpan.set(this)
                     try {
-                        endingProcessor.onEnding(ReadWriteSpanImpl(this))
+                        endingProcessor.onEnding(readWriteSpan)
                     } finally {
                         callbackSpan.set(previousEndingSpan)
                     }
                 }
             }
+
             val toExport = lock.write {
                 state = State.ENDED
                 // take a snapshot so that processors retain plain data rather than this
@@ -166,6 +205,7 @@ internal class SpanModel(
                     endProcessor to toSpanData()
                 }
             }
+
             if (toExport != null) {
                 val (endProcessor, snapshot) = toExport
                 sdkErrorHandler.guard {
@@ -220,18 +260,21 @@ internal class SpanModel(
         sdkErrorHandler.sdkGuard("Span.addLink failed") {
             val hasCapacity = reserve(
                 hasCapacity = { linksList.size < spanLimitConfig.linkCountLimit },
-                onDropped = { droppedLinksCountImpl++ }
+                onDropped = ::dropLink
             )
             if (!hasCapacity) {
                 return
             }
             // avoid running user code under the lock
-            val link = buildSpanLink(spanContext, attributes, spanLimitConfig) ?: return
+            val link = buildSpanLink(spanContext, attributes, spanLimitConfig, sdkErrorHandler) ?: return
+            if (hasDroppedAttributes(link)) {
+                reportLimitDrop("Span.addLink", "Link attribute")
+            }
             mutate("Span.addLink failed") {
                 if (linksList.size < spanLimitConfig.linkCountLimit) {
                     linksList.add(link)
                 } else {
-                    droppedLinksCountImpl++
+                    dropLink()
                 }
             }
         }
@@ -245,7 +288,7 @@ internal class SpanModel(
         sdkErrorHandler.sdkGuard("Span.addEvent failed") {
             val hasCapacity = reserve(
                 hasCapacity = { eventsList.size < spanLimitConfig.eventCountLimit },
-                onDropped = { droppedEventsCountImpl++ }
+                onDropped = ::dropEvent
             )
             if (!hasCapacity) {
                 return
@@ -255,23 +298,44 @@ internal class SpanModel(
                 timestamp > 0 -> timestamp
                 else -> userCode { clock.now() }
             }
-            val container = AttributesModel(
+            val event = SpanEventImpl(
+                name = name,
+                timestamp = eventTimestamp,
                 attributeLimit = spanLimitConfig.attributeCountPerEventLimit,
-                attributeValueLengthLimit = spanLimitConfig.attributeValueLengthLimit
+                attributeValueLengthLimit = spanLimitConfig.attributeValueLengthLimit,
             )
             if (attributes != null) {
-                userCode { attributes(container) }
+                sdkErrorHandler.guard("Span event attributes failed") { attributes(event) }
             }
-            val event = SpanEventImpl(name, eventTimestamp, container)
+            if (hasDroppedAttributes(event)) {
+                reportLimitDrop("Span.addEvent", "Event attribute")
+            }
             mutate("Span.addEvent failed") {
                 if (eventsList.size < spanLimitConfig.eventCountLimit) {
                     eventsList.add(event)
                 } else {
-                    droppedEventsCountImpl++
+                    dropEvent()
                 }
             }
         }
     }
+
+    private fun dropLink() {
+        droppedLinksCountImpl++
+        reportLimitDrop("Span.addLink", "Link")
+    }
+
+    private fun dropEvent() {
+        droppedEventsCountImpl++
+        reportLimitDrop("Span.addEvent", "Event")
+    }
+
+    private fun reportLimitDrop(api: String, dropped: String) {
+        sdkErrorHandler.reportLimitDrop(limitDropReported, api, "span", dropped)
+    }
+
+    private fun hasDroppedAttributes(item: Any): Boolean =
+        item is LazyAttributesHolder && item.droppedAttributesCount > 0
 
     private inline fun reserve(hasCapacity: () -> Boolean, onDropped: () -> Unit): Boolean =
         lock.write {
@@ -298,8 +362,9 @@ internal class SpanModel(
             nameImpl,
             statusImpl,
             parent,
-            spanContextImpl,
+            spanContext,
             spanKind,
+            spanType,
             startTimestamp,
             endTimestampImpl,
             attrs.attributes,
@@ -319,14 +384,15 @@ internal class SpanModel(
     override val endTimestamp: Long?
         get() = lock.read { endTimestampImpl }
 
-    override val hasEnded: Boolean
+    override val isEnded: Boolean
         get() = lock.read { state == State.ENDED }
 
     private val attrs by lazy {
         AttributesModel(
             attributeLimit = spanLimitConfig.attributeCountLimit,
             attributeValueLengthLimit = spanLimitConfig.attributeValueLengthLimit,
-            attrs = mutableMapOf()
+            attrs = mutableMapOf(),
+            onDropped = { reportLimitDrop("Span.setAttribute", "Attribute") },
         )
     }
 

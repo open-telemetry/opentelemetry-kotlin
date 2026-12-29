@@ -14,11 +14,10 @@ import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.tracing.Span
-import io.opentelemetry.kotlin.tracing.createInvalidSpanContext
-import io.opentelemetry.kotlin.tracing.createNonRecordingSpan
+import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.ext.asOtelJavaSpan
-import io.opentelemetry.kotlin.tracing.ext.toOtelKotlinSpanContext
 import io.opentelemetry.kotlin.tracing.model.OtelJavaSpanAdapter
+import io.opentelemetry.kotlin.tracing.toOtelKotlinSpanContext
 
 /**
  * Converts Kotlin [Context]s to and from opentelemetry-java contexts, so the two APIs can share
@@ -61,7 +60,7 @@ internal object OtelJavaContextBridge {
     )
 
     private val KOTLIN_CONTEXT: OtelJavaContextKey<Any> = OtelJavaContextKey.named("otel-kotlin-context")
-    private val JAVA_ORIGIN: ContextKey<Any> = createContextKey("otel-java-origin")
+    private val JAVA_ORIGIN: ContextKey<Any> = ContextKey.create("otel-java-origin")
 
     private val cache = WeakIdentityCache<OtelJavaContext, Context>()
 
@@ -85,11 +84,11 @@ internal object OtelJavaContextBridge {
 
     private fun build(context: Context, origin: Origin?): OtelJavaContext {
         var java = origin?.java ?: OtelJavaContext.root()
-        val span = context.extractSpan()
+        val span = Span.fromContext(context)
         if (origin == null || span !== origin.kotlinSpan) {
             java = java.withOrClear(otelJavaSpanContextKey, span.toJavaSpanOrNull(), OtelJavaSpan.getInvalid())
         }
-        val baggage = context.extractBaggage()
+        val baggage = Baggage.fromContext(context)
         if (origin == null || baggage !== origin.kotlinBaggage) {
             java = java.withOrClear(otelJavaBaggageContextKey, baggage.toJavaBaggageOrNull(), OtelJavaBaggage.empty())
         }
@@ -117,14 +116,14 @@ internal object OtelJavaContextBridge {
             try {
                 overlayOnRoot(java)
             } catch (ignored: Throwable) {
-                rootContext()
+                Context.root()
             }
         }
         return cache.getOrPut(java, context)
     }
 
     private fun overlayOnRoot(java: OtelJavaContext): Context =
-        overlay(java, Mirror(rootContext(), null, null))
+        overlay(java, Mirror(Context.root(), null, null))
 
     /**
      * Applies the span and baggage Java changed since [mirror] was built, and records [java] as
@@ -134,16 +133,16 @@ internal object OtelJavaContextBridge {
         var context = mirror.kotlin
         val javaSpan = java[otelJavaSpanContextKey]
         if (javaSpan !== mirror.javaSpan) {
-            context = context.storeSpan(javaSpan.toKotlinSpan())
+            context = Span.storeInContext(context, javaSpan.toKotlinSpan())
         }
         val javaBaggage = java[otelJavaBaggageContextKey]
         if (javaBaggage !== mirror.javaBaggage) {
             context = when (javaBaggage) {
-                null -> context.clearBaggage()
-                else -> context.storeBaggage(javaBaggage.toOtelKotlinBaggage())
+                null -> Baggage.clearFromContext(context)
+                else -> Baggage.storeInContext(context, javaBaggage.toOtelKotlinBaggage())
             }
         }
-        return context.set(JAVA_ORIGIN, Origin(java, context.extractSpan(), context.extractBaggage()))
+        return context.set(JAVA_ORIGIN, Origin(java, Span.fromContext(context), Baggage.fromContext(context)))
     }
 
     /**
@@ -171,8 +170,8 @@ internal object OtelJavaContextBridge {
 
     private fun OtelJavaSpan?.toKotlinSpan(): Span = when (this) {
         is OtelJavaSpanAdapter -> span
-        null -> createNonRecordingSpan(createInvalidSpanContext())
-        else -> createNonRecordingSpan(spanContext.toOtelKotlinSpanContext())
+        null -> Span.nonRecording(SpanContext.invalid)
+        else -> Span.nonRecording(spanContext.toOtelKotlinSpanContext())
     }
 
     private fun report(e: Throwable, message: String) {

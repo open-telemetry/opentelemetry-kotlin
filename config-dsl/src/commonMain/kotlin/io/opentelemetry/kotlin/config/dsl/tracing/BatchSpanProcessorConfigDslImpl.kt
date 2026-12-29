@@ -1,20 +1,20 @@
 package io.opentelemetry.kotlin.config.dsl.tracing
 
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.behavior.BatchSpanProcessorBehavior
-import io.opentelemetry.kotlin.behavior.SpanExporterBehavior
-import io.opentelemetry.kotlin.config.dsl.BehaviorSupplier
+import io.opentelemetry.kotlin.behavior.BehaviorSupplier
+import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanExporterBehavior
 
 /**
  * Captures the batch span processor configured programmatically and maps it onto a behavior.
  */
-@ExperimentalApi
+@OptIn(ExperimentalApi::class)
 class BatchSpanProcessorConfigDslImpl : BehaviorSupplier<BatchSpanProcessorBehavior> {
     private var exporter: SpanExporterBehavior? = null
     var scheduleDelay: Long? = null
     var exporterTimeout: Long? = null
     var maxQueueSize: Int? = null
-    var maxExportBatchSize: Int? = null
+    var requestedQueueSize: Int? = null
 
     fun exporter(action: SpanExporterConfigDslImpl.() -> Unit) {
         val impl = SpanExporterConfigDslImpl()
@@ -28,7 +28,7 @@ class BatchSpanProcessorConfigDslImpl : BehaviorSupplier<BatchSpanProcessorBehav
             scheduleDelay = scheduleDelay?.takeIf { it >= 0 },
             exportTimeout = exporterTimeout?.takeIf { value -> value >= 0 },
             maxQueueSize = maxQueueSize?.takeIf { value -> value in 1..Int.MAX_VALUE.toLong() },
-            maxExportBatchSize = maxExportBatchSize?.takeIf { value -> value in 1..Int.MAX_VALUE.toLong() },
+            requestedQueueSize = requestedQueueSize?.takeIf { value -> value in 1..Int.MAX_VALUE.toLong() },
         )
     }
 }

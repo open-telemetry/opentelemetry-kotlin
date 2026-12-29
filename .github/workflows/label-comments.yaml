@@ -1,0 +1,63 @@
+name: Issue management - comment when a label is applied
+
+on:
+  # Needs a write token to comment on fork PRs. Safe: only the base branch is checked out (never the PR head), and the
+  # only event data that reaches a shell is the issue/PR number, the label name and the PR's base branch, all passed via
+# env and validated.
+  pull_request_target: # zizmor: ignore[dangerous-triggers]
+    types: [labeled]
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: label-comments-${{ github.event.pull_request.number || github.event.issue.number }}-${{ github.event.label.name }}
+  cancel-in-progress: false
+
+jobs:
+  comment:
+    permissions:
+      contents: read        # for actions/checkout
+      issues: write         # for commenting on issues
+      pull-requests: write  # for commenting on pull requests
+    if: >
+      github.event.sender.type != 'Bot' && (
+        (
+          github.event_name == 'pull_request_target' &&
+          github.event.pull_request.state == 'open' &&
+          github.event.pull_request.user.type != 'Bot' &&
+          contains(fromJSON('["needs author feedback", "requires CLA", "too large", "merge conflict", "ci failing"]'), github.event.label.name)
+        ) || (
+          github.event_name == 'issues' &&
+          github.event.issue.state == 'open' &&
+          github.event.issue.user.type != 'Bot' &&
+          contains(fromJSON('["needs author feedback"]'), github.event.label.name)
+        )
+      )
+    runs-on: ubuntu-latest
+    steps:
+      # Never the PR head. Always the default branch, so PRs into release branches get the current text and script. The
+      # script fills in the PR's base branch wherever a comment names it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: |
+            .github/label-comments
+            .github/scripts/post-label-comment.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Post comment
+        env:
+          NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+          LABEL: ${{ github.event.label.name }}
+          KIND: ${{ github.event_name == 'issues' && 'issues/' || '' }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # "needs author feedback" -> "needs-author-feedback", as to_slug in the script does; the script validates it
+          slug=$(tr '[:upper:] ' '[:lower:]-' <<< "$LABEL")
+          .github/scripts/post-label-comment.sh "$NUMBER" "$KIND$slug" "$BASE"

@@ -1,13 +1,16 @@
 package io.opentelemetry.kotlin.behavior
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
+import io.opentelemetry.kotlin.behavior.metrics.MeterProviderBehavior
+import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
 
 /**
  * Behavior of the SDK, as supplied by one configuration mechanism.
  *
  * https://opentelemetry.io/docs/specs/otel/configuration/
  */
-@ExperimentalApi
+@OptIn(ExperimentalApi::class)
 data class OpenTelemetryBehavior(
     /**
      * The file format version.
@@ -48,6 +51,10 @@ data class OpenTelemetryBehavior(
      */
     val attributeLimits: AttributeLimitsBehavior? = null,
     /**
+     * Context propagators.
+     */
+    val propagator: PropagatorBehavior? = null,
+    /**
      * Tracer provider.
      */
     val tracerProvider: TracerProviderBehavior? = null,
@@ -55,44 +62,22 @@ data class OpenTelemetryBehavior(
      * Logger provider.
      */
     val loggerProvider: LoggerProviderBehavior? = null,
+    /**
+     * Meter provider.
+     */
+    val meterProvider: MeterProviderBehavior? = null,
 ) : Behavior<OpenTelemetryBehavior> {
     init {
         fileFormat?.let {
             require(FILE_FORMAT_REGEX.matches(fileFormat)) {
                 "Invalid file format version: '$fileFormat'. Expected '<major>.<minor>' with an optional pre-release tag."
             }
-            val defaultVersion = parseVersion(DEFAULT_FILE_FORMAT_VERSION)
-            require(isSupportedVersion(fileFormat)) {
+            val supported = parseVersion(DEFAULT_FILE_FORMAT_VERSION)
+            require(parseVersion(fileFormat).major == supported.major) {
                 "Unsupported file format version: '$fileFormat'.\n" +
-                    "Supported versions are major=${defaultVersion.major}, minor<=${defaultVersion.minor}."
+                    "Supported versions are major=${supported.major}."
             }
         }
-    }
-
-    private fun isSupportedVersion(version: String): Boolean {
-        val version = parseVersion(version)
-        val expected = parseVersion(DEFAULT_FILE_FORMAT_VERSION)
-        return expected.major == version.major && expected.minor >= version.minor
-    }
-
-    private data class Version(
-        val major: Int,
-        val minor: Int,
-        val tag: String?,
-    )
-
-    private fun parseVersion(version: String): Version {
-        val (numbers, tag) = version.split("-", limit = 2).let {
-            it[0] to it.getOrNull(1)
-        }
-
-        val (major, minor) = numbers.split(".", limit = 2).map(String::toInt)
-
-        return Version(
-            major = major,
-            minor = minor,
-            tag = tag,
-        )
     }
 
     override fun mergeWith(higher: OpenTelemetryBehavior): OpenTelemetryBehavior = copy(
@@ -103,8 +88,10 @@ data class OpenTelemetryBehavior(
         entities = higher.entities ?: entities,
         resource = mergeNode(resource, higher.resource),
         attributeLimits = mergeNode(attributeLimits, higher.attributeLimits),
+        propagator = mergeNode(propagator, higher.propagator),
         tracerProvider = mergeNode(tracerProvider, higher.tracerProvider),
         loggerProvider = mergeNode(loggerProvider, higher.loggerProvider),
+        meterProvider = mergeNode(meterProvider, higher.meterProvider),
     )
 
     companion object {
@@ -114,6 +101,45 @@ data class OpenTelemetryBehavior(
         private val FILE_FORMAT_REGEX = Regex(
             """^(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$"""
         )
+
+        /**
+         * A warning for a [fileFormat] whose minor version is newer than the one this SDK supports, or null.
+         * Such a file is still used: within a major version a newer minor only adds options, which are ignored.
+         *
+         * See [VERSIONING.md](https://github.com/open-telemetry/opentelemetry-configuration/blob/main/VERSIONING.md).
+         */
+        fun newerFileFormatWarning(fileFormat: String?): String? {
+            if (fileFormat == null || !FILE_FORMAT_REGEX.matches(fileFormat)) {
+                return null
+            }
+            val version = parseVersion(fileFormat)
+            val supported = parseVersion(DEFAULT_FILE_FORMAT_VERSION)
+            if (version.major != supported.major || version.minor <= supported.minor) {
+                return null
+            }
+            return "File format version '$fileFormat' is newer than the supported $DEFAULT_FILE_FORMAT_VERSION. " +
+                "The file is used, but options added after $DEFAULT_FILE_FORMAT_VERSION are ignored."
+        }
+
+        private data class Version(
+            val major: Int,
+            val minor: Int,
+            val tag: String?,
+        )
+
+        private fun parseVersion(version: String): Version {
+            val (numbers, tag) = version.split("-", limit = 2).let {
+                it[0] to it.getOrNull(1)
+            }
+
+            val (major, minor) = numbers.split(".", limit = 2).map(String::toInt)
+
+            return Version(
+                major = major,
+                minor = minor,
+                tag = tag,
+            )
+        }
     }
 }
 
@@ -121,7 +147,7 @@ data class OpenTelemetryBehavior(
  * Combines [layers] into a single behavior, where each layer takes precedence over the ones before
  * it.
  */
-@ExperimentalApi
+@OptIn(ExperimentalApi::class)
 fun mergeBehaviors(layers: List<OpenTelemetryBehavior>): OpenTelemetryBehavior =
     layers.fold(OpenTelemetryBehavior(fileFormat = OpenTelemetryBehavior.DEFAULT_FILE_FORMAT_VERSION)) {
             merged, layer ->

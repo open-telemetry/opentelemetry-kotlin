@@ -3,7 +3,6 @@ package io.opentelemetry.kotlin.propagation
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.baggage.BaggageEntry
-import io.opentelemetry.kotlin.baggage.createBaggage
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.propagation.utils.isValidBaggageKey
 import io.opentelemetry.kotlin.propagation.utils.percentDecodeBaggageValue
@@ -31,7 +30,7 @@ internal object W3CBaggagePropagator : TextMapPropagator {
     override fun fields(): Collection<String> = FIELDS
 
     override fun <T> inject(context: Context, carrier: T, setter: TextMapSetter<T>) {
-        val entries = context.extractBaggage().asMap()
+        val entries = Baggage.fromContext(context).asMap()
         if (entries.isEmpty()) {
             return
         }
@@ -45,7 +44,7 @@ internal object W3CBaggagePropagator : TextMapPropagator {
             return context
         }
         val baggage = decode(combined) ?: return context
-        return context.storeBaggage(baggage)
+        return Baggage.storeInContext(context, baggage)
     }
 
     private fun encode(entries: Map<String, BaggageEntry>): String? {
@@ -81,15 +80,39 @@ internal object W3CBaggagePropagator : TextMapPropagator {
     private fun encodeEntry(key: String, value: String, metadata: String): String {
         val sb = StringBuilder()
         sb.append(key).append(KEY_VALUE_DELIMITER).append(percentEncodeBaggageValue(value))
-        if (metadata.isNotEmpty()) {
+        if (metadata.isNotEmpty() && isValidMetadata(metadata)) {
             sb.append(METADATA_DELIMITER).append(metadata)
         }
         return sb.toString()
     }
 
+    /**
+     * Whether [metadata] matches the W3C `property *( OWS ";" OWS property )` grammar, where
+     * `property = key OWS "=" OWS value / key OWS`, `key` is a token and `value` is
+     * `*baggage-octet`. Metadata that doesn't match is dropped on inject (the entry is kept) so it
+     * can't add list members or break the header.
+     */
+    private fun isValidMetadata(metadata: String): Boolean =
+        metadata.split(METADATA_DELIMITER).all(::isValidProperty)
+
+    private fun isValidProperty(rawProperty: String): Boolean {
+        val property = rawProperty.trim(SPACE, HTAB)
+        val eq = property.indexOf(KEY_VALUE_DELIMITER)
+        if (eq == -1) {
+            return isValidBaggageKey(property)
+        }
+        val key = property.substring(0, eq).trimEnd(SPACE, HTAB)
+        val value = property.substring(eq + 1).trimStart(SPACE, HTAB)
+        return isValidBaggageKey(key) && value.all(::isBaggageOctet)
+    }
+
+    /** baggage-octet = %x21 / %x23-2B / %x2D-3A / %x3C-5B / %x5D-7E */
+    private fun isBaggageOctet(c: Char): Boolean =
+        c == '!' || c in '#'..'+' || c in '-'..':' || c in '<'..'[' || c in ']'..'~'
+
     private fun decode(header: String): Baggage? {
         val budget = HeaderBudget(MAX_HEADER_BYTES)
-        val baggage = createBaggage {
+        val baggage = Baggage.create {
             for (rawElement in header.split(ENTRY_DELIMITER)) {
                 val parsed = parseElementIfFits(rawElement, budget) ?: continue
                 put(parsed.key, parsed.value, parsed.metadata)

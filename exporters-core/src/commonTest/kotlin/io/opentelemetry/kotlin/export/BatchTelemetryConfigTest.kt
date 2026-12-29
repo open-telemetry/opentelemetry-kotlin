@@ -5,6 +5,9 @@ import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.microseconds
+import kotlin.time.Duration.Companion.milliseconds
 
 internal class BatchTelemetryConfigTest {
 
@@ -12,10 +15,10 @@ internal class BatchTelemetryConfigTest {
     fun testDefaults() {
         val cfg = BatchTelemetryConfig(sdkErrorHandler = NoopSdkErrorHandler)
         assertEquals(BatchTelemetryDefaults.MAX_QUEUE_SIZE, cfg.maxQueueSize)
-        assertEquals(BatchTelemetryDefaults.SPAN_SCHEDULE_DELAY_MS, cfg.scheduleDelayMs)
-        assertEquals(BatchTelemetryDefaults.EXPORT_TIMEOUT_MS, cfg.exportTimeoutMs)
+        assertEquals(BatchTelemetryDefaults.SPAN_SCHEDULE_DELAY_MS.milliseconds, cfg.scheduleDelay)
+        assertEquals(BatchTelemetryDefaults.EXPORT_TIMEOUT_MS.milliseconds, cfg.exportTimeout)
         assertEquals(BatchTelemetryDefaults.MAX_EXPORT_BATCH_SIZE, cfg.maxExportBatchSize)
-        assertEquals(BatchTelemetryDefaults.FORCE_FLUSH_TIMEOUT_MS, cfg.forceFlushTimeoutMs)
+        assertEquals(BatchTelemetryDefaults.FORCE_FLUSH_TIMEOUT_MS.milliseconds, cfg.forceFlushTimeout)
     }
 
     @Test
@@ -23,19 +26,19 @@ internal class BatchTelemetryConfigTest {
         val handler = FakeSdkErrorHandler()
         val cfg = BatchTelemetryConfig(
             maxQueueSize = -1,
-            scheduleDelayMs = -1,
-            exportTimeoutMs = -1,
+            scheduleDelay = (-1).milliseconds,
+            exportTimeout = (-1).milliseconds,
             maxExportBatchSize = -1,
-            forceFlushTimeoutMs = -1,
+            forceFlushTimeout = (-1).milliseconds,
             sdkErrorHandler = handler,
         )
         assertEquals(5, handler.apiMisuses.size)
         val default = BatchTelemetryConfig(sdkErrorHandler = NoopSdkErrorHandler)
         assertEquals(default.maxQueueSize, cfg.maxQueueSize)
-        assertEquals(default.scheduleDelayMs, cfg.scheduleDelayMs)
-        assertEquals(default.exportTimeoutMs, cfg.exportTimeoutMs)
+        assertEquals(default.scheduleDelay, cfg.scheduleDelay)
+        assertEquals(default.exportTimeout, cfg.exportTimeout)
         assertEquals(default.maxExportBatchSize, cfg.maxExportBatchSize)
-        assertEquals(default.forceFlushTimeoutMs, cfg.forceFlushTimeoutMs)
+        assertEquals(default.forceFlushTimeout, cfg.forceFlushTimeout)
     }
 
     @Test
@@ -44,13 +47,13 @@ internal class BatchTelemetryConfigTest {
         val cfg = BatchTelemetryConfig(
             maxQueueSize = 0,
             maxExportBatchSize = 0,
-            forceFlushTimeoutMs = 0,
+            forceFlushTimeout = Duration.ZERO,
             sdkErrorHandler = handler,
         )
         assertEquals(3, handler.apiMisuses.size)
         assertEquals(BatchTelemetryDefaults.MAX_QUEUE_SIZE, cfg.maxQueueSize)
         assertEquals(BatchTelemetryDefaults.MAX_EXPORT_BATCH_SIZE, cfg.maxExportBatchSize)
-        assertEquals(BatchTelemetryDefaults.FORCE_FLUSH_TIMEOUT_MS, cfg.forceFlushTimeoutMs)
+        assertEquals(BatchTelemetryDefaults.FORCE_FLUSH_TIMEOUT_MS.milliseconds, cfg.forceFlushTimeout)
     }
 
     @Test
@@ -70,10 +73,65 @@ internal class BatchTelemetryConfigTest {
     fun testZeroExportTimeoutMeansNoLimit() {
         val handler = FakeSdkErrorHandler()
         val cfg = BatchTelemetryConfig(
-            exportTimeoutMs = 0,
+            exportTimeout = Duration.ZERO,
             sdkErrorHandler = handler,
         )
         assertTrue(handler.apiMisuses.isEmpty())
-        assertEquals(Long.MAX_VALUE, cfg.exportTimeoutMs)
+        assertEquals(Duration.INFINITE, cfg.exportTimeout)
+    }
+
+    @Test
+    fun testSubMillisecondDurationsRetainPrecision() {
+        val handler = FakeSdkErrorHandler()
+        val cfg = BatchTelemetryConfig(
+            scheduleDelay = 500.microseconds,
+            exportTimeout = 750.microseconds,
+            forceFlushTimeout = 900.microseconds,
+            sdkErrorHandler = handler,
+        )
+
+        assertTrue(handler.apiMisuses.isEmpty())
+        assertEquals(500.microseconds, cfg.scheduleDelay)
+        assertEquals(750.microseconds, cfg.exportTimeout)
+        assertEquals(900.microseconds, cfg.forceFlushTimeout)
+    }
+
+    @Test
+    fun testNegativeSubMillisecondDurationFallsBackToDefault() {
+        val handler = FakeSdkErrorHandler()
+        val cfg = BatchTelemetryConfig(
+            scheduleDelay = (-500).microseconds,
+            exportTimeout = (-750).microseconds,
+            forceFlushTimeout = (-900).microseconds,
+            sdkErrorHandler = handler,
+        )
+
+        assertEquals(3, handler.apiMisuses.size)
+        assertEquals(BatchTelemetryDefaults.SPAN_SCHEDULE_DELAY_MS.milliseconds, cfg.scheduleDelay)
+        assertEquals(BatchTelemetryDefaults.EXPORT_TIMEOUT_MS.milliseconds, cfg.exportTimeout)
+        assertEquals(BatchTelemetryDefaults.FORCE_FLUSH_TIMEOUT_MS.milliseconds, cfg.forceFlushTimeout)
+    }
+
+    @Test
+    fun testZeroScheduleDelayMeansImmediate() {
+        val handler = FakeSdkErrorHandler()
+        val cfg = BatchTelemetryConfig(
+            scheduleDelay = Duration.ZERO,
+            sdkErrorHandler = handler,
+        )
+        assertTrue(handler.apiMisuses.isEmpty())
+        assertEquals(Duration.ZERO, cfg.scheduleDelay)
+    }
+
+    @Test
+    fun testSignalSpecificDefaultScheduleDelay() {
+        val handler = FakeSdkErrorHandler()
+        val cfg = BatchTelemetryConfig(
+            scheduleDelay = (-1).milliseconds,
+            defaultScheduleDelay = BatchTelemetryDefaults.LOG_SCHEDULE_DELAY_MS.milliseconds,
+            sdkErrorHandler = handler,
+        )
+        assertEquals(1, handler.apiMisuses.size)
+        assertEquals(BatchTelemetryDefaults.LOG_SCHEDULE_DELAY_MS.milliseconds, cfg.scheduleDelay)
     }
 }

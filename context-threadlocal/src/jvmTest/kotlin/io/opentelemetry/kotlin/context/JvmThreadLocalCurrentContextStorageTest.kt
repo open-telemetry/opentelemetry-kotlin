@@ -9,7 +9,7 @@ internal class JvmThreadLocalCurrentContextStorageTest {
 
     @Test
     fun testContextIsIsolatedPerThread() {
-        val root = rootContext()
+        val root = Context.root()
         val storage = ThreadLocalCurrentContextStorage()
 
         val mainContext = FakeContext()

@@ -1,11 +1,13 @@
 package io.opentelemetry.kotlin.init
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.ImplementationRestricted
 
 /**
  * Defines configuration that is supplied by a declarative configuration file.
  * https://opentelemetry.io/docs/specs/otel/configuration/
  */
+@SubclassOptInRequired(ImplementationRestricted::class)
 @ExperimentalApi
 @ConfigDsl
 public interface ConfigFileDsl {

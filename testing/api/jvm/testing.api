@@ -1,0 +1,38 @@
+public abstract interface class io/opentelemetry/kotlin/testing/OpenTelemetryTestHarness {
+	public abstract fun awaitLogs-8Mi8wO0 (IJLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun awaitSpans-8Mi8wO0 (IJLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getLogs ()Ljava/util/List;
+	public abstract fun getOpenTelemetry ()Lio/opentelemetry/kotlin/OpenTelemetrySdk;
+	public abstract fun getSpans ()Ljava/util/List;
+	public abstract fun reset ()V
+}
+
+public final class io/opentelemetry/kotlin/testing/OpenTelemetryTestHarness$DefaultImpls {
+	public static synthetic fun awaitLogs-8Mi8wO0$default (Lio/opentelemetry/kotlin/testing/OpenTelemetryTestHarness;IJLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun awaitSpans-8Mi8wO0$default (Lio/opentelemetry/kotlin/testing/OpenTelemetryTestHarness;IJLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class io/opentelemetry/kotlin/testing/OpenTelemetryTestHarnessApiKt {
+	public static final fun createOpenTelemetryTestHarness ()Lio/opentelemetry/kotlin/testing/OpenTelemetryTestHarness;
+}
+
+public final class io/opentelemetry/kotlin/testing/junit4/OpenTelemetryRule : org/junit/rules/ExternalResource {
+	public fun <init> ()V
+	public final fun getHarness ()Lio/opentelemetry/kotlin/testing/OpenTelemetryTestHarness;
+	public final fun getOpenTelemetry ()Lio/opentelemetry/kotlin/OpenTelemetry;
+	public final fun getSpans ()Ljava/util/List;
+	public final fun getTracer (Ljava/lang/String;)Lio/opentelemetry/kotlin/tracing/Tracer;
+}
+
+public final class io/opentelemetry/kotlin/testing/junit5/OpenTelemetryExtension : org/junit/jupiter/api/extension/AfterAllCallback, org/junit/jupiter/api/extension/AfterEachCallback, org/junit/jupiter/api/extension/BeforeAllCallback, org/junit/jupiter/api/extension/BeforeEachCallback {
+	public fun <init> ()V
+	public fun afterAll (Lorg/junit/jupiter/api/extension/ExtensionContext;)V
+	public fun afterEach (Lorg/junit/jupiter/api/extension/ExtensionContext;)V
+	public fun beforeAll (Lorg/junit/jupiter/api/extension/ExtensionContext;)V
+	public fun beforeEach (Lorg/junit/jupiter/api/extension/ExtensionContext;)V
+	public final fun getHarness ()Lio/opentelemetry/kotlin/testing/OpenTelemetryTestHarness;
+	public final fun getOpenTelemetry ()Lio/opentelemetry/kotlin/OpenTelemetry;
+	public final fun getSpans ()Ljava/util/List;
+	public final fun getTracer (Ljava/lang/String;)Lio/opentelemetry/kotlin/tracing/Tracer;
+}
+

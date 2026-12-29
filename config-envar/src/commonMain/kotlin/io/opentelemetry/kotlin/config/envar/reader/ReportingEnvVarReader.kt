@@ -8,7 +8,7 @@ import io.opentelemetry.kotlin.config.envar.reader.EnvVarReadResult.Value
  * Reads environment variables through [delegate], reports invalid values, and applies the fallback
  * required by each type.
  */
-@ExperimentalApi
+@OptIn(ExperimentalApi::class)
 class ReportingEnvVarReader(
     private val delegate: EnvVarReader,
     private val onWarning: (EnvVarReadWarning) -> Unit,
@@ -45,6 +45,18 @@ class ReportingEnvVarReader(
         delegate.readString(name)
             .flatMap(transform)
             .resolveNullable()
+
+    /**
+     * Reads a comma-separated list such as `otlp,console`. Items are trimmed and empty items are dropped
+     * before [transform] runs. An empty list is passed on, so [transform] decides whether it is valid.
+     */
+    internal fun <T> readStringListAndTransform(
+        name: String,
+        transform: (List<String>) -> EnvVarReadResult<T?>,
+    ): T? =
+        readStringAndTransform(name) { value ->
+            transform(value.split(',').map(String::trim).filter(String::isNotEmpty))
+        }
 
     private fun <T> EnvVarReadResult<T>.resolveNullable(): T? =
         when (this) {

@@ -43,35 +43,37 @@ public fun percentEncodeBaggageValue(value: String): String {
 }
 
 /**
- * Decodes `%HH` sequences in [value]. Returns null if [value] contains a malformed sequence.
+ * Decodes `%HH` sequences in [value], preserving raw UTF-8 characters.
+ * Returns null if [value] contains a malformed `%` sequence.
  */
 public fun percentDecodeBaggageValue(value: String): String? {
     if (!value.contains(PERCENT_CHAR)) {
         return value
     }
-    val bytes = ByteArray(value.length)
+    val input = value.encodeToByteArray()
+    val output = ByteArray(input.size)
     var pos = 0
     var i = 0
-    while (i < value.length) {
-        val c = value[i]
-        if (c == PERCENT_CHAR) {
-            val decoded = decodeHexPair(value, i) ?: return null
-            bytes[pos++] = decoded.toByte()
+    while (i < input.size) {
+        val b = input[i].toInt() and BYTE_MASK
+        if (b == PERCENT) {
+            val decoded = decodeHexPair(input, i) ?: return null
+            output[pos++] = decoded.toByte()
             i += PERCENT_SEQUENCE_LENGTH
         } else {
-            bytes[pos++] = c.code.toByte()
+            output[pos++] = input[i]
             i++
         }
     }
-    return bytes.decodeToString(0, pos)
+    return output.decodeToString(0, pos)
 }
 
-private fun decodeHexPair(value: String, start: Int): Int? {
-    if (start + 2 >= value.length) {
+private fun decodeHexPair(bytes: ByteArray, start: Int): Int? {
+    if (start + 2 >= bytes.size) {
         return null
     }
-    val hi = value[start + 1].hexDigitValue()
-    val lo = value[start + 2].hexDigitValue()
+    val hi = (bytes[start + 1].toInt() and BYTE_MASK).toChar().hexDigitValue()
+    val lo = (bytes[start + 2].toInt() and BYTE_MASK).toChar().hexDigitValue()
     if (hi < 0 || lo < 0) {
         return null
     }

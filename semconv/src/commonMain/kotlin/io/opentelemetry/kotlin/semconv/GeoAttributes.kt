@@ -22,6 +22,19 @@ public object GeoAttributes {
     public const val GEO_COUNTRY_ISO_CODE: String = "geo.country.iso_code"
 
     /**
+    * The identifier assigned by the [GeoNames](https://www.geonames.org/) database to the geographic feature associated with the location.
+    *
+    * Notes:
+    *
+    * The value is the integer record identifier from the [GeoNames database](https://download.geonames.org/export/dump/readme.txt).
+    * If the identifier is unknown, the attribute SHOULD NOT be set.
+    * The identifier describes a geographic feature, such as a city, region, or country,
+    * and does not establish the exact physical location of a device or IP address.
+    */
+    @IncubatingApi
+    public const val GEO_GEONAME_ID: String = "geo.geoname.id"
+
+    /**
     * Locality name. Represents the name of a city, town, village, or similar populated place.
     */
     @IncubatingApi

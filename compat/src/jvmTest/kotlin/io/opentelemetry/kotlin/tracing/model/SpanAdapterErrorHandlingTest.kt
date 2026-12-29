@@ -8,6 +8,7 @@ import io.opentelemetry.kotlin.aliases.OtelJavaStatusCode
 import io.opentelemetry.kotlin.attributes.AnyValue
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.SpanKind
 import io.opentelemetry.kotlin.tracing.StatusData
 import kotlin.test.Test
@@ -93,7 +94,7 @@ internal class SpanAdapterErrorHandlingTest {
 
     private fun createSpan(impl: OtelJavaSpan) = SpanAdapter(
         impl,
-        null,
+        SpanContext.invalid,
         SpanKind.INTERNAL,
         errorHandler,
     )

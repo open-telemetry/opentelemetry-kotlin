@@ -5,7 +5,9 @@ import com.sun.net.httpserver.HttpsExchange
 import com.sun.net.httpserver.HttpsServer
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
+import io.opentelemetry.kotlin.metrics.export.OtlpHttpMetricExporterConfig
 import io.opentelemetry.kotlin.tracing.data.FakeSpanData
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.runBlocking
 import java.net.InetSocketAddress
 import java.security.KeyStore
@@ -15,6 +17,9 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 internal class OtlpHttpTlsTest {
@@ -71,5 +76,28 @@ internal class OtlpHttpTlsTest {
         }
         assertEquals("https://localhost:4318", client.baseUrl)
         assertEquals(1, errorHandler.userCodeErrors.size)
+    }
+
+    @Test
+    fun testMetricDslConfigureTlsTracksSdkOwnedEngine() {
+        val certificateFile = checkNotNull(javaClass.getResource("/tls/cert.pem")).toURI().path
+        val keyFile = checkNotNull(javaClass.getResource("/tls/key.pem")).toURI().path
+        val baseConfig = OtlpHttpExporterConfig()
+        val metricConfig = OtlpHttpMetricExporterConfig(baseConfig)
+
+        metricConfig.configureTls(certificateFile, keyFile, certificateFile)
+        val firstEngine = assertNotNull(baseConfig.sdkOwnedEngine)
+        assertSame(firstEngine, metricConfig.httpClientEngine)
+        assertTrue(firstEngine.isActive)
+
+        metricConfig.configureTls(certificateFile, keyFile, certificateFile)
+        val secondEngine = assertNotNull(baseConfig.sdkOwnedEngine)
+        try {
+            assertSame(secondEngine, metricConfig.httpClientEngine)
+            assertFalse(firstEngine.isActive)
+            assertTrue(secondEngine.isActive)
+        } finally {
+            secondEngine.close()
+        }
     }
 }

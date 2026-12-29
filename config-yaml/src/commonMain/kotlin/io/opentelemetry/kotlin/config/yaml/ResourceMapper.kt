@@ -2,18 +2,17 @@ package io.opentelemetry.kotlin.config.yaml
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.behavior.ResourceBehavior
+import io.opentelemetry.kotlin.behavior.ResourceDetectionBehavior
 import io.opentelemetry.kotlin.config.schema.model.AttributeNameValue
 import io.opentelemetry.kotlin.config.schema.model.AttributeType
+import io.opentelemetry.kotlin.config.schema.model.ExperimentalResourceDetection
+import io.opentelemetry.kotlin.config.schema.model.ExperimentalResourceDetector
 import io.opentelemetry.kotlin.config.schema.model.Resource
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
-
-private const val ENTRY_DELIMITER = ','
-private const val KEY_VALUE_DELIMITER = '='
-private const val SPACE = ' '
-private const val HORIZONTAL_TAB = '\t'
+import io.opentelemetry.kotlin.propagation.utils.parseResourceAttributes
 
 /**
  * Maps the `resource` section of a declarative config file onto the behavior it supplies.
@@ -29,7 +28,13 @@ fun Resource.toBehavior(
 ): ResourceBehavior {
     // Parse attributes_list first (lower priority). Discard the whole field on parse failure.
     val listAttributes: Map<String, Any> = attributesList?.let { raw ->
-        parseAttributesList(raw, sdkErrorHandler) ?: emptyMap()
+        parseResourceAttributes(raw) ?: run {
+            sdkErrorHandler.reportAttributesListError(
+                "Invalid attributes_list value \"$raw\". " +
+                    "The entire attributes_list value is discarded.",
+            )
+            emptyMap()
+        }
     } ?: emptyMap()
 
     // Parse typed attributes[] entries (higher priority). Skip individual invalid entries.
@@ -44,61 +49,45 @@ fun Resource.toBehavior(
     return ResourceBehavior(
         schemaUrl = schemaUrl,
         attributes = merged,
+        detection = detectionDevelopment?.toBehavior(sdkErrorHandler),
     )
 }
 
-/**
- * Parses the `OTEL_RESOURCE_ATTRIBUTES`-format string (comma-separated `key=value` pairs) into a
- * map of string attributes.
- *
- * Returns `null` when the entire value is malformed, in which case the caller must discard the
- * value and report an error — the spec requires this: a partly-parseable value must not be
- * partially accepted.
- *
- * Both keys and values may be percent-encoded. An empty key or a missing `=` separator makes the
- * entire value malformed.
- */
-private fun parseAttributesList(
-    raw: String,
+@OptIn(ExperimentalApi::class)
+private fun ExperimentalResourceDetection.toBehavior(
     sdkErrorHandler: SdkErrorHandler,
-): Map<String, Any>? {
-    val result = mutableMapOf<String, String>()
-    for (rawEntry in raw.split(ENTRY_DELIMITER)) {
-        val entry = rawEntry.trim(SPACE, HORIZONTAL_TAB)
-        if (entry.isEmpty()) {
-            continue
-        }
-        val separatorIndex = entry.indexOf(KEY_VALUE_DELIMITER)
-        if (separatorIndex <= 0) {
-            sdkErrorHandler.reportAttributesListError(
-                "Invalid attributes_list entry \"$entry\": missing or empty key before '='. " +
-                    "The entire attributes_list value is discarded."
-            )
-            return null
-        }
-        val rawKey = entry.substring(0, separatorIndex).trim(SPACE, HORIZONTAL_TAB)
-        val rawValue = entry.substring(separatorIndex + 1).trim(SPACE, HORIZONTAL_TAB)
+): ResourceDetectionBehavior = ResourceDetectionBehavior(
+    includedAttributes = attributes?.included,
+    excludedAttributes = attributes?.excluded,
+    detectorNames = detectors?.mapNotNull { it.toDetectorName(sdkErrorHandler) } ?: emptyList(),
+)
 
-        val key = percentDecode(rawKey)
-        if (key.isNullOrEmpty()) {
-            sdkErrorHandler.reportAttributesListError(
-                "Invalid attributes_list entry: key \"$rawKey\" is empty after percent-decoding. " +
-                    "The entire attributes_list value is discarded."
+private fun ExperimentalResourceDetector.toDetectorName(
+    sdkErrorHandler: SdkErrorHandler,
+): String? {
+    val configured = listOfNotNull(
+        container?.let { "container" },
+        host?.let { "host" },
+        process?.let { "process" },
+        service?.let { "service" },
+    )
+    return when {
+        configured.isEmpty() -> {
+            sdkErrorHandler.reportDetectionError(
+                "Resource detector entry is empty or unsupported; ignoring entry."
             )
-            return null
+            null
         }
-        val value = percentDecode(rawValue)
-        if (value == null) {
-            sdkErrorHandler.reportAttributesListError(
-                "Invalid attributes_list entry: value for key \"$key\" contains a malformed " +
-                    "percent-encoded sequence. " +
-                    "The entire attributes_list value is discarded."
+        configured.size > 1 -> {
+            sdkErrorHandler.reportDetectionError(
+                "Resource detector entry configures multiple detectors (${configured.joinToString()}); ignoring entry."
             )
-            return null
+            null
         }
-        result[key] = value
+        else -> {
+            configured.single()
+        }
     }
-    return result
 }
 
 /**
@@ -202,45 +191,6 @@ private fun <T : Any> coerceList(rawValue: Any, transform: (Any) -> T?): List<T>
     }
 }
 
-/**
- * Decodes `%HH` percent-encoded sequences in [value].
- * Returns `null` if a malformed sequence is encountered.
- */
-private fun percentDecode(value: String): String? {
-    if (!value.contains('%')) {
-        return value
-    }
-    val bytes = ByteArray(value.length)
-    var pos = 0
-    var i = 0
-    while (i < value.length) {
-        val c = value[i]
-        if (c == '%') {
-            if (i + 2 >= value.length) {
-                return null
-            }
-            val hi = hexDigitValue(value[i + 1])
-            val lo = hexDigitValue(value[i + 2])
-            if (hi < 0 || lo < 0) {
-                return null
-            }
-            bytes[pos++] = ((hi shl 4) or lo).toByte()
-            i += 3
-        } else {
-            bytes[pos++] = c.code.toByte()
-            i++
-        }
-    }
-    return bytes.decodeToString(0, pos)
-}
-
-private fun hexDigitValue(c: Char): Int = when (c) {
-    in '0'..'9' -> c - '0'
-    in 'a'..'f' -> c - 'a' + 10
-    in 'A'..'F' -> c - 'A' + 10
-    else -> -1
-}
-
 private fun SdkErrorHandler.reportAttributesListError(message: String) {
     onError(
         SdkError.ApiMisuse(
@@ -259,4 +209,16 @@ private fun SdkErrorHandler.reportAttributeEntryError(message: String) {
             severity = SdkErrorSeverity.WARNING,
         )
     )
+}
+
+private fun SdkErrorHandler.reportDetectionError(message: String) {
+    runCatching {
+        onError(
+            SdkError.ApiMisuse(
+                api = "resource.detection/development.detectors",
+                message = message,
+                severity = SdkErrorSeverity.WARNING,
+            )
+        )
+    }
 }

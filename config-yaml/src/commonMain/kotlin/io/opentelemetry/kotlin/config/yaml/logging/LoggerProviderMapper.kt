@@ -1,21 +1,20 @@
 package io.opentelemetry.kotlin.config.yaml.logging
 
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.behavior.LoggerProviderBehavior
+import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
 import io.opentelemetry.kotlin.config.schema.model.LoggerProvider
+import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorHandler
 
 /**
- * Maps`tracer_provider` onto its behavior.
+ * Maps `logger_provider` onto its behavior.
  */
-@ExperimentalApi
-fun LoggerProvider.toBehavior(): LoggerProviderBehavior? {
-    val limits = limits?.toBehavior()
-    val processor = processors.toBehavior()
-    if (limits == null && processor == null) {
-        return null
-    }
+@OptIn(ExperimentalApi::class)
+fun LoggerProvider.toBehavior(sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler): LoggerProviderBehavior {
+    val limits = limits?.toBehavior(sdkErrorHandler)
+    val processors = processors.toBehavior(sdkErrorHandler)
     return LoggerProviderBehavior(
-        logLimits = limits,
-        processor = processor,
+        logRecordLimits = limits,
+        processors = processors,
     )
 }

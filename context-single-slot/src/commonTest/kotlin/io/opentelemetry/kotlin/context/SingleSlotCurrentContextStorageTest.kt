@@ -12,7 +12,7 @@ internal class SingleSlotCurrentContextStorageTest {
 
     @BeforeTest
     fun setUp() {
-        root = rootContext()
+        root = Context.root()
         storage = SingleSlotCurrentContextStorage()
     }
 

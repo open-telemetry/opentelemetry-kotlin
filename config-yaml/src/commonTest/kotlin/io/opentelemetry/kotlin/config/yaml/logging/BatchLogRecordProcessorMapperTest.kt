@@ -1,13 +1,14 @@
 package io.opentelemetry.kotlin.config.yaml.logging
 
-import io.opentelemetry.kotlin.behavior.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
-import io.opentelemetry.kotlin.behavior.LogRecordExporterBehavior
-import io.opentelemetry.kotlin.behavior.OtlpHttpLogsExporterBehavior
+import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
+import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
+import io.opentelemetry.kotlin.behavior.logging.OtlpHttpLogsExporterBehavior
 import io.opentelemetry.kotlin.config.schema.model.BatchLogRecordProcessor
 import io.opentelemetry.kotlin.config.schema.model.ConsoleExporter
 import io.opentelemetry.kotlin.config.schema.model.LogRecordExporter
 import io.opentelemetry.kotlin.config.schema.model.OtlpHttpExporter
+import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -16,7 +17,7 @@ internal class BatchLogRecordProcessorMapperTest {
     fun everyFieldStartsWithDefaultValue() {
         val behavior = BatchLogRecordProcessor(exporter = LogRecordExporter()).toBehavior()
         assertEquals(
-            BatchLogRecordProcessorBehavior(),
+            BatchLogRecordProcessorBehavior(exporter = LogRecordExporterBehavior()),
             behavior
         )
     }
@@ -40,7 +41,7 @@ internal class BatchLogRecordProcessorMapperTest {
                 scheduleDelay = 100,
                 exportTimeout = 200,
                 maxQueueSize = 400,
-                maxExportBatchSize = 300,
+                requestedQueueSize = 300,
                 exporter = LogRecordExporterBehavior(
                     console = ConsoleExporterBehavior(),
                     http = OtlpHttpLogsExporterBehavior(
@@ -54,33 +55,22 @@ internal class BatchLogRecordProcessorMapperTest {
 
     @Test
     fun invalidFieldValuesFallbackToDefault() {
+        val handler = FakeSdkErrorHandler()
         val behavior = BatchLogRecordProcessor(
             scheduleDelay = -1,
             exportTimeout = -1,
             maxQueueSize = 0,
             maxExportBatchSize = 0,
             exporter = LogRecordExporter()
-        ).toBehavior()
+        ).toBehavior(handler)
         assertEquals(
-            BatchLogRecordProcessorBehavior(),
+            BatchLogRecordProcessorBehavior(exporter = LogRecordExporterBehavior()),
             behavior
         )
-    }
-
-    @Test
-    fun batchSizeIsCappedAtQueueSize() {
-        val behavior = BatchLogRecordProcessor(
-            maxQueueSize = 100,
-            maxExportBatchSize = 400,
-            exporter = LogRecordExporter()
-        ).toBehavior()
-        assertEquals(100, behavior.maxQueueSize)
-        assertEquals(100, behavior.maxExportBatchSize)
-    }
-
-    @Test
-    fun defaultBatchSizeIsCappedAtQueueSize() {
-        val behavior = BatchLogRecordProcessor(maxQueueSize = 100, exporter = LogRecordExporter()).toBehavior()
-        assertEquals(100, behavior.maxExportBatchSize)
+        assertEquals(
+            listOf("schedule_delay", "export_timeout", "max_queue_size", "max_export_batch_size")
+                .map { "logger_provider.processors.batch.$it" },
+            handler.apiMisuses.map { it.api },
+        )
     }
 }

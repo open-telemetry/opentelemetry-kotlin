@@ -14,9 +14,10 @@ internal object NoopReadableSpan : ReadableSpan {
 
     override val name: String = ""
     override val status: StatusData = StatusData.Unset
-    override val parent: SpanContext = createInvalidSpanContext()
-    override val spanContext: SpanContext = createInvalidSpanContext()
+    override val parent: SpanContext = SpanContext.invalid
+    override val spanContext: SpanContext = SpanContext.invalid
     override val spanKind: SpanKind = SpanKind.INTERNAL
+    override val spanType: String? = null
     override val startTimestamp: Long = 0
     override val endTimestamp: Long? = null
     override val events: List<SpanEventData> = emptyList()
@@ -25,7 +26,7 @@ internal object NoopReadableSpan : ReadableSpan {
     override val droppedLinksCount: Int = 0
     override val attributes: Map<String, Any> = emptyMap()
     override val droppedAttributesCount: Int = 0
-    override val hasEnded: Boolean = true
+    override val isEnded: Boolean = true
 
     override val resource: Resource = object : Resource {
         override val attributes: Map<String, Any> = emptyMap()
@@ -39,6 +40,7 @@ internal object NoopReadableSpan : ReadableSpan {
         override val version: String? = null
         override val schemaUrl: String? = null
         override val attributes: Map<String, Any> = emptyMap()
+        override val droppedAttributesCount: Int = 0
     }
 
     override fun toSpanData(): SpanData = this

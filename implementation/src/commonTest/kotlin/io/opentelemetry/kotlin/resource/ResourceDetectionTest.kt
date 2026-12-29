@@ -1,6 +1,7 @@
 package io.opentelemetry.kotlin.resource
 
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
+import io.opentelemetry.kotlin.factory.ResourceFactory
 import io.opentelemetry.kotlin.factory.ResourceFactoryImpl
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -310,5 +311,89 @@ internal class ResourceDetectionTest {
         assertEquals(mapOf("host.name" to "a", "process.pid" to "123"), resource.attributes)
         assertEquals("https://example.com/2.0.0", resource.schemaUrl)
         assertTrue(errorHandler.hasErrors())
+    }
+
+    @Test
+    fun testDetectResourceSelectsDetectorsAndFiltersWildcards() {
+        val detectors = listOf(
+            FakeResourceDetector(
+                name = "host",
+                attributes = mapOf(
+                    "host.name" to "my-host",
+                    "host.id" to "secret-id",
+                    "os.type" to "linux",
+                    "foo.*.bar" to "excluded-literal-star",
+                ),
+            ),
+            FakeResourceDetector(
+                name = "process",
+                attributes = mapOf("process.pid" to "123"),
+            ),
+        )
+
+        val resource = detectors.detectResource(
+            factory = factory,
+            errorHandler = errorHandler,
+            detectorNames = listOf("host"),
+            includedAttributes = listOf("host.*", "os.t?pe", "foo.*"),
+            excludedAttributes = listOf("host.id", "foo.*"),
+        )
+
+        assertEquals(
+            mapOf("host.name" to "my-host", "os.type" to "linux"),
+            resource.attributes,
+        )
+        assertFalse(errorHandler.hasErrors())
+    }
+
+    @Test
+    fun testDetectResourceGuardsThrowingDetectorNameAndWarnsUnregistered() {
+        val throwingNameDetector = object : ResourceDetector {
+            override val name: String
+                get() = error("boom")
+
+            override fun ResourceFactory.detect(): Resource = empty
+        }
+        val detectors = listOf(
+            throwingNameDetector,
+            FakeResourceDetector(name = "host", attributes = mapOf("host.name" to "my-host")),
+        )
+
+        val resource = detectors.detectResource(
+            factory = factory,
+            errorHandler = errorHandler,
+            detectorNames = listOf("host", "container"),
+            includedAttributes = null,
+            excludedAttributes = null,
+        )
+
+        assertEquals(mapOf("host.name" to "my-host"), resource.attributes)
+        assertEquals(1, errorHandler.userCodeErrors.size)
+        assertEquals(1, errorHandler.apiMisuses.size)
+        assertEquals("resource.detection/development.detectors", errorHandler.apiMisuses.single().api)
+    }
+
+    @Test
+    fun testDetectResourceDeduplicatesDetectorNames() {
+        var invocations = 0
+        val countingDetector = object : ResourceDetector {
+            override val name: String = "host"
+            override fun ResourceFactory.detect(): Resource {
+                invocations++
+                return create { setStringAttribute("host.name", "my-host") }
+            }
+        }
+
+        val resource = listOf(countingDetector).detectResource(
+            factory = factory,
+            errorHandler = errorHandler,
+            detectorNames = listOf("host", "host"),
+            includedAttributes = null,
+            excludedAttributes = null,
+        )
+
+        assertEquals(1, invocations)
+        assertEquals(mapOf("host.name" to "my-host"), resource.attributes)
+        assertFalse(errorHandler.hasErrors())
     }
 }

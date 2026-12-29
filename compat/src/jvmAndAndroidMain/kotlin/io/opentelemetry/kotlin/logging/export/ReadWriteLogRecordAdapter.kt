@@ -17,7 +17,7 @@ import io.opentelemetry.kotlin.resource.Resource
 import io.opentelemetry.kotlin.resource.ResourceAdapter
 import io.opentelemetry.kotlin.scope.toOtelKotlinInstrumentationScopeInfo
 import io.opentelemetry.kotlin.tracing.SpanContext
-import io.opentelemetry.kotlin.tracing.ext.toOtelKotlinSpanContext
+import io.opentelemetry.kotlin.tracing.toOtelKotlinSpanContext
 
 @Suppress("UNUSED_PARAMETER")
 internal class ReadWriteLogRecordAdapter(
@@ -67,6 +67,11 @@ internal class ReadWriteLogRecordAdapter(
         set(value) {
             unsupportedWrites.report("eventName")
         }
+
+    override fun removeAttribute(key: String) {
+        // The opentelemetry-java ReadWriteLogRecord API does not support attribute removal.
+        unsupportedWrites.reportRemoval("attributes")
+    }
 
     override val attributes: Map<String, Any>
         get() = impl.attributes.convertToMap()

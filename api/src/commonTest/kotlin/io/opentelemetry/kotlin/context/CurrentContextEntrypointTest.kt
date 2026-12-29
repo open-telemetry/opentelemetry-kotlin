@@ -6,8 +6,11 @@
 package io.opentelemetry.kotlin.context
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.baggage.Baggage
 import io.opentelemetry.kotlin.error.RecordingSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkError
+import io.opentelemetry.kotlin.tracing.Span
+import io.opentelemetry.kotlin.tracing.SpanContext
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,7 +29,7 @@ internal class CurrentContextEntrypointTest {
         private var slot: Context? = null
         var detachCount = 0
 
-        override fun current(): Context = slot ?: rootContext()
+        override fun current(): Context = slot ?: Context.root()
 
         override fun attach(context: Context): Scope {
             val previous = slot
@@ -41,7 +44,8 @@ internal class CurrentContextEntrypointTest {
         }
     }
 
-    private val key = createContextKey<String>("key")
+    private val key = ContextKey.create<String>("key")
+    private val validSpanContext = SpanContext.create("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331")
     private val installed = mutableListOf<CurrentContextStorage>()
     private var errorHandler: RecordingSdkErrorHandler? = null
 
@@ -61,18 +65,18 @@ internal class CurrentContextEntrypointTest {
 
     @Test
     fun testNoStorageInstalled() {
-        assertSame(rootContext(), currentContext())
-        val ctx = rootContext().set(key, "value")
+        assertSame(Context.root(), Context.current())
+        val ctx = Context.root().set(key, "value")
         val scope = ctx.attach()
         assertSame(UnattachedScope, scope)
-        assertSame(rootContext(), currentContext())
+        assertSame(Context.root(), Context.current())
         assertTrue(scope.detach())
     }
 
     @Test
     fun testRunWithContextWithoutStorageStillRunsBlock() {
-        val result = rootContext().set(key, "value").runWithContext {
-            assertSame(rootContext(), currentContext())
+        val result = Context.root().set(key, "value").runWithContext {
+            assertSame(Context.root(), Context.current())
             42
         }
         assertEquals(42, result)
@@ -82,35 +86,84 @@ internal class CurrentContextEntrypointTest {
     fun testAttachAndDetach() {
         assertTrue(install())
 
-        val ctx = rootContext().set(key, "value")
+        val ctx = Context.root().set(key, "value")
         val scope = ctx.attach()
-        assertSame(ctx, currentContext())
+        assertSame(ctx, Context.current())
         assertTrue(scope.detach())
-        assertSame(rootContext(), currentContext())
+        assertSame(Context.root(), Context.current())
     }
 
     @Test
     fun testRunWithContext() {
         install()
 
-        val ctx = rootContext().set(key, "value")
+        val ctx = Context.root().set(key, "value")
         val result = ctx.runWithContext {
-            assertSame(ctx, currentContext())
+            assertSame(ctx, Context.current())
             "done"
         }
         assertEquals("done", result)
-        assertSame(rootContext(), currentContext())
+        assertSame(Context.root(), Context.current())
     }
 
     @Test
     fun testRunWithContextRestoresWhenBlockThrows() {
         install()
 
-        val ctx = rootContext().set(key, "value")
+        val ctx = Context.root().set(key, "value")
         assertFailsWith<IllegalStateException> {
             ctx.runWithContext { error("boom") }
         }
-        assertSame(rootContext(), currentContext())
+        assertSame(Context.root(), Context.current())
+    }
+
+    @Test
+    fun testCurrentBaggageWithoutStorageIsEmpty() {
+        val baggage = Baggage.create { put("user", "alice") }
+        Baggage.storeInContext(Context.root(), baggage).runWithContext {
+            assertSame(Baggage.empty, Baggage.current())
+        }
+    }
+
+    @Test
+    fun testCurrentSpanWithoutStorageIsInvalid() {
+        val span = Span.nonRecording(validSpanContext)
+        Span.storeInContext(Context.root(), span).runWithContext {
+            assertFalse(SpanContext.current().isValid)
+        }
+    }
+
+    @Test
+    fun testCurrentBaggage() {
+        install()
+
+        val baggage = Baggage.create { put("user", "alice") }
+        Baggage.storeInContext(Context.root(), baggage).runWithContext {
+            assertSame(baggage, Baggage.current())
+        }
+        assertSame(Baggage.empty, Baggage.current())
+    }
+
+    @Test
+    fun testCurrentSpan() {
+        install()
+
+        val span = Span.nonRecording(validSpanContext)
+        Span.storeInContext(Context.root(), span).runWithContext {
+            assertSame(span, Span.current())
+        }
+        assertFalse(SpanContext.current().isValid)
+    }
+
+    @Test
+    fun testCurrentSpanFromSpanContext() {
+        install()
+
+        SpanContext.storeInContext(Context.root(), validSpanContext).runWithContext {
+            val current = Span.current()
+            assertSame(validSpanContext, current.spanContext)
+            assertFalse(current.isRecording())
+        }
     }
 
     @Test
@@ -119,7 +172,7 @@ internal class CurrentContextEntrypointTest {
         assertTrue(install(first))
         assertFalse(install())
 
-        val ctx = rootContext().set(key, "value")
+        val ctx = Context.root().set(key, "value")
         ctx.attach()
         assertSame(ctx, first.current())
     }
@@ -133,7 +186,7 @@ internal class CurrentContextEntrypointTest {
         assertFalse(uninstallContextStorage(assertIs<CurrentContextStorage>(ProcessWideContextStorageSlot.installed())))
         assertTrue(uninstallContextStorage(storage))
         assertNull(ProcessWideContextStorageSlot.installed())
-        assertSame(rootContext(), currentContext())
+        assertSame(Context.root(), Context.current())
         assertFalse(uninstallContextStorage(storage))
     }
 
@@ -144,7 +197,7 @@ internal class CurrentContextEntrypointTest {
         assertIs<MisuseReportingCurrentContextStorage>(ProcessWideContextStorageSlot.installed())
         assertNotSame(storage, ProcessWideContextStorageSlot.installed())
 
-        val scope = rootContext().set(key, "value").attach()
+        val scope = Context.root().set(key, "value").attach()
         assertTrue(scope.detach())
         assertFalse(scope.detach())
         assertEquals(1, storage.detachCount)
@@ -156,8 +209,8 @@ internal class CurrentContextEntrypointTest {
         handler.install()
         install()
 
-        val outer = rootContext().set(key, "outer").attach()
-        val inner = rootContext().set(key, "inner").attach()
+        val outer = Context.root().set(key, "outer").attach()
+        val inner = Context.root().set(key, "inner").attach()
         outer.detach()
 
         val error = assertIs<SdkError.ApiMisuse>(handler.errors.single())

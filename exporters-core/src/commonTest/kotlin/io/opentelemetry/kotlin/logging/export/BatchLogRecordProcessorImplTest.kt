@@ -17,6 +17,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalApi::class, ExperimentalCoroutinesApi::class)
 internal class BatchLogRecordProcessorImplTest {
@@ -42,8 +43,8 @@ internal class BatchLogRecordProcessorImplTest {
         processor = BatchLogRecordProcessorImpl(
             exporter = exporter,
             maxQueueSize = 100,
-            scheduleDelayMs = 1,
-            exportTimeoutMs = 1000,
+            scheduleDelay = 1.milliseconds,
+            exportTimeout = 1000.milliseconds,
             maxExportBatchSize = 10,
             sdkErrorHandler = errorHandler,
             dispatcher = dispatcher,
@@ -57,8 +58,8 @@ internal class BatchLogRecordProcessorImplTest {
         val testProcessor = BatchLogRecordProcessorImpl(
             exporter = exporter,
             maxQueueSize = 100,
-            scheduleDelayMs = 1,
-            exportTimeoutMs = 1000,
+            scheduleDelay = 1.milliseconds,
+            exportTimeout = 1000.milliseconds,
             maxExportBatchSize = 10,
             sdkErrorHandler = NoopSdkErrorHandler,
             dispatcher = StandardTestDispatcher(testScheduler),
@@ -102,7 +103,7 @@ internal class BatchLogRecordProcessorImplTest {
         assertEquals(OperationResultCode.Success, processor.forceFlush())
         processor.onEmit(FakeReadWriteLogRecord(), FakeContext())
         assertEquals(OperationResultCode.Failure, processor.shutdown())
-        assertEquals(listOf("export 1", "flush", "export 1", "shutdown"), events)
+        assertEquals(listOf("export 1", "flush", "export 1", "flush", "shutdown"), events)
     }
 
     @Test

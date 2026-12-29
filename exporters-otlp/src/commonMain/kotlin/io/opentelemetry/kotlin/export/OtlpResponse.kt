@@ -51,7 +51,7 @@ internal sealed class OtlpResponse(val statusCode: Int) {
     }
 
     /**
-     * A 429, 502, 503 or 504 response, which SHOULD be retried after [retryAfterMs] if the server
+     * A 408, 429, 502, 503 or 504 response, which SHOULD be retried after [retryAfterMs] if the server
      * supplied a Retry-After header.
      */
     class RetryableError(
@@ -81,6 +81,26 @@ internal sealed class OtlpResponse(val statusCode: Int) {
     class ResponseTooLarge(statusCode: Int) : UnretryableError(statusCode) {
         override fun toString(): String {
             return "ResponseTooLarge(statusCode=$statusCode)"
+        }
+    }
+
+    /**
+     * The telemetry could not be encoded, so no request was sent. Encoding would fail the same way
+     * on every attempt, so this MUST NOT be retried.
+     */
+    object EncodingFailed : UnretryableError(0) {
+        override fun toString(): String {
+            return "EncodingFailed(statusCode=$statusCode)"
+        }
+    }
+
+    /**
+     * The request body exceeded the client's size limit before compression, so it was not sent.
+     * Retrying the same telemetry would exceed the limit again.
+     */
+    object RequestTooLarge : UnretryableError(0) {
+        override fun toString(): String {
+            return "RequestTooLarge(statusCode=$statusCode)"
         }
     }
 

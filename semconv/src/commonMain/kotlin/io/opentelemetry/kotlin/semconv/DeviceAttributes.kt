@@ -25,7 +25,7 @@ public object DeviceAttributes {
     * > However, it may be appropriate for specific enterprise scenarios, such as kiosk devices or enterprise-managed devices, with appropriate compliance clearance.
     * > Any instrumentation providing this identifier MUST implement it as an opt-in feature.> See [`app.installation.id`](/docs/registry/attributes/app.md#app-installation-id)>  for a more privacy-preserving alternative.
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val DEVICE_ID: String = "device.id"
 
     /**
@@ -35,7 +35,7 @@ public object DeviceAttributes {
     *
     * The Android OS provides this field via [Build](https://developer.android.com/reference/android/os/Build#MANUFACTURER). iOS apps SHOULD hardcode the value `Apple`.
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val DEVICE_MANUFACTURER: String = "device.manufacturer"
 
     /**
@@ -45,7 +45,7 @@ public object DeviceAttributes {
     *
     * It's recommended this value represents a machine-readable version of the model identifier rather than the market or consumer-friendly name of the device.
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val DEVICE_MODEL_IDENTIFIER: String = "device.model.identifier"
 
     /**
@@ -55,6 +55,6 @@ public object DeviceAttributes {
     *
     * It's recommended this value represents a human-readable version of the device model rather than a machine-readable alternative.
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val DEVICE_MODEL_NAME: String = "device.model.name"
 }

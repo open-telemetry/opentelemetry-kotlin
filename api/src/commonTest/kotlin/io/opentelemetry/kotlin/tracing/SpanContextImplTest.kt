@@ -1,6 +1,5 @@
 package io.opentelemetry.kotlin.tracing
 
-import io.opentelemetry.kotlin.ExperimentalApi
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -8,7 +7,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
-@OptIn(ExperimentalApi::class)
 internal class SpanContextImplTest {
 
     private val traceFlags = TraceFlagsImpl(isSampled = false, isRandom = false)
@@ -98,14 +96,14 @@ internal class SpanContextImplTest {
 
     @Test
     fun testInvalidContextCannotBeCorrupted() {
-        createInvalidSpanContext().traceIdBytes.fill(1)
-        createInvalidSpanContext().spanIdBytes.fill(1)
+        SpanContext.invalid.traceIdBytes.fill(1)
+        SpanContext.invalid.spanIdBytes.fill(1)
 
-        val other = createSpanContext(ByteArray(16), ByteArray(8))
+        val other = SpanContext.create(ByteArray(16), ByteArray(8))
         assertFalse(other.isValid)
         assertContentEquals(ByteArray(16), other.traceIdBytes)
         assertContentEquals(ByteArray(8), other.spanIdBytes)
-        assertEquals(createInvalidSpanContext(), other)
+        assertEquals(SpanContext.invalid, other)
     }
 
     private fun create(

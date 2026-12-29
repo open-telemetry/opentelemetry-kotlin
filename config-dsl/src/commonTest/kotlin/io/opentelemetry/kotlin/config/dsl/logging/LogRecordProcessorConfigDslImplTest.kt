@@ -1,11 +1,10 @@
 package io.opentelemetry.kotlin.config.dsl.logging
 
-import io.opentelemetry.kotlin.behavior.BatchLogRecordProcessorBehavior
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
-import io.opentelemetry.kotlin.behavior.LogRecordExporterBehavior
-import io.opentelemetry.kotlin.behavior.LogRecordProcessorBehavior
-import io.opentelemetry.kotlin.behavior.OtlpHttpLogsExporterBehavior
-import io.opentelemetry.kotlin.behavior.SimpleLogRecordProcessorBehavior
+import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
+import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
+import io.opentelemetry.kotlin.behavior.logging.OtlpHttpLogsExporterBehavior
+import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -14,7 +13,8 @@ internal class LogRecordProcessorConfigDslImplTest {
 
     @Test
     fun startsUnset() {
-        assertNull(LogRecordProcessorConfigDslImpl().toBehavior())
+        val dsl = LogRecordProcessorConfigDslImpl()
+        assertNull(dsl.toBehavior())
     }
 
     @Test
@@ -24,10 +24,8 @@ internal class LogRecordProcessorConfigDslImplTest {
             exporter { console() }
         }
         assertEquals(
-            LogRecordProcessorBehavior(
-                simple = SimpleLogRecordProcessorBehavior(
-                    exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior()),
-                ),
+            SimpleLogRecordProcessorBehavior(
+                exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior()),
             ),
             dsl.toBehavior(),
         )
@@ -43,12 +41,10 @@ internal class LogRecordProcessorConfigDslImplTest {
             }
         }
         assertEquals(
-            LogRecordProcessorBehavior(
-                batch = BatchLogRecordProcessorBehavior(
-                    scheduleDelay = 2_000L,
-                    exporter = LogRecordExporterBehavior(
-                        http = OtlpHttpLogsExporterBehavior(endpoint = "http://www.example.com:8080/logs"),
-                    ),
+            BatchLogRecordProcessorBehavior(
+                scheduleDelay = 2_000L,
+                exporter = LogRecordExporterBehavior(
+                    http = OtlpHttpLogsExporterBehavior(endpoint = "http://www.example.com:8080/logs"),
                 ),
             ),
             dsl.toBehavior(),
@@ -61,7 +57,7 @@ internal class LogRecordProcessorConfigDslImplTest {
         dsl.simple {}
         dsl.batch {}
         assertEquals(
-            LogRecordProcessorBehavior(batch = BatchLogRecordProcessorBehavior()),
+            BatchLogRecordProcessorBehavior(),
             dsl.toBehavior(),
         )
     }
@@ -72,7 +68,7 @@ internal class LogRecordProcessorConfigDslImplTest {
         dsl.batch {}
         dsl.simple {}
         assertEquals(
-            LogRecordProcessorBehavior(simple = SimpleLogRecordProcessorBehavior()),
+            SimpleLogRecordProcessorBehavior(),
             dsl.toBehavior(),
         )
     }

@@ -1,6 +1,5 @@
 package io.opentelemetry.kotlin.tracing
 
-import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.propagation.TraceStateMarshaller
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -9,7 +8,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-@OptIn(ExperimentalApi::class)
 internal class TraceStateImplTest {
 
     @Test
@@ -123,9 +121,9 @@ internal class TraceStateImplTest {
         val result1 = traceState.put("key", "value") // starts with letter
         assertEquals("value", result1.get("key"))
 
-        // simple-key must start with lcalpha, not digit
+        // Keys may start with a digit
         val result2 = traceState.put("1vendor", "test")
-        assertSame(traceState, result2)
+        assertEquals("test", result2.get("1vendor"))
 
         val result3 = traceState.put("a_b-c*d/e", "test") // allowed characters
         assertEquals("test", result3.get("a_b-c*d/e"))
@@ -137,6 +135,12 @@ internal class TraceStateImplTest {
         val result5 = traceState.put("1tenant@system", "value") // tenant starts with digit
         assertEquals("value", result5.get("1tenant@system"))
 
+        val result9 = traceState.put("tenant@", "value") // trailing @ is allowed
+        assertEquals("value", result9.get("tenant@"))
+
+        val result12 = traceState.put("tenant@system@extra", "value") // multiple @ symbols
+        assertEquals("value", result12.get("tenant@system@extra"))
+
         // Invalid keys should return same instance
         val result6 = traceState.put("", "value") // empty key
         assertSame(traceState, result6)
@@ -147,17 +151,11 @@ internal class TraceStateImplTest {
         val result8 = traceState.put("VENDOR", "value") // uppercase
         assertSame(traceState, result8)
 
-        val result9 = traceState.put("tenant@", "value") // incomplete multi-tenant
-        assertSame(traceState, result9)
-
-        val result10 = traceState.put("@system", "value") // incomplete multi-tenant (empty tenant)
+        val result10 = traceState.put("@system", "value") // starts with @
         assertSame(traceState, result10)
 
         val result11 = traceState.put("tenant@System", "value") // system starts with uppercase
         assertSame(traceState, result11)
-
-        val result12 = traceState.put("tenant@system@extra", "value") // multiple @ symbols
-        assertSame(traceState, result12)
 
         val result13 = traceState.put("@", "value") // single @
         assertSame(traceState, result13)
@@ -212,37 +210,44 @@ internal class TraceStateImplTest {
         }
         assertEquals(32, traceState.asMap().size)
 
-        // reject 33rd unique key
+        // Adding a 33rd unique key places it first and removes the right-most entry (key1)
         val result = traceState.put("key33", "value33")
-        assertSame(traceState, result)
+        val keysAfterPut = result.asMap().keys.toList()
+        assertEquals(32, keysAfterPut.size)
+        assertEquals("key33", keysAfterPut.first())
+        assertEquals("value33", result.get("key33"))
+        assertNull(result.get("key1"))
+        assertEquals("value2", result.get("key2"))
 
-        // updating existing keys is allowed
+        // Updating an existing key moves it to the front without evicting any entry
         val updated = traceState.put("key1", "newvalue")
+        val keysAfterUpdate = updated.asMap().keys.toList()
+        assertEquals(32, keysAfterUpdate.size)
+        assertEquals("key1", keysAfterUpdate.first())
         assertEquals("newvalue", updated.get("key1"))
-        assertEquals(32, updated.asMap().size)
     }
 
     @Test
-    fun testPutValidatesMultiTenantLengthLimit() {
+    fun testPutAppliesOnlyTotalKeyLengthLimitToKeysWithAtSigns() {
         val traceState = TraceStateImpl.EMPTY
 
-        // Valid length limits
-        val longTenant = "a".repeat(241) // max tenant length (1 + 0*240)
-        val longSystem = "a".repeat(14) // max system length
+        // Total key length is limited to 256 characters
+        val longTenant = "a".repeat(241)
+        val longSystem = "a".repeat(14)
         val validLongKey = "$longTenant@$longSystem"
         val result1 = traceState.put(validLongKey, "value")
         assertEquals("value", result1.get(validLongKey))
 
-        // Invalid length limits
-        val tooLongTenant = "a".repeat(242) // exceeds tenant max
-        val invalidKey1 = "$tooLongTenant@system"
-        val result2 = traceState.put(invalidKey1, "value")
-        assertSame(traceState, result2)
+        // The parts around @ have no separate length limits
+        val longTenantKey = "${"a".repeat(242)}@system"
+        val result2 = traceState.put(longTenantKey, "value")
+        assertEquals("value", result2.get(longTenantKey))
 
-        val tooLongSystem = "a".repeat(15) // exceeds system max
-        val invalidKey2 = "tenant@$tooLongSystem"
-        val result3 = traceState.put(invalidKey2, "value")
-        assertSame(traceState, result3)
+        val longSystemKey = "tenant@${"a".repeat(15)}"
+        val result3 = traceState.put(longSystemKey, "value")
+        assertEquals("value", result3.get(longSystemKey))
+
+        assertSame(traceState, traceState.put("${validLongKey}a", "value"))
     }
 
     @Test

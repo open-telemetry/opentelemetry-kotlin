@@ -30,8 +30,8 @@ import io.opentelemetry.kotlin.semconv.IncubatingApi
 * already been reported and how the necessary data will be retrieved is left up
 * to the instrumentation. Providing enough data to dedupe is NOT REQUIRED.
 */
-@ExperimentalApi
 @IncubatingApi
+@Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
 public class AppCrashEvent(
     /**
     * Unique identifier for a particular build or compilation of the application.
@@ -90,6 +90,7 @@ public class AppCrashEvent(
     public val sessionId: String? = null,
 ) : OpenTelemetryEvent {
 
+    @OptIn(ExperimentalApi::class)
     override fun emit(
         logger: Logger,
         timestamp: Long,

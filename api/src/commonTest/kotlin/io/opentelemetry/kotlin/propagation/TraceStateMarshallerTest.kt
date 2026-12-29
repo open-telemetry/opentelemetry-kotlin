@@ -1,7 +1,7 @@
 package io.opentelemetry.kotlin.propagation
 
-import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.tracing.createInvalidSpanContext
+import io.opentelemetry.kotlin.tracing.SpanContext
+import io.opentelemetry.kotlin.tracing.TraceState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -10,10 +10,9 @@ import kotlin.test.assertTrue
  * Asserts behaviour against the W3C `tracestate` spec:
  * https://www.w3.org/TR/trace-context-2/#tracestate-header
  */
-@OptIn(ExperimentalApi::class)
 internal class TraceStateMarshallerTest {
 
-    private val emptyTraceState = createInvalidSpanContext().traceState
+    private val emptyTraceState = SpanContext.invalid.traceState
 
     @Test
     fun `encode produces a single key=value list-member`() {
@@ -44,6 +43,26 @@ internal class TraceStateMarshallerTest {
         val state = emptyTraceState.put("tenant@vendor", "value")
         val ts = TraceStateMarshaller(state)
         assertEquals("tenant@vendor=value", ts.encode())
+    }
+
+    @Test
+    fun `encode drops entries with invalid keys or values`() {
+        val entries = linkedMapOf(
+            "valid" to "value",
+            "INVALID" to "value",
+            "also-valid" to "invalid,value",
+        )
+        val traceState = object : TraceState {
+            override fun get(key: String): String? = entries[key]
+
+            override fun asMap(): Map<String, String> = entries
+
+            override fun put(key: String, value: String): TraceState = this
+
+            override fun remove(key: String): TraceState = this
+        }
+
+        assertEquals("valid=value", TraceStateMarshaller(traceState).encode())
     }
 
     @Test
@@ -135,9 +154,9 @@ internal class TraceStateMarshallerTest {
     }
 
     @Test
-    fun `decode skips multi-at-sign keys and keeps the rest`() {
+    fun `decode preserves multi-at-sign keys and their order`() {
         val ts = TraceStateMarshaller.decode("a@b@c=bad,foo=bar")
-        assertEquals("foo=bar", ts.encode())
+        assertEquals("a@b@c=bad,foo=bar", ts.encode())
     }
 
     @Test

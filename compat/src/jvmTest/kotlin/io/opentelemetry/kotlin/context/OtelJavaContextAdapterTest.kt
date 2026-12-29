@@ -7,11 +7,9 @@ import io.opentelemetry.kotlin.aliases.OtelJavaSpan
 import io.opentelemetry.kotlin.aliases.OtelJavaSpanContext
 import io.opentelemetry.kotlin.aliases.OtelJavaTraceFlags
 import io.opentelemetry.kotlin.aliases.OtelJavaTraceState
-import io.opentelemetry.kotlin.baggage.createBaggage
-import io.opentelemetry.kotlin.factory.CompatContextFactory
-import io.opentelemetry.kotlin.factory.ContextFactoryImpl
-import io.opentelemetry.kotlin.tracing.createNonRecordingSpan
-import io.opentelemetry.kotlin.tracing.createSpanContext
+import io.opentelemetry.kotlin.baggage.Baggage
+import io.opentelemetry.kotlin.tracing.Span
+import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.model.OtelJavaSpanAdapter
 import org.junit.Test
 import kotlin.test.AfterTest
@@ -37,15 +35,13 @@ internal class OtelJavaContextAdapterTest {
         uninstallContextStorage(storage)
     }
 
-    private val contextFactory = CompatContextFactory()
-    private val kotlinContextFactory = ContextFactoryImpl()
-    private val kotlinSpan = createNonRecordingSpan(
-        createSpanContext("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331"),
+    private val kotlinSpan = Span.nonRecording(
+        SpanContext.create("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331"),
     )
 
     @Test
     fun `test context`() {
-        val ctx = OtelJavaContextAdapter(contextFactory.root())
+        val ctx = OtelJavaContextAdapter(Context.root())
         val key1 = OtelJavaContextKey.named<String>("foo")
         val key2 = OtelJavaContextKey.named<String>("foo")
         val key3 = OtelJavaContextKey.named<String>("bar")
@@ -63,7 +59,7 @@ internal class OtelJavaContextAdapterTest {
 
     @Test
     fun `with null value clears the existing value`() {
-        val ctx = OtelJavaContextAdapter(contextFactory.root())
+        val ctx = OtelJavaContextAdapter(Context.root())
         val key = OtelJavaContextKey.named<String>("foo")
         val withValue = ctx.with(key, "value1")
         val result = withValue.with(key, javaNull())
@@ -91,7 +87,7 @@ internal class OtelJavaContextAdapterTest {
 
     private class MapContext(
         private val values: Map<ContextKey<*>, Any?>
-    ) : Context by rootContext() {
+    ) : Context by Context.root() {
         override fun <T> set(key: ContextKey<T>, value: T?): Context = MapContext(values + (key to value))
 
         @Suppress("UNCHECKED_CAST")
@@ -100,7 +96,7 @@ internal class OtelJavaContextAdapterTest {
 
     @Test
     fun `java reads span stored in kotlin context`() {
-        val ctx = OtelJavaContextAdapter(kotlinContextFactory.root().storeSpan(kotlinSpan))
+        val ctx = OtelJavaContextAdapter(Span.storeInContext(Context.root(), kotlinSpan))
         val javaSpan = OtelJavaSpan.fromContext(ctx)
         assertEquals(kotlinSpan.spanContext.traceId, javaSpan.spanContext.traceId)
         assertEquals(kotlinSpan.spanContext.spanId, javaSpan.spanContext.spanId)
@@ -108,7 +104,7 @@ internal class OtelJavaContextAdapterTest {
 
     @Test
     fun `java reads no span from empty kotlin context`() {
-        val ctx = OtelJavaContextAdapter(kotlinContextFactory.root())
+        val ctx = OtelJavaContextAdapter(Context.root())
         assertNull(OtelJavaSpan.fromContextOrNull(ctx))
         assertFalse(OtelJavaSpan.fromContext(ctx).spanContext.isValid)
     }
@@ -123,56 +119,56 @@ internal class OtelJavaContextAdapterTest {
                 OtelJavaTraceState.getDefault(),
             )
         )
-        val ctx = OtelJavaContextAdapter(kotlinContextFactory.root()).with(javaSpan)
-        val span = ctx.toOtelKotlinContext().extractSpan()
+        val ctx = OtelJavaContextAdapter(Context.root()).with(javaSpan)
+        val span = Span.fromContext(ctx.toOtelKotlinContext())
         assertEquals(javaSpan.spanContext.traceId, span.spanContext.traceId)
         assertEquals(javaSpan.spanContext.spanId, span.spanContext.spanId)
     }
 
     @Test
     fun `kotlin span round trips through java`() {
-        val ctx = OtelJavaContextAdapter(kotlinContextFactory.root()).with(OtelJavaSpanAdapter(kotlinSpan))
-        assertSame(kotlinSpan, ctx.toOtelKotlinContext().extractSpan())
+        val ctx = OtelJavaContextAdapter(Context.root()).with(OtelJavaSpanAdapter(kotlinSpan))
+        assertSame(kotlinSpan, Span.fromContext(ctx.toOtelKotlinContext()))
     }
 
     @Test
     fun `java reads baggage stored in kotlin context`() {
-        val baggage = createBaggage { put("key", "value") }
-        val ctx = OtelJavaContextAdapter(kotlinContextFactory.root().storeBaggage(baggage))
+        val baggage = Baggage.create { put("key", "value") }
+        val ctx = OtelJavaContextAdapter(Baggage.storeInContext(Context.root(), baggage))
         assertEquals("value", OtelJavaBaggage.fromContext(ctx).getEntryValue("key"))
-        assertTrue(OtelJavaBaggage.fromContext(OtelJavaContextAdapter(kotlinContextFactory.root())).isEmpty)
+        assertTrue(OtelJavaBaggage.fromContext(OtelJavaContextAdapter(Context.root())).isEmpty)
     }
 
     @Test
     fun `kotlin reads baggage stored by java`() {
         val baggage = OtelJavaBaggage.builder().put("key", "value").build()
-        val ctx = baggage.storeInContext(OtelJavaContextAdapter(kotlinContextFactory.root()))
-        assertEquals("value", ctx.toOtelKotlinContext().extractBaggage().getValue("key"))
+        val ctx = baggage.storeInContext(OtelJavaContextAdapter(Context.root()))
+        assertEquals("value", Baggage.fromContext(ctx.toOtelKotlinContext()).getValue("key"))
 
         val cleared = ctx.with(OtelJavaBaggage.empty())
-        assertTrue(cleared.toOtelKotlinContext().extractBaggage().asMap().isEmpty())
+        assertTrue(Baggage.fromContext(cleared.toOtelKotlinContext()).asMap().isEmpty())
     }
 
     @Test
     fun `make current uses kotlin current context storage`() {
         val javaCurrent = OtelJavaContext.current()
-        val previous = kotlinContextFactory.current()
-        val kotlinCtx = kotlinContextFactory.root().storeSpan(kotlinSpan)
+        val previous = Context.current()
+        val kotlinCtx = Span.storeInContext(Context.root(), kotlinSpan)
 
         OtelJavaContextAdapter(kotlinCtx).makeCurrent().use {
-            assertSame(kotlinCtx, kotlinContextFactory.current())
+            assertSame(kotlinCtx, Context.current())
             assertSame(javaCurrent, OtelJavaContext.current())
         }
-        assertSame(previous, kotlinContextFactory.current())
+        assertSame(previous, Context.current())
     }
 
     @Test
     fun `wrapped runnable uses kotlin current context storage`() {
-        val kotlinCtx = kotlinContextFactory.root().storeSpan(kotlinSpan)
+        val kotlinCtx = Span.storeInContext(Context.root(), kotlinSpan)
         var observed: Context? = null
-        OtelJavaContextAdapter(kotlinCtx).wrap(Runnable { observed = kotlinContextFactory.current() }).run()
+        OtelJavaContextAdapter(kotlinCtx).wrap(Runnable { observed = Context.current() }).run()
 
         assertSame(kotlinCtx, observed)
-        assertSame(kotlinContextFactory.root(), kotlinContextFactory.current())
+        assertSame(Context.root(), Context.current())
     }
 }

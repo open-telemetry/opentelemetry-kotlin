@@ -1,5 +1,6 @@
 package io.opentelemetry.kotlin.metrics
 
+import io.opentelemetry.kotlin.COMPAT_DEFAULT_TIMEOUT_MS
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.InstrumentationScopeInfo
 import io.opentelemetry.kotlin.NoopOpenTelemetry
@@ -12,20 +13,23 @@ import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.error.guardOrDefaultSuspend
 import io.opentelemetry.kotlin.error.sdkGuardOrDefault
 import io.opentelemetry.kotlin.error.userCode
+import io.opentelemetry.kotlin.export.MutableShutdownState
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.TelemetryCloseable
 import io.opentelemetry.kotlin.scope.scopeCacheKey
 import java.util.concurrent.ConcurrentHashMap
 
 @ThreadSafe
-@ExperimentalApi
+@OptIn(ExperimentalApi::class)
 internal class MeterProviderAdapter(
-    private val impl: OtelJavaMeterProvider,
+    internal val impl: OtelJavaMeterProvider,
     private val sdkErrorHandler: SdkErrorHandler,
+    private val timeoutMs: Long = COMPAT_DEFAULT_TIMEOUT_MS,
 ) : MeterProvider, TelemetryCloseable {
 
     private val map = ConcurrentHashMap<InstrumentationScopeInfo, MeterAdapter>()
     private val noopMeter = NoopOpenTelemetry.meterProvider.getMeter("")
+    private val shutdownState = MutableShutdownState()
 
     override fun getMeter(
         name: String,
@@ -33,12 +37,14 @@ internal class MeterProviderAdapter(
         schemaUrl: String?,
         attributes: (AttributesMutator.() -> Unit)?,
     ): Meter = sdkErrorHandler.sdkGuardOrDefault(noopMeter, "MeterProvider.getMeter failed") {
-        val key = userCode { scopeCacheKey(name, version, schemaUrl, attributes) }
-        map.getOrPut(key) {
-            val builder = impl.meterBuilder(name)
-            schemaUrl?.let(builder::setSchemaUrl)
-            version?.let(builder::setInstrumentationVersion)
-            MeterAdapter(builder.build(), sdkErrorHandler)
+        shutdownState.ifActiveOrElse(noopMeter) {
+            val key = userCode { scopeCacheKey(name, version, schemaUrl, attributes) }
+            map.getOrPut(key) {
+                val builder = impl.meterBuilder(name)
+                schemaUrl?.let(builder::setSchemaUrl)
+                version?.let(builder::setInstrumentationVersion)
+                MeterAdapter(builder.build(), sdkErrorHandler)
+            }
         }
     }
 
@@ -47,18 +53,21 @@ internal class MeterProviderAdapter(
             OperationResultCode.Failure,
             "MeterProvider.forceFlush failed",
         ) {
-            awaitOperationResultCode { impl.forceFlush() }
+            awaitOperationResultCode(timeoutMs) { impl.forceFlush() }
         }
         else -> OperationResultCode.Success
     }
 
-    override suspend fun shutdown(): OperationResultCode = when (impl) {
-        is OtelJavaSdkMeterProvider -> sdkErrorHandler.guardOrDefaultSuspend(
-            OperationResultCode.Failure,
-            "MeterProvider.shutdown failed",
-        ) {
-            awaitOperationResultCode { impl.shutdown() }
+    override suspend fun shutdown(): OperationResultCode {
+        shutdownState.shutdownNow()
+        return when (impl) {
+            is OtelJavaSdkMeterProvider -> sdkErrorHandler.guardOrDefaultSuspend(
+                OperationResultCode.Failure,
+                "MeterProvider.shutdown failed",
+            ) {
+                awaitOperationResultCode(timeoutMs) { impl.shutdown() }
+            }
+            else -> OperationResultCode.Success
         }
-        else -> OperationResultCode.Success
     }
 }

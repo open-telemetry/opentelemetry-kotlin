@@ -5,13 +5,15 @@ import io.opentelemetry.kotlin.config.envar.reader.EnvVarReadWarning
 import io.opentelemetry.kotlin.config.envar.reader.reportingEnvVarReader
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 internal class ResourceEnvVarsTest {
 
     @Test
     fun `should leave resource unset when environment configures nothing`() {
-        assertNull(toBehavior(emptyMap()))
+        assertEquals(
+            ResourceBehavior(),
+            toBehavior(emptyMap())
+        )
     }
 
     @Test
@@ -46,6 +48,25 @@ internal class ResourceEnvVarsTest {
 
         assertEquals(
             mapOf("key,with=delimiters" to "hello world,value=1"),
+            behavior?.attributes,
+        )
+    }
+
+    @Test
+    fun `should parse raw and percent-encoded utf-8 values`() {
+        val behavior = toBehavior(
+            mapOf(
+                ResourceEnvVars.RESOURCE_ATTRIBUTES to
+                    "raw=café,encoded=caf%C3%A9,mixed=café%20bar",
+            ),
+        )
+
+        assertEquals(
+            mapOf(
+                "raw" to "café",
+                "encoded" to "café",
+                "mixed" to "café bar",
+            ),
             behavior?.attributes,
         )
     }
@@ -122,7 +143,11 @@ internal class ResourceEnvVarsTest {
                 onWarning = warnings::add,
             )
 
-            assertNull(behavior, "<$value> should not configure a resource")
+            assertEquals(
+                ResourceBehavior(),
+                behavior,
+                "<$value> should not configure a resource"
+            )
             assertEquals(
                 listOf(
                     EnvVarReadWarning(

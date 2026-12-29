@@ -2,27 +2,30 @@
 package io.opentelemetry.kotlin.logging.export
 
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.InternalApi
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.export.BatchTelemetryDefaults
 import io.opentelemetry.kotlin.export.telemetryExceptionHandler
-import io.opentelemetry.kotlin.init.LogExportConfigDsl
+import io.opentelemetry.kotlin.init.ExportConfigDsl
 import io.opentelemetry.kotlin.ioDispatcher
 import io.opentelemetry.kotlin.platformLog
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Creates a composite log record processor that delegates to a list of processors.
  */
 @ExperimentalApi
-public fun LogExportConfigDsl.compositeLogRecordProcessor(vararg processors: LogRecordProcessor): LogRecordProcessor {
+public fun ExportConfigDsl.compositeLogRecordProcessor(vararg processors: LogRecordProcessor): LogRecordProcessor {
     if (processors.isEmpty()) {
         sdkErrorHandler.reportError(
             SdkError.ApiMisuse(
-                api = "LogExportConfigDsl.compositeLogRecordProcessor",
+                api = "ExportConfigDsl.compositeLogRecordProcessor",
                 message = "At least one processor must be provided",
                 severity = SdkErrorSeverity.WARNING,
             )
@@ -36,22 +39,22 @@ public fun LogExportConfigDsl.compositeLogRecordProcessor(vararg processors: Log
  * Creates a simple log record processor that immediately sends any telemetry to its exporter.
  */
 @ExperimentalApi
-public fun LogExportConfigDsl.simpleLogRecordProcessor(exporter: LogRecordExporter): LogRecordProcessor {
+public fun ExportConfigDsl.simpleLogRecordProcessor(exporter: LogRecordExporter): LogRecordProcessor {
     val scope = CoroutineScope(
         SupervisorJob() + ioDispatcher + telemetryExceptionHandler("Simple log record processor", sdkErrorHandler)
     )
-    return SimpleLogRecordProcessor(exporter, scope)
+    return SimpleLogRecordProcessor(exporter, scope, sdkErrorHandler)
 }
 
 /**
  * Creates a composite log record exporter that delegates to a list of exporters.
  */
 @ExperimentalApi
-public fun LogExportConfigDsl.compositeLogRecordExporter(vararg exporters: LogRecordExporter): LogRecordExporter {
+public fun ExportConfigDsl.compositeLogRecordExporter(vararg exporters: LogRecordExporter): LogRecordExporter {
     if (exporters.isEmpty()) {
         sdkErrorHandler.reportError(
             SdkError.ApiMisuse(
-                api = "LogExportConfigDsl.compositeLogRecordExporter",
+                api = "ExportConfigDsl.compositeLogRecordExporter",
                 message = "At least one exporter must be provided",
                 severity = SdkErrorSeverity.WARNING,
             )
@@ -66,18 +69,39 @@ public fun LogExportConfigDsl.compositeLogRecordExporter(vararg exporters: LogRe
  * See https://opentelemetry.io/docs/specs/otel/logs/sdk/#batching-processor
  */
 @ExperimentalApi
-public fun LogExportConfigDsl.batchLogRecordProcessor(
+public fun ExportConfigDsl.batchLogRecordProcessor(
     exporter: LogRecordExporter,
     maxQueueSize: Int = BatchTelemetryDefaults.MAX_QUEUE_SIZE,
-    scheduleDelayMs: Long = BatchTelemetryDefaults.LOG_SCHEDULE_DELAY_MS,
-    exportTimeoutMs: Long = BatchTelemetryDefaults.EXPORT_TIMEOUT_MS,
+    scheduleDelay: Duration = BatchTelemetryDefaults.LOG_SCHEDULE_DELAY_MS.milliseconds,
+    exportTimeout: Duration = BatchTelemetryDefaults.EXPORT_TIMEOUT_MS.milliseconds,
     maxExportBatchSize: Int = BatchTelemetryDefaults.MAX_EXPORT_BATCH_SIZE,
-    dispatcher: CoroutineDispatcher = ioDispatcher,
+): LogRecordProcessor = batchLogRecordProcessorWithDispatcher(
+    exporter,
+    maxQueueSize,
+    scheduleDelay,
+    exportTimeout,
+    maxExportBatchSize,
+    ioDispatcher,
+)
+
+/**
+ * Variant of [batchLogRecordProcessor] that runs the export loop on [dispatcher]. Exists so other
+ * opentelemetry-kotlin modules can inject a test dispatcher without exposing coroutines types in the public API.
+ */
+@ExperimentalApi
+@InternalApi
+public fun ExportConfigDsl.batchLogRecordProcessorWithDispatcher(
+    exporter: LogRecordExporter,
+    maxQueueSize: Int,
+    scheduleDelay: Duration,
+    exportTimeout: Duration,
+    maxExportBatchSize: Int,
+    dispatcher: CoroutineDispatcher,
 ): LogRecordProcessor = BatchLogRecordProcessorImpl(
     exporter,
     maxQueueSize,
-    scheduleDelayMs,
-    exportTimeoutMs,
+    scheduleDelay,
+    exportTimeout,
     maxExportBatchSize,
     sdkErrorHandler,
     dispatcher,
@@ -91,6 +115,6 @@ public fun LogExportConfigDsl.batchLogRecordProcessor(
  * production use. The output format is not standardized and can change at any time.
  */
 @ExperimentalApi
-public fun LogExportConfigDsl.stdoutLogRecordExporter(
+public fun ExportConfigDsl.stdoutLogRecordExporter(
     logger: (String) -> Unit = ::platformLog
-): LogRecordExporter = StdoutLogRecordExporter(logger)
+): LogRecordExporter = StdoutLogRecordExporter(sdkErrorHandler, logger)

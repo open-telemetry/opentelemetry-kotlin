@@ -1,26 +1,59 @@
 pluginManagement {
+    includeBuild("build-logic")
     repositories {
-        google()
+        // Only Android/AndroidX artifacts are fetched from Google's repository.
+        exclusiveContent {
+            forRepository { google() }
+            filter {
+                includeGroupByRegex("androidx\\..*")
+                includeGroupByRegex("com\\.android(\\..*)?")
+                includeGroupByRegex("com\\.google\\.android\\..*")
+                includeGroup("com.google.testing.platform")
+            }
+        }
         mavenCentral()
         gradlePluginPortal()
     }
 }
 
 dependencyResolutionManagement {
+    // Kotlin/JS would add Node.js and Yarn repositories to each JS project. Build logic turns that off
+    // (useSettingsJsToolchainRepositories) and they are declared below instead.
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        google()
+        // Only Android/AndroidX artifacts are fetched from Google's repository.
+        exclusiveContent {
+            forRepository { google() }
+            filter {
+                includeGroupByRegex("androidx\\..*")
+                includeGroupByRegex("com\\.android(\\..*)?")
+                includeGroupByRegex("com\\.google\\.android\\..*")
+                includeGroup("com.google.testing.platform")
+            }
+        }
         mavenCentral()
+        ivy("https://nodejs.org/dist/") {
+            name = "Node.js distributions"
+            patternLayout { artifact("v[revision]/[artifact](-v[revision]-[classifier]).[ext]") }
+            metadataSources { artifact() }
+            content { includeModule("org.nodejs", "node") }
+        }
+        ivy("https://github.com/yarnpkg/yarn/releases/download/") {
+            name = "Yarn distributions"
+            patternLayout { artifact("v[revision]/[artifact](-v[revision]).[ext]") }
+            metadataSources { artifact() }
+            content { includeModule("com.yarnpkg", "yarn") }
+        }
     }
 }
 
 rootProject.name = "opentelemetry-kotlin"
 include(
-    ":core",
     ":api",
     ":error-handling",
     ":propagation-utils",
+    ":propagator-b3",
     ":api-ext",
-    ":context-impl",
     ":context-single-slot",
     ":context-threadlocal",
     ":context-coroutines",
@@ -36,6 +69,8 @@ include(
     ":config-yaml",
     ":noop",
     ":implementation",
+    ":resource-detectors",
+    ":sampler-remote",
     ":model",
     ":compat",
     ":platform-implementations",
@@ -43,6 +78,7 @@ include(
     ":testing",
     ":test-fakes",
     ":integration-test",
+    ":bom",
     ":compat-bom",
     ":semconv",
     ":benchmark-android",
@@ -58,7 +94,9 @@ include(
     ":java-typealiases",
     "examples:example-app",
     "examples:example-app-android",
+    "examples:local-collector",
     ":smoke-test",
+    ":docs-snippets",
     ":gradle-integration-test",
     ":serializable-models"
 )

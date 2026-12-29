@@ -197,6 +197,40 @@ public object K8sAttributes {
     public const val K8S_DEPLOYMENT_UID: String = "k8s.deployment.uid"
 
     /**
+    * The annotation placed on the HorizontalPodAutoscaler, the `<key>` being the annotation name, the value being the annotation value, even if the value is empty.
+    *
+    * Notes:
+    *
+    * Examples:
+    *
+    * - An annotation `kubectl.kubernetes.io/last-applied-configuration` with value `{"apiVersion":"autoscaling/v2","kind":"HorizontalPodAutoscaler"}` SHOULD be recorded as
+    *   the `k8s.hpa.annotation.kubectl.kubernetes.io/last-applied-configuration` attribute with the same value.
+    * - An annotation `data` with empty string value SHOULD be recorded as
+    *   the `k8s.hpa.annotation.data` attribute with value `""`.
+    *
+    * > [!WARNING]> Annotation values are user-defined and may contain sensitive (PII) data.
+    */
+    @IncubatingApi
+    public const val K8S_HPA_ANNOTATION: String = "k8s.hpa.annotation"
+
+    /**
+    * The label placed on the HorizontalPodAutoscaler, the `<key>` being the label name, the value being the label value, even if the value is empty.
+    *
+    * Notes:
+    *
+    * Examples:
+    *
+    * - A label `team` with value `checkout` SHOULD be recorded as
+    *   the `k8s.hpa.label.team` attribute with value `"checkout"`.
+    * - A label `data` with empty string value SHOULD be recorded as
+    *   the `k8s.hpa.label.data` attribute with value `""`.
+    *
+    * > [!WARNING]> Label values are user-defined and may contain sensitive (PII) data.
+    */
+    @IncubatingApi
+    public const val K8S_HPA_LABEL: String = "k8s.hpa.label"
+
+    /**
     * The type of metric source for the horizontal pod autoscaler.
     *
     * Notes:
@@ -220,7 +254,7 @@ public object K8sAttributes {
     * This maps to the `apiVersion` field in the `scaleTargetRef` of the HPA spec.
     */
     @IncubatingApi
-    public const val K8S_HPA_SCALETARGETREF_API_VERSION: String = "k8s.hpa.scaletargetref.api_version"
+    public const val K8S_HPA_SCALE_TARGET_REF_API_VERSION: String = "k8s.hpa.scale_target_ref.api_version"
 
     /**
     * The kind of the target resource to scale for the HorizontalPodAutoscaler.
@@ -230,7 +264,7 @@ public object K8sAttributes {
     * This maps to the `kind` field in the `scaleTargetRef` of the HPA spec.
     */
     @IncubatingApi
-    public const val K8S_HPA_SCALETARGETREF_KIND: String = "k8s.hpa.scaletargetref.kind"
+    public const val K8S_HPA_SCALE_TARGET_REF_KIND: String = "k8s.hpa.scale_target_ref.kind"
 
     /**
     * The name of the target resource to scale for the HorizontalPodAutoscaler.
@@ -240,6 +274,24 @@ public object K8sAttributes {
     * This maps to the `name` field in the `scaleTargetRef` of the HPA spec.
     */
     @IncubatingApi
+    public const val K8S_HPA_SCALE_TARGET_REF_NAME: String = "k8s.hpa.scale_target_ref.name"
+
+    /**
+    * Deprecated, use `k8s.hpa.scale_target_ref.api_version` instead.
+    */
+    @Deprecated("Replaced by `k8s.hpa.scale_target_ref.api_version`.")
+    public const val K8S_HPA_SCALETARGETREF_API_VERSION: String = "k8s.hpa.scaletargetref.api_version"
+
+    /**
+    * Deprecated, use `k8s.hpa.scale_target_ref.kind` instead.
+    */
+    @Deprecated("Replaced by `k8s.hpa.scale_target_ref.kind`.")
+    public const val K8S_HPA_SCALETARGETREF_KIND: String = "k8s.hpa.scaletargetref.kind"
+
+    /**
+    * Deprecated, use `k8s.hpa.scale_target_ref.name` instead.
+    */
+    @Deprecated("Replaced by `k8s.hpa.scale_target_ref.name`.")
     public const val K8S_HPA_SCALETARGETREF_NAME: String = "k8s.hpa.scaletargetref.name"
 
     /**
@@ -468,6 +520,20 @@ public object K8sAttributes {
     public const val K8S_PERSISTENTVOLUME_STATUS_PHASE: String = "k8s.persistentvolume.status.phase"
 
     /**
+    * The type (volume source) of the PersistentVolume.
+    *
+    * Notes:
+    *
+    * This attribute aligns with the volume source field set in the
+    * [K8s PersistentVolumeSpec](https://kubernetes.io/docs/reference/kubernetes-api/config-and-storage-resources/persistent-volume-v1/#PersistentVolumeSpec).
+    *
+    * The set of possible values is not limited to those listed here.
+    * When another volume source is used, the exact field name as reported by the Kubernetes API SHOULD be used.
+    */
+    @IncubatingApi
+    public const val K8S_PERSISTENTVOLUME_TYPE: String = "k8s.persistentvolume.type"
+
+    /**
     * The UID of the PersistentVolume.
     */
     @IncubatingApi
@@ -623,6 +689,23 @@ public object K8sAttributes {
     * The UID of the Pod.
     */
     public const val K8S_POD_UID: String = "k8s.pod.uid"
+
+    /**
+    * The name of the K8s Pod volume.
+    */
+    @IncubatingApi
+    public const val K8S_POD_VOLUME_NAME: String = "k8s.pod.volume.name"
+
+    /**
+    * The type of the K8s Pod volume.
+    *
+    * Notes:
+    *
+    * The volume source declared in the Pod spec, e.g. `persistentVolumeClaim`. The type of the backing
+    * PersistentVolume is recorded in `k8s.persistentvolume.type`.
+    */
+    @IncubatingApi
+    public const val K8S_POD_VOLUME_TYPE: String = "k8s.pod.volume.type"
 
     /**
     * The annotation placed on the ReplicaSet, the `<key>` being the annotation name, the value being the annotation value, even if the value is empty.
@@ -884,15 +967,15 @@ public object K8sAttributes {
     public const val K8S_STORAGECLASS_NAME: String = "k8s.storageclass.name"
 
     /**
-    * The name of the K8s volume.
+    * Deprecated, use `k8s.pod.volume.name` instead.
     */
-    @IncubatingApi
+    @Deprecated("Replaced by `k8s.pod.volume.name`.")
     public const val K8S_VOLUME_NAME: String = "k8s.volume.name"
 
     /**
-    * The type of the K8s volume.
+    * Deprecated, use `k8s.pod.volume.type` instead.
     */
-    @IncubatingApi
+    @Deprecated("Replaced by `k8s.pod.volume.type`.")
     public const val K8S_VOLUME_TYPE: String = "k8s.volume.type"
 
     /**
@@ -1112,6 +1195,43 @@ public object K8sAttributes {
     }
 
     /**
+    * K8S_PERSISTENTVOLUME_TYPE
+    */
+    @IncubatingApi
+    public enum class K8sPersistentvolumeTypeValues(public val value: String) {
+
+        /**
+        * A [CSI](https://kubernetes.io/docs/concepts/storage/volumes/#csi) volume
+        */
+        CSI("csi"),
+
+        /**
+        * A [local](https://kubernetes.io/docs/concepts/storage/volumes/#local) volume
+        */
+        LOCAL("local"),
+
+        /**
+        * A [hostPath](https://kubernetes.io/docs/concepts/storage/volumes/#hostpath) volume
+        */
+        HOST_PATH("hostPath"),
+
+        /**
+        * An [nfs](https://kubernetes.io/docs/concepts/storage/volumes/#nfs) volume
+        */
+        NFS("nfs"),
+
+        /**
+        * An [iscsi](https://kubernetes.io/docs/concepts/storage/volumes/#iscsi) volume
+        */
+        ISCSI("iscsi"),
+
+        /**
+        * A [fibre channel](https://kubernetes.io/docs/concepts/storage/volumes/#fc) volume
+        */
+        FC("fc"),
+    }
+
+    /**
     * K8S_PERSISTENTVOLUMECLAIM_STATUS_PHASE
     */
     @IncubatingApi
@@ -1198,6 +1318,43 @@ public object K8sAttributes {
     }
 
     /**
+    * K8S_POD_VOLUME_TYPE
+    */
+    @IncubatingApi
+    public enum class K8sPodVolumeTypeValues(public val value: String) {
+
+        /**
+        * A [persistentVolumeClaim](https://kubernetes.io/docs/concepts/storage/volumes/#persistentvolumeclaim) volume
+        */
+        PERSISTENT_VOLUME_CLAIM("persistentVolumeClaim"),
+
+        /**
+        * A [configMap](https://kubernetes.io/docs/concepts/storage/volumes/#configmap) volume
+        */
+        CONFIG_MAP("configMap"),
+
+        /**
+        * A [downwardAPI](https://kubernetes.io/docs/concepts/storage/volumes/#downwardapi) volume
+        */
+        DOWNWARD_API("downwardAPI"),
+
+        /**
+        * An [emptyDir](https://kubernetes.io/docs/concepts/storage/volumes/#emptydir) volume
+        */
+        EMPTY_DIR("emptyDir"),
+
+        /**
+        * A [secret](https://kubernetes.io/docs/concepts/storage/volumes/#secret) volume
+        */
+        SECRET("secret"),
+
+        /**
+        * A [local](https://kubernetes.io/docs/concepts/storage/volumes/#local) volume
+        */
+        LOCAL("local"),
+    }
+
+    /**
     * K8S_SERVICE_ENDPOINT_ADDRESS_TYPE
     */
     @IncubatingApi
@@ -1271,7 +1428,7 @@ public object K8sAttributes {
     /**
     * K8S_VOLUME_TYPE
     */
-    @IncubatingApi
+    @Deprecated("Replaced by `k8s.pod.volume.type`.")
     public enum class K8sVolumeTypeValues(public val value: String) {
 
         /**

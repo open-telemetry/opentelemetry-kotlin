@@ -30,6 +30,18 @@ internal class ResourceBehaviorTest {
     }
 
     @Test
+    fun emptySchemaUrlDoesNotOverrideLowerLayer() {
+        val lower = ResourceBehavior(schemaUrl = SCHEMA_URL)
+        assertEquals(SCHEMA_URL, lower.mergeWith(ResourceBehavior(schemaUrl = "")).schemaUrl)
+        assertEquals(SCHEMA_URL, lower.mergeWith(ResourceBehavior(schemaUrl = null)).schemaUrl)
+        assertEquals(
+            OTHER_SCHEMA_URL,
+            ResourceBehavior(schemaUrl = "").mergeWith(ResourceBehavior(schemaUrl = OTHER_SCHEMA_URL)).schemaUrl,
+        )
+        assertNull(ResourceBehavior().mergeWith(ResourceBehavior(schemaUrl = "")).schemaUrl)
+    }
+
+    @Test
     fun adoptsEverythingWhenLowerIsUnset() {
         val higher = ResourceBehavior(
             serviceName = "checkout",

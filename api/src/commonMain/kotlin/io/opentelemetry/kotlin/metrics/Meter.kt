@@ -20,9 +20,12 @@ public interface Meter {
     /**
      * Creates a [LongGauge] for recording current integer values.
      *
+     * [name] is required and should conform to the
+     * [instrument name syntax](https://opentelemetry.io/docs/specs/otel/metrics/api/#instrument-name-syntax).
+     * [unit] and [description] are optional.
+     *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#gauge-creation
      */
-    @ThreadSafe
     public fun createLongGauge(
         name: String,
         unit: String? = null,
@@ -32,9 +35,12 @@ public interface Meter {
     /**
      * Creates a [DoubleGauge] for recording current floating-point values.
      *
+     * [name] is required and should conform to the
+     * [instrument name syntax](https://opentelemetry.io/docs/specs/otel/metrics/api/#instrument-name-syntax).
+     * [unit] and [description] are optional.
+     *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#gauge-creation
      */
-    @ThreadSafe
     public fun createDoubleGauge(
         name: String,
         unit: String? = null,
@@ -50,7 +56,6 @@ public interface Meter {
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#updowncounter-creation
      */
-    @ThreadSafe
     public fun createDoubleUpDownCounter(
         name: String,
         unit: String? = null,
@@ -66,7 +71,6 @@ public interface Meter {
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#updowncounter-creation
      */
-    @ThreadSafe
     public fun createLongUpDownCounter(
         name: String,
         unit: String? = null,
@@ -81,10 +85,10 @@ public interface Meter {
      * [instrument name syntax](https://opentelemetry.io/docs/specs/otel/metrics/api/#instrument-name-syntax).
      * [unit] and [description] are optional. [callbacks] are registered with the instrument at
      * creation and remain registered until the instrument is closed.
+     * Callbacks should follow the rules described in [AsynchronousInstrument.registerCallback].
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#asynchronous-counter-creation
      */
-    @ThreadSafe
     public fun createObservableDoubleCounter(
         name: String,
         unit: String? = null,
@@ -100,10 +104,10 @@ public interface Meter {
      * [instrument name syntax](https://opentelemetry.io/docs/specs/otel/metrics/api/#instrument-name-syntax).
      * [unit] and [description] are optional. [callbacks] are registered with the instrument at
      * creation and remain registered until the instrument is closed.
+     * Callbacks should follow the rules described in [AsynchronousInstrument.registerCallback].
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#asynchronous-counter-creation
      */
-    @ThreadSafe
     public fun createObservableLongCounter(
         name: String,
         unit: String? = null,
@@ -119,10 +123,10 @@ public interface Meter {
      * [instrument name syntax](https://opentelemetry.io/docs/specs/otel/metrics/api/#instrument-name-syntax).
      * [unit] and [description] are optional. [callbacks] are registered with the instrument at
      * creation and remain registered until the instrument is closed.
+     * Callbacks should follow the rules described in [AsynchronousInstrument.registerCallback].
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#asynchronous-updowncounter-creation
      */
-    @ThreadSafe
     public fun createObservableLongUpDownCounter(
         name: String,
         unit: String? = null,
@@ -138,10 +142,10 @@ public interface Meter {
      * [instrument name syntax](https://opentelemetry.io/docs/specs/otel/metrics/api/#instrument-name-syntax).
      * [unit] and [description] are optional. [callbacks] are registered with the instrument at
      * creation and remain registered until the instrument is closed.
+     * Callbacks should follow the rules described in [AsynchronousInstrument.registerCallback].
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#asynchronous-updowncounter-creation
      */
-    @ThreadSafe
     public fun createObservableDoubleUpDownCounter(
         name: String,
         unit: String? = null,
@@ -156,10 +160,10 @@ public interface Meter {
      * [instrument name syntax](https://opentelemetry.io/docs/specs/otel/metrics/api/#instrument-name-syntax).
      * [unit] and [description] are optional. [callbacks] are registered with the instrument at
      * creation and remain registered until the instrument is closed.
+     * Callbacks should follow the rules described in [AsynchronousInstrument.registerCallback].
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#asynchronous-gauge-creation
      */
-    @ThreadSafe
     public fun createObservableLongGauge(
         name: String,
         unit: String? = null,
@@ -174,14 +178,32 @@ public interface Meter {
      * [instrument name syntax](https://opentelemetry.io/docs/specs/otel/metrics/api/#instrument-name-syntax).
      * [unit] and [description] are optional. [callbacks] are registered with the instrument at
      * creation and remain registered until the instrument is closed.
+     * Callbacks should follow the rules described in [AsynchronousInstrument.registerCallback].
      *
      * https://opentelemetry.io/docs/specs/otel/metrics/api/#asynchronous-gauge-creation
      */
-    @ThreadSafe
     public fun createObservableDoubleGauge(
         name: String,
         unit: String? = null,
         description: String? = null,
         vararg callbacks: (ObservableDoubleMeasurement) -> Unit,
     ): ObservableDoubleGauge
+
+    /**
+     * Registers one [callback] to observe several asynchronous instruments during collection.
+     * [measurement] and [additionalMeasurements] declare which measurements the callback may record.
+     * They must belong to this [Meter]. SDK implementations ignore observations on undeclared measurements.
+     *
+     * The callback should finish promptly and be safe to invoke repeatedly, including from different threads.
+     * Closing the returned registration prevents the callback from running on future collections.
+     *
+     * Callbacks should follow the rules described in [AsynchronousInstrument.registerCallback].
+     *
+     * https://opentelemetry.io/docs/specs/otel/metrics/api/#multiple-instrument-callbacks
+     */
+    public fun batchCallback(
+        measurement: ObservableMeasurement,
+        vararg additionalMeasurements: ObservableMeasurement,
+        callback: () -> Unit,
+    ): AutoCloseable
 }

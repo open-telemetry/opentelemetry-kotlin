@@ -1,18 +1,18 @@
 package io.opentelemetry.kotlin.config.dsl.tracing
 
-import io.opentelemetry.kotlin.behavior.BatchSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
-import io.opentelemetry.kotlin.behavior.SimpleSpanProcessorBehavior
-import io.opentelemetry.kotlin.behavior.SpanExporterBehavior
-import io.opentelemetry.kotlin.behavior.SpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanExporterBehavior
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 internal class SpanProcessorConfigDslImplTest {
 
     @Test
     fun startsUnset() {
-        assertEquals(SpanProcessorBehavior(), SpanProcessorConfigDslImpl().toBehavior())
+        assertNull(SpanProcessorConfigDslImpl().toBehavior())
     }
 
     @Test
@@ -25,11 +25,9 @@ internal class SpanProcessorConfigDslImplTest {
             }
         }
         assertEquals(
-            SpanProcessorBehavior(
-                simple = SimpleSpanProcessorBehavior(
-                    exporter = SpanExporterBehavior(
-                        console = ConsoleExporterBehavior()
-                    )
+            SimpleSpanProcessorBehavior(
+                exporter = SpanExporterBehavior(
+                    console = ConsoleExporterBehavior()
                 )
             ),
             dsl.toBehavior(),
@@ -46,20 +44,18 @@ internal class SpanProcessorConfigDslImplTest {
                 scheduleDelay = 1
                 exporterTimeout = 2
                 maxQueueSize = 3
-                maxExportBatchSize = 4
+                requestedQueueSize = 4
             }
         }
         assertEquals(
-            SpanProcessorBehavior(
-                batch = BatchSpanProcessorBehavior(
-                    exporter = SpanExporterBehavior(
-                        console = ConsoleExporterBehavior()
-                    ),
-                    scheduleDelay = 1,
-                    exportTimeout = 2,
-                    maxQueueSize = 3,
-                    maxExportBatchSize = 4
-                )
+            BatchSpanProcessorBehavior(
+                exporter = SpanExporterBehavior(
+                    console = ConsoleExporterBehavior()
+                ),
+                scheduleDelay = 1,
+                exportTimeout = 2,
+                maxQueueSize = 3,
+                requestedQueueSize = 4
             ),
             dsl.toBehavior(),
         )
@@ -80,20 +76,18 @@ internal class SpanProcessorConfigDslImplTest {
                 scheduleDelay = 1
                 exporterTimeout = 2
                 maxQueueSize = 3
-                maxExportBatchSize = 4
+                requestedQueueSize = 4
             }
         }
         assertEquals(
-            SpanProcessorBehavior(
-                batch = BatchSpanProcessorBehavior(
-                    exporter = SpanExporterBehavior(
-                        console = ConsoleExporterBehavior()
-                    ),
-                    scheduleDelay = 1,
-                    exportTimeout = 2,
-                    maxQueueSize = 3,
-                    maxExportBatchSize = 4
+            BatchSpanProcessorBehavior(
+                exporter = SpanExporterBehavior(
+                    console = ConsoleExporterBehavior()
                 ),
+                scheduleDelay = 1,
+                exportTimeout = 2,
+                maxQueueSize = 3,
+                requestedQueueSize = 4
             ),
             dsl.toBehavior(),
         )

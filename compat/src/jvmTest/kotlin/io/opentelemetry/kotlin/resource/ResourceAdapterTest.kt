@@ -3,12 +3,32 @@ package io.opentelemetry.kotlin.resource
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.kotlin.aliases.OtelJavaResource
 import io.opentelemetry.kotlin.attributes.AnyValue
+import io.opentelemetry.kotlin.error.SdkError
+import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.error.setProcessSdkErrorHandler
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 internal class ResourceAdapterTest {
+
+    private val errors = mutableListOf<SdkError>()
+
+    @Before
+    fun setUp() {
+        setProcessSdkErrorHandler(null)
+        check(setProcessSdkErrorHandler(SdkErrorHandler { errors += it }))
+    }
+
+    @After
+    fun tearDown() {
+        setProcessSdkErrorHandler(null)
+    }
 
     @Test
     fun testResourceAdapter() {
@@ -37,6 +57,16 @@ internal class ResourceAdapterTest {
         )
 
         val merged = base.merge(other)
+        val error = errors.single()
+        assertTrue(error is SdkError.ApiMisuse)
+        assertEquals("Resource.merge", (error as SdkError.ApiMisuse).api)
+        assertEquals(SdkErrorSeverity.WARNING, error.severity)
+        assertEquals(
+            "Conflicting schema URLs 'https://base.com' and 'https://other.com', using 'https://other.com'.",
+            error.message,
+        )
+        errors.clear()
+
         assertEquals("1", merged.attributes["a"])
         assertEquals("2", merged.attributes["b"])
         assertEquals("other", merged.attributes["shared"])
@@ -45,6 +75,37 @@ internal class ResourceAdapterTest {
         assertNull(noSchema.merge(noSchema).schemaUrl)
         assertEquals("https://other.com", noSchema.merge(other).schemaUrl)
         assertEquals("https://base.com", base.merge(noSchema).schemaUrl)
+        assertEquals(emptyList<SdkError>(), errors)
+    }
+
+    @Test
+    fun testMergeEmptySchemaUrlReportsNothing() {
+        val empty = ResourceAdapter(OtelJavaResource.builder().setSchemaUrl("").build())
+        val schema = ResourceAdapter(OtelJavaResource.builder().setSchemaUrl("https://base.com").build())
+        empty.merge(schema)
+        schema.merge(empty)
+        assertEquals(emptyList<SdkError>(), errors)
+    }
+
+    @Test
+    fun testMergeTreatsEmptySchemaUrlAsUnset() {
+        fun resource(schemaUrl: String?) = ResourceAdapter(
+            OtelJavaResource.builder().apply { schemaUrl?.let(::setSchemaUrl) }.build()
+        )
+        val base = "https://base.com"
+        val other = "https://other.com"
+
+        // an empty URL on the updating resource keeps the existing URL
+        assertEquals(base, resource(base).merge(resource("")).schemaUrl)
+        // an empty URL on the existing resource adopts the updating URL
+        assertEquals(other, resource("").merge(resource(other)).schemaUrl)
+        // null and empty mixed with null behave the same way
+        assertEquals(base, resource(base).merge(resource(null)).schemaUrl)
+        assertEquals(other, resource(null).merge(resource(other)).schemaUrl)
+        assertNull(resource(null).merge(resource("")).schemaUrl)
+        assertTrue(resource("").merge(resource("")).schemaUrl.isNullOrEmpty())
+        assertTrue(resource("").merge(resource(null)).schemaUrl.isNullOrEmpty())
+        assertEquals(emptyList<SdkError>(), errors)
     }
 
     @Test
@@ -125,5 +186,23 @@ internal class ResourceAdapterTest {
         assertEquals(42L, merged.attributes["long"])
         assertEquals(42.0, merged.attributes["double"])
         assertEquals(listOf(1.0, 2.0), merged.attributes["doubleList"])
+    }
+
+    @Test
+    fun testEmptyKeysAreDropped() {
+        val base = ResourceAdapter(OtelJavaResource.builder().put("key", "value").build())
+        val mutated = base.asNewResource {
+            attributes[""] = "ignored"
+        }
+        assertEquals(mapOf("key" to "value"), mutated.attributes)
+
+        val other = ResourceImplForTest(mapOf("" to "ignored", "other" to "kept"))
+        assertEquals(mapOf("key" to "value", "other" to "kept"), base.merge(other).attributes)
+    }
+
+    private class ResourceImplForTest(override val attributes: Map<String, Any>) : Resource {
+        override val schemaUrl: String? = null
+        override fun asNewResource(action: MutableResource.() -> Unit): Resource = this
+        override fun merge(other: Resource): Resource = this
     }
 }

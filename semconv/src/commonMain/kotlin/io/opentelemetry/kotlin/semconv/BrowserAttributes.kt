@@ -16,13 +16,13 @@ public object BrowserAttributes {
     *
     * This value is intended to be taken from the [UA client hints API](https://wicg.github.io/ua-client-hints/#interface) (`navigator.userAgentData.brands`).
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val BROWSER_BRANDS: String = "browser.brands"
 
     /**
     * Absolute URL of the current browser document according to [RFC3986](https://www.rfc-editor.org/rfc/rfc3986).
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val BROWSER_DOCUMENT_URL_FULL: String = "browser.document.url.full"
 
     /**
@@ -32,7 +32,7 @@ public object BrowserAttributes {
     *
     * This value is intended to be taken from the Navigator API `navigator.language`.
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val BROWSER_LANGUAGE: String = "browser.language"
 
     /**
@@ -42,7 +42,7 @@ public object BrowserAttributes {
     *
     * This value is intended to be taken from the [UA client hints API](https://wicg.github.io/ua-client-hints/#interface) (`navigator.userAgentData.mobile`). If unavailable, this attribute SHOULD be left unset.
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val BROWSER_MOBILE: String = "browser.mobile"
 
     /**
@@ -53,49 +53,49 @@ public object BrowserAttributes {
     * This value is intended to be taken from the [UA client hints API](https://wicg.github.io/ua-client-hints/#interface) (`navigator.userAgentData.platform`). If unavailable, the legacy `navigator.platform` API SHOULD NOT be used instead and this attribute SHOULD be left unset in order for the values to be consistent.
     * The list of possible values is defined in the [W3C User-Agent Client Hints specification](https://wicg.github.io/ua-client-hints/#sec-ch-ua-platform). Note that some (but not all) of these values can overlap with values in the [`os.type` and `os.name` attributes](./os.md). However, for consistency, the values in the `browser.platform` attribute should capture the exact value that the user agent provides.
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val BROWSER_PLATFORM: String = "browser.platform"
 
     /**
     * The delta between the current value and the last-reported value. See [delta](https://github.com/GoogleChrome/web-vitals?tab=readme-ov-file#report-only-the-delta-of-changes).
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val BROWSER_WEB_VITAL_DELTA: String = "browser.web_vital.delta"
 
     /**
     * A unique ID representing this particular metric instance.
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val BROWSER_WEB_VITAL_ID: String = "browser.web_vital.id"
 
     /**
     * Name of the web vital.
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val BROWSER_WEB_VITAL_NAME: String = "browser.web_vital.name"
 
     /**
     * The type of navigation, as reported by the [Navigation Timing API](https://developer.mozilla.org/docs/Web/API/PerformanceNavigationTiming/type), with additional values reported by the web-vitals library.
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val BROWSER_WEB_VITAL_NAVIGATION_TYPE: String = "browser.web_vital.navigation_type"
 
     /**
     * The rating of the web vital value against the "good", "needs improvement", and "poor" thresholds defined for the metric.
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val BROWSER_WEB_VITAL_RATING: String = "browser.web_vital.rating"
 
     /**
     * Value of the web vital.
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public const val BROWSER_WEB_VITAL_VALUE: String = "browser.web_vital.value"
 
     /**
     * BROWSER_WEB_VITAL_NAME
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public enum class BrowserWebVitalNameValues(public val value: String) {
 
         /**
@@ -132,7 +132,7 @@ public object BrowserAttributes {
     /**
     * BROWSER_WEB_VITAL_NAVIGATION_TYPE
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public enum class BrowserWebVitalNavigationTypeValues(public val value: String) {
 
         /**
@@ -169,7 +169,7 @@ public object BrowserAttributes {
     /**
     * BROWSER_WEB_VITAL_RATING
     */
-    @IncubatingApi
+    @Deprecated("Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).")
     public enum class BrowserWebVitalRatingValues(public val value: String) {
 
         /**

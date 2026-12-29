@@ -15,12 +15,18 @@ import io.opentelemetry.kotlin.attributes.CompatAttributesModel
 import io.opentelemetry.kotlin.attributes.attrsFromMap
 import io.opentelemetry.kotlin.attributes.setAttributeMap
 import io.opentelemetry.kotlin.behavior.AttributeLimitsBehavior
-import io.opentelemetry.kotlin.behavior.LogLimitsBehavior
-import io.opentelemetry.kotlin.behavior.LogRecordProcessorBehavior
-import io.opentelemetry.kotlin.behavior.LoggerProviderBehavior
-import io.opentelemetry.kotlin.config.dsl.logging.LogExportConfigDslImpl
-import io.opentelemetry.kotlin.config.dsl.logging.LogLimitsConfigDslImpl
+import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
+import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
+import io.opentelemetry.kotlin.behavior.logging.LogRecordProcessorBehavior
+import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
+import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
+import io.opentelemetry.kotlin.config.dsl.ExportConfigDslImpl
+import io.opentelemetry.kotlin.config.dsl.logging.LogRecordLimitsConfigDslImpl
+import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.error.guardOrDefault
+import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.logging.LoggerConfigurator
 import io.opentelemetry.kotlin.logging.LoggerProvider
 import io.opentelemetry.kotlin.logging.LoggerProviderAdapter
@@ -35,7 +41,7 @@ import java.util.concurrent.TimeUnit
 import io.opentelemetry.sdk.logs.export.BatchLogRecordProcessor as OtelJavaBatchLogRecordProcessor
 import io.opentelemetry.sdk.logs.export.SimpleLogRecordProcessor as OtelJavaSimpleLogRecordProcessor
 
-@ExperimentalApi
+@OptIn(ExperimentalApi::class)
 internal class CompatLoggerProviderConfig(
     private val clock: Clock,
     private val sdkErrorHandler: SdkErrorHandler,
@@ -43,7 +49,7 @@ internal class CompatLoggerProviderConfig(
 
     private val builder: OtelJavaSdkLoggerProviderBuilder = OtelJavaSdkLoggerProvider.builder()
 
-    internal var logLimits: AttributeLimitsBehavior = AttributeLimitsBehavior()
+    internal var logRecordLimits: AttributeLimitsBehavior = AttributeLimitsBehavior()
         private set
     private var loggerConfigurator: LoggerConfigurator? = null
     override var serviceName: String? = null
@@ -54,8 +60,11 @@ internal class CompatLoggerProviderConfig(
 
     private val resourceAttrs = CompatAttributesModel()
     private var resourceSchemaUrl: String? = null
-    private val logLimitsDsl = LogLimitsConfigDslImpl()
-    private val processors = mutableListOf<LogRecordProcessor>()
+    private val logRecordLimitsDsl = LogRecordLimitsConfigDslImpl()
+
+    // Only the last export {} call is used, so its processor is built when the provider is built.
+    // Building earlier calls' processors would leave them without a shutdown.
+    private var exportAction: (ExportConfigDsl.() -> LogRecordProcessor)? = null
     private var exportConfigured = false
 
     override fun resource(schemaUrl: String?, attributes: AttributesMutator.() -> Unit) {
@@ -67,38 +76,48 @@ internal class CompatLoggerProviderConfig(
         resourceAttrs.apply { setAttributeMap(map) }
     }
 
-    override fun export(action: LogExportConfigDsl.() -> LogRecordProcessor) {
+    override fun export(action: ExportConfigDsl.() -> LogRecordProcessor) {
         exportConfigured = true
-        val processor = LogExportConfigDslImpl(clock, sdkErrorHandler).action()
-        processors.add(processor)
-    }
-
-    internal fun applyResolvedProcessor(behavior: LogRecordProcessorBehavior?) {
-        val simple = behavior?.simple
-        val batch = behavior?.batch
-        val console = batch?.exporter?.console ?: simple?.exporter?.console
-        if (exportConfigured || console == null) {
-            return
-        }
-        exportConfigured = true
-        val exporter = SystemOutLogRecordExporter.create()
-        if (batch != null) {
-            val batchBuilder = OtelJavaBatchLogRecordProcessor.builder(exporter)
-            batch.scheduleDelay?.let { batchBuilder.setScheduleDelay(it, TimeUnit.MILLISECONDS) }
-            batch.exportTimeout?.let { batchBuilder.setExporterTimeout(it, TimeUnit.MILLISECONDS) }
-            batch.maxQueueSize?.let { batchBuilder.setMaxQueueSize(it) }
-            batch.maxExportBatchSize?.let { batchBuilder.setMaxExportBatchSize(it) }
-            builder.addLogRecordProcessor(batchBuilder.build())
-        }
-        if (simple != null) {
-            builder.addLogRecordProcessor(
-                OtelJavaSimpleLogRecordProcessor.create(exporter)
+        if (exportAction != null) {
+            sdkErrorHandler.reportError(
+                SdkError.ApiMisuse(
+                    api = "LoggerProviderConfigDsl.export",
+                    message = EXPORT_CALLED_AGAIN,
+                    severity = SdkErrorSeverity.WARNING,
+                )
             )
         }
+        exportAction = action
     }
 
-    override fun logLimits(action: LogLimitsConfigDsl.() -> Unit) {
-        logLimitsDsl.action()
+    internal fun applyResolvedProcessors(behaviors: List<LogRecordProcessorBehavior>) {
+        if (exportAction != null) {
+            return
+        }
+        for (behavior in behaviors) {
+            val exporter = SystemOutLogRecordExporter.create()
+            when (behavior) {
+                is SimpleLogRecordProcessorBehavior -> {
+                    if (behavior.exporter?.console != null) {
+                        builder.addLogRecordProcessor(OtelJavaSimpleLogRecordProcessor.create(exporter))
+                    }
+                }
+                is BatchLogRecordProcessorBehavior -> {
+                    if (behavior.exporter?.console != null) {
+                        val batchBuilder = OtelJavaBatchLogRecordProcessor.builder(exporter)
+                        behavior.scheduleDelay?.let { batchBuilder.setScheduleDelay(it, TimeUnit.MILLISECONDS) }
+                        behavior.exportTimeout?.let { batchBuilder.setExporterTimeout(it, TimeUnit.MILLISECONDS) }
+                        behavior.maxQueueSize?.let { batchBuilder.setMaxQueueSize(it) }
+                        behavior.maxExportBatchSize?.let { batchBuilder.setMaxExportBatchSize(it) }
+                        builder.addLogRecordProcessor(batchBuilder.build())
+                    }
+                }
+            }
+        }
+    }
+
+    override fun logRecordLimits(action: LogRecordLimitsConfigDsl.() -> Unit) {
+        logRecordLimitsDsl.action()
     }
 
     override fun loggerConfigurator(configurator: LoggerConfigurator) {
@@ -121,11 +140,11 @@ internal class CompatLoggerProviderConfig(
     fun build(
         clock: Clock,
         baseResource: Resource = ResourceAdapter(OtelJavaResource.builder().build()),
-        logLimits: LogLimitsBehavior,
+        logRecordLimits: LogRecordLimitsBehavior,
         timeoutMs: Long = COMPAT_DEFAULT_TIMEOUT_MS,
     ): LoggerProvider {
-        this.logLimits = logLimits
-        val otelJavaLogLimits = logLimits.toOtelJavaLogLimits()
+        this.logRecordLimits = logRecordLimits
+        val otelJavaLogLimits = logRecordLimits.toOtelJavaLogLimits()
         builder.setLogLimits { otelJavaLogLimits }
         loggerConfigurator?.let(::applyLoggerConfigurator)
         val resource = ResourceAdapter(
@@ -137,14 +156,16 @@ internal class CompatLoggerProviderConfig(
             builder.setResource(OtelJavaResource.create(attrs, merged.schemaUrl))
         }
         builder.setClock(clock.toOtelJavaClock())
-        processors.forEach {
-            builder.addLogRecordProcessor(OtelJavaLogRecordProcessorAdapter(it, sdkErrorHandler, timeoutMs))
+        exportAction?.let { action ->
+            sdkErrorHandler.guardOrDefault(null, EXPORT_FAILED) { ExportConfigDslImpl(clock, sdkErrorHandler).action() }
+        }?.let { processor ->
+            builder.addLogRecordProcessor(OtelJavaLogRecordProcessorAdapter(processor, sdkErrorHandler, timeoutMs))
         }
         return LoggerProviderAdapter(builder.build(), sdkErrorHandler, timeoutMs)
     }
 
     fun toBehavior(): LoggerProviderBehavior =
         LoggerProviderBehavior(
-            logLimits = logLimitsDsl.toBehavior(),
+            logRecordLimits = logRecordLimitsDsl.toBehavior(),
         )
 }

@@ -1,21 +1,30 @@
 package io.opentelemetry.kotlin.init
 
+import io.opentelemetry.kotlin.behavior.SeverityLevel
 import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
-import io.opentelemetry.kotlin.factory.CompatContextFactory
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.logging.SeverityNumber
 import io.opentelemetry.kotlin.propagation.FakeTextMapPropagator
+import io.opentelemetry.kotlin.propagation.SdkGuardedTextMapPropagator
+import io.opentelemetry.kotlin.propagation.TextMapPropagator
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 
 internal class CompatOpenTelemetryConfigTest {
 
     private val clock = FakeClock()
 
+    private fun CompatOpenTelemetryConfig.createPropagator(): TextMapPropagator =
+        createPropagator(toBehavior().propagator)
+
     @Test
     fun `shutdown timeout accepts positive values and rejects nonpositive values`() {
         val errors = FakeSdkErrorHandler()
-        val cfg = CompatOpenTelemetryConfig(clock).apply { errorHandler(errors) }
+        val cfg = CompatOpenTelemetryConfig().apply { errorHandler(errors) }
         assertEquals(5000L, cfg.shutdownTimeoutMs)
         cfg.shutdownTimeout(6000)
         assertEquals(6000L, cfg.shutdownTimeoutMs)
@@ -28,32 +37,75 @@ internal class CompatOpenTelemetryConfigTest {
     }
 
     @Test
-    fun `propagator dsl uses a custom propagator returned from the lambda`() {
-        val custom = FakeTextMapPropagator()
-        val cfg = CompatOpenTelemetryConfig(clock)
-        cfg.propagator { custom }
-        assertSame(custom, cfg.propagator)
+    fun `disabled and log level are supplied as behavior`() {
+        val cfg = CompatOpenTelemetryConfig()
+        cfg.disabled(true)
+        cfg.logLevel(SeverityNumber.WARN2)
+        val behavior = cfg.toBehavior()
+        assertEquals(true, behavior.disabled)
+        assertEquals(SeverityLevel.WARN2, behavior.logLevel)
     }
 
     @Test
-    fun `propagator dsl uses the lambda return value rather than the last builder call`() {
-        val cfg = CompatOpenTelemetryConfig(clock)
+    fun `log level drops reports below it`() {
+        val errors = FakeSdkErrorHandler()
+        val cfg = CompatOpenTelemetryConfig().apply { errorHandler(errors) }
+        cfg.logLevel(SeverityNumber.ERROR)
+        cfg.shutdownTimeout(-1)
+        assertEquals(0, errors.errors.size)
+
+        cfg.minimumErrorSeverity = SdkErrorSeverity.WARNING
+        cfg.shutdownTimeout(-1)
+        assertEquals(1, errors.apiMisuses.size)
+    }
+
+    @Test
+    fun `unknown log level is reported and ignored`() {
+        val errors = FakeSdkErrorHandler()
+        val cfg = CompatOpenTelemetryConfig().apply { errorHandler(errors) }
+        cfg.logLevel(SeverityNumber.UNKNOWN)
+        assertEquals("OpenTelemetryConfigDsl.logLevel", errors.apiMisuses.single().api)
+        assertNull(cfg.toBehavior().logLevel)
+    }
+
+    @Test
+    fun `propagator uses the supplied custom propagator`() {
+        val custom = FakeTextMapPropagator()
+        val cfg = CompatOpenTelemetryConfig()
+        cfg.propagator { custom }
+        assertSame(custom, assertIs<SdkGuardedTextMapPropagator>(cfg.createPropagator()).delegate)
+    }
+
+    @Test
+    fun `propagator supplier is invoked lazily`() {
+        var calls = 0
+        val cfg = CompatOpenTelemetryConfig()
         cfg.propagator {
-            val traceContext = w3cTraceContext()
-            w3cBaggage()
-            traceContext
+            calls++
+            FakeTextMapPropagator()
         }
-        assertEquals(listOf("traceparent", "tracestate"), cfg.propagator.fields().toList())
+        assertEquals(0, calls)
+        cfg.createPropagator()
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun `throwing propagator supplier falls back to noop`() {
+        val errors = FakeSdkErrorHandler()
+        val cfg = CompatOpenTelemetryConfig().apply { errorHandler(errors) }
+        cfg.propagator { error("boom") }
+        assertEquals(emptyList(), cfg.createPropagator().fields().toList())
+        assertEquals(1, errors.userCodeErrors.size)
     }
 
     @Test
     fun `propagator defaults to noop`() {
-        assertEquals(emptyList(), CompatOpenTelemetryConfig(clock).propagator.fields().toList())
+        assertEquals(emptyList(), CompatOpenTelemetryConfig().createPropagator().fields().toList())
     }
 
     @Test
     fun `span limits dsl is reflected in resolved behavior`() {
-        val cfg = CompatOpenTelemetryConfig(clock)
+        val cfg = CompatOpenTelemetryConfig()
         cfg.tracerProvider {
             spanLimits {
                 attributeCountLimit = 8
@@ -66,7 +118,7 @@ internal class CompatOpenTelemetryConfigTest {
         }
 
         val behavior = defaultCompatBehaviorReader().read(cfg.configFilePath, cfg::toBehavior)
-        val configFactory = CompatSdkConfigFactory(cfg, behavior, clock, CompatContextFactory())
+        val configFactory = CompatSdkConfigFactory(cfg, behavior, clock)
         val spanLimits = configFactory.spanLimits
         assertEquals(8, spanLimits.attributeCountLimit)
         assertEquals(16, spanLimits.attributeValueLengthLimit)
@@ -77,18 +129,18 @@ internal class CompatOpenTelemetryConfigTest {
     }
 
     @Test
-    fun `log limits dsl is reflected in resolved behavior`() {
-        val cfg = CompatOpenTelemetryConfig(clock)
+    fun `log record limits dsl is reflected in resolved behavior`() {
+        val cfg = CompatOpenTelemetryConfig()
         cfg.loggerProvider {
-            logLimits {
+            logRecordLimits {
                 attributeCountLimit = 8
                 attributeValueLengthLimit = 16
             }
         }
 
         val behavior = defaultCompatBehaviorReader().read(cfg.configFilePath, cfg::toBehavior)
-        val logLimits = CompatSdkConfigFactory(cfg, behavior, clock, CompatContextFactory()).logLimits
-        assertEquals(8, logLimits.attributeCountLimit)
-        assertEquals(16, logLimits.attributeValueLengthLimit)
+        val logRecordLimits = CompatSdkConfigFactory(cfg, behavior, clock).logRecordLimits
+        assertEquals(8, logRecordLimits.attributeCountLimit)
+        assertEquals(16, logRecordLimits.attributeValueLengthLimit)
     }
 }

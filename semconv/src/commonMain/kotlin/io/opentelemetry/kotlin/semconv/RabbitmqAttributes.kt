@@ -10,6 +10,16 @@ public object RabbitmqAttributes {
   
 
     /**
+    * The RabbitMQ cluster name, obtained from the broker metadata exposed through the RabbitMQ client API.
+    *
+    * Notes:
+    *
+    * RabbitMQ derives the default [cluster name](https://www.rabbitmq.com/docs/configure#cluster-name) from the first node in the cluster.
+    */
+    @IncubatingApi
+    public const val RABBITMQ_CLUSTER_NAME: String = "rabbitmq.cluster.name"
+
+    /**
     * RabbitMQ message routing key.
     */
     @IncubatingApi
@@ -20,4 +30,14 @@ public object RabbitmqAttributes {
     */
     @IncubatingApi
     public const val RABBITMQ_MESSAGE_DELIVERY_TAG: String = "rabbitmq.message.delivery_tag"
+
+    /**
+    * The name of the RabbitMQ virtual host that the messaging operation is scoped to.
+    *
+    * Notes:
+    *
+    * RabbitMQ [virtual hosts](https://www.rabbitmq.com/docs/vhosts) provide logical grouping and separation of resources (exchanges, queues, bindings) within a single broker or cluster.
+    */
+    @IncubatingApi
+    public const val RABBITMQ_VHOST_NAME: String = "rabbitmq.vhost.name"
 }

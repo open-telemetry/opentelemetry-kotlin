@@ -155,6 +155,11 @@ public object V8jsAttributes {
         /**
         * Active TCP connections.
         */
+        TCPSOCKETWRAP("TCPSocketWrap"),
+
+        /**
+        * Deprecated. Use `TCPSocketWrap` instead.
+        */
         TCPWRAP("TCPWrap"),
 
         /**

@@ -1,7 +1,7 @@
 package io.opentelemetry.kotlin.baggage
 
 import io.opentelemetry.kotlin.ExperimentalApi
-import io.opentelemetry.kotlin.context.rootContext
+import io.opentelemetry.kotlin.context.Context
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
@@ -13,53 +13,65 @@ import kotlin.test.assertTrue
 internal class BaggageContextStorageTest {
 
     @Test
-    fun `extractBaggage on root returns empty baggage`() {
-        assertSame(createBaggage(), rootContext().extractBaggage())
+    fun `fromContext on root returns empty baggage`() {
+        assertSame(Baggage.empty, Baggage.fromContext(Context.root()))
     }
 
     @Test
-    fun `storeBaggage then extractBaggage round-trips entries`() {
-        val baggage = createBaggage().set("user", "alice").set("region", "eu")
-        val stored = rootContext().storeBaggage(baggage)
+    fun `storeInContext then fromContext round-trips entries`() {
+        val baggage = Baggage.empty.put("user", "alice").put("region", "eu")
+        val stored = Baggage.storeInContext(Context.root(), baggage)
 
-        val extracted = stored.extractBaggage()
+        val extracted = Baggage.fromContext(stored)
 
         assertEquals("alice", extracted.getValue("user"))
         assertEquals("eu", extracted.getValue("region"))
     }
 
     @Test
-    fun `clearBaggage on populated context yields empty baggage`() {
-        val populated = rootContext().storeBaggage(createBaggage().set("user", "alice"))
+    fun `storeInContext stores a delegating wrapper rather than its delegate`() {
+        val delegate = Baggage.empty.put("user", "alice")
+        val wrapper = DelegatingBaggage(delegate)
 
-        val cleared = populated.clearBaggage()
+        val stored = Baggage.storeInContext(Context.root(), wrapper)
 
-        assertSame(createBaggage(), cleared.extractBaggage())
-        assertNull(cleared.extractBaggage().getValue("user"))
+        assertSame(wrapper, Baggage.fromContext(stored))
+    }
+
+    @Test
+    fun `clearFromContext on populated context yields empty baggage`() {
+        val populated = Baggage.storeInContext(Context.root(), Baggage.empty.put("user", "alice"))
+
+        val cleared = Baggage.clearFromContext(populated)
+
+        assertSame(Baggage.empty, Baggage.fromContext(cleared))
+        assertNull(Baggage.fromContext(cleared).getValue("user"))
     }
 
     @Test
     fun `storing baggage does not mutate original context`() {
-        val root = rootContext()
-        val derived = root.storeBaggage(createBaggage().set("user", "alice"))
+        val root = Context.root()
+        val derived = Baggage.storeInContext(root, Baggage.empty.put("user", "alice"))
 
         assertNotSame(root, derived)
-        assertSame(createBaggage(), root.extractBaggage())
-        assertEquals("alice", derived.extractBaggage().getValue("user"))
+        assertSame(Baggage.empty, Baggage.fromContext(root))
+        assertEquals("alice", Baggage.fromContext(derived).getValue("user"))
     }
 
     @Test
-    fun `clearBaggage does not mutate original context`() {
-        val populated = rootContext().storeBaggage(createBaggage().set("user", "alice"))
+    fun `clearFromContext does not mutate original context`() {
+        val populated = Baggage.storeInContext(Context.root(), Baggage.empty.put("user", "alice"))
 
-        val cleared = populated.clearBaggage()
+        val cleared = Baggage.clearFromContext(populated)
 
         assertNotSame(populated, cleared)
-        assertEquals("alice", populated.extractBaggage().getValue("user"))
+        assertEquals("alice", Baggage.fromContext(populated).getValue("user"))
     }
 
     @Test
-    fun `clearBaggage on root context still yields empty baggage`() {
-        assertTrue(rootContext().clearBaggage().extractBaggage().asMap().isEmpty())
+    fun `clearFromContext on root context still yields empty baggage`() {
+        assertTrue(Baggage.fromContext(Baggage.clearFromContext(Context.root())).asMap().isEmpty())
     }
+
+    private class DelegatingBaggage(delegate: Baggage) : Baggage by delegate
 }

@@ -2,6 +2,8 @@ package io.opentelemetry.kotlin.attributes
 
 import io.opentelemetry.kotlin.internal.codePointCount
 import io.opentelemetry.kotlin.internal.takeCodePoints
+import io.opentelemetry.kotlin.toDecimalDouble
+import io.opentelemetry.kotlin.toLongOrDoubleOrNull
 
 /**
  * A typed, immutable attribute value. There is one corresponding type per [AttributesMutator]
@@ -139,11 +141,21 @@ public sealed class AttributeValue {
          * - [String], [Boolean], [kotlin.Long] and [kotlin.Double] map to their own case. On JS,
          *   where number types can't be distinguished at runtime, any number other than a
          *   [kotlin.Long] is a [kotlin.Double].
-         * - Other numbers are widened to [Long] when whole, and to [Double] otherwise.
+         * - Narrower integers ([Byte], [Short], [Int]) and unsigned integers ([UByte], [UShort],
+         *   [UInt], and [ULong] up to [kotlin.Long.MAX_VALUE]) are widened to [Long]; a larger
+         *   [ULong] becomes its decimal string. A [Float] is always a [Double] that keeps its
+         *   decimal representation, so `1.1f` becomes `1.1`.
+         * - Any other [Number], such as a `BigDecimal`, is converted via toString() so that no
+         *   precision is lost.
          * - A [ByteArray] is copied into an [AnyValue.BytesValue].
+         * - A [Map] is recorded as an [AnyValue.MapValue] wrapped in [Value], with keys converted via [toString].
+         *   When several keys convert to the same string, the last entry is kept.
+         * - Primitive arrays become the matching typed list.
          * - A homogeneous collection or array maps to the matching list case, with numbers widened
-         *   as above. An empty one is a [StrList]. A heterogeneous one is a [StrList] of each
-         *   element's toString(), where `null` renders as `"null"`.
+         *   as above, or all to [Double] if any of them is one. An empty one is a [StrList]. A
+         *   collection containing nulls or mixed types becomes an [AnyValue.ListValue] wrapped in
+         *   [Value], with [AnyValue.NullValue] for each null and [AnyValue.BytesValue] for
+         *   [ByteArray] elements.
          * - Anything else is converted via toString().
          */
         public fun fromPublic(value: Any): AttributeValue = when (value) {
@@ -151,42 +163,84 @@ public sealed class AttributeValue {
             is AnyValue -> Value(value)
             is String -> Str(value)
             is Boolean -> Bool(value)
-            is kotlin.Long -> Long(value)
-            is kotlin.Double -> Double(value)
-            is Number -> fromNumber(value)
+            is Number, is UByte, is UShort, is UInt, is ULong -> fromNumber(value)
             is ByteArray -> Value(AnyValue.BytesValue(value))
-            is Collection<*> -> fromList(value.toList())
-            is Array<*> -> fromList(value.toList())
+            is BooleanArray -> BoolList(value.toList())
+            is LongArray -> LongList(value.toList())
+            is IntArray -> LongList(value.map { it.toLong() })
+            is ShortArray -> LongList(value.map { it.toLong() })
+            is DoubleArray -> DoubleList(value.toList())
+            is FloatArray -> DoubleList(value.map { it.toDecimalDouble() })
+            is CharArray -> StrList(value.map { it.toString() })
+            is Map<*, *> -> Value(value.toAnyValueMap())
+            is Collection<*> -> fromList(value, value.toList())
+            is Array<*> -> fromList(value, value.toList())
             else -> Str(value.toString())
         }
 
-        private fun fromNumber(value: Number): AttributeValue = if (value.isWholeNumber()) {
-            Long(value.toLong())
-        } else {
-            Double(value.toDouble())
-        }
+        private fun fromNumber(value: Any): AttributeValue =
+            when (val number = value.toLongOrDoubleOrNull()) {
+                null -> Str(value.toString())
+                is kotlin.Long -> Long(number)
+                else -> Double(number.toDouble())
+            }
 
         // cast after type check to avoid a second copy
         @Suppress("UNCHECKED_CAST")
-        private fun fromList(values: List<*>): AttributeValue = when {
+        private fun fromList(root: Any, values: List<*>): AttributeValue = when {
+            values.isEmpty() -> StrList(emptyList())
             values.all { it is String } -> StrList(values as List<String>)
             values.all { it is Boolean } -> BoolList(values as List<Boolean>)
-            values.all { it is kotlin.Long } -> LongList(values as List<kotlin.Long>)
-            values.all { it is kotlin.Double } -> DoubleList(values as List<kotlin.Double>)
-            values.all { it is Number } -> fromNumberList(values as List<Number>)
-            else -> StrList(values.map { it.toString() })
+            else -> fromNumericOrMixedList(root, values)
         }
 
-        private fun fromNumberList(values: List<Number>): AttributeValue =
-            if (values.all { it.isWholeNumber() }) {
-                LongList(values.map { it.toLong() })
-            } else {
-                DoubleList(values.map { it.toDouble() })
+        @Suppress("UNCHECKED_CAST")
+        private fun fromNumericOrMixedList(root: Any, values: List<*>): AttributeValue {
+            val numbers = values.mapNotNull { it?.toLongOrDoubleOrNull() }
+            return when {
+                numbers.size != values.size ->
+                    Value(AnyValue.ListValue(values.map { it.toAnyValue(listOf(root)) }))
+                numbers.all { it is kotlin.Long } -> LongList(numbers as List<kotlin.Long>)
+                else -> DoubleList(numbers.map { it.toDouble() })
             }
+        }
 
-        private fun Number.isWholeNumber(): Boolean {
-            val doubleValue = toDouble()
-            return doubleValue.isFinite() && doubleValue == toLong().toDouble()
+        private const val MAX_DEPTH = 16
+
+        private fun Any?.toAnyValue(ancestors: List<Any> = emptyList()): AnyValue {
+            if (this == null || ancestors.size >= MAX_DEPTH || ancestors.any { it === this }) {
+                return AnyValue.NullValue
+            }
+            val path = ancestors + this
+            return when (this) {
+                is AnyValue -> this
+                is String -> AnyValue.StringValue(this)
+                is Boolean -> AnyValue.BoolValue(this)
+                is Number, is UByte, is UShort, is UInt, is ULong -> when (val number = toLongOrDoubleOrNull()) {
+                    null -> AnyValue.StringValue(toString())
+                    is kotlin.Long -> AnyValue.LongValue(number)
+                    else -> AnyValue.DoubleValue(number.toDouble())
+                }
+                is ByteArray -> AnyValue.BytesValue(copyOf())
+                is BooleanArray -> AnyValue.ListValue(map { AnyValue.BoolValue(it) })
+                is LongArray -> AnyValue.ListValue(map { AnyValue.LongValue(it) })
+                is IntArray -> AnyValue.ListValue(map { AnyValue.LongValue(it.toLong()) })
+                is ShortArray -> AnyValue.ListValue(map { AnyValue.LongValue(it.toLong()) })
+                is DoubleArray -> AnyValue.ListValue(map { AnyValue.DoubleValue(it) })
+                is FloatArray -> AnyValue.ListValue(map { AnyValue.DoubleValue(it.toDecimalDouble()) })
+                is CharArray -> AnyValue.ListValue(map { AnyValue.StringValue(it.toString()) })
+                is Map<*, *> -> toAnyValueMap(ancestors)
+                is Collection<*> -> AnyValue.ListValue(map { it.toAnyValue(path) })
+                is Array<*> -> AnyValue.ListValue(map { it.toAnyValue(path) })
+                else -> AnyValue.StringValue(toString())
+            }
+        }
+
+        private fun Map<*, *>.toAnyValueMap(ancestors: List<Any> = emptyList()): AnyValue.MapValue {
+            val path = ancestors + this
+            return AnyValue.MapValue(
+                entries.associate { (key, value) -> key.toString() to value.toAnyValue(path) }
+            )
         }
     }
 }

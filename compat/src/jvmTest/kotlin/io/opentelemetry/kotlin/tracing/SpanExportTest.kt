@@ -6,14 +6,11 @@ import io.opentelemetry.kotlin.attributes.AnyValue
 import io.opentelemetry.kotlin.attributes.AttributeContainer
 import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.context.Context
-import io.opentelemetry.kotlin.context.createContextKey
-import io.opentelemetry.kotlin.context.currentContext
-import io.opentelemetry.kotlin.context.rootContext
+import io.opentelemetry.kotlin.context.ContextKey
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.framework.OtelKotlinHarness
 import io.opentelemetry.kotlin.tracing.export.SpanProcessor
-import io.opentelemetry.kotlin.tracing.ext.storeInContext
 import io.opentelemetry.kotlin.tracing.ext.toOtelJavaTraceFlags
 import io.opentelemetry.kotlin.tracing.model.ReadWriteSpan
 import io.opentelemetry.kotlin.tracing.model.ReadableSpan
@@ -114,13 +111,13 @@ internal class SpanExportTest {
 
     @Test
     fun `test span context parent`() = runTest {
-        val root = harness.kotlinApi.context.rootContext()
+        val root = Context.root()
 
         val a = harness.tracer.startSpan("a", parentContext = root)
-        val ctxa = a.storeInContext(root)
+        val ctxa = Span.storeInContext(root, a)
 
         val b = harness.tracer.startSpan("b", parentContext = ctxa)
-        val ctxb = b.storeInContext(ctxa)
+        val ctxb = Span.storeInContext(ctxa, b)
 
         val c = harness.tracer.startSpan("c", parentContext = ctxb)
 
@@ -167,13 +164,13 @@ internal class SpanExportTest {
 
     @Test
     fun `test span context parent for decorated span`() = runTest {
-        val root = harness.kotlinApi.context.rootContext()
+        val root = Context.root()
 
         // a decorating Span is not a SpanAdapter, so storing it must still preserve its span context
         val parent = DecoratedSpan(harness.tracer.startSpan("decorated_parent"))
         val child = harness.tracer.startSpan(
             name = "decorated_child",
-            parentContext = parent.storeInContext(root)
+            parentContext = Span.storeInContext(root, parent)
         )
 
         parent.end()
@@ -200,7 +197,7 @@ internal class SpanExportTest {
 
     @Test
     fun `test invalid span context`() {
-        val invalidContext = createInvalidSpanContext()
+        val invalidContext = SpanContext.invalid
 
         // Test invalid context properties
         assertFalse(invalidContext.isValid)
@@ -210,7 +207,7 @@ internal class SpanExportTest {
         // Test span creation with invalid parent
         val span = harness.tracer.startSpan(
             "test_span",
-            parentContext = harness.kotlinApi.context.rootContext()
+            parentContext = Context.root()
         )
 
         // Child span should be created with a valid context
@@ -335,7 +332,7 @@ internal class SpanExportTest {
     fun `test trace and span id validation without sanitization`() = runTest {
         val span1 = harness.tracer.startSpan("validation_span_1")
         val span2 = harness.tracer.startSpan("validation_span_2")
-        val ctx = span1.storeInContext(harness.kotlinApi.context.rootContext())
+        val ctx = Span.storeInContext(Context.root(), span1)
         val span3 = harness.tracer.startSpan("validation_span_3", ctx)
 
         span1.end()
@@ -442,8 +439,8 @@ internal class SpanExportTest {
         harness.config.spanProcessors.add(contextCapturingProcessor)
 
         // Create a context key and add a test value
-        val currentContext = harness.kotlinApi.context.currentContext()
-        val contextKey = createContextKey<String>("best_team")
+        val currentContext = Context.current()
+        val contextKey = ContextKey.create<String>("best_team")
         val testContextValue = "independiente"
         val testContext = currentContext.set(contextKey, testContextValue)
 
@@ -461,7 +458,7 @@ internal class SpanExportTest {
         val list = AnyValue.ListValue(listOf(AnyValue.LongValue(1), AnyValue.StringValue("a")))
         val map = AnyValue.MapValue(mapOf("k" to AnyValue.BoolValue(true)))
         val bytes = byteArrayOf(1, 2)
-        val span = harness.tracer.startSpan("span", null, SpanKind.INTERNAL, 0, {
+        val span = harness.tracer.startSpan("span", null, SpanKind.INTERNAL, 0, action = {
             setAnyValueAttribute("start_list", list)
         })
         span.setAnyValueAttribute("map", map)
@@ -489,11 +486,11 @@ internal class SpanExportTest {
             linkCountLimit = 1
             eventCountLimit = 1
             attributeCountPerLinkLimit = 1
-            attributeCountPerEventLimit
+            attributeCountPerEventLimit = 1
         }
         val a = harness.tracer.startSpan("a")
         val b = harness.tracer.startSpan("b")
-        val c = harness.tracer.startSpan("span", null, SpanKind.INTERNAL, 0, {
+        val c = harness.tracer.startSpan("span", null, SpanKind.INTERNAL, 0, action = {
             addMultipleAttrs()
 
             addLink(a.spanContext) {
@@ -591,7 +588,7 @@ internal class SpanExportTest {
     fun `test non-recording span has no attributes`() = runTest {
         val span = SpanAdapter(
             OtelJavaSpan.getInvalid(),
-            null,
+            SpanContext.invalid,
             SpanKind.INTERNAL,
             NoopSdkErrorHandler,
         )

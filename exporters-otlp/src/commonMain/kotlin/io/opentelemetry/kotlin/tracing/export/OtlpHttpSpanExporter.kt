@@ -11,6 +11,7 @@ import kotlin.time.TimeSource
 
 internal class OtlpHttpSpanExporter(
     private val otlpClient: OtlpClient,
+    maxConcurrentRequests: Int,
     initialDelayMs: Long,
     maxAttemptIntervalMs: Long,
     maxAttempts: Int,
@@ -25,7 +26,8 @@ internal class OtlpHttpSpanExporter(
         maxAttempts,
         sdkErrorHandler,
         coroutineContext,
-        timeSource
+        timeSource,
+        workerCount = maxConcurrentRequests,
     ) {
         otlpClient.exportTraces(it)
     }

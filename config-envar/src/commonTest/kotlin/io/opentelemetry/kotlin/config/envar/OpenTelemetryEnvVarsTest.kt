@@ -1,28 +1,32 @@
 package io.opentelemetry.kotlin.config.envar
 
 import io.opentelemetry.kotlin.behavior.AttributeLimitsBehavior
-import io.opentelemetry.kotlin.behavior.BatchLogRecordProcessorBehavior
-import io.opentelemetry.kotlin.behavior.BatchSpanProcessorBehavior
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
-import io.opentelemetry.kotlin.behavior.LogLimitsBehavior
-import io.opentelemetry.kotlin.behavior.LogRecordExporterBehavior
-import io.opentelemetry.kotlin.behavior.LogRecordProcessorBehavior
-import io.opentelemetry.kotlin.behavior.LoggerProviderBehavior
 import io.opentelemetry.kotlin.behavior.OpenTelemetryBehavior
+import io.opentelemetry.kotlin.behavior.PropagatorBehavior
+import io.opentelemetry.kotlin.behavior.PropagatorType
 import io.opentelemetry.kotlin.behavior.ResourceBehavior
-import io.opentelemetry.kotlin.behavior.SamplerBehavior
 import io.opentelemetry.kotlin.behavior.SeverityLevel
-import io.opentelemetry.kotlin.behavior.SpanExporterBehavior
-import io.opentelemetry.kotlin.behavior.SpanLimitsBehavior
-import io.opentelemetry.kotlin.behavior.SpanProcessorBehavior
-import io.opentelemetry.kotlin.behavior.TracerProviderBehavior
-import io.opentelemetry.kotlin.config.envar.logging.LogLimitsEnvVars
+import io.opentelemetry.kotlin.behavior.logging.BatchLogRecordProcessorBehavior
+import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
+import io.opentelemetry.kotlin.behavior.logging.LogRecordLimitsBehavior
+import io.opentelemetry.kotlin.behavior.logging.LoggerProviderBehavior
+import io.opentelemetry.kotlin.behavior.logging.SimpleLogRecordProcessorBehavior
+import io.opentelemetry.kotlin.behavior.metrics.MeterProviderBehavior
+import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanExporterBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
+import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
 import io.opentelemetry.kotlin.config.envar.logging.LogRecordExporterEnvVars
+import io.opentelemetry.kotlin.config.envar.logging.LogRecordLimitsEnvVars
 import io.opentelemetry.kotlin.config.envar.reader.EnvVarReadWarning
 import io.opentelemetry.kotlin.config.envar.reader.reportingEnvVarReader
 import io.opentelemetry.kotlin.config.envar.tracing.SamplerEnvVars
 import io.opentelemetry.kotlin.config.envar.tracing.SpanExporterEnvVars
 import io.opentelemetry.kotlin.config.envar.tracing.SpanLimitsEnvVars
+import io.opentelemetry.kotlin.metrics.ExemplarFilter
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -35,14 +39,21 @@ internal class OpenTelemetryEnvVarsTest {
         assertEquals(
             OpenTelemetryBehavior(
                 disabled = false,
+                meterProvider = MeterProviderBehavior(),
                 attributeLimits = AttributeLimitsBehavior(),
+                resource = ResourceBehavior(),
                 loggerProvider = LoggerProviderBehavior(
-                    logLimits = LogLimitsBehavior(),
-                    processor = LogRecordProcessorBehavior(),
+                    logRecordLimits = LogRecordLimitsBehavior(),
+                    processors = listOf(BatchLogRecordProcessorBehavior(exporter = LogRecordExporterBehavior()))
                 ),
                 tracerProvider = TracerProviderBehavior(
                     spanLimits = SpanLimitsBehavior(),
-                    processor = SpanProcessorBehavior()
+                    processors = listOf(
+                        BatchSpanProcessorBehavior(
+                            exporter = SpanExporterBehavior()
+                        )
+
+                    )
                 ),
             ),
             behavior,
@@ -55,14 +66,14 @@ internal class OpenTelemetryEnvVarsTest {
             mapOf(
                 AttributeLimitsEnvVars.ATTRIBUTE_COUNT_LIMIT to "64",
                 AttributeLimitsEnvVars.ATTRIBUTE_VALUE_LENGTH_LIMIT to "256",
-                LogLimitsEnvVars.ATTRIBUTE_COUNT_LIMIT to "8",
+                LogRecordLimitsEnvVars.ATTRIBUTE_COUNT_LIMIT to "8",
             )
         )
         assertEquals(
             AttributeLimitsBehavior(attributeCountLimit = 64, attributeValueLengthLimit = 256),
             behavior.attributeLimits,
         )
-        assertEquals(8, behavior.loggerProvider?.logLimits?.attributeCountLimit)
+        assertEquals(8, behavior.loggerProvider?.logRecordLimits?.attributeCountLimit)
     }
 
     @Test
@@ -84,8 +95,8 @@ internal class OpenTelemetryEnvVarsTest {
             SpanLimitsEnvVars.EVENT_COUNT_LIMIT to "6",
             SpanLimitsEnvVars.EVENT_ATTRIBUTE_COUNT_LIMIT to "7",
             SpanLimitsEnvVars.LINK_ATTRIBUTE_COUNT_LIMIT to "8",
-            LogLimitsEnvVars.ATTRIBUTE_COUNT_LIMIT to "9",
-            LogLimitsEnvVars.ATTRIBUTE_VALUE_LENGTH_LIMIT to "10",
+            LogRecordLimitsEnvVars.ATTRIBUTE_COUNT_LIMIT to "9",
+            LogRecordLimitsEnvVars.ATTRIBUTE_VALUE_LENGTH_LIMIT to "10",
             ResourceEnvVars.RESOURCE_ATTRIBUTES to "region=eu",
             ResourceEnvVars.SERVICE_NAME to "checkout",
             SpanExporterEnvVars.TRACES_EXPORTER to Exporter.CONSOLE.value,
@@ -94,6 +105,7 @@ internal class OpenTelemetryEnvVarsTest {
 
         val expected = OpenTelemetryBehavior(
             disabled = true,
+            meterProvider = MeterProviderBehavior(),
             logLevel = SeverityLevel.ERROR3,
             resource = ResourceBehavior(
                 serviceName = "checkout",
@@ -112,23 +124,25 @@ internal class OpenTelemetryEnvVarsTest {
                     attributeCountPerEventLimit = 7,
                     attributeCountPerLinkLimit = 8,
                 ),
-                processor = SpanProcessorBehavior(
-                    batch = BatchSpanProcessorBehavior(
+                processors = listOf(
+                    SimpleSpanProcessorBehavior(
                         exporter = SpanExporterBehavior(
                             console = ConsoleExporterBehavior()
                         )
-                    )
+                    ),
+                    BatchSpanProcessorBehavior(exporter = SpanExporterBehavior()),
                 )
             ),
             loggerProvider = LoggerProviderBehavior(
-                logLimits = LogLimitsBehavior(
+                logRecordLimits = LogRecordLimitsBehavior(
                     attributeCountLimit = 9,
                     attributeValueLengthLimit = 10,
                 ),
-                processor = LogRecordProcessorBehavior(
-                    batch = BatchLogRecordProcessorBehavior(
+                processors = listOf(
+                    SimpleLogRecordProcessorBehavior(
                         exporter = LogRecordExporterBehavior(console = ConsoleExporterBehavior())
-                    )
+                    ),
+                    BatchLogRecordProcessorBehavior(exporter = LogRecordExporterBehavior()),
                 ),
             ),
         )
@@ -139,16 +153,22 @@ internal class OpenTelemetryEnvVarsTest {
     fun `should leave every limit unset when the environment configures nothing`() {
         val expected = OpenTelemetryBehavior(
             disabled = false,
+            meterProvider = MeterProviderBehavior(),
             attributeLimits = AttributeLimitsBehavior(),
+            resource = ResourceBehavior(),
             tracerProvider = TracerProviderBehavior(
                 spanLimits = SpanLimitsBehavior(),
-                processor = SpanProcessorBehavior()
+                processors = listOf(
+                    BatchSpanProcessorBehavior(
+                        exporter = SpanExporterBehavior(),
+                    ),
+
+                )
             ),
             loggerProvider = LoggerProviderBehavior(
-                logLimits = LogLimitsBehavior(),
-                processor = LogRecordProcessorBehavior()
+                logRecordLimits = LogRecordLimitsBehavior(),
+                processors = listOf(BatchLogRecordProcessorBehavior(exporter = LogRecordExporterBehavior()))
             ),
-
         )
         assertEquals(expected, toBehavior(getEnvVar = { null }))
     }
@@ -168,8 +188,23 @@ internal class OpenTelemetryEnvVarsTest {
     }
 
     @Test
+    fun `should map propagator env var`() {
+        val env = mapOf(PropagatorEnvVars.PROPAGATORS to "tracecontext,baggage")
+        assertEquals(
+            PropagatorBehavior.Composite(listOf(PropagatorType.TRACE_CONTEXT, PropagatorType.BAGGAGE)),
+            toBehavior(env::get).propagator,
+        )
+    }
+
+    @Test
+    fun `should leave propagator unset when OTEL_PROPAGATORS is unset`() {
+        assertNull(toBehavior(getEnvVar = { null }).propagator)
+    }
+
+    @Test
     fun `should forward warnings from invalid env vars`() {
         val env = mapOf(
+            PropagatorEnvVars.PROPAGATORS to "not_a_propagator",
             AttributeLimitsEnvVars.ATTRIBUTE_COUNT_LIMIT to "invalid",
             ResourceEnvVars.RESOURCE_ATTRIBUTES to "invalid",
             SamplerEnvVars.SAMPLER to "not_a_sampler",
@@ -182,6 +217,7 @@ internal class OpenTelemetryEnvVarsTest {
 
         assertEquals(
             setOf(
+                PropagatorEnvVars.PROPAGATORS,
                 AttributeLimitsEnvVars.ATTRIBUTE_COUNT_LIMIT,
                 ResourceEnvVars.RESOURCE_ATTRIBUTES,
                 SamplerEnvVars.SAMPLER,
@@ -214,6 +250,24 @@ internal class OpenTelemetryEnvVarsTest {
 
         assertEquals(SeverityLevel.WARN, behavior.logLevel)
         assertEquals(emptyList(), warnings)
+    }
+
+    @Test
+    fun readsMetricsAndForwardsWarnings() {
+        val warnings = mutableListOf<EnvVarReadWarning>()
+        val env = mapOf(
+            "OTEL_METRICS_EXPORTER" to "console",
+            "OTEL_METRICS_EXEMPLAR_FILTER" to "always_off",
+            "OTEL_METRIC_EXPORT_MAX_BATCH_SIZE" to "0",
+        )
+
+        val behavior = toBehavior(env::get, warnings::add)
+
+        assertEquals(ExemplarFilter.ALWAYS_OFF, behavior.meterProvider?.exemplarFilter)
+        val periodic = behavior.meterProvider?.readers?.single()?.periodic
+        assertEquals(ConsoleExporterBehavior(), periodic?.exporter?.console)
+        assertNull(periodic?.maxExportBatchSize)
+        assertEquals(listOf("OTEL_METRIC_EXPORT_MAX_BATCH_SIZE"), warnings.map { it.name })
     }
 
     private fun behaviorFrom(vars: Map<String, String>) =

@@ -2,19 +2,20 @@ package io.opentelemetry.kotlin.logging
 
 import io.opentelemetry.kotlin.InstrumentationScopeInfoImpl
 import io.opentelemetry.kotlin.clock.FakeClock
+import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.createSingleSlotCurrentContextStorage
 import io.opentelemetry.kotlin.context.installContextStorage
-import io.opentelemetry.kotlin.context.rootContext
 import io.opentelemetry.kotlin.context.uninstallContextStorage
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.export.MutableShutdownState
 import io.opentelemetry.kotlin.factory.FakeIdGenerator
 import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
 import io.opentelemetry.kotlin.resource.FakeResource
+import io.opentelemetry.kotlin.tracing.Span
+import io.opentelemetry.kotlin.tracing.SpanContext
 import io.opentelemetry.kotlin.tracing.TracerImpl
-import io.opentelemetry.kotlin.tracing.createInvalidSpanContext
 import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
-import io.opentelemetry.kotlin.tracing.fakeLogLimitsConfig
+import io.opentelemetry.kotlin.tracing.fakeLogRecordLimitsConfig
 import io.opentelemetry.kotlin.tracing.fakeSpanLimitsConfig
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -42,7 +43,7 @@ internal class LogContextTest {
             processor,
             key,
             FakeResource(),
-            fakeLogLimitsConfig,
+            fakeLogRecordLimitsConfig,
             MutableShutdownState(),
             sdkErrorHandler = NoopSdkErrorHandler,
         )
@@ -67,13 +68,13 @@ internal class LogContextTest {
     fun testDefaultContext() {
         logger.emit()
         val log = processor.logs.single()
-        assertSame(createInvalidSpanContext(), log.spanContext)
+        assertSame(SpanContext.invalid, log.spanContext)
     }
 
     @Test
     fun testOverrideContext() {
         val span = tracer.startSpan("span")
-        val ctx = rootContext().storeSpan(span)
+        val ctx = Span.storeInContext(Context.root(), span)
         logger.emit(
             context = ctx,
         )
@@ -85,7 +86,7 @@ internal class LogContextTest {
     @Test
     fun testCurrentContext() {
         val span = tracer.startSpan("span")
-        val ctx = rootContext().storeSpan(span)
+        val ctx = Span.storeInContext(Context.root(), span)
         val scope = ctx.attach()
         logger.emit()
 
@@ -94,6 +95,6 @@ internal class LogContextTest {
 
         assertEquals(2, processor.logs.size)
         assertSame(span.spanContext, processor.logs[0].spanContext)
-        assertSame(createInvalidSpanContext(), processor.logs[1].spanContext)
+        assertSame(SpanContext.invalid, processor.logs[1].spanContext)
     }
 }

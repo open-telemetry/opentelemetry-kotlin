@@ -1,0 +1,8 @@
+public final class io/opentelemetry/kotlin/resource/DeviceResourceDetectorKt {
+	public static final fun deviceResourceDetector (Lio/opentelemetry/kotlin/init/ResourceDetectionConfigDsl;)Lio/opentelemetry/kotlin/resource/ResourceDetector;
+}
+
+public final class io/opentelemetry/kotlin/resource/HostResourceDetectorKt {
+	public static final fun hostResourceDetector (Lio/opentelemetry/kotlin/init/ResourceDetectionConfigDsl;)Lio/opentelemetry/kotlin/resource/ResourceDetector;
+}
+

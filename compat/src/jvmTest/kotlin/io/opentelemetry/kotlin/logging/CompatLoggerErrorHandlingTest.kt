@@ -6,9 +6,10 @@ import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.framework.SdkTracker
 import io.opentelemetry.kotlin.logging.export.FakeLogRecordProcessor
+import io.opentelemetry.kotlin.logging.export.compositeLogRecordProcessor
 import io.opentelemetry.kotlin.logging.model.ReadWriteLogRecord
 import io.opentelemetry.kotlin.semconv.ExceptionAttributes
-import io.opentelemetry.kotlin.tracing.createSpanContext
+import io.opentelemetry.kotlin.tracing.SpanContext
 import org.junit.Test
 import kotlin.test.AfterTest
 import kotlin.test.assertEquals
@@ -42,7 +43,7 @@ internal class CompatLoggerErrorHandlingTest {
         logger.emit(body = "log")
 
         assertEquals(1, healthy.logs.size)
-        assertSingleError("LogRecordProcessor.onEmit failed")
+        assertSingleError("Export operation failed")
     }
 
     @Test
@@ -111,11 +112,13 @@ internal class CompatLoggerErrorHandlingTest {
         assertEquals("user message", log.attributes[ExceptionAttributes.EXCEPTION_MESSAGE])
     }
 
+    @Suppress("SpreadOperator")
     private fun createLogger(vararg processors: FakeLogRecordProcessor): Logger =
         createCompatOpenTelemetry {
             errorHandler(errorHandler)
             loggerProvider {
-                processors.forEach { processor -> export { processor } }
+                // Only the last export {} call is used, so several processors go through one composite.
+                export { processors.singleOrNull() ?: compositeLogRecordProcessor(*processors) }
             }
         }.also(sdks::track).loggerProvider.getLogger("test")
 
@@ -133,7 +136,7 @@ internal class CompatLoggerErrorHandlingTest {
         severityNumber = SeverityNumber.ERROR
         severityText = "ERROR"
         body = "changed"
-        spanContext = createSpanContext("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331")
+        spanContext = SpanContext.create("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331")
         eventName = "event"
     }
 

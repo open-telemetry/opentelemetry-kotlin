@@ -1,15 +1,36 @@
 package io.opentelemetry.kotlin.resource
 
+import io.opentelemetry.kotlin.attributes.AnyValue
 import io.opentelemetry.kotlin.attributes.AttributeValue
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_LIMIT
 import io.opentelemetry.kotlin.attributes.toAttributeValues
+import io.opentelemetry.kotlin.error.SdkError
+import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.error.setProcessSdkErrorHandler
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 
 internal class ResourceImplTest {
+
+    private val errors = mutableListOf<SdkError>()
+
+    @BeforeTest
+    fun setUp() {
+        setProcessSdkErrorHandler(null)
+        check(setProcessSdkErrorHandler(SdkErrorHandler { errors += it }))
+    }
+
+    @AfterTest
+    fun tearDown() {
+        setProcessSdkErrorHandler(null)
+    }
 
     @Test
     fun testResourceImpl() {
@@ -128,6 +149,35 @@ internal class ResourceImplTest {
         val base = ResourceImpl(AttributesModel(), "https://example.com/base")
         val other = ResourceImpl(AttributesModel(), "https://example.com/other")
         assertEquals("https://example.com/other", base.merge(other).schemaUrl)
+
+        val error = assertIs<SdkError.ApiMisuse>(errors.single())
+        assertEquals("Resource.merge", error.api)
+        assertEquals(SdkErrorSeverity.WARNING, error.severity)
+        assertEquals(
+            "Conflicting schema URLs 'https://example.com/base' and 'https://example.com/other', " +
+                "using 'https://example.com/other'.",
+            error.message,
+        )
+    }
+
+    @Test
+    fun testMergeSchemaUrlWithoutConflictReportsNothing() {
+        val none = ResourceImpl(AttributesModel(), null)
+        val schema = ResourceImpl(AttributesModel(), "https://example.com/schema")
+        none.merge(none)
+        none.merge(schema)
+        schema.merge(none)
+        schema.merge(schema)
+        assertEquals(emptyList(), errors)
+    }
+
+    @Test
+    fun testMergeEmptySchemaUrlReportsNothing() {
+        val empty = ResourceImpl(AttributesModel(), "")
+        val schema = ResourceImpl(AttributesModel(), "https://example.com/schema")
+        empty.merge(schema)
+        schema.merge(empty)
+        assertEquals(emptyList(), errors)
     }
 
     @Test
@@ -164,6 +214,121 @@ internal class ResourceImplTest {
         assertEquals(a.hashCode(), b.hashCode())
         assertNotEquals(a, differentAttrs)
         assertNotEquals(a, differentSchema)
+    }
+
+    @Test
+    fun testPreservesComplexAttributesOnMergeAndMutate() {
+        val base = ResourceImpl(
+            AttributesModel(
+                attrs = typed(
+                    mapOf(
+                        "map" to mapOf("k" to "v"),
+                        "listWithNull" to listOf("a", null),
+                    )
+                )
+            ),
+            null
+        )
+        val other = ResourceImpl(
+            AttributesModel(
+                attrs = typed(
+                    mapOf(
+                        "mixed" to listOf("x", 1L),
+                    )
+                )
+            ),
+            null
+        )
+        val merged = base.merge(other)
+        assertEquals(
+            AnyValue.MapValue(mapOf("k" to AnyValue.StringValue("v"))),
+            merged.attributes["map"]
+        )
+        assertEquals(
+            AnyValue.ListValue(listOf(AnyValue.StringValue("a"), AnyValue.NullValue)),
+            merged.attributes["listWithNull"]
+        )
+        assertEquals(
+            AnyValue.ListValue(listOf(AnyValue.StringValue("x"), AnyValue.LongValue(1L))),
+            merged.attributes["mixed"]
+        )
+
+        val mutated = merged.asNewResource {
+            attributes["addedMap"] = mapOf("inner" to 42L)
+        }
+        assertEquals(
+            AnyValue.MapValue(mapOf("inner" to AnyValue.LongValue(42L))),
+            mutated.attributes["addedMap"]
+        )
+    }
+
+    @Test
+    fun testAsNewResourceDropsEmptyKey() {
+        val resource = ResourceImpl(AttributesModel(attrs = typed(mapOf("key" to "value"))), null)
+        val another = resource.asNewResource {
+            attributes[""] = "ignored"
+            attributes["other"] = "kept"
+        }
+        assertEquals(mapOf("key" to "value", "other" to "kept"), another.attributes)
+        assertEmptyKeyReported("Resource.asNewResource")
+    }
+
+    @Test
+    fun testMergeDropsEmptyKey() {
+        val base = ResourceImpl(AttributesModel(attrs = typed(mapOf("a" to "1"))), null)
+        val other = object : Resource {
+            override val attributes: Map<String, Any> = mapOf("" to "ignored", "b" to "2")
+            override val schemaUrl: String? = null
+            override fun asNewResource(action: MutableResource.() -> Unit): Resource = this
+            override fun merge(other: Resource): Resource = this
+        }
+        assertEquals(mapOf("a" to "1", "b" to "2"), base.merge(other).attributes)
+        assertEmptyKeyReported("Resource.merge")
+    }
+
+    @Test
+    fun testNonEmptyKeysReportNothing() {
+        val base = ResourceImpl(AttributesModel(attrs = typed(mapOf("a" to "1"))), null)
+        val other = ResourceImpl(AttributesModel(attrs = typed(mapOf("b" to "2"))), null)
+        base.asNewResource { attributes["c"] = "3" }.merge(other)
+        assertEquals(emptyList(), errors)
+    }
+
+    @Test
+    fun testResourceMapUnsignedIntegers() {
+        val maxSigned = Long.MAX_VALUE.toULong()
+        val overflow = maxSigned + 1uL
+        val resource = ResourceImpl(AttributesModel(), null).asNewResource {
+            attributes["uByte"] = 3u.toUByte()
+            attributes["uShort"] = 4u.toUShort()
+            attributes["uInt"] = 5u
+            attributes["uLongFits"] = maxSigned
+            attributes["uLongOverflow"] = overflow
+            attributes["uList"] = listOf(1u, 2u)
+            attributes["uMap"] = mapOf("small" to 9u, "big" to ULong.MAX_VALUE)
+        }
+
+        assertEquals(3L, resource.attributes["uByte"])
+        assertEquals(4L, resource.attributes["uShort"])
+        assertEquals(5L, resource.attributes["uInt"])
+        assertEquals(Long.MAX_VALUE, resource.attributes["uLongFits"])
+        assertEquals(overflow.toString(), resource.attributes["uLongOverflow"])
+        assertEquals(listOf(1L, 2L), resource.attributes["uList"])
+        assertEquals(
+            AnyValue.MapValue(
+                mapOf(
+                    "small" to AnyValue.LongValue(9L),
+                    "big" to AnyValue.StringValue(ULong.MAX_VALUE.toString()),
+                )
+            ),
+            resource.attributes["uMap"]
+        )
+    }
+
+    private fun assertEmptyKeyReported(api: String) {
+        val error = assertIs<SdkError.ApiMisuse>(errors.single())
+        assertEquals(api, error.api)
+        assertEquals(SdkErrorSeverity.WARNING, error.severity)
     }
 
     private fun typed(attrs: Map<String, Any>): MutableMap<String, AttributeValue> =

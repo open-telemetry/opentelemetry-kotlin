@@ -20,6 +20,7 @@ import io.opentelemetry.kotlin.proto.trace.v1.Status
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SpanDataProtobufConversionTest {
@@ -64,6 +65,25 @@ class SpanDataProtobufConversionTest {
         assertLinksMatch(obj.links, protobuf.links, expectedFlags = 0x01)
         assertEquals(0, protobuf.dropped_links_count)
         assertEquals(0, protobuf.dropped_events_count)
+    }
+
+    @Test
+    fun testSpanType() {
+        val obj = FakeSpanData(spanType = "http.client.request")
+        val protobuf = obj.toProtobuf()
+        assertEquals("http.client.request", protobuf.type)
+
+        val roundTrip = protobuf.toSpanData(FakeResource(), FakeInstrumentationScopeInfo())
+        assertEquals("http.client.request", roundTrip.spanType)
+    }
+
+    @Test
+    fun testAbsentSpanType() {
+        val protobuf = FakeSpanData().toProtobuf()
+        assertEquals("", protobuf.type)
+
+        val roundTrip = protobuf.toSpanData(FakeResource(), FakeInstrumentationScopeInfo())
+        assertNull(roundTrip.spanType)
     }
 
     @Test

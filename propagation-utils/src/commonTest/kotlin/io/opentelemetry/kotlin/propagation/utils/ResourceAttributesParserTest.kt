@@ -38,6 +38,21 @@ internal class ResourceAttributesParserTest {
     }
 
     @Test
+    fun parsesRawAndPercentEncodedUtf8() {
+        assertEquals(
+            mapOf(
+                "raw" to "café",
+                "encoded" to "café",
+                "mixed" to "café bar",
+                "clé=1" to "🚀 你好",
+            ),
+            parseResourceAttributes(
+                "raw=café,encoded=caf%C3%A9,mixed=café%20bar,clé%3D1=🚀%20%E4%BD%A0%E5%A5%BD",
+            ),
+        )
+    }
+
+    @Test
     fun rejectsInvalidResourceAttributes() {
         listOf(
             "missing-value",

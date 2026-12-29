@@ -1,14 +1,13 @@
 package io.opentelemetry.kotlin.config.envar.logging
 
 import io.opentelemetry.kotlin.behavior.ConsoleExporterBehavior
-import io.opentelemetry.kotlin.behavior.LogRecordExporterBehavior
-import io.opentelemetry.kotlin.behavior.OtlpHttpLogsExporterBehavior
+import io.opentelemetry.kotlin.behavior.logging.LogRecordExporterBehavior
+import io.opentelemetry.kotlin.behavior.logging.OtlpHttpLogsExporterBehavior
 import io.opentelemetry.kotlin.config.envar.Exporter
 import io.opentelemetry.kotlin.config.envar.reader.EnvVarReadWarning
 import io.opentelemetry.kotlin.config.envar.reader.reportingEnvVarReader
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 internal class LogRecordExporterEnvVarsTest {
     private val unknownExporter = "not_an_exporter"
@@ -37,7 +36,8 @@ internal class LogRecordExporterEnvVarsTest {
         val exporters =
             listOf(Exporter.LOGGING, Exporter.NONE, Exporter.OTLP_STDOUT)
         exporters.forEach { exporter ->
-            assertNull(
+            assertEquals(
+                LogRecordExporterBehavior(),
                 toBehavior(mapOf(LogRecordExporterEnvVars.LOGS_EXPORTER to exporter.value)::get),
                 "<$exporter> should not configure a processor"
             )
@@ -47,7 +47,10 @@ internal class LogRecordExporterEnvVarsTest {
     @Test
     fun `should leave unknown exporter unset`() {
         val configs = mapOf(LogRecordExporterEnvVars.LOGS_EXPORTER to unknownExporter)
-        assertNull(toBehavior(configs::get))
+        assertEquals(
+            LogRecordExporterBehavior(),
+            toBehavior(configs::get)
+        )
     }
 
     @Test
@@ -57,6 +60,17 @@ internal class LogRecordExporterEnvVarsTest {
         LogRecordExporterEnvVars(reportingEnvVarReader(configs::get, warnings::add)).toBehavior()
         assertEquals(1, warnings.size)
         assertEquals(LogRecordExporterEnvVars.LOGS_EXPORTER, warnings.single().name)
+    }
+
+    @Test
+    fun `should ignore and warn on prometheus exporter`() {
+        val configs = mapOf(LogRecordExporterEnvVars.LOGS_EXPORTER to Exporter.PROMETHEUS.value)
+        val warnings = mutableListOf<EnvVarReadWarning>()
+
+        val behavior = LogRecordExporterEnvVars(reportingEnvVarReader(configs::get, warnings::add)).toBehavior()
+
+        assertEquals(LogRecordExporterBehavior(), behavior)
+        assertEquals(listOf(LogRecordExporterEnvVars.LOGS_EXPORTER), warnings.map { it.name })
     }
 
     @Test
@@ -72,6 +86,17 @@ internal class LogRecordExporterEnvVarsTest {
         val warnings = mutableListOf<EnvVarReadWarning>()
         LogRecordExporterEnvVars(reportingEnvVarReader(configs::get, warnings::add)).toBehavior()
         assertEquals(emptyList(), warnings)
+    }
+
+    @Test
+    fun `should map a comma-separated list of exporters`() {
+        val configs = mapOf(LogRecordExporterEnvVars.LOGS_EXPORTER to "otlp,console,$unknownExporter")
+        val warnings = mutableListOf<EnvVarReadWarning>()
+        assertEquals(
+            LogRecordExporterBehavior(console = ConsoleExporterBehavior(), http = OtlpHttpLogsExporterBehavior()),
+            LogRecordExporterEnvVars(reportingEnvVarReader(configs::get, warnings::add)).toBehavior(),
+        )
+        assertEquals(LogRecordExporterEnvVars.LOGS_EXPORTER, warnings.single().name)
     }
 
     private fun toBehavior(getEnvVar: (String) -> String?) =

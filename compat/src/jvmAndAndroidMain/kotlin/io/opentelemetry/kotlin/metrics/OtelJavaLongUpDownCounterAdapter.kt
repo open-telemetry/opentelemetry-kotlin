@@ -4,6 +4,7 @@ import io.opentelemetry.kotlin.aliases.OtelJavaAttributes
 import io.opentelemetry.kotlin.aliases.OtelJavaContext
 import io.opentelemetry.kotlin.aliases.OtelJavaLongUpDownCounter
 import io.opentelemetry.kotlin.attributes.setOtelJavaAttributes
+import io.opentelemetry.kotlin.context.toOtelKotlinContext
 
 internal class OtelJavaLongUpDownCounterAdapter(
     private val impl: LongUpDownCounter,
@@ -23,6 +24,11 @@ internal class OtelJavaLongUpDownCounterAdapter(
     }
 
     override fun add(value: Long, attributes: OtelJavaAttributes, context: OtelJavaContext) {
-        add(value, attributes)
+        val kotlinContext = context.toOtelKotlinContext()
+        if (attributes.isEmpty) {
+            impl.add(value, kotlinContext)
+        } else {
+            impl.add(value, kotlinContext) { setOtelJavaAttributes(attributes) }
+        }
     }
 }

@@ -1,5 +1,6 @@
 package io.opentelemetry.kotlin.tracing.sampling
 
+import io.opentelemetry.kotlin.COMPAT_DEFAULT_TIMEOUT_MS
 import io.opentelemetry.kotlin.aliases.OtelJavaSampler
 import io.opentelemetry.kotlin.aliases.OtelJavaSamplingDecision
 import io.opentelemetry.kotlin.aliases.OtelJavaSpan
@@ -7,18 +8,21 @@ import io.opentelemetry.kotlin.attributes.AttributeContainer
 import io.opentelemetry.kotlin.attributes.CompatAttributesModel
 import io.opentelemetry.kotlin.attributes.EmptyAttributeContainer
 import io.opentelemetry.kotlin.attributes.toOtelJavaAttributes
+import io.opentelemetry.kotlin.awaitOperationResultCode
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.toOtelJavaContext
+import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.factory.toHexString
 import io.opentelemetry.kotlin.tracing.SpanKind
 import io.opentelemetry.kotlin.tracing.TraceState
-import io.opentelemetry.kotlin.tracing.ext.toOtelJavaLinkData
+import io.opentelemetry.kotlin.tracing.data.toOtelJavaLinkData
 import io.opentelemetry.kotlin.tracing.ext.toOtelJavaSpanKind
 import io.opentelemetry.kotlin.tracing.ext.toOtelKotlinTraceState
 import io.opentelemetry.kotlin.tracing.model.SpanLink
 
 internal class SamplerAdapter(
     internal val impl: OtelJavaSampler,
+    private val timeoutMsProvider: () -> Long = { COMPAT_DEFAULT_TIMEOUT_MS },
 ) : Sampler {
 
     override val description: String = impl.description
@@ -57,4 +61,7 @@ internal class SamplerAdapter(
             override val traceState: TraceState = resultTraceState
         }
     }
+
+    override suspend fun shutdown(): OperationResultCode =
+        awaitOperationResultCode(timeoutMsProvider()) { impl.shutdown() }
 }

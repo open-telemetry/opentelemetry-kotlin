@@ -13,7 +13,7 @@ internal class ThreadLocalCurrentContextStorageTest {
 
     @BeforeTest
     fun setUp() {
-        root = rootContext()
+        root = Context.root()
         storage = createThreadLocalCurrentContextStorage()
     }
 

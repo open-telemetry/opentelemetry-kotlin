@@ -5,7 +5,8 @@ import io.opentelemetry.kotlin.behavior.limitOrUnset
 internal class AttributesModel(
     attributeLimit: Int = DEFAULT_ATTRIBUTE_LIMIT,
     attributeValueLengthLimit: Int = DEFAULT_ATTRIBUTE_VALUE_LENGTH_LIMIT,
-    private val attrs: MutableMap<String, AttributeValue> = mutableMapOf()
+    private val attrs: MutableMap<String, AttributeValue> = mutableMapOf(),
+    private val onDropped: (() -> Unit)? = null,
 ) : AttributesMutator, TypedAttributeContainer {
 
     private val attributeLimit: Int = limitOrUnset(attributeLimit) ?: DEFAULT_ATTRIBUTE_LIMIT
@@ -51,6 +52,10 @@ internal class AttributesModel(
         set(key) { AttributeValue.Value(value, lengthLimit) }
     }
 
+    fun removeAttribute(key: String) {
+        attrs.remove(key)
+    }
+
     private var droppedAttributesCountImpl = 0
 
     /**
@@ -80,6 +85,7 @@ internal class AttributesModel(
         }
         if (!attrs.contains(key) && attrs.size >= attributeLimit) {
             droppedAttributesCountImpl++
+            onDropped?.invoke()
             return
         }
         attrs[key] = value()

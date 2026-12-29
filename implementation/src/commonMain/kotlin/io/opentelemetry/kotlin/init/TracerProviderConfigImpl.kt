@@ -1,13 +1,19 @@
 package io.opentelemetry.kotlin.init
 
 import io.opentelemetry.kotlin.Clock
-import io.opentelemetry.kotlin.behavior.SamplerBehavior
-import io.opentelemetry.kotlin.behavior.SpanProcessorBehavior
-import io.opentelemetry.kotlin.behavior.TracerProviderBehavior
+import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
+import io.opentelemetry.kotlin.config.dsl.ExportConfigDslImpl
 import io.opentelemetry.kotlin.config.dsl.ResourceConfigDslImpl
 import io.opentelemetry.kotlin.config.dsl.tracing.SpanLimitsConfigDslImpl
-import io.opentelemetry.kotlin.config.dsl.tracing.TraceExportConfigDslImpl
+import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.error.guardOrDefault
+import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.export.BatchTelemetryDefaults
 import io.opentelemetry.kotlin.init.config.TracingConfig
 import io.opentelemetry.kotlin.resource.Resource
@@ -20,6 +26,7 @@ import io.opentelemetry.kotlin.tracing.export.simpleSpanProcessor
 import io.opentelemetry.kotlin.tracing.export.stdoutSpanExporter
 import io.opentelemetry.kotlin.tracing.sampling.Sampler
 import io.opentelemetry.kotlin.tracing.sampling.toSampler
+import kotlin.time.Duration.Companion.milliseconds
 
 internal class TracerProviderConfigImpl(
     private val clock: Clock,
@@ -27,7 +34,9 @@ internal class TracerProviderConfigImpl(
     private val resourceConfig: ResourceConfigDslImpl = ResourceConfigDslImpl()
 ) : TracerProviderConfigDsl, ResourceConfigDsl by resourceConfig {
 
-    private val processors = mutableListOf<SpanProcessor>()
+    // Only the last export {} call is used, so its processor is built when the provider is built.
+    // Building earlier calls' processors would leave them without a shutdown.
+    private var exportAction: (ExportConfigDsl.() -> SpanProcessor)? = null
     private var samplerAction: (SamplerConfigDsl.() -> Sampler)? = null
     private val defaultTracerConfig = TracerConfigImpl(true)
     private var tracerConfigurator: TracerConfigurator = TracerConfigurator {
@@ -39,8 +48,17 @@ internal class TracerProviderConfigImpl(
         spanLimits.action()
     }
 
-    override fun export(action: TraceExportConfigDsl.() -> SpanProcessor) {
-        processors.add(TraceExportConfigDslImpl(clock, sdkErrorHandler).action())
+    override fun export(action: ExportConfigDsl.() -> SpanProcessor) {
+        if (exportAction != null) {
+            sdkErrorHandler.reportError(
+                SdkError.ApiMisuse(
+                    api = "TracerProviderConfigDsl.export",
+                    message = EXPORT_CALLED_AGAIN,
+                    severity = SdkErrorSeverity.WARNING,
+                )
+            )
+        }
+        exportAction = action
     }
 
     override fun sampler(action: SamplerConfigDsl.() -> Sampler) {
@@ -54,16 +72,23 @@ internal class TracerProviderConfigImpl(
     @Suppress("SpreadOperator")
     fun generateTracingConfig(
         base: Resource,
-        processorBehavior: SpanProcessorBehavior? = null,
+        processorBehaviors: List<SpanProcessorBehavior> = emptyList(),
     ): TracingConfig {
         val action = samplerAction ?: { parentBased(root = alwaysOn()) }
+        val resolvedProcessor = if (exportAction != null) {
+            buildExportedProcessor()
+        } else {
+            processorBehaviors
+                .mapNotNull(::processorFromBehavior)
+                .takeIf { it.isNotEmpty() }
+                ?.let { processors ->
+                    ExportConfigDslImpl(clock, sdkErrorHandler)
+                        .compositeSpanProcessor(*processors.toTypedArray())
+                }
+        }
+
         return TracingConfig(
-            processor = when (processors.size) {
-                0 -> processorFromBehavior(processorBehavior)
-                1 -> processors.single()
-                else -> TraceExportConfigDslImpl(clock, sdkErrorHandler)
-                    .compositeSpanProcessor(*processors.toTypedArray())
-            },
+            processor = resolvedProcessor,
             resource = base.merge(resourceConfig.toBehavior().toResource()),
             sdkErrorHandler = sdkErrorHandler,
             samplerFactory = { SamplerConfigImpl(sdkErrorHandler).action() },
@@ -84,26 +109,33 @@ internal class TracerProviderConfigImpl(
         )
 
     private fun processorFromBehavior(behavior: SpanProcessorBehavior?): SpanProcessor? {
-        val simple = behavior?.simple
-        val batch = behavior?.batch
-        val console = batch?.exporter?.console ?: simple?.exporter?.console
-        if (console == null) {
-            return null
-        }
-        return TraceExportConfigDslImpl(clock, sdkErrorHandler).run {
+        behavior ?: return null
+        return ExportConfigDslImpl(clock, sdkErrorHandler).run {
             val exporter = stdoutSpanExporter()
-            // An explicit simple processor wins when batch settings were merged from a lower layer.
-            if (batch != null && simple == null) {
-                batchSpanProcessor(
-                    exporter = exporter,
-                    scheduleDelayMs = batch.scheduleDelay ?: BatchTelemetryDefaults.SPAN_SCHEDULE_DELAY_MS,
-                    exportTimeoutMs = batch.exportTimeout ?: BatchTelemetryDefaults.EXPORT_TIMEOUT_MS,
-                    maxQueueSize = batch.maxQueueSize ?: BatchTelemetryDefaults.MAX_QUEUE_SIZE,
-                    maxExportBatchSize = batch.maxExportBatchSize ?: BatchTelemetryDefaults.MAX_EXPORT_BATCH_SIZE,
-                )
-            } else {
-                simpleSpanProcessor(exporter)
+            when (behavior) {
+                is SimpleSpanProcessorBehavior -> {
+                    if (behavior.exporter?.console == null) {
+                        return null
+                    }
+                    simpleSpanProcessor(exporter)
+                }
+                is BatchSpanProcessorBehavior -> {
+                    if (behavior.exporter?.console == null) {
+                        return null
+                    }
+                    batchSpanProcessor(
+                        exporter = exporter,
+                        scheduleDelay = (behavior.scheduleDelay ?: BatchTelemetryDefaults.SPAN_SCHEDULE_DELAY_MS).milliseconds,
+                        exportTimeout = (behavior.exportTimeout ?: BatchTelemetryDefaults.EXPORT_TIMEOUT_MS).milliseconds,
+                        maxQueueSize = behavior.maxQueueSize ?: BatchTelemetryDefaults.MAX_QUEUE_SIZE,
+                        maxExportBatchSize = behavior.maxExportBatchSize ?: BatchTelemetryDefaults.MAX_EXPORT_BATCH_SIZE,
+                    )
+                }
             }
         }
+    }
+
+    private fun buildExportedProcessor(): SpanProcessor? = exportAction?.let { action ->
+        sdkErrorHandler.guardOrDefault(null, EXPORT_FAILED) { ExportConfigDslImpl(clock, sdkErrorHandler).action() }
     }
 }

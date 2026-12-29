@@ -17,6 +17,7 @@ class SpanDataImpl(
     override val parent: SpanContext,
     override val spanContext: SpanContext,
     override val spanKind: SpanKind,
+    override val spanType: String?,
     override val startTimestamp: Long,
     override val endTimestamp: Long?,
     override val attributes: Map<String, Any>,
@@ -26,7 +27,7 @@ class SpanDataImpl(
     override val droppedLinksCount: Int,
     override val resource: Resource,
     override val instrumentationScopeInfo: InstrumentationScopeInfo,
-    override val hasEnded: Boolean,
+    override val isEnded: Boolean,
     override val droppedAttributesCount: Int = 0,
 ) : ReadableSpan {
     override fun toSpanData(): SpanData = this

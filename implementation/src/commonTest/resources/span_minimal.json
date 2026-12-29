@@ -36,7 +36,7 @@
         "telemetry.sdk.name": "opentelemetry",
         "telemetry.sdk.language": "kotlin",
         "telemetry.sdk.version": "UNKNOWN",
-        "telemetry.sdk.mode": "regular"
+        "sdk.mode": "regular"
       }
     },
     "instrumentationScopeInfo": {

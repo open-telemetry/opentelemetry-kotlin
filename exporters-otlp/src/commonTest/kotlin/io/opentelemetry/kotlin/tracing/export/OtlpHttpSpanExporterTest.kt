@@ -16,14 +16,15 @@ import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.export.EXPORT_REQUEST_TIMEOUT_MS
 import io.opentelemetry.kotlin.export.HttpClientRegistry
+import io.opentelemetry.kotlin.export.KtorOtlpHttpTransport
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.OtlpClient
-import io.opentelemetry.kotlin.export.createHttpEngine
 import io.opentelemetry.kotlin.export.createTestHttpClient
 import io.opentelemetry.kotlin.export.decodeOtlpRequestBody
+import io.opentelemetry.kotlin.export.httpEngineFactory
 import io.opentelemetry.kotlin.export.testMockEngine
 import io.opentelemetry.kotlin.export.withShutdown
-import io.opentelemetry.kotlin.init.TraceExportConfigDsl
+import io.opentelemetry.kotlin.init.ExportConfigDsl
 import io.opentelemetry.kotlin.ioDispatcher
 import io.opentelemetry.kotlin.tracing.data.FakeSpanData
 import io.opentelemetry.kotlin.tracing.data.SpanData
@@ -35,9 +36,13 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -74,11 +79,12 @@ internal class OtlpHttpSpanExporterTest {
             response
         }
         val httpClient = createTestHttpClient(INFINITE_TIMEOUT_MS, server, dispatcher)
-        client = OtlpClient(baseUrl, httpClient = httpClient, sdkErrorHandler = NoopSdkErrorHandler)
+        client = OtlpClient(baseUrl, transport = KtorOtlpHttpTransport(httpClient), sdkErrorHandler = NoopSdkErrorHandler)
     }
 
     private fun exporter() = OtlpHttpSpanExporter(
         client,
+        maxConcurrentRequests = 5,
         initialDelayMs = 3,
         maxAttemptIntervalMs = 5,
         maxAttempts = 3,
@@ -178,15 +184,18 @@ internal class OtlpHttpSpanExporterTest {
             val sharedClient = assertNotNull(
                 HttpClientRegistry.peek(requestTimeoutMs = EXPORT_REQUEST_TIMEOUT_MS)
             )
+            val sharedEngine = sharedClient.engine
 
             assertTrue(sharedClient.coroutineContext[Job]?.isActive == true)
             firstExporter.shutdown()
             assertTrue(sharedClient.coroutineContext[Job]?.isActive == true)
+            assertTrue(sharedEngine.coroutineContext[Job]?.isActive == true)
             secondExporter.shutdown()
             assertNull(
                 HttpClientRegistry.peek(requestTimeoutMs = EXPORT_REQUEST_TIMEOUT_MS)
             )
             assertTrue(sharedClient.coroutineContext[Job]?.isCompleted == true)
+            assertEquals(false, sharedEngine.coroutineContext[Job]?.isActive)
         } finally {
             HttpClientRegistry.clear()
         }
@@ -230,6 +239,32 @@ internal class OtlpHttpSpanExporterTest {
             val shutdownCode = withContext(Dispatchers.Default) { factoryExporter.shutdown() }
             assertEquals(OperationResultCode.Success, shutdownCode)
             assertEquals(1, mockServer.requestHistory.size)
+            assertTrue(mockServer.coroutineContext[Job]?.isActive == true)
+        } finally {
+            withContext(NonCancellable) {
+                factoryExporter.shutdown()
+                HttpClientRegistry.clear()
+                mockServer.close()
+            }
+        }
+    }
+
+    @Test
+    fun testFactoryWithZeroTimeoutAndCustomEngine() = runTest {
+        val mockServer = MockEngine {
+            respond(content = ByteReadChannel(""), status = HttpStatusCode.OK)
+        }
+        val factoryExporter = fakeConfig().otlpHttpSpanExporter {
+            endpoint = baseUrl
+            timeoutMs = 0
+            httpClientEngine = mockServer
+        }
+        try {
+            val code = factoryExporter.export(spans)
+            assertEquals(OperationResultCode.Success, code)
+            val shutdownCode = withContext(Dispatchers.Default) { factoryExporter.shutdown() }
+            assertEquals(OperationResultCode.Success, shutdownCode)
+            assertEquals(1, mockServer.requestHistory.size)
         } finally {
             withContext(NonCancellable) {
                 factoryExporter.shutdown()
@@ -241,7 +276,7 @@ internal class OtlpHttpSpanExporterTest {
 
     @Test
     fun testHttpClientRegistryIsReused() {
-        val engine = createHttpEngine()
+        val engine = httpEngineFactory.create()
         val client1 = HttpClientRegistry.getOrCreate(
             engine = engine,
             requestTimeoutMs = 30_000,
@@ -254,11 +289,13 @@ internal class OtlpHttpSpanExporterTest {
 
         assertSame(client1, client2)
         HttpClientRegistry.clear()
+        assertTrue(engine.coroutineContext[Job]?.isActive == true)
+        engine.close()
     }
 
     @Test
     fun testHttpClientRegistryConcurrency() = runTest {
-        val engine = createHttpEngine()
+        val engine = httpEngineFactory.create()
 
         val clients = coroutineScope {
             (1..50).map {
@@ -273,6 +310,76 @@ internal class OtlpHttpSpanExporterTest {
 
         assertTrue(clients.all { it === clients.first() })
         HttpClientRegistry.clear()
+        engine.close()
+    }
+
+    @Test
+    fun testFactoryLimitsConcurrentRequestsToOne() = runTest {
+        assertFactoryConcurrency(limit = 1)
+    }
+
+    @Test
+    fun testFactoryLimitsConcurrentRequestsToSix() = runTest {
+        assertFactoryConcurrency(limit = 6)
+    }
+
+    private suspend fun assertFactoryConcurrency(limit: Int) {
+        val gate = CompletableDeferred<Unit>()
+        val mutex = Mutex()
+        var startedRequests = 0
+        val reachedLimit = CompletableDeferred<Unit>()
+        val exceededLimit = CompletableDeferred<Unit>()
+        val mockServer = MockEngine {
+            mutex.withLock {
+                startedRequests++
+                when {
+                    startedRequests == limit -> reachedLimit.complete(Unit)
+                    startedRequests > limit -> exceededLimit.complete(Unit)
+                }
+            }
+            gate.await()
+            respond(content = ByteReadChannel(""), status = HttpStatusCode.OK)
+        }
+        val factoryExporter = fakeConfig().otlpHttpSpanExporter {
+            endpoint = baseUrl
+            maxConcurrentRequests = limit
+            httpClientEngine = mockServer
+        }
+        try {
+            val batchCount = limit + 3
+            repeat(batchCount) {
+                assertEquals(OperationResultCode.Success, factoryExporter.export(spans))
+            }
+
+            // Workers run on the real IO dispatcher, so wait on a real dispatcher for the
+            // concurrency to reach the limit.
+            withContext(Dispatchers.Default) {
+                withTimeout(5_000) { reachedLimit.await() }
+            }
+
+            // No more than `limit` requests may start while the gate is shut; wait a moment and
+            // assert the "exceeded" signal never fires.
+            val exceeded = withContext(Dispatchers.Default) {
+                withTimeoutOrNull(1_000) { exceededLimit.await() }
+            }
+            assertNull(exceeded)
+
+            gate.complete(Unit)
+            assertEquals(
+                OperationResultCode.Success,
+                withContext(Dispatchers.Default) { factoryExporter.shutdown() },
+            )
+            assertEquals(batchCount, mockServer.requestHistory.size)
+        } finally {
+            withContext(NonCancellable) {
+                // Release the gate first so a failed assertion or timeout doesn't leave the mock
+                // engine's requests stuck in gate.await() and hang shutdown().
+                gate.complete(Unit)
+                factoryExporter.shutdown()
+                HttpClientRegistry.clear()
+                mockServer.close()
+            }
+        }
     }
 
     private suspend fun waitAndAssertExportedTelemetry(telemetry: List<SpanData>) {
@@ -285,7 +392,7 @@ internal class OtlpHttpSpanExporterTest {
         assertContentEquals(telemetry.toProtobufByteArray(), bytes)
     }
 
-    private fun fakeConfig(): TraceExportConfigDsl = object : TraceExportConfigDsl {
+    private fun fakeConfig(): ExportConfigDsl = object : ExportConfigDsl {
         override val clock: Clock = FakeClock()
         override val sdkErrorHandler = NoopSdkErrorHandler
     }

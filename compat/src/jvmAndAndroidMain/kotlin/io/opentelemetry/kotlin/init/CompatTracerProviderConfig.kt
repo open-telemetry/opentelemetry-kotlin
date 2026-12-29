@@ -15,16 +15,19 @@ import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.attributes.CompatAttributesModel
 import io.opentelemetry.kotlin.attributes.attrsFromMap
 import io.opentelemetry.kotlin.attributes.setAttributeMap
-import io.opentelemetry.kotlin.behavior.SamplerBehavior
-import io.opentelemetry.kotlin.behavior.SpanLimitsBehavior
-import io.opentelemetry.kotlin.behavior.SpanProcessorBehavior
-import io.opentelemetry.kotlin.behavior.TracerProviderBehavior
+import io.opentelemetry.kotlin.behavior.tracing.BatchSpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SamplerBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SimpleSpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanLimitsBehavior
+import io.opentelemetry.kotlin.behavior.tracing.SpanProcessorBehavior
+import io.opentelemetry.kotlin.behavior.tracing.TracerProviderBehavior
+import io.opentelemetry.kotlin.config.dsl.ExportConfigDslImpl
 import io.opentelemetry.kotlin.config.dsl.tracing.SpanLimitsConfigDslImpl
-import io.opentelemetry.kotlin.config.dsl.tracing.TraceExportConfigDslImpl
+import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.guardOrDefault
-import io.opentelemetry.kotlin.factory.CompatContextFactory
-import io.opentelemetry.kotlin.factory.ContextFactory
+import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.factory.IdGenerator
 import io.opentelemetry.kotlin.factory.OtelJavaIdGeneratorAdapter
 import io.opentelemetry.kotlin.resource.Resource
@@ -45,7 +48,7 @@ import java.util.concurrent.TimeUnit
 import io.opentelemetry.sdk.trace.export.BatchSpanProcessor as OtelJavaBatchSpanProcessor
 import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor as OtelJavaSimpleSpanProcessor
 
-@ExperimentalApi
+@OptIn(ExperimentalApi::class)
 internal class CompatTracerProviderConfig(
     private val clock: Clock,
     private val sdkErrorHandler: SdkErrorHandler,
@@ -58,8 +61,10 @@ internal class CompatTracerProviderConfig(
     private var resourceSchemaUrl: String? = null
     private val spanLimitsDsl = SpanLimitsConfigDslImpl()
     private var sampler: Sampler? = null
-    private val processors = mutableListOf<SpanProcessor>()
-    private var exportConfigured = false
+
+    // Only the last export {} call is used, so its processor is built when the provider is built.
+    // Building earlier calls' processors would leave them without a shutdown.
+    private var exportAction: (ExportConfigDsl.() -> SpanProcessor)? = null
 
     override var serviceName: String? = null
         set(value) {
@@ -80,10 +85,17 @@ internal class CompatTracerProviderConfig(
         spanLimitsDsl.action()
     }
 
-    override fun export(action: TraceExportConfigDsl.() -> SpanProcessor) {
-        exportConfigured = true
-        val processor = TraceExportConfigDslImpl(clock, sdkErrorHandler).action()
-        processors.add(processor)
+    override fun export(action: ExportConfigDsl.() -> SpanProcessor) {
+        if (exportAction != null) {
+            sdkErrorHandler.reportError(
+                SdkError.ApiMisuse(
+                    api = "TracerProviderConfigDsl.export",
+                    message = EXPORT_CALLED_AGAIN,
+                    severity = SdkErrorSeverity.WARNING,
+                )
+            )
+        }
+        exportAction = action
     }
 
     override fun sampler(action: SamplerConfigDsl.() -> Sampler) {
@@ -102,36 +114,41 @@ internal class CompatTracerProviderConfig(
             newSamplerDsl.action()
         }
 
-    internal fun applyResolvedProcessor(behavior: SpanProcessorBehavior?) {
-        val simple = behavior?.simple
-        val batch = behavior?.batch
-        val console = batch?.exporter?.console ?: simple?.exporter?.console
-        if (exportConfigured || console == null) {
+    internal fun applyResolvedProcessors(behaviors: List<SpanProcessorBehavior>) {
+        if (exportAction != null) {
             return
         }
-        exportConfigured = true
-        val exporter = LoggingSpanExporter.create()
-        // An explicit simple processor wins when batch settings were merged from a lower layer.
-        if (batch != null && simple == null) {
-            val batchBuilder = OtelJavaBatchSpanProcessor.builder(exporter)
-            batch.scheduleDelay?.let { batchBuilder.setScheduleDelay(it, TimeUnit.MILLISECONDS) }
-            batch.exportTimeout?.let { batchBuilder.setExporterTimeout(it, TimeUnit.MILLISECONDS) }
-            batch.maxQueueSize?.let { batchBuilder.setMaxQueueSize(it) }
-            batch.maxExportBatchSize?.let { batchBuilder.setMaxExportBatchSize(it) }
-            builder.addSpanProcessor(batchBuilder.build())
-        } else {
-            builder.addSpanProcessor(OtelJavaSimpleSpanProcessor.create(exporter))
+        for (behavior in behaviors) {
+            val exporter = LoggingSpanExporter.create()
+            when (behavior) {
+                is SimpleSpanProcessorBehavior -> {
+                    if (behavior.exporter?.console != null) {
+                        builder.addSpanProcessor(OtelJavaSimpleSpanProcessor.create(exporter))
+                    }
+                }
+                is BatchSpanProcessorBehavior -> {
+                    if (behavior.exporter?.console != null) {
+                        val batchBuilder = OtelJavaBatchSpanProcessor.builder(exporter)
+                        behavior.scheduleDelay?.let { batchBuilder.setScheduleDelay(it, TimeUnit.MILLISECONDS) }
+                        behavior.exportTimeout?.let { batchBuilder.setExporterTimeout(it, TimeUnit.MILLISECONDS) }
+                        behavior.maxQueueSize?.let { batchBuilder.setMaxQueueSize(it) }
+                        behavior.maxExportBatchSize?.let { batchBuilder.setMaxExportBatchSize(it) }
+                        builder.addSpanProcessor(batchBuilder.build())
+                    }
+                }
+            }
         }
     }
 
-    private val newSamplerDsl: SamplerConfigDsl = CompatSamplerConfig()
+    private var shutdownTimeoutMs: Long = COMPAT_DEFAULT_TIMEOUT_MS
+    private val newSamplerDsl: SamplerConfigDsl = CompatSamplerConfig(sdkErrorHandler) { shutdownTimeoutMs }
 
     private val defaultSampler: Sampler = newSamplerDsl.parentBased(root = newSamplerDsl.alwaysOn())
 
-    private fun setSampler(sampler: Sampler) {
+    private fun setSampler(sampler: Sampler, timeoutMs: Long) {
         val otelJavaSampler = when (sampler) {
             is SamplerAdapter -> sampler.impl
-            else -> OtelJavaSamplerAdapter(sampler)
+            else -> OtelJavaSamplerAdapter(sampler, sdkErrorHandler) { timeoutMs }
         }
         builder.setSampler(otelJavaSampler)
     }
@@ -156,7 +173,6 @@ internal class CompatTracerProviderConfig(
         idGenerator: IdGenerator,
         baseResource: Resource = ResourceAdapter(OtelJavaResource.builder().build()),
         spanLimits: SpanLimitsBehavior,
-        contextFactory: ContextFactory = CompatContextFactory(),
         timeoutMs: Long = COMPAT_DEFAULT_TIMEOUT_MS,
     ): TracerProvider {
         builder.setIdGenerator(
@@ -181,12 +197,15 @@ internal class CompatTracerProviderConfig(
             val attrs = attrsFromMap(merged.attributes)
             builder.setResource(OtelJavaResource.create(attrs, merged.schemaUrl))
         }
+        shutdownTimeoutMs = timeoutMs
         builder.setClock(clock.toOtelJavaClock())
-        sampler?.let(::setSampler)
-        processors.forEach {
-            builder.addSpanProcessor(OtelJavaSpanProcessorAdapter(it, sdkErrorHandler, timeoutMs))
+        sampler?.let { setSampler(it, timeoutMs) }
+        exportAction?.let { action ->
+            sdkErrorHandler.guardOrDefault(null, EXPORT_FAILED) { ExportConfigDslImpl(clock, sdkErrorHandler).action() }
+        }?.let { processor ->
+            builder.addSpanProcessor(OtelJavaSpanProcessorAdapter(processor, sdkErrorHandler, timeoutMs))
         }
-        return TracerProviderAdapter(builder.build(), contextFactory, sdkErrorHandler, timeoutMs)
+        return TracerProviderAdapter(builder.build(), sdkErrorHandler, timeoutMs)
     }
 
     fun toBehavior(): TracerProviderBehavior =
