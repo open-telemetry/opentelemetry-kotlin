@@ -287,7 +287,7 @@ internal class ResourceDetectionTest {
         )
 
         val resource = detectors.detectResource(factory, errorHandler)
-        assertEquals("", resource.schemaUrl)
+        assertNull(resource.schemaUrl)
         assertFalse(errorHandler.hasErrors())
     }
 
