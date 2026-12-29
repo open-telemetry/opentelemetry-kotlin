@@ -37,7 +37,11 @@ internal class MeterProviderConfigImpl(
     }
 
     override fun view(action: ViewConfigDsl.() -> Unit) {
-        views.add(ViewConfigImpl().apply(action).toView())
+        sdkErrorHandler
+            .guardOrDefault(null, details = "Failed to register a View") {
+                ViewConfigImpl().apply(action).toView()
+            }
+            ?.let(views::add)
     }
 
     fun generateMetricsConfig(base: Resource, filter: ExemplarFilter? = null): MetricsConfig = MetricsConfig(

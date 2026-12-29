@@ -25,6 +25,7 @@ public interface MeterProviderConfigDsl : ResourceConfigDsl {
 
     /**
      * Declares an independent metric View. Each call starts with an empty selector and stream.
+     * If [action] throws, the Kotlin SDK reports the error and skips this View.
      */
     public fun view(action: ViewConfigDsl.() -> Unit)
 }

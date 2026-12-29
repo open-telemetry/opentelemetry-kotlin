@@ -3,6 +3,7 @@ package io.opentelemetry.kotlin.init
 import io.opentelemetry.kotlin.assertHasSdkDefaultAttributes
 import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_LIMIT
 import io.opentelemetry.kotlin.clock.FakeClock
+import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.factory.ResourceFactoryImpl
 import io.opentelemetry.kotlin.metrics.aggregation.Aggregation
@@ -18,6 +19,7 @@ import io.opentelemetry.kotlin.semconv.TelemetryAttributes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 
 internal class MeterProviderConfigImplTest {
 
@@ -190,6 +192,26 @@ internal class MeterProviderConfigImplTest {
         assertNull(second.selector.meterName)
         assertNull(second.attributesProcessor)
         assertNull(second.aggregation)
+    }
+
+    @Test
+    fun throwingViewIsReportedAndDoesNotPreventTheNextViewFromRegistering() {
+        val handler = FakeSdkErrorHandler()
+        val cfg = MeterProviderConfigImpl(clock, handler)
+        val failure = IllegalStateException("View configuration failed")
+
+        cfg.view {
+            stream {
+                name = "failed"
+                throw failure
+            }
+        }
+        cfg.view { stream { name = "registered" } }
+
+        assertEquals(listOf("registered"), cfg.generateMetricsConfig(base).views.map { it.name })
+        val error = handler.userCodeErrors.single()
+        assertEquals("Failed to register a View", error.message)
+        assertSame(failure, error.cause)
     }
 
     @Test
