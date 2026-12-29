@@ -12,7 +12,6 @@ import io.opentelemetry.kotlin.init.config.MetricsConfig
 import io.opentelemetry.kotlin.metrics.ExemplarFilter
 import io.opentelemetry.kotlin.metrics.export.MetricReader
 import io.opentelemetry.kotlin.metrics.view.View
-import io.opentelemetry.kotlin.metrics.view.ViewRegistry
 import io.opentelemetry.kotlin.resource.Resource
 
 internal class MeterProviderConfigImpl(
@@ -46,7 +45,7 @@ internal class MeterProviderConfigImpl(
         sdkErrorHandler = sdkErrorHandler,
         readers = buildReaders(),
         exemplarFilter = configuredExemplarFilter ?: filter ?: ExemplarFilter.TRACE_BASED,
-        viewRegistry = ViewRegistry(views, sdkErrorHandler),
+        views = views.toList(),
     )
 
     private fun buildReaders(): List<MetricReader> = buildList {

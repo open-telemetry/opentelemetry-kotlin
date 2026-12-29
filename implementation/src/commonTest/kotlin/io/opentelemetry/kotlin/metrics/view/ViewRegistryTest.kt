@@ -199,7 +199,7 @@ internal class ViewRegistryTest {
         }
 
         @Test
-        fun `warns once when a named view matches distinct instruments`() {
+        fun `warns once when a named view produces conflicting streams in the same scope`() {
             val handler = FakeSdkErrorHandler()
             val registry = ViewRegistry(listOf(all.copy(name = "duration")), handler)
             val other = InstrumentDescriptor(
@@ -222,16 +222,45 @@ internal class ViewRegistryTest {
             assertEquals("duration", second.single().name)
             val warning = handler.apiMisuses.single()
             assertEquals(SdkErrorSeverity.WARNING, warning.severity)
-            assertTrue(warning.message.contains("duration"))
+            assertTrue(warning.message.contains("Metric stream 'duration' has conflicting descriptors"))
         }
 
         @Test
-        fun `unnamed views do not warn across meters`() {
+        fun `warns once when separate views produce conflicting streams with the same name`() {
+            val handler = FakeSdkErrorHandler()
+            val gauge = InstrumentDescriptor("queue.wait", "ms", null, InstrumentKind.GAUGE, InstrumentValueType.LONG)
+            val counter = InstrumentDescriptor("queue.bytes", "By", null, InstrumentKind.UP_DOWN_COUNTER, InstrumentValueType.LONG)
+            val gaugeView = View(InstrumentSelector(name = gauge.name), name = "queue.metric")
+            val counterView = View(InstrumentSelector(name = counter.name), name = "queue.metric")
+            val registry = ViewRegistry(listOf(gaugeView, counterView), handler)
+
+            val gaugeStream = registry.resolveMetricDescriptors(gauge, scope).single()
+            val counterStream = registry.resolveMetricDescriptors(counter, scope).single() // Warn once
+            registry.resolveMetricDescriptors(counter, scope) // Second call doesn't warn
+
+            assertEquals("queue.metric", gaugeStream.name)
+            assertEquals("queue.metric", counterStream.name)
+            assertEquals(gaugeView, gaugeStream.view)
+            assertEquals(counterView, counterStream.view)
+            val warning = handler.apiMisuses.single()
+            assertEquals(SdkErrorSeverity.WARNING, warning.severity)
+            assertTrue(warning.message.contains("Metric stream 'queue.metric' has conflicting descriptors"))
+        }
+
+        @Test
+        fun `same stream name with different units does not warn across scopes`() {
             val handler = FakeSdkErrorHandler()
             val registry = ViewRegistry(listOf(all), handler)
+            val other = InstrumentDescriptor(
+                name = instrument.name,
+                unit = "s",
+                description = instrument.description,
+                kind = instrument.kind,
+                valueType = instrument.valueType,
+            )
 
             registry.resolveMetricDescriptors(instrument, scope)
-            registry.resolveMetricDescriptors(instrument, FakeInstrumentationScopeInfo(name = "other"))
+            registry.resolveMetricDescriptors(other, FakeInstrumentationScopeInfo(name = "other"))
 
             assertFalse(handler.hasErrors())
         }

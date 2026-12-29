@@ -19,6 +19,7 @@ import io.opentelemetry.kotlin.init.config.MetricsConfig
 import io.opentelemetry.kotlin.metrics.data.MetricData
 import io.opentelemetry.kotlin.metrics.export.MetricCollectionRegistration
 import io.opentelemetry.kotlin.metrics.export.MetricReader
+import io.opentelemetry.kotlin.metrics.view.ViewRegistry
 import io.opentelemetry.kotlin.provider.ApiProviderImpl
 
 internal class MeterProviderImpl(
@@ -30,13 +31,18 @@ internal class MeterProviderImpl(
     private val shutdownState: MutableShutdownState = MutableShutdownState()
     internal val registeredReaders = metricsConfig.readers.filter(::registerReader)
     private val noopMeter = NoopOpenTelemetry.meterProvider.getMeter("")
+    private val viewRegistry = ViewRegistry(
+        views = metricsConfig.views,
+        sdkErrorHandler = sdkErrorHandler,
+        registeredReaders = registeredReaders,
+    )
 
     private val apiProvider by lazy {
         ApiProviderImpl<Meter> { key ->
             MeterImpl(
                 instrumentationScopeInfo = key,
                 resource = metricsConfig.resource,
-                viewRegistry = metricsConfig.viewRegistry,
+                viewRegistry = viewRegistry,
                 sdkErrorHandler = sdkErrorHandler,
             )
         }

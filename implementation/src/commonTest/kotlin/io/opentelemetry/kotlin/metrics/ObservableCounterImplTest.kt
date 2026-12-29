@@ -12,7 +12,6 @@ import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentValueType
 import io.opentelemetry.kotlin.metrics.view.InstrumentSelector
 import io.opentelemetry.kotlin.metrics.view.View
-import io.opentelemetry.kotlin.metrics.view.ViewRegistry
 import io.opentelemetry.kotlin.resource.ResourceImpl
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -259,7 +258,7 @@ internal class ObservableCounterImplTest {
         MetricsConfig(
             resource = ResourceImpl(AttributesModel(), null),
             sdkErrorHandler = NoopSdkErrorHandler,
-            viewRegistry = ViewRegistry(views),
+            views = views,
         ),
         AttributeLimitsBehavior(),
     ).getMeter("test") as MeterImpl

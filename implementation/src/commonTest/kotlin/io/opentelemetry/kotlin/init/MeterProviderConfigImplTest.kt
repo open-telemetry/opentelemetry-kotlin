@@ -1,6 +1,5 @@
 package io.opentelemetry.kotlin.init
 
-import io.opentelemetry.kotlin.FakeInstrumentationScopeInfo
 import io.opentelemetry.kotlin.assertHasSdkDefaultAttributes
 import io.opentelemetry.kotlin.attributes.DEFAULT_ATTRIBUTE_LIMIT
 import io.opentelemetry.kotlin.clock.FakeClock
@@ -8,9 +7,7 @@ import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.factory.ResourceFactoryImpl
 import io.opentelemetry.kotlin.metrics.aggregation.Aggregation
 import io.opentelemetry.kotlin.metrics.export.FakeMetricReader
-import io.opentelemetry.kotlin.metrics.instrument.InstrumentDescriptor
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
-import io.opentelemetry.kotlin.metrics.instrument.InstrumentValueType
 import io.opentelemetry.kotlin.metrics.view.AttributesProcessor
 import io.opentelemetry.kotlin.resource.SdkMode
 import io.opentelemetry.kotlin.resource.sdkDefaultResource
@@ -26,18 +23,6 @@ internal class MeterProviderConfigImplTest {
 
     private val clock = FakeClock()
     private val base = ResourceFactoryImpl(NoopSdkErrorHandler).sdkDefaultResource(SdkMode.REGULAR)
-    private val instrument = InstrumentDescriptor(
-        name = "http.server.duration",
-        unit = "s",
-        description = null,
-        kind = InstrumentKind.HISTOGRAM,
-        valueType = InstrumentValueType.DOUBLE,
-    )
-    private val scope = FakeInstrumentationScopeInfo(
-        name = "server",
-        version = "1.0",
-        schemaUrl = "https://example.com/schema",
-    )
 
     @Test
     fun testDefaultMetricsConfig() {
@@ -168,7 +153,7 @@ internal class MeterProviderConfigImplTest {
         }
         keys.clear() // Verify that the View keeps its own copy of the keys.
 
-        val view = cfg.generateMetricsConfig(base).viewRegistry.findViews(instrument, scope).single()
+        val view = cfg.generateMetricsConfig(base).views.single()
         assertEquals("http.server.duration", view.selector.name)
         assertEquals(InstrumentKind.HISTOGRAM, view.selector.kind)
         assertEquals("s", view.selector.unit)
@@ -194,7 +179,7 @@ internal class MeterProviderConfigImplTest {
         }
         cfg.view {}
 
-        val views = cfg.generateMetricsConfig(base).viewRegistry.findViews(instrument, scope)
+        val views = cfg.generateMetricsConfig(base).views
         assertEquals(2, views.size)
         val (first, second) = views
         assertEquals("http.*", first.selector.name)
@@ -210,6 +195,6 @@ internal class MeterProviderConfigImplTest {
     @Test
     fun testNoViewsByDefault() {
         val cfg = MeterProviderConfigImpl(clock, NoopSdkErrorHandler).generateMetricsConfig(base)
-        assertEquals(emptyList(), cfg.viewRegistry.findViews(instrument, scope))
+        assertEquals(emptyList(), cfg.views)
     }
 }

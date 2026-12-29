@@ -356,7 +356,8 @@ skips Views with incompatible aggregations. The default stream applies only if n
 matches.
 
 Only set a stream name when selecting a single instrument.
-The SDK warns once if a named View matches multiple instruments, unless it uses `ViewAggregation.DROP`.
+The SDK keeps both streams and warns if their configurations conflict under the same name, reader
+and instrumentation scope.
 
 The Kotlin SDK resolves Views when it creates synchronous instruments, observable counters and
 observable up-down counters. Metric collection and export are still in development.
