@@ -229,7 +229,8 @@ internal class ViewRegistryTest {
         fun `warns once when separate views produce conflicting streams with the same name`() {
             val handler = FakeSdkErrorHandler()
             val gauge = InstrumentDescriptor("queue.wait", "ms", null, InstrumentKind.GAUGE, InstrumentValueType.LONG)
-            val counter = InstrumentDescriptor("queue.bytes", "By", null, InstrumentKind.UP_DOWN_COUNTER, InstrumentValueType.LONG)
+            val counter =
+                InstrumentDescriptor("queue.bytes", "By", null, InstrumentKind.UP_DOWN_COUNTER, InstrumentValueType.LONG)
             val gaugeView = View(InstrumentSelector(name = gauge.name), name = "queue.metric")
             val counterView = View(InstrumentSelector(name = counter.name), name = "queue.metric")
             val registry = ViewRegistry(listOf(gaugeView, counterView), handler)

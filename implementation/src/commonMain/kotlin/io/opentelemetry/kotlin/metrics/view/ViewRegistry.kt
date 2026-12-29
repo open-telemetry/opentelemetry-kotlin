@@ -28,7 +28,8 @@ internal class ViewRegistry(
     private val registeredReaders: List<MetricReader> = emptyList(),
 ) {
     private val namingConflictLock = ReentrantReadWriteLock()
-    private val streamsByName = mutableMapOf<Triple<Int?, InstrumentationScopeInfo, String>, MutableList<MetricDescriptor>>()
+    private val streamsByName =
+        mutableMapOf<Triple<Int?, InstrumentationScopeInfo, String>, MutableList<MetricDescriptor>>()
     private val views: List<View> = views.toList()
 
     /**
@@ -115,7 +116,7 @@ internal class ViewRegistry(
                 SdkError.ApiMisuse(
                     api = "MeterProviderConfigDsl.view",
                     message = "Ignoring View with aggregation '${aggregation.name}' because it is incompatible " +
-                            "with instrument '${instrument.name}' of kind '${instrument.kind}'.",
+                        "with instrument '${instrument.name}' of kind '${instrument.kind}'.",
                     severity = SdkErrorSeverity.WARNING,
                 )
             )
@@ -208,7 +209,7 @@ internal class ViewRegistry(
                 SdkError.ApiMisuse(
                     api = "MeterProviderConfigDsl.view",
                     message = "Metric stream '${stream.name}' has conflicting descriptors in scope '${scope.name}'" +
-                            "$readerContext. Both streams are retained.",
+                        "$readerContext. Both streams are retained.",
                     severity = SdkErrorSeverity.WARNING,
                 )
             )

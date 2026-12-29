@@ -10,8 +10,8 @@ import io.opentelemetry.kotlin.error.SdkErrorSeverity
 import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.error.sdkGuard
 import io.opentelemetry.kotlin.error.userCode
-import kotlin.concurrent.Volatile
 import io.opentelemetry.kotlin.metrics.instrument.SdkInstrument
+import kotlin.concurrent.Volatile
 
 /**
  * Registry for asynchronous metric callbacks and collection wiring.
