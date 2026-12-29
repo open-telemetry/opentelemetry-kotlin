@@ -5,21 +5,57 @@ import io.opentelemetry.kotlin.platformLog
 import io.opentelemetry.kotlin.safeExceptionAttributes
 
 /**
- * An [SdkErrorHandler] that writes everything reported to it to the platform log (e.g. Logcat on
- * Android). This is the default behavior when no handler is configured.
+ * The default [SdkErrorHandler] logs the first occurrence of each error pattern in full
+ * and summarizes repetitions to avoid flooding the host's platform log.
+ * Custom error handlers still receive every error without rate limiting.
  */
 public object PlatformSdkErrorHandler : SdkErrorHandler {
+    private val limiter = DefaultErrorLogLimiter()
+    private val logger = { message: String, level: PlatformLogLevel ->
+        platformLog(message, level)
+    }
 
     override fun onError(error: SdkError) {
-        val level = error.severity.toPlatformLogLevel()
-        val logger = { message: String, logLevel: PlatformLogLevel ->
-            platformLog(message, logLevel)
+        logLimitedError(error, limiter, logger)
+    }
+}
+
+internal fun logLimitedError(
+    error: SdkError,
+    limiter: DefaultErrorLogLimiter,
+    logger: (String, PlatformLogLevel) -> Unit,
+) {
+    try {
+        when (val decision = limiter.record(error)) {
+            DefaultErrorLogLimiter.Decision.Full -> {
+                val level = error.severity.toPlatformLogLevel()
+                when (error) {
+                    is SdkError.ApiMisuse -> safelyPlatformLog(error.toLogMessage(), level, logger = logger)
+                    is SdkError.UserCodeError -> safelyPlatformLog(error.toLogMessage(), level, error.cause, logger)
+                    is SdkError.SdkCodeError -> safelyPlatformLog(error.toLogMessage(), level, error.cause, logger)
+                }
+            }
+            DefaultErrorLogLimiter.Decision.Skip -> {
+                return
+            }
+            is DefaultErrorLogLimiter.Decision.Repeated -> {
+                safelyPlatformLog(
+                    "${error.toLogMessage()} (repeated ${decision.count} times; subsequent occurrences suppressed)",
+                    error.severity.toPlatformLogLevel(),
+                    logger = logger,
+                )
+            }
+            is DefaultErrorLogLimiter.Decision.Overflow -> {
+                safelyPlatformLog(
+                    "SDK error logger reached its pattern limit; ${decision.count} additional errors suppressed",
+                    PlatformLogLevel.WARNING,
+                    logger = logger,
+                )
+            }
         }
-        when (error) {
-            is SdkError.ApiMisuse -> safelyPlatformLog(error.toLogMessage(), level, logger = logger)
-            is SdkError.UserCodeError -> safelyPlatformLog(error.toLogMessage(), level, error.cause, logger)
-            is SdkError.SdkCodeError -> safelyPlatformLog(error.toLogMessage(), level, error.cause, logger)
-        }
+    } catch (ignored: Throwable) {
+        ignored.restoreInterruptIfNeeded()
+        // Logging should never disrupt the host application.
     }
 }
 
@@ -34,11 +70,13 @@ internal fun safelyPlatformLog(
         ?: message
     try {
         logger(messageWithCause, level)
-    } catch (_: Throwable) {
+    } catch (ignored: Throwable) {
+        ignored.restoreInterruptIfNeeded()
         if (cause != null) {
             try {
                 logger(message, level)
-            } catch (_: Throwable) {
+            } catch (ignored: Throwable) {
+                ignored.restoreInterruptIfNeeded()
                 // The default error handler must never destabilize the host application.
             }
         }

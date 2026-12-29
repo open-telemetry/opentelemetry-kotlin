@@ -1,6 +1,7 @@
 package io.opentelemetry.kotlin.error
 
 import kotlin.test.Test
+import kotlin.test.assertTrue
 
 internal class PlatformSdkErrorHandlerJvmTest {
 
@@ -9,6 +10,19 @@ internal class PlatformSdkErrorHandlerJvmTest {
         PlatformSdkErrorHandler.onError(
             SdkError.UserCodeError(HostileThrowable(), "export", SdkErrorSeverity.WARNING),
         )
+    }
+
+    @Test
+    fun preservesInterruptStatusWhenLoggerThrows() {
+        Thread.interrupted()
+        try {
+            val limiter = DefaultErrorLogLimiter()
+            val error = SdkError.ApiMisuse("Tracer", "bad", SdkErrorSeverity.WARNING)
+            logLimitedError(error, limiter) { _, _ -> throw InterruptedException() }
+            assertTrue(Thread.currentThread().isInterrupted)
+        } finally {
+            Thread.interrupted()
+        }
     }
 
     @Suppress("ExceptionRaisedInUnexpectedLocation")
