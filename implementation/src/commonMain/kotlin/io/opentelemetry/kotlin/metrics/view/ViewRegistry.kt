@@ -143,7 +143,14 @@ internal class ViewRegistry(
                 continue
             }
             val effective = MetricDescriptor.create(
-                sourceInstrument = descriptor.sourceInstrument,
+                sourceInstrument = InstrumentDescriptor(
+                    name = descriptor.sourceInstrument.name,
+                    unit = descriptor.sourceInstrument.unit,
+                    description = descriptor.description,
+                    kind = descriptor.sourceInstrument.kind,
+                    valueType = descriptor.sourceInstrument.valueType,
+                    advice = descriptor.sourceInstrument.advice,
+                ),
                 view = descriptor.view,
                 attributesProcessor = descriptor.attributesProcessor,
                 aggregation = aggregation,
