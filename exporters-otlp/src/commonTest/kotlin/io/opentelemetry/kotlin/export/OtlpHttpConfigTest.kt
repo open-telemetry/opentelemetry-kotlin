@@ -3,8 +3,65 @@ package io.opentelemetry.kotlin.export
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 internal class OtlpHttpConfigTest {
+
+    @Test
+    fun testRetryDefaults() {
+        val handler = FakeSdkErrorHandler()
+        val settings = buildOtlpHttpConfig(handler, OtlpEndpoint.Traces, { null }, block = null).exporterSettings
+        assertEquals(30_000L, settings.initialRetryDelayMs)
+        assertEquals(600_000L, settings.maxRetryIntervalMs)
+        assertEquals(8, settings.maxAttempts)
+        assertEquals(0, handler.apiMisuses.size)
+    }
+
+    @Test
+    fun testInvalidRetrySettingsAreReportedIndividually() {
+        for (delay in listOf(0L, -1L, Long.MAX_VALUE)) {
+            val handler = FakeSdkErrorHandler()
+            val settings = buildOtlpHttpConfig(handler, OtlpEndpoint.Logs, getEnvVar = { null }) {
+                initialRetryDelayMs = delay
+                maxRetryIntervalMs = delay
+                maxAttempts = 0
+            }.exporterSettings
+            assertEquals(30_000L, settings.initialRetryDelayMs)
+            assertEquals(600_000L, settings.maxRetryIntervalMs)
+            assertEquals(8, settings.maxAttempts)
+            assertEquals(3, handler.apiMisuses.size)
+            for (name in listOf("initialRetryDelayMs", "maxRetryIntervalMs", "maxAttempts")) {
+                assertTrue(handler.apiMisuses.any { name in it.message })
+            }
+        }
+    }
+
+    @Test
+    fun testIntervalCapsFirstBackoffEvenWithDefaultDelay() {
+        val handler = FakeSdkErrorHandler()
+        val settings = buildOtlpHttpConfig(handler, OtlpEndpoint.Traces, getEnvVar = { null }) {
+            maxRetryIntervalMs = 1
+            maxAttempts = 1
+        }.exporterSettings
+        assertEquals(1L, settings.initialRetryDelayMs)
+        assertEquals(1L, settings.maxRetryIntervalMs)
+        assertEquals(1, settings.maxAttempts)
+        assertEquals(0, handler.apiMisuses.size)
+    }
+
+    @Test
+    fun testInvalidIntervalPreservesOtherRetrySettings() {
+        val handler = FakeSdkErrorHandler()
+        val settings = buildOtlpHttpConfig(handler, OtlpEndpoint.Metrics, getEnvVar = { null }) {
+            initialRetryDelayMs = 10
+            maxRetryIntervalMs = -1
+            maxAttempts = Int.MAX_VALUE
+        }.exporterSettings
+        assertEquals(10L, settings.initialRetryDelayMs)
+        assertEquals(600_000L, settings.maxRetryIntervalMs)
+        assertEquals(Int.MAX_VALUE, settings.maxAttempts)
+        assertEquals(1, handler.apiMisuses.size)
+    }
 
     @Test
     fun testInvalidMaxConcurrentRequestsFallsBackToDefault() {

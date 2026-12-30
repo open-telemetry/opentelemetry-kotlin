@@ -2,9 +2,6 @@ package io.opentelemetry.kotlin.metrics.export
 
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.error.SdkErrorHandler
-import io.opentelemetry.kotlin.export.EXPORT_INITIAL_DELAY_MS
-import io.opentelemetry.kotlin.export.EXPORT_MAX_ATTEMPTS
-import io.opentelemetry.kotlin.export.EXPORT_MAX_ATTEMPT_INTERVAL_MS
 import io.opentelemetry.kotlin.export.OtlpEndpoint
 import io.opentelemetry.kotlin.export.OtlpHttpExporterConfig
 import io.opentelemetry.kotlin.export.buildOtlpHttpConfig
@@ -48,9 +45,9 @@ internal fun createOtlpHttpMetricExporter(
         maxConcurrentRequests = config.exporterSettings.maxConcurrentRequests,
         temporalityPreference = metricConfig.temporalityPreference,
         defaultHistogramAggregation = metricConfig.defaultHistogramAggregation,
-        initialDelayMs = EXPORT_INITIAL_DELAY_MS,
-        maxAttemptIntervalMs = EXPORT_MAX_ATTEMPT_INTERVAL_MS,
-        maxAttempts = EXPORT_MAX_ATTEMPTS,
+        initialDelayMs = config.exporterSettings.initialRetryDelayMs,
+        maxAttemptIntervalMs = config.exporterSettings.maxRetryIntervalMs,
+        maxAttempts = config.exporterSettings.maxAttempts,
         sdkErrorHandler = sdkErrorHandler,
     )
 }

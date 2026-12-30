@@ -27,6 +27,7 @@ import kotlin.time.TimeSource
 
 private const val DRAIN_TIMEOUT_MS = 5000L
 private const val CANCELLATION_TIMEOUT_MS = 500L
+private const val WORKER_FAILURE_DELAY_MS = 30_000L
 
 // Includes both pending and in-flight entries; each entry holds one List<T>.
 internal const val MAX_QUEUE_ENTRIES = 2048
@@ -125,7 +126,7 @@ internal class TelemetryExporter<T>(
                     running = sdkErrorHandler.sdkGuardOrDefaultSuspend(null, "OTLP export worker failed") {
                         runWorkerIteration()
                     } ?: run {
-                        delay(initialDelayMs)
+                        delay(WORKER_FAILURE_DELAY_MS)
                         true
                     }
                 }
