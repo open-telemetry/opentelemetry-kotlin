@@ -237,6 +237,11 @@ The OTLP exporter's settings are:
   to `64 * 1024 * 1024` (64 MiB).
 - `maxConcurrentRequests`: maximum number of concurrent export requests. Defaults to 5. Must be
   positive and no greater than the queue capacity (2048).
+- `initialRetryDelayMs` sets the initial exponential backoff before jitter. Defaults to 30,000 ms.
+- `maxRetryIntervalMs` caps the backoff from the first retry and limits the collector's
+  `Retry-After` delay. Defaults to 600,000 ms. Workers may add a small random delay.
+- `maxAttempts` limits requests per batch, including the first request. Defaults to 8.
+  Set it to 1 to disable retries.
 - `httpClient` or `httpClientEngine`: a Ktor client or engine to send requests with, if you need
   to customize TLS, proxies or authentication.
 - `temporalityPreference` (`otlpHttpMetricExporter` only): preferred aggregation temporality
@@ -246,6 +251,11 @@ The OTLP exporter's settings are:
   histogram instruments (`EXPLICIT_BUCKET_HISTOGRAM` or `BASE2_EXPONENTIAL_BUCKET_HISTOGRAM`).
   Defaults to `EXPLICIT_BUCKET_HISTOGRAM`, or
   `OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION` if set.
+
+Retry settings must be positive and delays must represent finite durations. The SDK reports
+invalid values through `SdkErrorHandler` and uses the default for each invalid setting.
+If `initialRetryDelayMs` exceeds `maxRetryIntervalMs`, the SDK caps it at `maxRetryIntervalMs`
+without reporting an error.
 
 `maxConcurrentRequests` limits each exporter separately. Transport limits may reduce the number
 of requests that actually reach the collector:

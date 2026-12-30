@@ -19,6 +19,7 @@ import io.opentelemetry.kotlin.export.HttpClientRegistry
 import io.opentelemetry.kotlin.export.KtorOtlpHttpTransport
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.OtlpClient
+import io.opentelemetry.kotlin.export.assertFactoryRetries
 import io.opentelemetry.kotlin.export.createTestHttpClient
 import io.opentelemetry.kotlin.export.decodeOtlpRequestBody
 import io.opentelemetry.kotlin.export.testMockEngine
@@ -211,6 +212,14 @@ internal class OtlpHttpLogRecordExporterTest {
                 mockServer.close()
             }
         }
+    }
+
+    @Test
+    fun testFactoryAppliesRetrySettings() = runTest {
+        assertFactoryRetries(
+            create = { fakeConfig().otlpHttpLogRecordExporter(it) },
+            export = { it.export(logRecords) },
+        )
     }
 
     @Test

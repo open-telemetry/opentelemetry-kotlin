@@ -146,7 +146,7 @@ internal class TelemetryExporterTest {
         val gate = CompletableDeferred<Unit>()
         var calls = 0
         var inFlight = 0
-        val exporter = initTelemetryExporter(random = random, sdkErrorHandler = errorHandler) {
+        val exporter = initTelemetryExporter(initialDelayMs = 1, random = random, sdkErrorHandler = errorHandler) {
             calls++
             if (calls == 1) {
                 OtlpResponse.Unknown
@@ -158,13 +158,20 @@ internal class TelemetryExporterTest {
         }
         exporter.withShutdown {
             exporter.export(listOf("data"))
-            advanceTimeBy(5_000)
+            // The endpoint backoff expires after 1 ms. All five workers then fail during jitter.
+            advanceTimeBy(1)
+            runCurrent()
             assertEquals(5, errorHandler.sdkCodeErrors.size)
             assertTrue(errorHandler.sdkCodeErrors.all { it.message == "OTLP export worker failed" })
 
             // Every worker must still be able to take an entry.
             repeat(4) { exporter.export(listOf("more$it")) }
-            advanceTimeBy(5_000)
+            // Worker recovery is independent of the configured endpoint backoff.
+            advanceTimeBy(29_999)
+            runCurrent()
+            assertEquals(0, inFlight)
+            advanceTimeBy(1)
+            runCurrent()
             assertEquals(5, inFlight)
 
             gate.complete(Unit)

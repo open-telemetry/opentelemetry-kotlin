@@ -24,9 +24,9 @@ public fun ExportConfigDsl.otlpHttpLogRecordExporter(
     return OtlpHttpLogRecordExporter(
         client,
         config.exporterSettings.maxConcurrentRequests,
-        EXPORT_INITIAL_DELAY_MS,
-        EXPORT_MAX_ATTEMPT_INTERVAL_MS,
-        EXPORT_MAX_ATTEMPTS,
+        config.exporterSettings.initialRetryDelayMs,
+        config.exporterSettings.maxRetryIntervalMs,
+        config.exporterSettings.maxAttempts,
         sdkErrorHandler,
     )
 }

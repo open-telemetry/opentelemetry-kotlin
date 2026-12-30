@@ -19,6 +19,7 @@ import io.opentelemetry.kotlin.export.HttpClientRegistry
 import io.opentelemetry.kotlin.export.KtorOtlpHttpTransport
 import io.opentelemetry.kotlin.export.OperationResultCode
 import io.opentelemetry.kotlin.export.OtlpClient
+import io.opentelemetry.kotlin.export.assertFactoryRetries
 import io.opentelemetry.kotlin.export.createTestHttpClient
 import io.opentelemetry.kotlin.export.decodeOtlpRequestBody
 import io.opentelemetry.kotlin.export.httpEngineFactory
@@ -311,6 +312,14 @@ internal class OtlpHttpSpanExporterTest {
         assertTrue(clients.all { it === clients.first() })
         HttpClientRegistry.clear()
         engine.close()
+    }
+
+    @Test
+    fun testFactoryAppliesRetrySettings() = runTest {
+        assertFactoryRetries(
+            create = { fakeConfig().otlpHttpSpanExporter(it) },
+            export = { it.export(spans) },
+        )
     }
 
     @Test

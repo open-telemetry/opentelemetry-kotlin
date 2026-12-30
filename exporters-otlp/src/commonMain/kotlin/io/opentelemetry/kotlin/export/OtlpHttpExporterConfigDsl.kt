@@ -11,6 +11,7 @@ import io.opentelemetry.kotlin.error.guard
 import io.opentelemetry.kotlin.error.sdkGuard
 import io.opentelemetry.kotlin.getEnvVarValue
 import io.opentelemetry.kotlin.init.ConfigDsl
+import kotlin.time.Duration.Companion.milliseconds
 
 internal const val DEFAULT_OTLP_HTTP_ENDPOINT = "http://localhost:4318"
 internal const val DEFAULT_MAX_REQUEST_BODY_BYTES: Int = 64 * 1024 * 1024
@@ -35,6 +36,9 @@ internal class OtlpHttpClientConfig(
 
 internal class OtlpHttpExporterSettings(
     val maxConcurrentRequests: Int,
+    val initialRetryDelayMs: Long,
+    val maxRetryIntervalMs: Long,
+    val maxAttempts: Int,
 )
 
 /**
@@ -90,6 +94,24 @@ public interface OtlpHttpExporterConfigDsl {
     public var maxConcurrentRequests: Int
 
     /**
+     * Initial exponential backoff before jitter, capped by [maxRetryIntervalMs].
+     * Defaults to 30 seconds. Non-positive or out-of-range durations are reported and use the default.
+     */
+    public var initialRetryDelayMs: Long
+
+    /**
+     * Maximum backoff and Retry-After interval, before additional worker jitter.
+     * Defaults to 10 minutes. Non-positive or out-of-range durations are reported and use the default.
+     */
+    public var maxRetryIntervalMs: Long
+
+    /**
+     * Maximum attempts per batch including the initial request. Set to 1 to disable retries.
+     * Defaults to 8. Non-positive values are reported and use the default.
+     */
+    public var maxAttempts: Int
+
+    /**
      * Optional Ktor engine. When unset, exporters with the same [timeoutMs] share an SDK-created
      * engine that is closed when the last of them shuts down. An engine you supply is never closed
      * by the SDK; one installed by `configureTls` is SDK-created and closed on shutdown.
@@ -126,6 +148,9 @@ internal class OtlpHttpExporterConfig : OtlpHttpExporterConfigDsl {
     override var timeoutMs: Long = EXPORT_REQUEST_TIMEOUT_MS
     override var maxRequestBodyBytes: Int = DEFAULT_MAX_REQUEST_BODY_BYTES
     override var maxConcurrentRequests: Int = DEFAULT_OTLP_HTTP_MAX_CONCURRENT_REQUESTS
+    override var initialRetryDelayMs: Long = EXPORT_INITIAL_DELAY_MS
+    override var maxRetryIntervalMs: Long = EXPORT_MAX_ATTEMPT_INTERVAL_MS
+    override var maxAttempts: Int = EXPORT_MAX_ATTEMPTS
     override var httpClientEngine: HttpClientEngine? = null
     override var httpClient: HttpClient? = null
     internal var sdkOwnedEngine: HttpClientEngine? = null
@@ -202,6 +227,27 @@ internal fun buildOtlpHttpConfig(
         value = config.maxConcurrentRequests,
         default = DEFAULT_OTLP_HTTP_MAX_CONCURRENT_REQUESTS,
     ) { it in 1..MAX_QUEUE_ENTRIES }
+    val initialRetryDelayMs = validateOrUseDefault(
+        sdkErrorHandler = sdkErrorHandler,
+        api = "OtlpHttpExporterConfig",
+        configParameterName = "initialRetryDelayMs",
+        value = config.initialRetryDelayMs,
+        default = EXPORT_INITIAL_DELAY_MS,
+    ) { it > 0 && it.milliseconds.isFinite() }
+    val maxRetryIntervalMs = validateOrUseDefault(
+        sdkErrorHandler = sdkErrorHandler,
+        api = "OtlpHttpExporterConfig",
+        configParameterName = "maxRetryIntervalMs",
+        value = config.maxRetryIntervalMs,
+        default = EXPORT_MAX_ATTEMPT_INTERVAL_MS,
+    ) { it > 0 && it.milliseconds.isFinite() }
+    val maxAttempts = validateOrUseDefault(
+        sdkErrorHandler = sdkErrorHandler,
+        api = "OtlpHttpExporterConfig",
+        configParameterName = "maxAttempts",
+        value = config.maxAttempts,
+        default = EXPORT_MAX_ATTEMPTS,
+    ) { it > 0 }
     return OtlpHttpConfig(
         httpConfig = OtlpHttpClientConfig(
             baseUrl = endpoint,
@@ -214,7 +260,12 @@ internal fun buildOtlpHttpConfig(
             sdkOwnedEngine = config.sdkOwnedEngine,
             compression = resolveCompression(config, signal, getEnvVar, sdkErrorHandler),
         ),
-        exporterSettings = OtlpHttpExporterSettings(maxConcurrentRequests),
+        exporterSettings = OtlpHttpExporterSettings(
+            maxConcurrentRequests = maxConcurrentRequests,
+            initialRetryDelayMs = initialRetryDelayMs.coerceAtMost(maxRetryIntervalMs),
+            maxRetryIntervalMs = maxRetryIntervalMs,
+            maxAttempts = maxAttempts,
+        ),
     )
 }
 
