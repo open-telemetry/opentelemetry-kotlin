@@ -1,8 +1,11 @@
 package io.opentelemetry.kotlin.metrics
 
+import io.opentelemetry.kotlin.attributes.AttributesModel
+import io.opentelemetry.kotlin.metrics.instrument.Advice
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentDescriptor
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentValueType
+import io.opentelemetry.kotlin.metrics.view.AttributesProcessor
 import io.opentelemetry.kotlin.metrics.view.InstrumentSelector
 import io.opentelemetry.kotlin.metrics.view.View
 import kotlin.test.Test
@@ -30,6 +33,55 @@ internal class MetricDescriptorTest {
 
         assertEquals("view-name", descriptor.name)
         assertEquals("view-description", descriptor.description)
+    }
+
+    @Test
+    fun `keeps all attributes when advice is absent`() {
+        val attributes = attributes()
+
+        val descriptor = MetricDescriptor.create(instrument, view = null)
+
+        assertEquals(
+            mapOf("method" to "GET", "route" to "/orders"),
+            descriptor.attributesProcessor.process(attributes).attributes,
+        )
+    }
+
+    @Test
+    fun `drops all attributes when advice is empty`() {
+        val instrument = instrumentDescriptor(Advice.Attributes(emptySet()))
+        val attributes = attributes()
+
+        val descriptor = MetricDescriptor.create(instrument, view = null)
+
+        assertEquals(emptyMap(), descriptor.attributesProcessor.process(attributes).attributes)
+    }
+
+    @Test
+    fun `uses instrument advice for attribute filtering when no view configures an allow-list`() {
+        val instrument = instrumentDescriptor(Advice.Attributes(setOf("method")))
+        val attributes = attributes()
+
+        val withoutView = MetricDescriptor.create(instrument, view = null)
+        val withUnconfiguredView = MetricDescriptor.create(instrument, view = view())
+
+        val expected = mapOf("method" to "GET")
+        assertEquals(expected, withoutView.attributesProcessor.process(attributes).attributes)
+        assertEquals(expected, withUnconfiguredView.attributesProcessor.process(attributes).attributes)
+    }
+
+    @Test
+    fun `uses the view allow-list even when it is empty`() {
+        val instrument = instrumentDescriptor(Advice.Attributes(setOf("method")))
+        val attributes = attributes()
+        val view = View(InstrumentSelector(), attributesProcessor = AttributesProcessor.AllowList(setOf("route")))
+        val emptyView = view.copy(attributesProcessor = AttributesProcessor.AllowList(emptySet()))
+
+        val withView = MetricDescriptor.create(instrument, view)
+        val withEmptyView = MetricDescriptor.create(instrument, emptyView)
+
+        assertEquals(mapOf("route" to "/orders"), withView.attributesProcessor.process(attributes).attributes)
+        assertEquals(emptyMap(), withEmptyView.attributesProcessor.process(attributes).attributes)
     }
 
     @Test
@@ -115,12 +167,20 @@ internal class MetricDescriptorTest {
     )
 
     private companion object {
-        val instrument = InstrumentDescriptor(
+        val instrument = instrumentDescriptor(Advice.Empty)
+
+        fun instrumentDescriptor(advice: Advice) = InstrumentDescriptor(
             name = "instrument-name",
             unit = "ms",
             description = "instrument-description",
             kind = InstrumentKind.HISTOGRAM,
             valueType = InstrumentValueType.DOUBLE,
+            advice = advice,
         )
+
+        fun attributes() = AttributesModel().apply {
+            setStringAttribute("method", "GET")
+            setStringAttribute("route", "/orders")
+        }
     }
 }
