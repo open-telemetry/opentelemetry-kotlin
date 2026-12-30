@@ -62,7 +62,8 @@ internal class MetricDescriptor private constructor(
         fun create(
             sourceInstrument: InstrumentDescriptor,
             view: View?,
-            attributesProcessor: AttributesProcessor? = view?.attributesProcessor,
+            attributesProcessor: AttributesProcessor? = view?.attributesProcessor
+                ?: sourceInstrument.advice.attributeKeys?.let(AttributesProcessor::AllowList),
             cardinalityLimit: Int? = view?.cardinalityLimit,
         ): MetricDescriptor = MetricDescriptor(
             name = view?.name ?: sourceInstrument.name,

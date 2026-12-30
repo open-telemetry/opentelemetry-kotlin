@@ -1,6 +1,13 @@
 package io.opentelemetry.kotlin.metrics.view
 
 import io.opentelemetry.kotlin.InstrumentationScopeInfo
+import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkError
+import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.error.reportError
+import io.opentelemetry.kotlin.metrics.MetricDescriptor
+import io.opentelemetry.kotlin.metrics.aggregation.Aggregation
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentDescriptor
 
 /**
@@ -9,15 +16,35 @@ import io.opentelemetry.kotlin.metrics.instrument.InstrumentDescriptor
  *
  * https://opentelemetry.io/docs/specs/otel/metrics/sdk/#view
  */
-internal class ViewRegistry(views: List<View>) {
+internal class ViewRegistry(
+    views: List<View>,
+    private val sdkErrorHandler: SdkErrorHandler = NoopSdkErrorHandler,
+) {
     private val views: List<View> = views.toList()
 
     /**
-     * Returns every View whose selector matches, in registration order, or an empty list when the
-     * instrument should use the reader defaults.
+     * Returns matching Views in registration order. Warns and skips any matching View whose
+     * aggregation is incompatible with the instrument.
      */
     fun findViews(instrument: InstrumentDescriptor, scope: InstrumentationScopeInfo): List<View> =
-        views.filter { matches(it.selector, instrument, scope) }
+        views.filter { matches(it.selector, instrument, scope) && isAggregationCompatible(instrument, it) }
+
+    /**
+     * Resolves a MetricDescriptor for each matching View that does not drop measurements.
+     * Returns the default descriptor only when no compatible View matches.
+     */
+    fun resolveMetricDescriptors(
+        instrumentDescriptor: InstrumentDescriptor,
+        scope: InstrumentationScopeInfo,
+    ): List<MetricDescriptor> {
+        val views = findViews(instrumentDescriptor, scope)
+        if (views.isEmpty()) {
+            return listOf(MetricDescriptor.create(instrumentDescriptor, view = null))
+        }
+        return views
+            .filterNot { it.aggregation == Aggregation.Drop }
+            .map { view -> MetricDescriptor.create(instrumentDescriptor, view) }
+    }
 
     /** https://opentelemetry.io/docs/specs/otel/metrics/sdk/#instrument-selection-criteria */
     private fun matches(
@@ -58,5 +85,21 @@ internal class ViewRegistry(views: List<View>) {
             star != -1 -> matchesWildcard(pattern, value, star + 1, resume + 1, star, resume + 1)
             else -> false
         }
+    }
+
+    private fun isAggregationCompatible(instrument: InstrumentDescriptor, view: View): Boolean {
+        val aggregation = view.aggregation
+        if (aggregation != null && !aggregation.isCompatibleWith(instrument.kind)) {
+            sdkErrorHandler.reportError(
+                SdkError.ApiMisuse(
+                    api = "MeterProviderConfigDsl.view",
+                    message = "Ignoring View with aggregation '${aggregation.name}' because it is incompatible " +
+                        "with instrument '${instrument.name}' of kind '${instrument.kind}'.",
+                    severity = SdkErrorSeverity.WARNING,
+                )
+            )
+            return false
+        }
+        return true
     }
 }

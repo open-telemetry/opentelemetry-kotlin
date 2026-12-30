@@ -14,6 +14,17 @@ internal sealed interface AttributesProcessor {
 
     fun process(attributes: AttributesModel): AttributesModel
 
+    /** Retains the selected keys. */
+    class AllowList(keys: Set<String>) : AttributesProcessor {
+        private val keys = keys.toSet()
+
+        override fun process(attributes: AttributesModel) = attributes.copyRetainingKeys(keys)
+
+        override fun equals(other: Any?): Boolean = other is AllowList && keys == other.keys
+
+        override fun hashCode(): Int = keys.hashCode()
+    }
+
     data object Noop : AttributesProcessor {
         override fun process(attributes: AttributesModel): AttributesModel = attributes
     }
