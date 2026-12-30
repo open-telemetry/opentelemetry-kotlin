@@ -240,6 +240,30 @@ internal class ResourceMapperTest {
         assertEquals(2, handler.apiMisuses.size)
     }
 
+    @Test
+    fun ignoresIntAttributesWithFractionalValues() {
+        val handler = FakeSdkErrorHandler()
+        val yaml = """
+            file_format: "1.0"
+            resource:
+              attributes:
+                - name: ratio
+                  type: int
+                  value: 1.5
+                - name: ratios
+                  type: int_array
+                  value: [1, 2.5]
+                - name: count
+                  type: int
+                  value: 3.0
+        """.trimIndent()
+
+        val behavior = OpenTelemetryConfigurationParser().parse(yaml).toBehavior(handler)
+
+        assertEquals(mapOf("count" to 3L), behavior.resource?.attributes)
+        assertEquals(2, handler.apiMisuses.size)
+    }
+
     // -------------------------------------------------------------------------
     // Priority: attributes[] overrides attributes_list for the same key
     // -------------------------------------------------------------------------

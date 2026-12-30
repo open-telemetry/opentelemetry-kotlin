@@ -136,9 +136,7 @@ private fun coerceValue(rawValue: Any, type: AttributeType): Any? = when (type) 
         else -> null
     }
     AttributeType.INT -> when (rawValue) {
-        is Int -> rawValue.toLong()
-        is Long -> rawValue
-        is Number -> rawValue.toLong()
+        is Number -> rawValue.toLongIfWhole()
         is String -> rawValue.toLongOrNull()
         else -> null
     }
@@ -159,9 +157,7 @@ private fun coerceValue(rawValue: Any, type: AttributeType): Any? = when (type) 
     }
     AttributeType.INT_ARRAY -> coerceList(rawValue) {
         when (it) {
-            is Int -> it.toLong()
-            is Long -> it
-            is Number -> it.toLong()
+            is Number -> it.toLongIfWhole()
             is String -> it.toLongOrNull()
             else -> null
         }
