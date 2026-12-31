@@ -175,11 +175,17 @@ internal class TelemetryFileSystemImplTest {
         fakeFileSystem.write(directory / "SPANS_2_complete.gz") { writeUtf8("complete") }
         fakeFileSystem.write(directory / "host-app.tmp") { writeUtf8("not ours") }
         fakeFileSystem.write(directory / "SPANS_3_host-backup.gz.tmp") { writeUtf8("not ours") }
+        fakeFileSystem.write(directory / "SPANS_04_abcdefgh12345678.gz.tmp") { writeUtf8("not ours") }
 
         TelemetryFileSystemImpl(fakeFileSystem, directory)
 
         assertEquals(
-            setOf("SPANS_2_complete.gz", "host-app.tmp", "SPANS_3_host-backup.gz.tmp"),
+            setOf(
+                "SPANS_2_complete.gz",
+                "host-app.tmp",
+                "SPANS_3_host-backup.gz.tmp",
+                "SPANS_04_abcdefgh12345678.gz.tmp",
+            ),
             impl.list().toSet(),
         )
     }

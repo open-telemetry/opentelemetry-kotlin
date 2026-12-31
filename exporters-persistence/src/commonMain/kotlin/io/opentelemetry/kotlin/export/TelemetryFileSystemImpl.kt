@@ -76,8 +76,10 @@ internal class TelemetryFileSystemImpl(
             .forEach(::delete)
     }
 
-    private fun isSdkFilename(filename: String): Boolean =
-        PersistedTelemetryRecord.fromFilename(filename)?.uid?.matches(SDK_UID) == true
+    private fun isSdkFilename(filename: String): Boolean {
+        val record = PersistedTelemetryRecord.fromFilename(filename) ?: return false
+        return record.filename == filename && record.uid.matches(SDK_UID)
+    }
 
     private fun isGzipped(source: BufferedSource): Boolean {
         return source.request(2) &&
