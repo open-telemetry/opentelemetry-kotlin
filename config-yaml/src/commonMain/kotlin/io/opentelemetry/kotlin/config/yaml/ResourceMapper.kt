@@ -8,6 +8,7 @@ import io.opentelemetry.kotlin.config.schema.model.AttributeType
 import io.opentelemetry.kotlin.config.schema.model.ExperimentalResourceDetection
 import io.opentelemetry.kotlin.config.schema.model.ExperimentalResourceDetector
 import io.opentelemetry.kotlin.config.schema.model.Resource
+import io.opentelemetry.kotlin.error.GuardedSdkErrorHandler
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
@@ -188,7 +189,7 @@ private fun <T : Any> coerceList(rawValue: Any, transform: (Any) -> T?): List<T>
 }
 
 private fun SdkErrorHandler.reportAttributesListError(message: String) {
-    onError(
+    GuardedSdkErrorHandler(this).onError(
         SdkError.ApiMisuse(
             api = "resource.attributes_list",
             message = message,
@@ -198,7 +199,7 @@ private fun SdkErrorHandler.reportAttributesListError(message: String) {
 }
 
 private fun SdkErrorHandler.reportAttributeEntryError(message: String) {
-    onError(
+    GuardedSdkErrorHandler(this).onError(
         SdkError.ApiMisuse(
             api = "resource.attributes",
             message = message,
