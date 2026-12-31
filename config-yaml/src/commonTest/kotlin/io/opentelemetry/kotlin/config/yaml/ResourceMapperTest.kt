@@ -12,6 +12,7 @@ import io.opentelemetry.kotlin.config.schema.model.ExperimentalServiceResourceDe
 import io.opentelemetry.kotlin.config.schema.model.IncludeExclude
 import io.opentelemetry.kotlin.config.schema.model.Resource
 import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorHandler
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -238,6 +239,45 @@ internal class ResourceMapperTest {
 
         assertEquals(mapOf("good" to "v"), behavior.attributes)
         assertEquals(2, handler.apiMisuses.size)
+    }
+
+    @Test
+    fun ignoresIntAttributesWithFractionalValues() {
+        val handler = FakeSdkErrorHandler()
+        val yaml = """
+            file_format: "1.0"
+            resource:
+              attributes:
+                - name: ratio
+                  type: int
+                  value: 1.5
+                - name: ratios
+                  type: int_array
+                  value: [1, 2.5]
+                - name: count
+                  type: int
+                  value: 3.0
+        """.trimIndent()
+
+        val behavior = OpenTelemetryConfigurationParser().parse(yaml).toBehavior(handler)
+
+        assertEquals(mapOf("count" to 3L), behavior.resource?.attributes)
+        assertEquals(2, handler.apiMisuses.size)
+    }
+
+    @Test
+    fun keepsValidAttributesWhenErrorHandlerThrows() {
+        val resource = Resource(
+            attributesList = "bad-entry-no-equals",
+            attributes = listOf(
+                AttributeNameValue(name = "ratio", value = 1.5, type = AttributeType.INT),
+                AttributeNameValue(name = "env", value = "prod", type = AttributeType.STRING),
+            )
+        )
+
+        val behavior = resource.toBehavior(SdkErrorHandler { error("handler failed") })
+
+        assertEquals(mapOf("env" to "prod"), behavior.attributes)
     }
 
     // -------------------------------------------------------------------------

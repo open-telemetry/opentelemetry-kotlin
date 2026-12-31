@@ -8,6 +8,7 @@ import io.opentelemetry.kotlin.config.schema.model.AttributeType
 import io.opentelemetry.kotlin.config.schema.model.ExperimentalResourceDetection
 import io.opentelemetry.kotlin.config.schema.model.ExperimentalResourceDetector
 import io.opentelemetry.kotlin.config.schema.model.Resource
+import io.opentelemetry.kotlin.error.GuardedSdkErrorHandler
 import io.opentelemetry.kotlin.error.NoopSdkErrorHandler
 import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
@@ -136,9 +137,7 @@ private fun coerceValue(rawValue: Any, type: AttributeType): Any? = when (type) 
         else -> null
     }
     AttributeType.INT -> when (rawValue) {
-        is Int -> rawValue.toLong()
-        is Long -> rawValue
-        is Number -> rawValue.toLong()
+        is Number -> rawValue.toLongIfWhole()
         is String -> rawValue.toLongOrNull()
         else -> null
     }
@@ -159,9 +158,7 @@ private fun coerceValue(rawValue: Any, type: AttributeType): Any? = when (type) 
     }
     AttributeType.INT_ARRAY -> coerceList(rawValue) {
         when (it) {
-            is Int -> it.toLong()
-            is Long -> it
-            is Number -> it.toLong()
+            is Number -> it.toLongIfWhole()
             is String -> it.toLongOrNull()
             else -> null
         }
@@ -192,7 +189,7 @@ private fun <T : Any> coerceList(rawValue: Any, transform: (Any) -> T?): List<T>
 }
 
 private fun SdkErrorHandler.reportAttributesListError(message: String) {
-    onError(
+    GuardedSdkErrorHandler(this).onError(
         SdkError.ApiMisuse(
             api = "resource.attributes_list",
             message = message,
@@ -202,7 +199,7 @@ private fun SdkErrorHandler.reportAttributesListError(message: String) {
 }
 
 private fun SdkErrorHandler.reportAttributeEntryError(message: String) {
-    onError(
+    GuardedSdkErrorHandler(this).onError(
         SdkError.ApiMisuse(
             api = "resource.attributes",
             message = message,
