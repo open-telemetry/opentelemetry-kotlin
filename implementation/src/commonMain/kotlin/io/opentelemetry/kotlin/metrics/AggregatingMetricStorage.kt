@@ -155,7 +155,11 @@ internal class AggregatingMetricStorage(
         // `limit - 1` ordinary attribute sets may exist before overflow starts.
         val maxOrdinarySeries = (descriptor.cardinalityLimit - 1).coerceAtLeast(0)
         val overflowExists = series.containsKey(overflowAttributes)
-        val ordinarySeries = series.size - if (overflowExists) 1 else 0
+        val ordinarySeries = series.size - if (overflowExists) {
+            1
+        } else {
+            0
+        }
         if (ordinarySeries < maxOrdinarySeries) {
             val aggregator = newAggregator()
             val key = attributes.snapshot()

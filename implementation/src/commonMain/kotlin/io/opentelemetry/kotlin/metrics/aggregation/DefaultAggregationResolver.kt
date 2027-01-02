@@ -33,7 +33,9 @@ internal object DefaultAggregationResolver : AggregationResolver {
             Aggregation.LastValue
         }
 
-        InstrumentKind.HISTOGRAM -> explicitHistogram(instrument.advice as? Advice.Histogram)
+        InstrumentKind.HISTOGRAM -> {
+            explicitHistogram(instrument.advice as? Advice.Histogram)
+        }
     }
 
     private fun explicitHistogram(advice: Advice.Histogram?): Aggregation {

@@ -301,7 +301,7 @@ internal class AggregatingMetricStorageTest {
             var failing: Boolean = false
             override fun now(): Long {
                 if (failing) {
-                    throw IllegalStateException("clock failed")
+                    error("clock failed")
                 }
                 return time
             }
