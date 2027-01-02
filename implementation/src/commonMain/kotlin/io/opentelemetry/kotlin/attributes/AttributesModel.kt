@@ -56,6 +56,8 @@ internal class AttributesModel(
         attrs.remove(key)
     }
 
+    fun containsAttribute(key: String): Boolean = attrs.containsKey(key)
+
     private var droppedAttributesCountImpl = 0
 
     /**
