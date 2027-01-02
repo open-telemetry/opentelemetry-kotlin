@@ -3,7 +3,6 @@ package io.opentelemetry.kotlin.metrics
 import io.opentelemetry.kotlin.Clock
 import io.opentelemetry.kotlin.InstrumentationScopeInfo
 import io.opentelemetry.kotlin.ReentrantReadWriteLock
-import io.opentelemetry.kotlin.attributes.AnyValue
 import io.opentelemetry.kotlin.attributes.AttributeValue
 import io.opentelemetry.kotlin.attributes.AttributesModel
 import io.opentelemetry.kotlin.context.Context
@@ -44,6 +43,13 @@ internal class AggregatingMetricStorage(
     private val temporality: AggregationTemporality,
     private val clock: Clock,
 ) : MetricStorage, WritableMetricStorage {
+
+    init {
+        require(!descriptor.sourceInstrument.kind.isObservable()) {
+            "AggregatingMetricStorage requires a synchronous instrument, got " +
+                descriptor.sourceInstrument.kind
+        }
+    }
 
     @Volatile
     override var isEnabled: Boolean = aggregation !is Aggregation.Drop
@@ -119,6 +125,13 @@ internal class AggregatingMetricStorage(
             return
         }
         lock.write {
+            // Read the sample time before mutating the series so a failing clock cannot mix a
+            // new value with the previous sample's timestamp.
+            val sampleEpochNanos = if (aggregation is Aggregation.LastValue) {
+                clock.now()
+            } else {
+                null
+            }
             val processed = descriptor.attributesProcessor.process(attributes)
             val key = stripOverflowMarker(processed)
             val (resolvedKey, aggregator) = if (key in series) {
@@ -127,8 +140,8 @@ internal class AggregatingMetricStorage(
                 aggregatorFor(key)
             }
             action(aggregator)
-            if (aggregation is Aggregation.LastValue) {
-                lastSampleEpochNanos[resolvedKey] = clock.now()
+            if (sampleEpochNanos != null) {
+                lastSampleEpochNanos[resolvedKey] = sampleEpochNanos
             }
         }
     }
@@ -179,6 +192,18 @@ internal class AggregatingMetricStorage(
     private fun AttributesModel.snapshot(): AttributesModel =
         AttributesModel(attrs = typedAttributes.mapValues { it.value.deepCopy() }.toMutableMap())
 
+    private fun InstrumentKind.isObservable(): Boolean = when (this) {
+        InstrumentKind.OBSERVABLE_COUNTER,
+        InstrumentKind.OBSERVABLE_UP_DOWN_COUNTER,
+        InstrumentKind.OBSERVABLE_GAUGE,
+        -> true
+        InstrumentKind.COUNTER,
+        InstrumentKind.UP_DOWN_COUNTER,
+        InstrumentKind.HISTOGRAM,
+        InstrumentKind.GAUGE,
+        -> false
+    }
+
     private fun InstrumentKind.isMonotonic(): Boolean = when (this) {
         InstrumentKind.COUNTER,
         InstrumentKind.OBSERVABLE_COUNTER,
@@ -204,7 +229,7 @@ internal class AggregatingMetricStorage(
     }
 
     private fun stripOverflowMarker(attributes: AttributesModel): AttributesModel {
-        if (!attributes.typedAttributes.containsKey(OVERFLOW_ATTRIBUTE)) {
+        if (!attributes.containsAttribute(OVERFLOW_ATTRIBUTE)) {
             return attributes
         }
         return AttributesModel(
@@ -224,18 +249,7 @@ internal class AggregatingMetricStorage(
         is AttributeValue.BoolList -> AttributeValue.BoolList(value)
         is AttributeValue.LongList -> AttributeValue.LongList(value)
         is AttributeValue.DoubleList -> AttributeValue.DoubleList(value)
-        is AttributeValue.Value -> AttributeValue.Value(value.deepCopy(), -1)
-    }
-
-    private fun AnyValue.deepCopy(): AnyValue = when (this) {
-        is AnyValue.NullValue -> this
-        is AnyValue.StringValue -> this
-        is AnyValue.BoolValue -> this
-        is AnyValue.LongValue -> this
-        is AnyValue.DoubleValue -> this
-        is AnyValue.BytesValue -> AnyValue.BytesValue(value.copyOf())
-        is AnyValue.ListValue -> AnyValue.ListValue(value.map { it.deepCopy() })
-        is AnyValue.MapValue -> AnyValue.MapValue(value.mapValues { it.value.deepCopy() })
+        is AttributeValue.Value -> AttributeValue.Value(value)
     }
 
     private companion object {

@@ -8,7 +8,9 @@ import io.opentelemetry.kotlin.clock.FakeClock
 import io.opentelemetry.kotlin.context.FakeContext
 import io.opentelemetry.kotlin.metrics.aggregation.Aggregation
 import io.opentelemetry.kotlin.metrics.data.AggregationTemporality
+import io.opentelemetry.kotlin.metrics.data.ExponentialHistogramData
 import io.opentelemetry.kotlin.metrics.data.GaugeData
+import io.opentelemetry.kotlin.metrics.data.HistogramData
 import io.opentelemetry.kotlin.metrics.data.SumData
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentDescriptor
 import io.opentelemetry.kotlin.metrics.instrument.InstrumentKind
@@ -19,7 +21,9 @@ import io.opentelemetry.kotlin.metrics.view.View
 import io.opentelemetry.kotlin.resource.FakeResource
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 internal class AggregatingMetricStorageTest {
@@ -215,18 +219,128 @@ internal class AggregatingMetricStorageTest {
         assertTrue(data.points.isEmpty())
     }
 
+    @Test
+    fun `explicit histogram collection returns bucket counts and temporality`() {
+        val storage = storage(
+            aggregation = Aggregation.ExplicitBucketHistogram(
+                boundaries = listOf(5.0, 10.0),
+            ),
+            temporality = AggregationTemporality.DELTA,
+            kind = InstrumentKind.HISTOGRAM,
+            valueType = InstrumentValueType.DOUBLE,
+        )
+
+        storage.recordDouble(3.0, AttributesModel(), FakeContext())
+        storage.recordDouble(7.0, AttributesModel(), FakeContext())
+        storage.recordDouble(12.0, AttributesModel(), FakeContext())
+
+        val data = assertIs<HistogramData>(
+            storage.collect(FakeResource(), FakeInstrumentationScopeInfo(), 100).data
+        )
+        val point = data.points.single()
+        assertEquals(listOf(5.0, 10.0), point.boundaries)
+        assertEquals(listOf(1L, 1L, 1L), point.counts)
+        assertEquals(AggregationTemporality.DELTA, data.aggregationTemporality)
+    }
+
+    @Test
+    fun `exponential histogram collection returns bucket counts and temporality`() {
+        val storage = storage(
+            aggregation = Aggregation.Base2ExponentialBucketHistogram(maxScale = 0),
+            temporality = AggregationTemporality.CUMULATIVE,
+            kind = InstrumentKind.HISTOGRAM,
+            valueType = InstrumentValueType.DOUBLE,
+        )
+
+        storage.recordDouble(2.0, AttributesModel(), FakeContext())
+        storage.recordDouble(4.0, AttributesModel(), FakeContext())
+        storage.recordDouble(-2.0, AttributesModel(), FakeContext())
+
+        val data = assertIs<ExponentialHistogramData>(
+            storage.collect(FakeResource(), FakeInstrumentationScopeInfo(), 100).data
+        )
+        val point = data.points.single()
+        assertEquals(0, point.scale)
+        assertEquals(3L, point.count)
+        assertEquals(0, point.positiveBuckets.offset)
+        assertEquals(listOf(1L, 1L), point.positiveBuckets.bucketCounts)
+        assertEquals(0, point.negativeBuckets.offset)
+        assertEquals(listOf(1L), point.negativeBuckets.bucketCounts)
+        assertEquals(AggregationTemporality.CUMULATIVE, data.aggregationTemporality)
+    }
+
+    @Test
+    fun `observable descriptors are rejected`() {
+        for (kind in listOf(
+            InstrumentKind.OBSERVABLE_COUNTER,
+            InstrumentKind.OBSERVABLE_UP_DOWN_COUNTER,
+            InstrumentKind.OBSERVABLE_GAUGE,
+        )) {
+            val instrument = InstrumentDescriptor(
+                name = "requests",
+                unit = null,
+                description = null,
+                kind = kind,
+                valueType = InstrumentValueType.LONG,
+            )
+            assertFailsWith<IllegalArgumentException>(kind.name) {
+                AggregatingMetricStorage(
+                    descriptor = MetricDescriptor.create(instrument, view = null),
+                    aggregation = Aggregation.Sum,
+                    temporality = AggregationTemporality.CUMULATIVE,
+                    clock = FakeClock(time = 1),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `failing clock read keeps the previous last value sample timestamp`() {
+        val clock = object : Clock {
+            var time: Long = 1
+            var failing: Boolean = false
+            override fun now(): Long {
+                if (failing) {
+                    throw IllegalStateException("clock failed")
+                }
+                return time
+            }
+        }
+        val storage = storage(
+            aggregation = Aggregation.LastValue,
+            temporality = AggregationTemporality.CUMULATIVE,
+            clock = clock,
+        )
+
+        clock.time = 10
+        storage.recordLong(1, AttributesModel(), FakeContext())
+        clock.time = 20
+        storage.recordLong(2, AttributesModel(), FakeContext())
+        clock.time = 30
+        clock.failing = true
+        assertFailsWith<IllegalStateException> {
+            storage.recordLong(3, AttributesModel(), FakeContext())
+        }
+
+        val point = storage.collectGaugePoints(timestamp = 100).single()
+        assertEquals(2L, point.value)
+        assertEquals(20L, point.epochNanos)
+    }
+
     private fun storage(
         aggregation: Aggregation = Aggregation.Sum,
         temporality: AggregationTemporality = AggregationTemporality.CUMULATIVE,
         view: View? = null,
         clock: Clock = FakeClock(time = 1),
+        kind: InstrumentKind = InstrumentKind.COUNTER,
+        valueType: InstrumentValueType = InstrumentValueType.LONG,
     ): AggregatingMetricStorage {
         val instrument = InstrumentDescriptor(
             name = "requests",
             unit = null,
             description = null,
-            kind = InstrumentKind.COUNTER,
-            valueType = InstrumentValueType.LONG,
+            kind = kind,
+            valueType = valueType,
         )
         return AggregatingMetricStorage(
             descriptor = MetricDescriptor.create(instrument, view),
